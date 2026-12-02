@@ -60,21 +60,21 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 <p><strong>Keyset:</strong> server cursor ko decode karke last seen <code>(created_at, id)</code> nikaalta hai, aur index &mdash; ek B-tree, jo values ko sorted rakhta hai &mdash; seedha wahin kood jaata hai, jaise dictionary ko sahi letter pe khol dena. Ek jump plus 20 rows, chahe kitni bhi gehrai ho.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 280" role="img" aria-label="Offset reads and discards rows; keyset jumps to the right spot through the index">
+<svg viewBox="0 0 640 280" role="img" aria-label="Offset rows ko padhta hai aur phir phenk deta hai; keyset index ke through seedha sahi jagah pe jump karta hai">
 <defs><marker id="ah-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-pg2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
 <text x="150" y="20" text-anchor="middle" class="lbl">OFFSET 40 LIMIT 20</text>
-<rect x="90" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="150" y="95" text-anchor="middle" class="sub">rows 1–40</text><text x="150" y="113" text-anchor="middle" class="sub">read, then thrown away</text>
+<rect x="90" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="150" y="95" text-anchor="middle" class="sub">rows 1–40</text><text x="150" y="113" text-anchor="middle" class="sub">padh ke phenk diye</text>
 <rect x="90" y="170" width="120" height="60" rx="6" class="box hi"/><text x="150" y="205" text-anchor="middle" class="lbl">rows 41–60</text>
 <line x1="60" y1="40" x2="60" y2="225" class="arr warnline" marker-end="url(#ah-pg2)"/>
-<text x="30" y="255" class="sub">Work grows with the offset</text>
+<text x="30" y="255" class="sub">Offset badhe, kaam badhe</text>
 
 <text x="470" y="20" text-anchor="middle" class="lbl">WHERE (created_at, id) &lt; cursor</text>
-<rect x="410" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="470" y="95" text-anchor="middle" class="sub">earlier rows</text><text x="470" y="113" text-anchor="middle" class="sub">never touched</text>
-<rect x="410" y="170" width="120" height="60" rx="6" class="box hi"/><text x="470" y="205" text-anchor="middle" class="lbl">next 20 rows</text>
+<rect x="410" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="470" y="95" text-anchor="middle" class="sub">purane rows</text><text x="470" y="113" text-anchor="middle" class="sub">chhue hi nahi</text>
+<rect x="410" y="170" width="120" height="60" rx="6" class="box hi"/><text x="470" y="205" text-anchor="middle" class="lbl">agle 20 rows</text>
 <rect x="560" y="110" width="70" height="40" rx="6" class="box"/><text x="595" y="135" text-anchor="middle" class="sub">index</text>
 <line x1="578" y1="150" x2="532" y2="185" class="arr" marker-end="url(#ah-pg)"/>
-<text x="350" y="255" class="sub">Index jumps straight to the cursor position</text>
+<text x="350" y="255" class="sub">Index seedha cursor ki jagah pe jaata hai</text>
 </svg>
 </div>
 
@@ -90,27 +90,27 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 <p>Chhe naam, andar sirf do methods:</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Page number and offset map to counting rows; seek, keyset, cursor and time-based map to seeking a value">
+<svg viewBox="0 0 640 230" role="img" aria-label="Page number aur offset ka matlab hai rows ginna; seek, keyset, cursor aur time-based ka matlab hai ek value tak seek karna">
 <defs><marker id="ah3-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<text x="90" y="22" text-anchor="middle" class="lbl">The names</text>
+<text x="90" y="22" text-anchor="middle" class="lbl">Naam</text>
 <rect x="20" y="36" width="140" height="34" rx="6" class="box"/><text x="90" y="58" text-anchor="middle" class="sub">Page number</text>
 <rect x="20" y="78" width="140" height="34" rx="6" class="box"/><text x="90" y="100" text-anchor="middle" class="sub">Offset</text>
 <rect x="20" y="124" width="140" height="34" rx="6" class="box"/><text x="90" y="146" text-anchor="middle" class="sub">Seek / Keyset</text>
 <rect x="20" y="166" width="140" height="34" rx="6" class="box"/><text x="90" y="188" text-anchor="middle" class="sub">Cursor / Time-based</text>
 
-<text x="400" y="22" text-anchor="middle" class="lbl">What the database does</text>
+<text x="400" y="22" text-anchor="middle" class="lbl">Database kya karta hai</text>
 <rect x="300" y="50" width="200" height="50" rx="8" class="box warn"/>
-<text x="400" y="72" text-anchor="middle" class="lbl">Count rows to skip</text>
-<text x="400" y="90" text-anchor="middle" class="sub">slower the deeper you go</text>
+<text x="400" y="72" text-anchor="middle" class="lbl">Rows gin ke chhodo</text>
+<text x="400" y="90" text-anchor="middle" class="sub">jitna gehra, utna slow</text>
 <rect x="300" y="140" width="200" height="50" rx="8" class="box hi"/>
-<text x="400" y="162" text-anchor="middle" class="lbl">Seek to a value</text>
-<text x="400" y="180" text-anchor="middle" class="sub">same cost at any depth</text>
+<text x="400" y="162" text-anchor="middle" class="lbl">Value tak seek</text>
+<text x="400" y="180" text-anchor="middle" class="sub">har depth pe same cost</text>
 
 <line x1="162" y1="53" x2="298" y2="68" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="95" x2="298" y2="82" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="141" x2="298" y2="155" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="183" x2="298" y2="172" class="arr" marker-end="url(#ah3-pg)"/>
-<text x="510" y="215" class="sub">Pick the row, then pick the wrapper</text>
+<text x="510" y="215" class="sub">Row chuno, phir wrapper chuno</text>
 </svg>
 </div>
 

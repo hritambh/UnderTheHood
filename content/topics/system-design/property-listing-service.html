@@ -127,20 +127,20 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 320" role="img" aria-label="Clients fetch photos from a CDN, which fetches from object storage on a miss. Clients send API calls to a load balancer, which routes searches to a search service backed by a search index, and posts and enquiries to a listing service backed by PostgreSQL. A change feed copies listing changes from PostgreSQL into the search index.">
+<svg viewBox="0 0 640 320" role="img" aria-label="Clients photos CDN se lete hain, aur miss hone par CDN object storage se le aata hai. Clients ke API calls load balancer par jaate hain, jo searches ko search service ko bhejta hai (uske peeche search index hai), aur posts aur enquiries ko listing service ko bhejta hai (uske peeche PostgreSQL hai). Ek change feed listing ke changes PostgreSQL se search index mein copy karta rehta hai.">
 <defs><marker id="ah-pls-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="16" width="150" height="46" rx="8" class="box"/>
 <text x="89" y="37" text-anchor="middle" class="lbl">Object storage</text>
-<text x="89" y="54" text-anchor="middle" class="sub">80 TB of photos</text>
+<text x="89" y="54" text-anchor="middle" class="sub">80 TB photos</text>
 
 <rect x="14" y="96" width="150" height="46" rx="8" class="box hi"/>
 <text x="89" y="117" text-anchor="middle" class="lbl">CDN</text>
-<text x="89" y="134" text-anchor="middle" class="sub">890 MB/s at peak</text>
+<text x="89" y="134" text-anchor="middle" class="sub">peak pe 890 MB/s</text>
 
 <rect x="14" y="180" width="150" height="48" rx="8" class="box"/>
 <text x="89" y="202" text-anchor="middle" class="lbl">Clients</text>
-<text x="89" y="219" text-anchor="middle" class="sub">app, web, the map</text>
+<text x="89" y="219" text-anchor="middle" class="sub">app, web, map</text>
 
 <rect x="200" y="180" width="110" height="48" rx="8" class="box"/>
 <text x="255" y="199" text-anchor="middle" class="lbl">Load</text>
@@ -148,24 +148,24 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <rect x="348" y="118" width="130" height="48" rx="8" class="box hi"/>
 <text x="413" y="140" text-anchor="middle" class="lbl">Search service</text>
-<text x="413" y="157" text-anchor="middle" class="sub">1,850/s at peak</text>
+<text x="413" y="157" text-anchor="middle" class="sub">peak pe 1,850/s</text>
 
 <rect x="348" y="238" width="130" height="48" rx="8" class="box"/>
 <text x="413" y="260" text-anchor="middle" class="lbl">Listing service</text>
-<text x="413" y="277" text-anchor="middle" class="sub">20,000 posts a day</text>
+<text x="413" y="277" text-anchor="middle" class="sub">roz 20,000 posts</text>
 
 <rect x="500" y="118" width="130" height="48" rx="8" class="box"/>
 <text x="565" y="140" text-anchor="middle" class="lbl">Search index</text>
-<text x="565" y="157" text-anchor="middle" class="sub">geo plus filters</text>
+<text x="565" y="157" text-anchor="middle" class="sub">geo + filters</text>
 
 <rect x="500" y="238" width="130" height="52" rx="8" class="box"/>
 <text x="565" y="258" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="565" y="274" text-anchor="middle" class="sub">listings, photo rows</text>
-<text x="565" y="287" text-anchor="middle" class="sub">the truth</text>
+<text x="565" y="287" text-anchor="middle" class="sub">asli sach</text>
 
 <line x1="89" y1="178" x2="89" y2="146" class="arr dim" marker-end="url(#ah-pls-arch)"/>
 <line x1="89" y1="94" x2="89" y2="66" class="arr dim" marker-end="url(#ah-pls-arch)"/>
-<text x="172" y="86" class="sub">only on a miss</text>
+<text x="172" y="86" class="sub">sirf miss pe</text>
 
 <line x1="164" y1="204" x2="196" y2="204" class="arr" marker-end="url(#ah-pls-arch)"/>
 <line x1="310" y1="194" x2="344" y2="162" class="arr" marker-end="url(#ah-pls-arch)"/>
@@ -175,7 +175,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <path d="M565,236 L565,170" class="arr warnline" marker-end="url(#ah-pls-arch)"/>
 <text x="556" y="198" text-anchor="end" class="sub">change feed:</text>
-<text x="556" y="212" text-anchor="end" class="sub">live, sold or gone</text>
+<text x="556" y="212" text-anchor="end" class="sub">live, sold ya hata</text>
 </svg>
 </div>
 
@@ -185,8 +185,8 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <!-- section: deepDives -->
 <h4>Map ke ek rectangle me search kaise karte hain?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Two ways to find listings in a map rectangle. An index on latitude alone returns a wide horizontal stripe of the map, which then has to be filtered row by row. A geo index returns only the rectangle the user is looking at.">
-<text x="20" y="22" class="lbl">Index on latitude only</text>
+<svg viewBox="0 0 640 240" role="img" aria-label="Map ke ek rectangle mein listings dhundne ke do tarike. Sirf latitude ka index map ki ek poori chaudi stripe wapas deta hai, jise phir row by row filter karna padta hai. Geo index sirf wahi rectangle wapas deta hai jo user dekh raha hai.">
+<text x="20" y="22" class="lbl">Sirf latitude ka index</text>
 <rect x="20" y="34" width="270" height="150" rx="6" class="box faintbox"/>
 <rect x="20" y="88" width="270" height="48" class="box warn"/>
 <rect x="140" y="96" width="74" height="32" rx="4" class="box hi"/>
@@ -197,16 +197,16 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <circle cx="192" cy="118" r="3" class="box"/>
 <circle cx="240" cy="106" r="3" class="box"/>
 <circle cx="268" cy="126" r="3" class="box"/>
-<text x="155" y="204" text-anchor="middle" class="sub">the index hands back the whole stripe</text>
-<text x="155" y="220" text-anchor="middle" class="sub">then every row is checked for longitude</text>
+<text x="155" y="204" text-anchor="middle" class="sub">index poori stripe wapas deta hai</text>
+<text x="155" y="220" text-anchor="middle" class="sub">phir har row ka longitude check</text>
 
-<text x="350" y="22" class="lbl">Geo index: both at once</text>
+<text x="350" y="22" class="lbl">Geo index: dono saath</text>
 <rect x="350" y="34" width="270" height="150" rx="6" class="box faintbox"/>
 <rect x="470" y="96" width="74" height="32" rx="4" class="box hi"/>
 <circle cx="490" cy="112" r="3" class="box"/>
 <circle cx="522" cy="118" r="3" class="box"/>
-<text x="485" y="204" text-anchor="middle" class="sub">only the rectangle is read</text>
-<text x="485" y="220" text-anchor="middle" class="sub">price and bedrooms filter in the same pass</text>
+<text x="485" y="204" text-anchor="middle" class="sub">sirf rectangle hi padha</text>
+<text x="485" y="220" text-anchor="middle" class="sub">price aur bedrooms usi pass mein filter</text>
 </svg>
 </div>
 <p>B-tree index ek hi cheez pe sort karta hai, toh <code>lat</code> pe laga index sirf ek dimension chhota karta hai. City zoom pe wo stripe phir bhi ek lakh rows ki hoti hai &mdash; aur ye ek second me 1,850 baar.</p>
@@ -218,20 +218,20 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <h4>80 TB photos hamare API se bahar kaise rehti hain?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Photo upload flow. The client asks the listing service for an upload URL, puts the file straight into object storage, which raises an event to a photo worker, which resizes the image and flips the photo row in PostgreSQL to ready.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Photo upload ka flow. Client listing service se upload URL maangta hai, file seedha object storage mein daal deta hai, storage ek event photo worker ko bhejta hai, aur worker image ko resize karke PostgreSQL mein us photo ki row ko ready kar deta hai.">
 <defs><marker id="ah-pls-photo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="88" width="104" height="54" rx="8" class="box"/>
 <text x="66" y="112" text-anchor="middle" class="lbl">Client</text>
-<text x="66" y="129" text-anchor="middle" class="sub">8 MB of photos</text>
+<text x="66" y="129" text-anchor="middle" class="sub">8 MB photos</text>
 
 <rect x="180" y="20" width="150" height="48" rx="8" class="box"/>
 <text x="255" y="42" text-anchor="middle" class="lbl">Listing service</text>
-<text x="255" y="59" text-anchor="middle" class="sub">signs a 5-minute URL</text>
+<text x="255" y="59" text-anchor="middle" class="sub">5-minute signed URL</text>
 
 <rect x="180" y="160" width="150" height="48" rx="8" class="box hi"/>
 <text x="255" y="182" text-anchor="middle" class="lbl">Object storage</text>
-<text x="255" y="199" text-anchor="middle" class="sub">the bytes land here</text>
+<text x="255" y="199" text-anchor="middle" class="sub">bytes yahan aate</text>
 
 <rect x="390" y="160" width="150" height="48" rx="8" class="box"/>
 <text x="465" y="182" text-anchor="middle" class="lbl">Photo worker</text>
@@ -242,10 +242,10 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <text x="465" y="59" text-anchor="middle" class="sub">photos table</text>
 
 <line x1="118" y1="100" x2="176" y2="66" class="arr" marker-end="url(#ah-pls-photo)"/>
-<text x="14" y="72" class="sub">1. ask for a URL</text>
+<text x="14" y="72" class="sub">1. URL maango</text>
 
 <line x1="118" y1="130" x2="176" y2="164" class="arr" marker-end="url(#ah-pls-photo)"/>
-<text x="14" y="172" class="sub">2. PUT the file</text>
+<text x="14" y="172" class="sub">2. file PUT</text>
 
 <line x1="330" y1="184" x2="386" y2="184" class="arr" marker-end="url(#ah-pls-photo)"/>
 <text x="358" y="174" text-anchor="middle" class="sub">3. event</text>

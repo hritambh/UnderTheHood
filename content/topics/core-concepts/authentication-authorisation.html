@@ -66,21 +66,21 @@ async getOrder(@Param('id') id: string, @Req() req) {
 <p><strong>JWT:</strong> server ek token banata hai jisme user id, role aur expiry hoti hai, aur use ek key se <strong>sign</strong> karta hai. Client use ek header me bhejta hai. Server signature aur expiry check karta hai &mdash; sirf token pe maths, koi lookup nahi &mdash; aur phir jo likha hai us pe bharosa kar leta hai.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="With a session, the server looks the session ID up in a store on every request. With a JWT, the server checks the signature and needs no lookup.">
+<svg viewBox="0 0 640 250" role="img" aria-label="Session ke saath, server har request pe session ID ko ek store mein dhoondta hai. JWT ke saath, server sirf signature check karta hai aur koi lookup nahi chahiye.">
 <defs><marker id="ah-auth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <text x="20" y="24" class="lbl">Session</text>
-<text x="78" y="24" class="sub">the server looks the ID up on every request</text>
+<text x="78" y="24" class="sub">har request pe server ID dhoondta hai</text>
 <rect x="20" y="40" width="130" height="50" rx="8" class="box"/><text x="85" y="70" text-anchor="middle" class="lbl">Browser</text>
-<rect x="255" y="40" width="130" height="50" rx="8" class="box"/><text x="320" y="62" text-anchor="middle" class="lbl">Server</text><text x="320" y="79" text-anchor="middle" class="sub">finds the user</text>
-<rect x="490" y="40" width="130" height="50" rx="8" class="box hi"/><text x="555" y="62" text-anchor="middle" class="lbl">Session store</text><text x="555" y="79" text-anchor="middle" class="sub">Redis or database</text>
+<rect x="255" y="40" width="130" height="50" rx="8" class="box"/><text x="320" y="62" text-anchor="middle" class="lbl">Server</text><text x="320" y="79" text-anchor="middle" class="sub">user milta hai</text>
+<rect x="490" y="40" width="130" height="50" rx="8" class="box hi"/><text x="555" y="62" text-anchor="middle" class="lbl">Session store</text><text x="555" y="79" text-anchor="middle" class="sub">Redis ya database</text>
 <line x1="150" y1="65" x2="253" y2="65" class="arr" marker-end="url(#ah-auth)"/><text x="202" y="56" text-anchor="middle" class="sub">cookie: sid=4417</text>
-<line x1="385" y1="65" x2="488" y2="65" class="arr" marker-end="url(#ah-auth)"/><text x="437" y="56" text-anchor="middle" class="sub">who is 4417?</text>
+<line x1="385" y1="65" x2="488" y2="65" class="arr" marker-end="url(#ah-auth)"/><text x="437" y="56" text-anchor="middle" class="sub">4417 kaun?</text>
 
 <text x="20" y="164" class="lbl">JWT</text>
-<text x="54" y="164" class="sub">the server checks the signature, with no lookup</text>
+<text x="54" y="164" class="sub">server signature check karta hai, lookup nahi</text>
 <rect x="20" y="180" width="130" height="50" rx="8" class="box"/><text x="85" y="210" text-anchor="middle" class="lbl">Browser</text>
-<rect x="255" y="180" width="130" height="50" rx="8" class="box hi"/><text x="320" y="202" text-anchor="middle" class="lbl">Server</text><text x="320" y="219" text-anchor="middle" class="sub">checks signature</text>
-<rect x="490" y="180" width="130" height="50" rx="8" class="box faintbox"/><text x="555" y="210" text-anchor="middle" class="sub">no store needed</text>
+<rect x="255" y="180" width="130" height="50" rx="8" class="box hi"/><text x="320" y="202" text-anchor="middle" class="lbl">Server</text><text x="320" y="219" text-anchor="middle" class="sub">signature check</text>
+<rect x="490" y="180" width="130" height="50" rx="8" class="box faintbox"/><text x="555" y="210" text-anchor="middle" class="sub">koi store nahi</text>
 <line x1="150" y1="205" x2="253" y2="205" class="arr" marker-end="url(#ah-auth)"/><text x="202" y="196" text-anchor="middle" class="sub">Bearer eyJhb…</text>
 </svg>
 </div>
@@ -103,17 +103,17 @@ async getOrder(@Param('id') id: string, @Req() req) {
 <p>OAuth <em>access</em> ke baare me hai: ek app tera calendar padh le aur iske alawa kuch nahi, aur tera password usne kabhi dekha hi nahi. Un limits ko <strong>scopes</strong> kehte hain. OpenID Connect uske upar <em>identity</em> add karta hai: ek <strong>ID token</strong> jo batata hai tu kaun hai. Yahi &ldquo;Login with Google&rdquo; hai.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="Authorization code flow: browser to Google, code back to the app, app swaps code for tokens, app starts its own session">
+<svg viewBox="0 0 640 210" role="img" aria-label="Authorization code flow: browser Google pe jaata hai, code wapas app ke paas aata hai, app us code ko tokens se badalta hai, phir app apna khud ka session shuru karta hai">
 <defs><marker id="ah2-auth" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="20" y="40" width="140" height="56" rx="8" class="box"/><text x="90" y="64" text-anchor="middle" class="lbl">Browser</text><text x="90" y="82" text-anchor="middle" class="sub">clicks “Login with Google”</text>
-<rect x="250" y="40" width="140" height="56" rx="8" class="box hi"/><text x="320" y="64" text-anchor="middle" class="lbl">Google</text><text x="320" y="82" text-anchor="middle" class="sub">user logs in here</text>
-<rect x="480" y="40" width="140" height="56" rx="8" class="box"/><text x="550" y="64" text-anchor="middle" class="lbl">Your backend</text><text x="550" y="82" text-anchor="middle" class="sub">holds the app secret</text>
-<rect x="480" y="140" width="140" height="50" rx="8" class="box hi"/><text x="550" y="162" text-anchor="middle" class="lbl">Your session</text><text x="550" y="179" text-anchor="middle" class="sub">or your own JWT</text>
+<rect x="250" y="40" width="140" height="56" rx="8" class="box hi"/><text x="320" y="64" text-anchor="middle" class="lbl">Google</text><text x="320" y="82" text-anchor="middle" class="sub">user yahan login</text>
+<rect x="480" y="40" width="140" height="56" rx="8" class="box"/><text x="550" y="64" text-anchor="middle" class="lbl">Apka backend</text><text x="550" y="82" text-anchor="middle" class="sub">app secret yahan</text>
+<rect x="480" y="140" width="140" height="50" rx="8" class="box hi"/><text x="550" y="162" text-anchor="middle" class="lbl">Apka session</text><text x="550" y="179" text-anchor="middle" class="sub">ya apna JWT</text>
 <line x1="160" y1="60" x2="248" y2="60" class="arr" marker-end="url(#ah2-auth)"/><text x="204" y="52" text-anchor="middle" class="sub">1. redirect</text>
 <line x1="248" y1="82" x2="162" y2="82" class="arr dim" marker-end="url(#ah2-auth)"/><text x="204" y="100" text-anchor="middle" class="sub">2. one-time code</text>
-<line x1="160" y1="96" x2="478" y2="140" class="arr" marker-end="url(#ah2-auth)"/><text x="300" y="130" class="sub">3. code to your app</text>
+<line x1="160" y1="96" x2="478" y2="140" class="arr" marker-end="url(#ah2-auth)"/><text x="300" y="130" class="sub">3. code apke app ko</text>
 <path d="M550 40 C 610 10, 410 4, 392 48" class="arr" fill="none" marker-end="url(#ah2-auth)"/><text x="430" y="24" class="sub">4. code + secret → tokens</text>
-<line x1="550" y1="96" x2="550" y2="138" class="arr" marker-end="url(#ah2-auth)"/><text x="560" y="122" class="sub">5. start your own login</text>
+<line x1="550" y1="96" x2="550" y2="138" class="arr" marker-end="url(#ah2-auth)"/><text x="560" y="122" class="sub">5. apna login shuru</text>
 </svg>
 </div>
 

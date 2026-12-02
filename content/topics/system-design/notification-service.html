@@ -126,18 +126,18 @@ CREATE TABLE deliveries (
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 390" role="img" aria-label="A request goes from a calling service to the API, into a queue, to a processor that checks settings and fills in the template, then into one queue per channel, to senders, and out to the push, email and SMS providers. Redis, PostgreSQL and Cassandra sit beside the flow.">
+<svg viewBox="0 0 640 390" role="img" aria-label="Ek request calling service se API tak jati hai, phir ek queue mein, phir ek processor tak jo settings check karta hai aur template bharta hai, phir har channel ke apne queue mein, phir senders tak, aur aage push, email aur SMS providers tak. Redis, PostgreSQL aur Cassandra is poore flow ke bagal mein baithe hain.">
 <defs><marker id="ah-notification-service" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="400" y="20" width="110" height="50" rx="8" class="box"/><text x="455" y="42" text-anchor="middle" class="lbl">PostgreSQL</text><text x="455" y="59" text-anchor="middle" class="sub">settings, tokens</text>
 
 <rect x="15" y="120" width="100" height="50" rx="8" class="box"/><text x="65" y="142" text-anchor="middle" class="lbl">Services</text><text x="65" y="159" text-anchor="middle" class="sub">orders, payments</text>
-<rect x="140" y="120" width="110" height="50" rx="8" class="box"/><text x="195" y="142" text-anchor="middle" class="lbl">API</text><text x="195" y="159" text-anchor="middle" class="sub">accepts requests</text>
-<rect x="275" y="120" width="100" height="50" rx="8" class="box"/><text x="325" y="142" text-anchor="middle" class="lbl">Queue</text><text x="325" y="159" text-anchor="middle" class="sub">by priority</text>
+<rect x="140" y="120" width="110" height="50" rx="8" class="box"/><text x="195" y="142" text-anchor="middle" class="lbl">API</text><text x="195" y="159" text-anchor="middle" class="sub">requests leta hai</text>
+<rect x="275" y="120" width="100" height="50" rx="8" class="box"/><text x="325" y="142" text-anchor="middle" class="lbl">Queue</text><text x="325" y="159" text-anchor="middle" class="sub">priority se</text>
 <rect x="400" y="120" width="110" height="50" rx="8" class="box hi"/><text x="455" y="142" text-anchor="middle" class="lbl">Processor</text><text x="455" y="159" text-anchor="middle" class="sub">settings, template</text>
-<rect x="525" y="120" width="105" height="50" rx="8" class="box"/><text x="577" y="142" text-anchor="middle" class="lbl">Queues</text><text x="577" y="159" text-anchor="middle" class="sub">one per channel</text>
+<rect x="525" y="120" width="105" height="50" rx="8" class="box"/><text x="577" y="142" text-anchor="middle" class="lbl">Queues</text><text x="577" y="159" text-anchor="middle" class="sub">per channel ek</text>
 
-<rect x="140" y="220" width="110" height="50" rx="8" class="box"/><text x="195" y="242" text-anchor="middle" class="lbl">Redis</text><text x="195" y="259" text-anchor="middle" class="sub">seen this key?</text>
+<rect x="140" y="220" width="110" height="50" rx="8" class="box"/><text x="195" y="242" text-anchor="middle" class="lbl">Redis</text><text x="195" y="259" text-anchor="middle" class="sub">ye key dekhi?</text>
 <rect x="400" y="220" width="110" height="50" rx="8" class="box"/><text x="455" y="242" text-anchor="middle" class="lbl">Cassandra</text><text x="455" y="259" text-anchor="middle" class="sub">inbox, deliveries</text>
 <rect x="525" y="220" width="105" height="50" rx="8" class="box hi"/><text x="577" y="242" text-anchor="middle" class="lbl">Senders</text><text x="577" y="259" text-anchor="middle" class="sub">retry, rate limit</text>
 
@@ -194,16 +194,16 @@ return { notificationId: id };</code></pre>
 <p>Ek campaign 2,900/s ke peak ke upar 3,300/s aur daal deta hai. Ek hi shared line me login code do million offers ke peeche lag jaata hai, aur zyada workers se bhi kuch nahi hota. <strong>Humne kya chuna:</strong> har priority ki apni queue, aur high queue ke workers aur kuch karte hi nahi.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Three priority queues fed by the API. The high queue holds almost nothing and its workers are idle, so a login code leaves at once. The normal queue holds a little. The low queue is deep with two million offers and drains slowly. Each queue has its own workers.">
+<svg viewBox="0 0 640 230" role="img" aria-label="API teen priority queues ko bharta hai. High queue mein lagbhag kuch nahi hota aur uske workers khaali baithe rehte hain, isliye login code turant nikal jata hai. Normal queue mein thoda sa hota hai. Low queue gehri hai, usme do million offers pade hain aur woh dheere dheere khaali hoti hai. Har queue ke apne workers hain.">
 <defs><marker id="ah2-notification-service" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<rect x="15" y="85" width="80" height="50" rx="8" class="box"/><text x="55" y="107" text-anchor="middle" class="lbl">API</text><text x="55" y="124" text-anchor="middle" class="sub">by priority</text>
+<rect x="15" y="85" width="80" height="50" rx="8" class="box"/><text x="55" y="107" text-anchor="middle" class="lbl">API</text><text x="55" y="124" text-anchor="middle" class="sub">priority se</text>
 
 <text x="300" y="22" text-anchor="middle" class="sub">queue depth</text>
 
 <rect x="170" y="30" width="260" height="36" rx="6" class="box"/><rect x="172" y="32" width="26" height="32" rx="4" class="box hi"/>
 <text x="130" y="52" text-anchor="middle" class="lbl">high</text>
-<text x="300" y="53" text-anchor="middle" class="sub">login codes &mdash; always near empty</text>
+<text x="300" y="53" text-anchor="middle" class="sub">login codes &mdash; hamesha khaali sa</text>
 
 <rect x="170" y="92" width="260" height="36" rx="6" class="box"/><rect x="172" y="94" width="85" height="32" rx="4" class="box hi"/>
 <text x="130" y="114" text-anchor="middle" class="lbl">normal</text>
@@ -211,11 +211,11 @@ return { notificationId: id };</code></pre>
 
 <rect x="170" y="154" width="260" height="36" rx="6" class="box"/><rect x="172" y="156" width="240" height="32" rx="4" class="box warn"/>
 <text x="130" y="176" text-anchor="middle" class="lbl">low</text>
-<text x="292" y="177" text-anchor="middle" class="sub">2 million offers, draining for minutes</text>
+<text x="292" y="177" text-anchor="middle" class="sub">2 million offers, minuton tak nikalta hai</text>
 
-<rect x="490" y="30" width="135" height="36" rx="6" class="box hi"/><text x="557" y="53" text-anchor="middle" class="lbl">own workers</text>
-<rect x="490" y="92" width="135" height="36" rx="6" class="box"/><text x="557" y="115" text-anchor="middle" class="lbl">own workers</text>
-<rect x="490" y="154" width="135" height="36" rx="6" class="box"/><text x="557" y="177" text-anchor="middle" class="lbl">own workers</text>
+<rect x="490" y="30" width="135" height="36" rx="6" class="box hi"/><text x="557" y="53" text-anchor="middle" class="lbl">apne workers</text>
+<rect x="490" y="92" width="135" height="36" rx="6" class="box"/><text x="557" y="115" text-anchor="middle" class="lbl">apne workers</text>
+<rect x="490" y="154" width="135" height="36" rx="6" class="box"/><text x="557" y="177" text-anchor="middle" class="lbl">apne workers</text>
 
 <path d="M 95 100 L 150 48 L 168 48" class="arr" marker-end="url(#ah2-notification-service)"/>
 <line x1="95" y1="110" x2="168" y2="110" class="arr" marker-end="url(#ah2-notification-service)"/>

@@ -57,7 +57,7 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 <p>Slow tareeka partner ke liye baaki array me dhoondhta hai. Par dhoondhne ki zaroorat hi nahi: jis pal humne number chuna, partner ki <em>value</em> pata chal gayi. <code>nums[j]</code> ke liye partner <code>target &minus; nums[j]</code> hi hoga. Use <code>need</code> kehte hain.</p>
 <p>Toh ab tak dekhi gayi har value ka ek <strong>map</strong> rakho, jo us position ko point kare jahan wo dikhi thi. Map &ldquo;ye value isme hai kya?&rdquo; ka jawab lagbhag ek hi time me deta hai, chahe wo kitna bhi bada ho. Talaash ek lookup ban jaati hai.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 205" role="img" aria-label="At position 2 of the array 3, 2, 4 with target 6, the number needed is 6 minus 4 equals 2. A map of values seen so far holds 3 at index 0 and 2 at index 1, so the lookup finds 2 at index 1 and the answer is positions 1 and 2.">
+<svg viewBox="0 0 640 205" role="img" aria-label="Array 3, 2, 4 ki position 2 pe, target 6 ke saath, jo number chahiye wo hai 6 minus 4 yaani 2. Ab tak dekhe gaye values ka map index 0 pe 3 aur index 1 pe 2 rakhta hai, to lookup ko 2 index 1 pe mil jaata hai aur jawab hai position 1 aur 2.">
 <defs><marker id="ah-two-sum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <text x="30" y="26" class="sub">position</text>
@@ -67,20 +67,20 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 <rect x="90" y="36" width="72" height="42" rx="6" class="box"/><text x="126" y="63" text-anchor="middle" class="lbl">3</text>
 <rect x="170" y="36" width="72" height="42" rx="6" class="box"/><text x="206" y="63" text-anchor="middle" class="lbl">2</text>
 <rect x="250" y="36" width="72" height="42" rx="6" class="box hi"/><text x="286" y="63" text-anchor="middle" class="lbl">4</text>
-<text x="286" y="96" text-anchor="middle" class="sub">we are here</text>
+<text x="286" y="96" text-anchor="middle" class="sub">hum yahan hain</text>
 
-<text x="30" y="132" class="lbl">need = 6 − 4 = 2</text>
+<text x="30" y="132" class="lbl">chahiye = 6 − 4 = 2</text>
 <line x1="180" y1="127" x2="386" y2="127" class="arr" marker-end="url(#ah-two-sum)"/>
-<text x="283" y="118" text-anchor="middle" class="sub">is it in the map?</text>
+<text x="283" y="118" text-anchor="middle" class="sub">map me hai kya?</text>
 
 <rect x="390" y="36" width="225" height="112" rx="8" class="box"/>
-<text x="502" y="60" text-anchor="middle" class="sub">seen so far: value → position</text>
+<text x="502" y="60" text-anchor="middle" class="sub">ab tak dekhe: value → position</text>
 <text x="502" y="88" text-anchor="middle" class="lbl">3 → 0</text>
 <rect x="432" y="98" width="140" height="30" rx="5" class="box hi"/>
 <text x="502" y="118" text-anchor="middle" class="lbl">2 → 1</text>
 
-<text x="320" y="175" text-anchor="middle" class="lbl">found at position 1, so the answer is [1, 2]</text>
-<text x="320" y="194" text-anchor="middle" class="sub">one lookup instead of scanning everything to the right</text>
+<text x="320" y="175" text-anchor="middle" class="lbl">position 1 pe mil gaya, jawab [1, 2]</text>
+<text x="320" y="194" text-anchor="middle" class="sub">ek lookup, dayein sab kuch scan karne ke bajay</text>
 </svg>
 </div>
 
@@ -89,27 +89,27 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 <!-- section: walkthrough -->
 <p><code>nums = [3, 2, 4]</code>, <code>target = 6</code>. Map, <code>seen</code>, khaali se shuru hota hai.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 215" role="img" aria-label="Three steps. At j equals 0 the number is 3, it needs 3, the map is empty so 3 maps to 0 is stored. At j equals 1 the number is 2, it needs 4, not found, so 2 maps to 1 is stored. At j equals 2 the number is 4, it needs 2, which is in the map at position 1, so the answer is positions 1 and 2.">
+<svg viewBox="0 0 640 215" role="img" aria-label="Teen steps. j = 0 pe number hai 3, usse 3 chahiye, map khali hai to 3 → 0 store ho jaata hai. j = 1 pe number hai 2, usse 4 chahiye, milta nahi, to 2 → 1 store ho jaata hai. j = 2 pe number hai 4, usse 2 chahiye, jo map me position 1 pe hai, to jawab hai position 1 aur 2.">
 <text x="20" y="42" class="lbl">j = 0</text>
 <rect x="80" y="20" width="56" height="34" rx="5" class="box hi"/><text x="108" y="43" text-anchor="middle" class="lbl">3</text>
 <rect x="144" y="20" width="56" height="34" rx="5" class="box"/><text x="172" y="43" text-anchor="middle" class="lbl">2</text>
 <rect x="208" y="20" width="56" height="34" rx="5" class="box"/><text x="236" y="43" text-anchor="middle" class="lbl">4</text>
-<text x="290" y="35" class="lbl">need 3 — map is empty</text>
-<text x="290" y="51" class="sub">store 3 → 0</text>
+<text x="290" y="35" class="lbl">3 chahiye — map khali</text>
+<text x="290" y="51" class="sub">3 → 0 rakho</text>
 
 <text x="20" y="112" class="lbl">j = 1</text>
 <rect x="80" y="90" width="56" height="34" rx="5" class="box"/><text x="108" y="113" text-anchor="middle" class="lbl">3</text>
 <rect x="144" y="90" width="56" height="34" rx="5" class="box hi"/><text x="172" y="113" text-anchor="middle" class="lbl">2</text>
 <rect x="208" y="90" width="56" height="34" rx="5" class="box"/><text x="236" y="113" text-anchor="middle" class="lbl">4</text>
-<text x="290" y="105" class="lbl">need 4 — not in the map</text>
-<text x="290" y="121" class="sub">store 2 → 1</text>
+<text x="290" y="105" class="lbl">4 chahiye — map me nahi</text>
+<text x="290" y="121" class="sub">2 → 1 rakho</text>
 
 <text x="20" y="182" class="lbl">j = 2</text>
 <rect x="80" y="160" width="56" height="34" rx="5" class="box"/><text x="108" y="183" text-anchor="middle" class="lbl">3</text>
 <rect x="144" y="160" width="56" height="34" rx="5" class="box warn"/><text x="172" y="183" text-anchor="middle" class="lbl">2</text>
 <rect x="208" y="160" width="56" height="34" rx="5" class="box hi"/><text x="236" y="183" text-anchor="middle" class="lbl">4</text>
-<text x="290" y="175" class="lbl">need 2 — found at 1</text>
-<text x="290" y="191" class="sub">return [1, 2], the loop stops here</text>
+<text x="290" y="175" class="lbl">2 chahiye — 1 pe mila</text>
+<text x="290" y="191" class="sub">return [1, 2], loop yahin rukta</text>
 </svg>
 </div>
 

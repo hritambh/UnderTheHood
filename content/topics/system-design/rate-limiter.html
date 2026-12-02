@@ -99,7 +99,7 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="Clients reach an API gateway that runs the limiter inside itself. The gateway makes one Redis call per request for the counter, pulls rules from a rules service backed by PostgreSQL every ten seconds, and forwards allowed requests to the backend services while answering denied ones with 429.">
+<svg viewBox="0 0 640 300" role="img" aria-label="Clients ek API gateway tak aate hain jo limiter ko apne andar hi chalata hai. Gateway counter ke liye har request pe ek Redis call karta hai, rules service se (jiske peeche PostgreSQL hai) har das second me rules kheenchta hai, aur allowed requests ko backend services tak bhejta hai jabki mana ki gayi requests ko 429 deta hai.">
 <defs>
 <marker id="ah-rl-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-rl-arch-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
@@ -107,20 +107,20 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 
 <rect x="8" y="116" width="106" height="64" rx="8" class="box"/>
 <text x="61" y="142" text-anchor="middle" class="lbl">Clients</text>
-<text x="61" y="160" text-anchor="middle" class="sub">60,000/s at peak</text>
+<text x="61" y="160" text-anchor="middle" class="sub">peak pe 60,000/s</text>
 
 <rect x="146" y="110" width="156" height="76" rx="8" class="box hi"/>
 <text x="224" y="138" text-anchor="middle" class="lbl">API gateway</text>
-<text x="224" y="156" text-anchor="middle" class="sub">the limiter runs here,</text>
-<text x="224" y="172" text-anchor="middle" class="sub">not one hop away</text>
+<text x="224" y="156" text-anchor="middle" class="sub">limiter yahin chalta hai,</text>
+<text x="224" y="172" text-anchor="middle" class="sub">ek hop door nahi</text>
 
 <rect x="338" y="14" width="152" height="62" rx="8" class="box hi"/>
 <text x="414" y="40" text-anchor="middle" class="lbl">Redis</text>
-<text x="414" y="58" text-anchor="middle" class="sub">one key per caller</text>
+<text x="414" y="58" text-anchor="middle" class="sub">per caller ek key</text>
 
 <rect x="338" y="218" width="152" height="62" rx="8" class="box"/>
 <text x="414" y="244" text-anchor="middle" class="lbl">Rules + PostgreSQL</text>
-<text x="414" y="262" text-anchor="middle" class="sub">20 rows, pulled every 10 s</text>
+<text x="414" y="262" text-anchor="middle" class="sub">20 rows, har 10 s pe</text>
 
 <rect x="506" y="110" width="126" height="76" rx="8" class="box"/>
 <text x="569" y="142" text-anchor="middle" class="lbl">Backend</text>
@@ -143,14 +143,14 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 <!-- section: deepDives -->
 <h4>Ginti kis window me karoge?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 200" role="img" aria-label="A fixed window of one minute lets a caller send one hundred requests just before the boundary and one hundred just after, so two hundred arrive within two seconds while both windows obeyed the limit.">
+<svg viewBox="0 0 640 200" role="img" aria-label="Ek minute ki fixed window me caller boundary se thoda pehle sau requests bhej sakta hai aur thoda baad me sau aur, toh do second ke andar do sau aa jaati hain jabki dono windows ne limit maani thi.">
 <rect x="110" y="42" width="220" height="48" rx="6" class="box faintbox"/>
 <text x="220" y="62" text-anchor="middle" class="lbl">11:58 window</text>
-<text x="220" y="80" text-anchor="middle" class="sub">100 used, all at the end</text>
+<text x="220" y="80" text-anchor="middle" class="sub">100 use, sab end me</text>
 
 <rect x="330" y="42" width="220" height="48" rx="6" class="box faintbox"/>
 <text x="440" y="62" text-anchor="middle" class="lbl">11:59 window</text>
-<text x="440" y="80" text-anchor="middle" class="sub">100 used, all at the start</text>
+<text x="440" y="80" text-anchor="middle" class="sub">100 use, sab start me</text>
 
 <line x1="30" y1="110" x2="610" y2="110" class="arr dim"/>
 <line x1="110" y1="102" x2="110" y2="118" class="arr"/>
@@ -161,8 +161,8 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 <text x="550" y="134" text-anchor="middle" class="sub">12:00:00</text>
 
 <rect x="296" y="150" width="68" height="26" rx="4" class="box warn"/>
-<text x="330" y="167" text-anchor="middle" class="sub">200 in 2 s</text>
-<text x="330" y="192" text-anchor="middle" class="sub">the limit was 100 a minute, and both windows obeyed it</text>
+<text x="330" y="167" text-anchor="middle" class="sub">2 s me 200</text>
+<text x="330" y="192" text-anchor="middle" class="sub">limit thi 100 per minute, aur dono windows ne maani</text>
 </svg>
 </div>
 
@@ -175,7 +175,7 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 </table></div>
 
 <div class="diagram">
-<svg viewBox="0 0 640 190" role="img" aria-label="A token bucket refills at a steady rate up to a burst size. Each request takes one token, and a request that finds the bucket empty is rejected with 429.">
+<svg viewBox="0 0 640 190" role="img" aria-label="Ek token bucket ek steady rate se bharta rehta hai, burst size tak. Har request ek token leti hai, aur jis request ko bucket khaali milta hai usse 429 ke saath mana kar diya jaata hai.">
 <defs><marker id="ah-rl-bucket" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <text x="20" y="60" class="sub">refill</text>
 <text x="20" y="78" class="sub">100 tokens</text>
@@ -183,13 +183,13 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 <line x1="112" y1="76" x2="248" y2="76" class="arr" marker-end="url(#ah-rl-bucket)"/>
 <rect x="252" y="36" width="150" height="112" rx="8" class="box"/>
 <rect x="258" y="98" width="138" height="44" rx="4" class="box hi"/>
-<text x="327" y="126" text-anchor="middle" class="sub">37 tokens left</text>
-<text x="327" y="28" text-anchor="middle" class="sub">burst 100: the most you may save up</text>
+<text x="327" y="126" text-anchor="middle" class="sub">37 tokens bache</text>
+<text x="327" y="28" text-anchor="middle" class="sub">burst 100: zyada se zyada itna</text>
 <line x1="402" y1="76" x2="520" y2="76" class="arr" marker-end="url(#ah-rl-bucket)"/>
-<text x="462" y="62" text-anchor="middle" class="sub">1 per request</text>
+<text x="462" y="62" text-anchor="middle" class="sub">per request 1</text>
 <text x="536" y="72" class="lbl">allowed</text>
 <text x="536" y="112" class="lbl">429</text>
-<text x="462" y="112" text-anchor="middle" class="sub">empty bucket</text>
+<text x="462" y="112" text-anchor="middle" class="sub">bucket khaali</text>
 </svg>
 </div>
 

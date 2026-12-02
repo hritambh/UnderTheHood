@@ -62,21 +62,21 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 <!-- section: internals -->
 <p>PostgreSQL ka default index ek <strong>B-tree</strong> hai: 8 KB pages ka ek tree. Sabse upar wala page neeche ke pages ko point karta hai, aur ye chalta rehta hai <strong>leaf pages</strong> tak, jinme sorted values aur har row ka address hota hai.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 320" role="img" aria-label="A B-tree index with a root page at the top, three branch pages below it, and leaf pages at the bottom. A lookup for customer 4242 goes from the root to one branch page, to one leaf page, and from there to the table pages that hold the rows.">
+<svg viewBox="0 0 640 320" role="img" aria-label="Ek B-tree index, sabse upar root page, uske neeche teen branch pages, aur sabse neeche leaf pages. Customer 4242 ka lookup root se ek branch page pe jaata hai, phir ek leaf page pe, aur wahan se un table pages pe jo rows rakhte hain.">
 <defs><marker id="ah-indexing-strategies" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<rect x="265" y="12" width="110" height="44" rx="8" class="box hi"/><text x="320" y="31" text-anchor="middle" class="lbl">Root page</text><text x="320" y="47" text-anchor="middle" class="sub">which branch?</text>
+<rect x="265" y="12" width="110" height="44" rx="8" class="box hi"/><text x="320" y="31" text-anchor="middle" class="lbl">Root page</text><text x="320" y="47" text-anchor="middle" class="sub">konsi branch?</text>
 
-<rect x="50" y="94" width="140" height="44" rx="8" class="box hi"/><text x="120" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="120" y="129" text-anchor="middle" class="sub">1 to 16,000</text>
-<rect x="250" y="94" width="140" height="44" rx="8" class="box"/><text x="320" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="320" y="129" text-anchor="middle" class="sub">16,001 to 33,000</text>
-<rect x="450" y="94" width="140" height="44" rx="8" class="box"/><text x="520" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="520" y="129" text-anchor="middle" class="sub">33,001 to 50,000</text>
+<rect x="50" y="94" width="140" height="44" rx="8" class="box hi"/><text x="120" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="120" y="129" text-anchor="middle" class="sub">1 se 16,000</text>
+<rect x="250" y="94" width="140" height="44" rx="8" class="box"/><text x="320" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="320" y="129" text-anchor="middle" class="sub">16,001 se 33,000</text>
+<rect x="450" y="94" width="140" height="44" rx="8" class="box"/><text x="520" y="113" text-anchor="middle" class="lbl">Branch page</text><text x="520" y="129" text-anchor="middle" class="sub">33,001 se 50,000</text>
 
-<rect x="20" y="178" width="130" height="44" rx="8" class="box"/><text x="85" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="85" y="213" text-anchor="middle" class="sub">4,100 to 4,199</text>
-<rect x="175" y="178" width="130" height="44" rx="8" class="box hi"/><text x="240" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="240" y="213" text-anchor="middle" class="sub">4,200 to 4,299</text>
-<rect x="330" y="178" width="130" height="44" rx="8" class="box"/><text x="395" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="395" y="213" text-anchor="middle" class="sub">4,300 to 4,399</text>
-<text x="545" y="204" text-anchor="middle" class="sub">thousands more leaf pages</text>
+<rect x="20" y="178" width="130" height="44" rx="8" class="box"/><text x="85" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="85" y="213" text-anchor="middle" class="sub">4,100 se 4,199</text>
+<rect x="175" y="178" width="130" height="44" rx="8" class="box hi"/><text x="240" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="240" y="213" text-anchor="middle" class="sub">4,200 se 4,299</text>
+<rect x="330" y="178" width="130" height="44" rx="8" class="box"/><text x="395" y="197" text-anchor="middle" class="lbl">Leaf page</text><text x="395" y="213" text-anchor="middle" class="sub">4,300 se 4,399</text>
+<text x="545" y="204" text-anchor="middle" class="sub">aur hazaaron leaf pages</text>
 
-<rect x="140" y="264" width="200" height="44" rx="8" class="box"/><text x="240" y="283" text-anchor="middle" class="lbl">Table pages</text><text x="240" y="299" text-anchor="middle" class="sub">the full rows</text>
+<rect x="140" y="264" width="200" height="44" rx="8" class="box"/><text x="240" y="283" text-anchor="middle" class="lbl">Table pages</text><text x="240" y="299" text-anchor="middle" class="sub">poori rows</text>
 
 <line x1="290" y1="56" x2="150" y2="92" class="arr" marker-end="url(#ah-indexing-strategies)"/>
 <line x1="320" y1="56" x2="320" y2="94" class="arr faint"/>
@@ -109,22 +109,22 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 <h4>Composite order ka rule</h4>
 <p>Composite index pehle apne pehle column se sort hota hai, phir us pehle column ki har value ke andar doosre se &mdash; phone book jaisa: surname, phir first name. Isliye <strong>equality columns pehle, uske baad range ya sort wala column</strong>.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Two leaf layouts compared. With customer_id first, all of customer 4242's orders sit together and sorted newest first, so the database reads five entries in a row and stops. With created_at first, the same customer's orders are scattered across the whole index and most entries have to be skipped.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Do leaf layouts ki tulna. customer_id pehle ho toh customer 4242 ke saare orders ek saath aur naye se purane sorted rehte hain, toh database lagataar paanch entries padh ke ruk jaata hai. created_at pehle ho toh usi customer ke orders poore index me bikhre rehte hain aur zyadatar entries chhodni padti hain.">
 <defs><marker id="ah2-indexing-strategies" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <text x="20" y="22" class="lbl">(customer_id, created_at DESC)</text>
-<text x="20" y="38" class="sub">one customer, together and in order</text>
+<text x="20" y="38" class="sub">ek customer, ek saath aur sorted</text>
 <rect x="20" y="48" width="600" height="38" rx="6" class="box faintbox"/>
 <rect x="26" y="52" width="58" height="30" rx="4" class="box"/><text x="55" y="72" text-anchor="middle" class="sub">4241</text>
 <rect x="88" y="52" width="36" height="30" rx="4" class="box hi"/><rect x="126" y="52" width="36" height="30" rx="4" class="box hi"/><rect x="164" y="52" width="36" height="30" rx="4" class="box hi"/><rect x="202" y="52" width="36" height="30" rx="4" class="box hi"/><rect x="240" y="52" width="36" height="30" rx="4" class="box hi"/>
 <rect x="278" y="52" width="36" height="30" rx="4" class="box"/><rect x="316" y="52" width="36" height="30" rx="4" class="box"/><rect x="354" y="52" width="36" height="30" rx="4" class="box"/>
 <rect x="392" y="52" width="58" height="30" rx="4" class="box"/><text x="421" y="72" text-anchor="middle" class="sub">4243</text>
-<rect x="454" y="52" width="160" height="30" rx="4" class="box"/><text x="534" y="72" text-anchor="middle" class="sub">4244 and on</text>
-<text x="183" y="104" text-anchor="middle" class="sub">read 5, stop</text>
+<rect x="454" y="52" width="160" height="30" rx="4" class="box"/><text x="534" y="72" text-anchor="middle" class="sub">4244 se aage</text>
+<text x="183" y="104" text-anchor="middle" class="sub">5 padho, ruko</text>
 <line x1="183" y1="96" x2="183" y2="86" class="arr" marker-end="url(#ah2-indexing-strategies)"/>
 
 <text x="20" y="150" class="lbl">(created_at, customer_id)</text>
-<text x="20" y="166" class="sub">same customer, scattered by date &mdash; the index can't help</text>
+<text x="20" y="166" class="sub">wahi customer, date se bikhra &mdash; index kaam nahi aata</text>
 <rect x="20" y="176" width="600" height="38" rx="6" class="box faintbox"/>
 <rect x="26" y="180" width="30" height="30" rx="4" class="box hi"/>
 <rect x="60" y="180" width="76" height="30" rx="4" class="box"/>

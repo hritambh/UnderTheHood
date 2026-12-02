@@ -108,18 +108,18 @@ CREATE TABLE backends (
 <p>Data plane do layers ka hai, aur dono ka naam us network level pe hai jahan wo kaam karte hain. <strong>Layer 4 (L4)</strong> sirf addresses aur ports dekhta hai, packets bina padhe aage sarka deta hai: simple aur bahut fast. <strong>Layer 7 (L7)</strong> HTTP request padhta hai, isliye wo HTTPS khatam kar sakta hai, path se route kar sakta hai aur retry kar sakta hai. Inhi ko hum <strong>proxies</strong> kehte hain &mdash; estimates wali wahi 7 machines, aur unke aage teen L4 machines.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 280" role="img" aria-label="Traffic goes from clients to a router, then to layer 4 balancers, then to layer 7 proxies, then to backends. The proxies also send health checks to the backends, and logs to a log pipeline. A control plane, backed by PostgreSQL, pushes config to the layer 4 balancers and the layer 7 proxies.">
+<svg viewBox="0 0 640 280" role="img" aria-label="Traffic clients se router tak jaata hai, phir layer 4 balancers tak, phir layer 7 proxies tak, phir backends tak. Proxies backends ko health checks bhi bhejte hain, aur logs ek log pipeline mein. Ek control plane, jiske peeche PostgreSQL hai, config ko layer 4 balancers aur layer 7 proxies tak push karta hai.">
 <defs><marker id="ah-load-balancer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="10" y="60" width="100" height="50" rx="8" class="box"/><text x="60" y="82" text-anchor="middle" class="lbl">Clients</text><text x="60" y="99" text-anchor="middle" class="sub">browsers, apps</text>
-<rect x="135" y="60" width="100" height="50" rx="8" class="box"/><text x="185" y="82" text-anchor="middle" class="lbl">Router</text><text x="185" y="99" text-anchor="middle" class="sub">one public IP</text>
-<rect x="260" y="60" width="110" height="50" rx="8" class="box hi"/><text x="315" y="82" text-anchor="middle" class="lbl">L4 balancers</text><text x="315" y="99" text-anchor="middle" class="sub">pick a proxy</text>
+<rect x="135" y="60" width="100" height="50" rx="8" class="box"/><text x="185" y="82" text-anchor="middle" class="lbl">Router</text><text x="185" y="99" text-anchor="middle" class="sub">ek public IP</text>
+<rect x="260" y="60" width="110" height="50" rx="8" class="box hi"/><text x="315" y="82" text-anchor="middle" class="lbl">L4 balancers</text><text x="315" y="99" text-anchor="middle" class="sub">ek proxy chuno</text>
 <rect x="395" y="60" width="110" height="50" rx="8" class="box hi"/><text x="450" y="82" text-anchor="middle" class="lbl">L7 proxies</text><text x="450" y="99" text-anchor="middle" class="sub">HTTPS, rules</text>
 <rect x="530" y="60" width="100" height="50" rx="8" class="box"/><text x="580" y="82" text-anchor="middle" class="lbl">Backends</text><text x="580" y="99" text-anchor="middle" class="sub">app servers</text>
 
 <rect x="150" y="205" width="110" height="50" rx="8" class="box"/><text x="205" y="227" text-anchor="middle" class="lbl">PostgreSQL</text><text x="205" y="244" text-anchor="middle" class="sub">config, versions</text>
-<rect x="325" y="205" width="115" height="50" rx="8" class="box"/><text x="382" y="227" text-anchor="middle" class="lbl">Control plane</text><text x="382" y="244" text-anchor="middle" class="sub">API, pushes config</text>
-<rect x="530" y="205" width="100" height="50" rx="8" class="box"/><text x="580" y="227" text-anchor="middle" class="lbl">Logs</text><text x="580" y="244" text-anchor="middle" class="sub">and metrics</text>
+<rect x="325" y="205" width="115" height="50" rx="8" class="box"/><text x="382" y="227" text-anchor="middle" class="lbl">Control plane</text><text x="382" y="244" text-anchor="middle" class="sub">API, config bhejta</text>
+<rect x="530" y="205" width="100" height="50" rx="8" class="box"/><text x="580" y="227" text-anchor="middle" class="lbl">Logs</text><text x="580" y="244" text-anchor="middle" class="sub">aur metrics</text>
 
 <line x1="110" y1="85" x2="133" y2="85" class="arr" marker-end="url(#ah-load-balancer)"/>
 <line x1="235" y1="85" x2="258" y2="85" class="arr" marker-end="url(#ah-load-balancer)"/>
@@ -179,14 +179,14 @@ CREATE TABLE backends (
 <p><strong>Humne kya chuna:</strong> ek patli si L4 layer. Har L4 machine router se kehti hai &ldquo;ye IP mujhe bhej&rdquo;, toh router connections ko barabar ke achhe raston me baant deta hai. Isi ko <strong>ECMP</strong> kehte hain &mdash; Maglev aur Katran aise hi chalte hain.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="Requests at 1.6 gigabits per second flow from the router through three layer 4 balancers to seven layer 7 proxies and on to the backends. Responses at 8 gigabits per second flow from the proxies straight back to the router, skipping the layer 4 balancers.">
+<svg viewBox="0 0 640 250" role="img" aria-label="1.6 gigabit per second ki requests router se teen layer 4 balancers ke through saat layer 7 proxies tak aur aage backends tak jaati hain. 8 gigabit per second ke responses proxies se seedha router ko wapas jaate hain, layer 4 balancers ko chhodte hue.">
 <defs>
 <marker id="ah2-load-balancer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 </defs>
 
-<rect x="20" y="95" width="95" height="50" rx="8" class="box"/><text x="67" y="117" text-anchor="middle" class="lbl">Router</text><text x="67" y="134" text-anchor="middle" class="sub">one IP, ECMP</text>
+<rect x="20" y="95" width="95" height="50" rx="8" class="box"/><text x="67" y="117" text-anchor="middle" class="lbl">Router</text><text x="67" y="134" text-anchor="middle" class="sub">ek IP, ECMP</text>
 
-<rect x="185" y="95" width="115" height="50" rx="8" class="box hi"/><text x="242" y="117" text-anchor="middle" class="lbl">3 × L4</text><text x="242" y="134" text-anchor="middle" class="sub">same hash each</text>
+<rect x="185" y="95" width="115" height="50" rx="8" class="box hi"/><text x="242" y="117" text-anchor="middle" class="lbl">3 × L4</text><text x="242" y="134" text-anchor="middle" class="sub">har ek same hash</text>
 
 <rect x="370" y="95" width="115" height="50" rx="8" class="box hi"/><text x="427" y="117" text-anchor="middle" class="lbl">7 × L7 proxy</text><text x="427" y="134" text-anchor="middle" class="sub">HTTPS, rules</text>
 
@@ -198,10 +198,10 @@ CREATE TABLE backends (
 <line x1="485" y1="120" x2="543" y2="120" class="arr" marker-end="url(#ah2-load-balancer)"/>
 
 <path d="M 420 150 Q 240 230 70 150" class="arr" marker-end="url(#ah2-load-balancer)"/>
-<text x="245" y="216" text-anchor="middle" class="sub">responses, 8 Gbit/s — straight back, skipping L4</text>
+<text x="245" y="216" text-anchor="middle" class="sub">responses, 8 Gbit/s — seedha wapas, L4 skip</text>
 
-<text x="242" y="72" text-anchor="middle" class="sub">any one can die</text>
-<text x="427" y="72" text-anchor="middle" class="sub">5 carry the peak</text>
+<text x="242" y="72" text-anchor="middle" class="sub">koi bhi mar sakta</text>
+<text x="427" y="72" text-anchor="middle" class="sub">5 peak sambhal lete</text>
 </svg>
 </div>
 

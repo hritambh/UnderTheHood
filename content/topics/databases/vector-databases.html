@@ -48,16 +48,16 @@ LIMIT 3;
 
 <p>&ldquo;Reset your password&rdquo; 0.6649 pe baitha hai aur top teen me kabhi nahi aata. Chaaron rows aur sawaal ko ek grid pe rakho to ordering bas distance hi hai:</p>
 <div class="diagram">
-<svg viewBox="0 0 640 260" role="img" aria-label="Four help articles plotted as points on a grid, with the question point sitting almost on top of Cancel your subscription, close to Ending a plan early, further from Change your billing card, and far from Reset your password.">
+<svg viewBox="0 0 640 260" role="img" aria-label="Chaar help articles ek grid pe points ki tarah rakhe hain. Sawaal ka point lagbhag Cancel your subscription ke upar hi baitha hai, Ending a plan early ke paas hai, Change your billing card se thoda door, aur Reset your password se kaafi door.">
 <defs><marker id="ah-vector-databases" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <line x1="60" y1="230" x2="600" y2="230" class="arr dim"/>
 <line x1="60" y1="230" x2="60" y2="20" class="arr dim"/>
-<text x="596" y="248" text-anchor="end" class="sub">&ldquo;money and plans&rdquo; direction</text>
+<text x="596" y="248" text-anchor="end" class="sub">&ldquo;paise aur plans&rdquo; taraf</text>
 <text x="52" y="28" text-anchor="end" class="sub">&ldquo;account&rdquo;</text>
 
 <circle cx="485" cy="182" r="9" class="box hi"/>
-<text x="485" y="166" text-anchor="middle" class="lbl">question</text>
+<text x="485" y="166" text-anchor="middle" class="lbl">sawaal</text>
 <text x="485" y="206" text-anchor="middle" class="sub">[0.85, 0.2]</text>
 
 <circle cx="510" cy="201" r="6" class="box"/>
@@ -83,11 +83,11 @@ LIMIT 3;
 <p>Bina index ke PostgreSQL har row padhta hai, distance nikaalta hai aur sabse achhi teen rakhta hai. Ek million rows matlab ek million distance ke hisaab, har query pe.</p>
 <p>Index ise bachata hai, par exact hona chhod ke. Isi ko <strong>approximate nearest neighbour</strong> search kehte hain, chhota naam ANN: aisi rows jo lagbhag hamesha sabse paas wali hoti hain, bahut kam time me. pgvector ka default hai <strong>HNSW</strong>, ek layered graph jisme har vector apne paas wale vectors se juda hota hai.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="An HNSW index drawn as three layers. The top layer has a few far-apart nodes, the middle layer has more, and the bottom layer has every vector. The search enters at the top, hops to the nearest node, drops a layer, hops again, and finishes with short hops in the bottom layer.">
+<svg viewBox="0 0 640 300" role="img" aria-label="HNSW index teen layers mein banaya gaya hai. Sabse upar wali layer mein thode aur door-door nodes hain, beech wali mein usse zyada, aur sabse neeche wali mein har vector hai. Search upar se shuru hoti hai, sabse paas wale node pe hop karti hai, ek layer neeche utarti hai, phir hop karti hai, aur neeche wali layer mein chhote chhote hops ke saath khatam hoti hai.">
 <defs><marker id="ah2-vector-databases" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="20" y="16" width="600" height="72" rx="8" class="box faintbox"/>
-<text x="34" y="36" class="sub">Layer 2 &mdash; few nodes, long hops</text>
+<text x="34" y="36" class="sub">Layer 2 &mdash; kam nodes, bade hops</text>
 <circle cx="110" cy="64" r="8" class="box hi"/><text x="110" y="84" text-anchor="middle" class="sub">entry</text>
 <circle cx="330" cy="62" r="8" class="box"/><circle cx="520" cy="66" r="8" class="box hi"/>
 <line x1="120" y1="64" x2="320" y2="62" class="arr faint"/>
@@ -95,7 +95,7 @@ LIMIT 3;
 <path d="M118,62 Q320,30 512,64" class="arr" marker-end="url(#ah2-vector-databases)"/>
 
 <rect x="20" y="104" width="600" height="72" rx="8" class="box faintbox"/>
-<text x="34" y="124" class="sub">Layer 1 &mdash; more nodes, shorter hops</text>
+<text x="34" y="124" class="sub">Layer 1 &mdash; zyada nodes, chhote hops</text>
 <circle cx="150" cy="152" r="7" class="box"/><circle cx="280" cy="150" r="7" class="box"/>
 <circle cx="420" cy="154" r="7" class="box"/><circle cx="520" cy="152" r="7" class="box hi"/>
 <circle cx="574" cy="150" r="7" class="box hi"/>
@@ -105,7 +105,7 @@ LIMIT 3;
 <line x1="527" y1="152" x2="567" y2="150" class="arr" marker-end="url(#ah2-vector-databases)"/>
 
 <rect x="20" y="192" width="600" height="92" rx="8" class="box faintbox"/>
-<text x="34" y="212" class="sub">Layer 0 &mdash; every vector, nearest links only</text>
+<text x="34" y="212" class="sub">Layer 0 &mdash; har vector, sirf paas ke links</text>
 <circle cx="120" cy="246" r="6" class="box"/><circle cx="190" cy="252" r="6" class="box"/>
 <circle cx="258" cy="244" r="6" class="box"/><circle cx="322" cy="254" r="6" class="box"/>
 <circle cx="388" cy="246" r="6" class="box"/><circle cx="452" cy="252" r="6" class="box"/>
@@ -119,7 +119,7 @@ LIMIT 3;
 <line x1="458" y1="252" x2="514" y2="244" class="arr faint"/>
 <line x1="526" y1="245" x2="568" y2="250" class="arr" marker-end="url(#ah2-vector-databases)"/>
 <line x1="580" y1="249" x2="598" y2="242" class="arr" marker-end="url(#ah2-vector-databases)"/>
-<text x="330" y="276" text-anchor="middle" class="sub">the rest of the graph is never touched</text>
+<text x="330" y="276" text-anchor="middle" class="sub">baaki graph ko haath tak nahi lagta</text>
 
 <line x1="520" y1="76" x2="520" y2="142" class="arr dim" marker-end="url(#ah2-vector-databases)"/>
 <line x1="574" y1="160" x2="574" y2="240" class="arr dim" marker-end="url(#ah2-vector-databases)"/>
@@ -143,14 +143,14 @@ LIMIT 3;
 <h4>IVFFlat</h4>
 <p>Vectors ko ek baar <code>lists</code> clusters me baant do, har cluster ka ek centre point. Query pehle centres check karti hai, phir sirf sabse paas wale <code>probes</code> clusters me dhoondhti hai.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 190" role="img" aria-label="Vectors grouped into five clusters, each with a centre point. The query is compared with the five centres, then only the two nearest clusters are searched; the other three are skipped.">
-<circle cx="100" cy="100" r="46" class="box faintbox"/><circle cx="100" cy="100" r="4" class="box"/><text x="100" y="162" text-anchor="middle" class="sub">skipped</text>
-<circle cx="215" cy="70" r="40" class="box faintbox"/><circle cx="215" cy="70" r="4" class="box"/><text x="215" y="124" text-anchor="middle" class="sub">skipped</text>
-<circle cx="340" cy="105" r="44" class="box hi"/><circle cx="340" cy="105" r="4" class="box"/><text x="340" y="166" text-anchor="middle" class="sub">searched</text>
-<circle cx="455" cy="68" r="40" class="box hi"/><circle cx="455" cy="68" r="4" class="box"/><text x="455" y="20" text-anchor="middle" class="sub">searched</text>
-<circle cx="565" cy="112" r="38" class="box faintbox"/><circle cx="565" cy="112" r="4" class="box"/><text x="565" y="166" text-anchor="middle" class="sub">skipped</text>
+<svg viewBox="0 0 640 190" role="img" aria-label="Vectors ko paanch clusters mein baanta gaya hai, har cluster ka ek centre point hai. Query ko paanchon centres se compare kiya jaata hai, phir sirf sabse paas wale do clusters mein dhoonda jaata hai; baaki teen chhod diye jaate hain.">
+<circle cx="100" cy="100" r="46" class="box faintbox"/><circle cx="100" cy="100" r="4" class="box"/><text x="100" y="162" text-anchor="middle" class="sub">chhoda</text>
+<circle cx="215" cy="70" r="40" class="box faintbox"/><circle cx="215" cy="70" r="4" class="box"/><text x="215" y="124" text-anchor="middle" class="sub">chhoda</text>
+<circle cx="340" cy="105" r="44" class="box hi"/><circle cx="340" cy="105" r="4" class="box"/><text x="340" y="166" text-anchor="middle" class="sub">dhoonda</text>
+<circle cx="455" cy="68" r="40" class="box hi"/><circle cx="455" cy="68" r="4" class="box"/><text x="455" y="20" text-anchor="middle" class="sub">dhoonda</text>
+<circle cx="565" cy="112" r="38" class="box faintbox"/><circle cx="565" cy="112" r="4" class="box"/><text x="565" y="166" text-anchor="middle" class="sub">chhoda</text>
 <circle cx="398" cy="88" r="8" class="box hi"/><text x="398" y="46" text-anchor="middle" class="lbl">query</text>
-<text x="20" y="30" class="sub">probes = 2 of 5 clusters</text>
+<text x="20" y="30" class="sub">probes = 5 me se 2</text>
 </svg>
 </div>
 

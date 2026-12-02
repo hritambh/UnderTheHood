@@ -60,24 +60,24 @@ function has(root: BstNode | null, key: number): boolean {
 <p>Tree lamba isliye hai kyunki har node ek haan-ya-na wala sawaal poochhta hai. Node bada karo aur wo behtar sawaal poochhne lagta hai: &ldquo;left ya right?&rdquo; nahi, balki &ldquo;in 256 ranges me se kaunsi?&rdquo;</p>
 <p>Ek 4 KB page me 4096 &divide; 16 = <strong>256 entries</strong> aati hain, 8 bytes key ke aur 8 child pointer ke. Toh har node ke 256 tak children hain, aur height log base 256 hai, log base 2 nahi.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 235" role="img" aria-label="On the left, a binary tree node holds one key and has two children, needing 30 levels and 30 disk reads for a billion keys. On the right, a B-tree node fills a 4 KB page with 255 keys and 256 children, needing only 4 levels and 4 disk reads for the same billion keys.">
+<svg viewBox="0 0 640 235" role="img" aria-label="Baayen taraf, binary tree ka node ek hi key rakhta hai aur uske do children hote hain, to ek billion keys ke liye 30 levels aur 30 disk reads chahiye. Daayen taraf, B-tree ka node ek poore 4 KB page ko 255 keys aur 256 children se bharta hai, to utni hi billion keys ke liye sirf 4 levels aur 4 disk reads lagte hain.">
 <defs><marker id="ah-b-tree" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="110" y="22" text-anchor="middle" class="lbl">one key per node</text>
+<text x="110" y="22" text-anchor="middle" class="lbl">per node ek key</text>
 <rect x="82" y="36" width="56" height="32" rx="6" class="box"/>
 <text x="110" y="57" text-anchor="middle" class="lbl">42</text>
 <line x1="100" y1="68" x2="70" y2="96" class="arr dim" marker-end="url(#ah-b-tree)"/>
 <line x1="120" y1="68" x2="150" y2="96" class="arr dim" marker-end="url(#ah-b-tree)"/>
 <rect x="34" y="100" width="56" height="28" rx="5" class="box"/>
 <rect x="130" y="100" width="56" height="28" rx="5" class="box"/>
-<text x="110" y="152" text-anchor="middle" class="sub">asks one question:</text>
-<text x="110" y="168" text-anchor="middle" class="sub">left, or right?</text>
+<text x="110" y="152" text-anchor="middle" class="sub">ek hi sawaal:</text>
+<text x="110" y="168" text-anchor="middle" class="sub">left ya right?</text>
 <text x="110" y="196" text-anchor="middle" class="lbl">30 levels</text>
 <text x="110" y="214" text-anchor="middle" class="sub">30 disk reads</text>
 
 <line x1="240" y1="20" x2="240" y2="220" class="arr faint"/>
 
-<text x="440" y="22" text-anchor="middle" class="lbl">one node = one 4 KB page</text>
+<text x="440" y="22" text-anchor="middle" class="lbl">ek node = ek 4 KB page</text>
 <rect x="282" y="36" width="316" height="32" rx="6" class="box hi"/>
 <text x="440" y="57" text-anchor="middle" class="lbl">17 &#124; 42 &#124; 93 &#124; 155 &#124; &hellip; &#124; 8801</text>
 <line x1="300" y1="68" x2="300" y2="96" class="arr dim" marker-end="url(#ah-b-tree)"/>
@@ -89,10 +89,10 @@ function has(root: BstNode | null, key: number): boolean {
 <rect x="434" y="100" width="52" height="28" rx="5" class="box"/>
 <text x="523" y="119" text-anchor="middle" class="sub">&hellip;</text>
 <rect x="554" y="100" width="52" height="28" rx="5" class="box"/>
-<text x="440" y="152" text-anchor="middle" class="sub">asks one question:</text>
-<text x="440" y="168" text-anchor="middle" class="sub">which of 256 ranges?</text>
+<text x="440" y="152" text-anchor="middle" class="sub">ek hi sawaal:</text>
+<text x="440" y="168" text-anchor="middle" class="sub">256 mein se kaunsa?</text>
 <text x="440" y="196" text-anchor="middle" class="lbl">4 levels</text>
-<text x="440" y="214" text-anchor="middle" class="sub">4 disk reads, same billion keys</text>
+<text x="440" y="214" text-anchor="middle" class="sub">4 disk reads, wahi billion keys</text>
 </svg>
 </div>
 
@@ -101,18 +101,18 @@ function has(root: BstNode | null, key: number): boolean {
 <!-- section: walkthrough -->
 <p>Height sirf ek jagah badalti hai, toh wahi dekhna hai. Hum bahut chhota node le rahe hain &mdash; zyada se zyada <strong>4 keys</strong> &mdash; taki split screen pe aa jaaye. 10, 20, 30, 40, 50 daalte hain:</p>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="A leaf already holding 10, 20, 30 and 40 takes a fifth key, 50, and becomes overfull with five keys. It splits: the middle key 30 moves up to become a new root, 10 and 20 stay in the left leaf, and 40 and 50 go to a new right leaf. The tree is now two levels tall.">
-<text x="20" y="22" class="lbl">full leaf, then insert 50</text>
+<svg viewBox="0 0 640 230" role="img" aria-label="Ek leaf jisme pehle se 10, 20, 30 aur 40 hain, usme paanchvi key 50 aati hai aur wo paanch keys ke saath overfull ho jaata hai. Phir wo split hota hai: beech wali key 30 upar jaakar naya root ban jaati hai, 10 aur 20 baayen leaf mein reh jaate hain, aur 40 aur 50 naye daayen leaf mein chale jaate hain. Ab tree do level ka ho gaya.">
+<text x="20" y="22" class="lbl">full leaf, phir 50 insert</text>
 <rect x="188" y="34" width="264" height="34" rx="6" class="box"/>
 <text x="320" y="56" text-anchor="middle" class="lbl">10 &#124; 20 &#124; 30 &#124; 40</text>
 
 <rect x="170" y="84" width="300" height="34" rx="6" class="box warn"/>
 <text x="320" y="106" text-anchor="middle" class="lbl">10 &#124; 20 &#124; 30 &#124; 40 &#124; 50</text>
-<text x="500" y="106" class="sub">5 keys &mdash; one too many</text>
+<text x="500" y="106" class="sub">5 keys &mdash; ek zyada</text>
 
 <line x1="320" y1="68" x2="320" y2="82" class="arr" marker-end="url(#ah-b-tree)"/>
 <line x1="320" y1="118" x2="320" y2="136" class="arr" marker-end="url(#ah-b-tree)"/>
-<text x="340" y="132" class="sub">the middle key moves up</text>
+<text x="340" y="132" class="sub">beech wali key upar</text>
 
 <rect x="286" y="140" width="68" height="32" rx="6" class="box hi"/>
 <text x="320" y="161" text-anchor="middle" class="lbl">30</text>
@@ -122,7 +122,7 @@ function has(root: BstNode | null, key: number): boolean {
 <text x="231" y="218" text-anchor="middle" class="lbl">10 &#124; 20</text>
 <rect x="356" y="198" width="110" height="30" rx="5" class="box"/>
 <text x="411" y="218" text-anchor="middle" class="lbl">40 &#124; 50</text>
-<text x="500" y="218" class="sub">now 2 levels</text>
+<text x="500" y="218" class="sub">ab 2 levels</text>
 </svg>
 </div>
 

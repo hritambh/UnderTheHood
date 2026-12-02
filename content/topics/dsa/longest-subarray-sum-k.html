@@ -62,14 +62,14 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <p>Slow tareeka ek hi numbers ko baar-baar jodta hai. Iska ilaaj hai tukde jodna band karo aur <strong>running sums</strong> compare karna shuru karo.</p>
 <p>Maan le position <code>j</code> pe running sum <code>S</code> hai: array ki shuruaat se <code>j</code> tak sab kuch. Agar kahin pehle, position <code>i</code> pe, running sum <code>S &minus; k</code> tha, to <code>i</code> ke <em>baad</em> se <code>j</code> tak ke numbers theek <code>k</code> banate honge &mdash; wo in do running sums ka antar hi to hain.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 175" role="img" aria-label="The running sum at position j is S. It is made of an earlier running sum of S minus k, followed by a stretch that adds up to k.">
+<svg viewBox="0 0 640 175" role="img" aria-label="Position j pe running sum S hai. Wo bana hai pehle wale running sum S minus k se, aur uske baad ke us hisse se jo milke k banta hai.">
 <rect x="20" y="20" width="600" height="42" rx="8" class="box"/>
-<text x="320" y="46" text-anchor="middle" class="lbl">running sum at j  =  S</text>
+<text x="320" y="46" text-anchor="middle" class="lbl">j pe running sum  =  S</text>
 <rect x="20" y="86" width="330" height="42" rx="8" class="box"/>
-<text x="185" y="112" text-anchor="middle" class="lbl">running sum at i  =  S − k</text>
+<text x="185" y="112" text-anchor="middle" class="lbl">i pe running sum  =  S − k</text>
 <rect x="350" y="86" width="270" height="42" rx="8" class="box hi"/>
-<text x="485" y="112" text-anchor="middle" class="lbl">this stretch adds up to k</text>
-<text x="320" y="158" text-anchor="middle" class="sub">If the sum S − k was seen earlier, the stretch after it adds up to k. Its length is j − i.</text>
+<text x="485" y="112" text-anchor="middle" class="lbl">ye hissa milke k deta hai</text>
+<text x="320" y="158" text-anchor="middle" class="sub">Agar sum S − k pehle dikha tha, uske baad ka hissa milke k deta hai. Lambai j − i hai.</text>
 </svg>
 </div>
 
@@ -83,7 +83,7 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <!-- section: walkthrough -->
 <p>Tedha example: <code>nums = [1, -1, 5, -2, 3]</code>, <code>k = 3</code>. Map, <code>firstSeen</code>, ek entry ke saath shuru hota hai: sum 0 position &minus;1 pe.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 185" role="img" aria-label="The array 1, -1, 5, -2, 3 with its running sums 1, 0, 5, 3, 6 and a starting running sum of 0 at position minus 1. At position 3 the running sum is 3, so the needed earlier sum of 0 is the starting entry at minus 1, and the stretch between them covers all four numbers from position 0 to 3.">
+<svg viewBox="0 0 640 185" role="img" aria-label="Array 1, -1, 5, -2, 3 aur uske running sums 1, 0, 5, 3, 6, aur shuruaat me position minus 1 pe running sum 0. Position 3 pe running sum 3 hai, toh jo pehle wala sum 0 chahiye wo minus 1 wali shuruaati entry hai, aur beech ka hissa position 0 se 3 tak ke chaaron numbers cover karta hai.">
 <text x="20" y="18" class="sub">position</text>
 <text x="70" y="18" text-anchor="middle" class="sub">−1</text>
 <text x="170" y="18" text-anchor="middle" class="sub">0</text>
@@ -107,8 +107,8 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <text x="510" y="98" text-anchor="middle" class="lbl">6</text>
 
 <path d="M 70 120 L 70 138 L 425 138 L 425 120" class="arr warnline"/>
-<text x="248" y="158" text-anchor="middle" class="sub">sum 3 at j = 3 needs sum 3 − 3 = 0, first seen at −1</text>
-<text x="248" y="175" text-anchor="middle" class="sub">length 3 − (−1) = 4</text>
+<text x="248" y="158" text-anchor="middle" class="sub">sum 3, j = 3 pe chahiye 3 − 3 = 0, pehli baar −1 pe</text>
+<text x="248" y="175" text-anchor="middle" class="sub">lambai 3 − (−1) = 4</text>
 </svg>
 </div>
 

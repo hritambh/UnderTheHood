@@ -16,19 +16,19 @@ related: saga-pattern
 <p>Ek online shop lo jiske tables saaf-suthre aur normalised hain: <code>orders</code>, <code>order_items</code>, <code>customers</code>, <code>payments</code>, <code>shipments</code>. Ye shape writes ke liye sahi hai. Har baat ek hi baar stored hai.</p>
 <p>&ldquo;My orders&rdquo; page ko kuch aur chahiye: har order ki ek line jisme customer name, total, payment status aur delivery date ho. Matlab har page view pe paanch tables ka join.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 205" role="img" aria-label="One database serving both checkout writes and a heavy read query, so slow reads make checkouts wait">
+<svg viewBox="0 0 640 205" role="img" aria-label="Ek hi database checkout ke writes aur ek bhaari read query dono sambhal raha hai, isliye slow reads checkout ko rok dete hain">
 <defs>
 <marker id="ah-cqrs-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-cqrs-pw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
 <rect x="20" y="24" width="180" height="54" rx="8" class="box"/><text x="110" y="47" text-anchor="middle" class="lbl">Checkout</text><text x="110" y="65" text-anchor="middle" class="sub">writes</text>
-<rect x="20" y="114" width="180" height="54" rx="8" class="box"/><text x="110" y="137" text-anchor="middle" class="lbl">My orders page</text><text x="110" y="155" text-anchor="middle" class="sub">reads, 100× more often</text>
-<rect x="440" y="56" width="180" height="80" rx="8" class="box warn"/><text x="530" y="91" text-anchor="middle" class="lbl">Orders database</text><text x="530" y="109" text-anchor="middle" class="sub">one model for both</text>
+<rect x="20" y="114" width="180" height="54" rx="8" class="box"/><text x="110" y="137" text-anchor="middle" class="lbl">My orders page</text><text x="110" y="155" text-anchor="middle" class="sub">reads, 100× zyada baar</text>
+<rect x="440" y="56" width="180" height="80" rx="8" class="box warn"/><text x="530" y="91" text-anchor="middle" class="lbl">Orders database</text><text x="530" y="109" text-anchor="middle" class="sub">dono ka ek model</text>
 <line x1="200" y1="51" x2="438" y2="84" class="arr" marker-end="url(#ah-cqrs-p)"/>
 <line x1="200" y1="141" x2="438" y2="110" class="arr warnline" marker-end="url(#ah-cqrs-pw)"/>
 <text x="318" y="52" text-anchor="middle" class="sub">INSERT, 5 ms</text>
 <text x="318" y="150" text-anchor="middle" class="sub">5-table join, 400 ms</text>
-<text x="320" y="196" text-anchor="middle" class="sub">Same tables, same connections: slow reads make checkouts wait.</text>
+<text x="320" y="196" text-anchor="middle" class="sub">Wahi tables, wahi connections: slow read checkout rokta hai.</text>
 </svg>
 </div>
 
@@ -53,13 +53,13 @@ related: saga-pattern
 <li>Query handler seedha read model se padhta hai. Na joins, na rules.</li>
 </ol>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="CQRS flow: commands go to the write database, an event updates the read database through a projector, and queries read from the read database">
+<svg viewBox="0 0 640 240" role="img" aria-label="CQRS flow: commands write database pe jaate hain, ek event projector ke through read database ko update karta hai, aur queries read database se padhti hain">
 <defs><marker id="ah-cqrs-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="20" y="85" width="100" height="56" rx="8" class="box"/><text x="70" y="118" text-anchor="middle" class="lbl">Client</text>
-<rect x="180" y="20" width="150" height="56" rx="8" class="box hi"/><text x="255" y="43" text-anchor="middle" class="lbl">Command handler</text><text x="255" y="61" text-anchor="middle" class="sub">checks the rules</text>
-<rect x="470" y="20" width="150" height="56" rx="8" class="box"/><text x="545" y="43" text-anchor="middle" class="lbl">Write database</text><text x="545" y="61" text-anchor="middle" class="sub">source of truth</text>
-<rect x="180" y="150" width="150" height="56" rx="8" class="box hi"/><text x="255" y="173" text-anchor="middle" class="lbl">Query handler</text><text x="255" y="191" text-anchor="middle" class="sub">no rules, no joins</text>
-<rect x="470" y="150" width="150" height="56" rx="8" class="box"/><text x="545" y="173" text-anchor="middle" class="lbl">Read database</text><text x="545" y="191" text-anchor="middle" class="sub">one row per screen</text>
+<rect x="180" y="20" width="150" height="56" rx="8" class="box hi"/><text x="255" y="43" text-anchor="middle" class="lbl">Command handler</text><text x="255" y="61" text-anchor="middle" class="sub">rules check</text>
+<rect x="470" y="20" width="150" height="56" rx="8" class="box"/><text x="545" y="43" text-anchor="middle" class="lbl">Write database</text><text x="545" y="61" text-anchor="middle" class="sub">asli sach</text>
+<rect x="180" y="150" width="150" height="56" rx="8" class="box hi"/><text x="255" y="173" text-anchor="middle" class="lbl">Query handler</text><text x="255" y="191" text-anchor="middle" class="sub">na rules, na joins</text>
+<rect x="470" y="150" width="150" height="56" rx="8" class="box"/><text x="545" y="173" text-anchor="middle" class="lbl">Read database</text><text x="545" y="191" text-anchor="middle" class="sub">per screen ek row</text>
 <line x1="120" y1="100" x2="178" y2="62" class="arr" marker-end="url(#ah-cqrs-h)"/>
 <line x1="120" y1="126" x2="178" y2="164" class="arr" marker-end="url(#ah-cqrs-h)"/>
 <line x1="330" y1="48" x2="468" y2="48" class="arr" marker-end="url(#ah-cqrs-h)"/>
@@ -70,8 +70,8 @@ related: saga-pattern
 <text x="400" y="41" text-anchor="middle" class="sub">2. save</text>
 <text x="400" y="171" text-anchor="middle" class="sub">6. read</text>
 <text x="535" y="108" text-anchor="end" class="sub">3. OrderPlaced event</text>
-<text x="535" y="125" text-anchor="end" class="sub">4. projector updates the read model</text>
-<text x="320" y="232" text-anchor="middle" class="sub">The read database is a few milliseconds to a few seconds behind the write database.</text>
+<text x="535" y="125" text-anchor="end" class="sub">4. projector read model badalta hai</text>
+<text x="320" y="232" text-anchor="middle" class="sub">Read database write database se kuch milliseconds ya seconds peeche rehta hai.</text>
 </svg>
 </div>
 

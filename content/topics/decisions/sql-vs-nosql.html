@@ -43,24 +43,24 @@ related: database-sharding, notification-service
 
 <p>Sawaal 2 ek picture maangta hai: ek hi order, dono tareeke se stored.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="On the left, one order split across three SQL tables - orders, customers and order items - joined when read. On the right, the same order as a single document holding the customer name and both items inside it, read in one lookup.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Baayein taraf, ek order teen SQL tables mein banta hua - orders, customers aur order items - jo read ke time join hote hain. Daayein taraf, wahi order ek single document ke roop mein, jiske andar customer ka naam aur dono items rakhe hain, ek hi lookup mein padh liya jata hai.">
 <defs><marker id="ah-sql-vs-nosql" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="20" class="lbl">SQL: three tables, joined on read</text>
+<text x="20" y="20" class="lbl">SQL: teen tables, read par join</text>
 <rect x="20" y="34" width="110" height="40" rx="6" class="box hi"/><text x="75" y="52" text-anchor="middle" class="lbl">orders</text><text x="75" y="67" text-anchor="middle" class="sub">id 8812</text>
 <rect x="20" y="104" width="110" height="40" rx="6" class="box"/><text x="75" y="122" text-anchor="middle" class="lbl">customers</text><text x="75" y="137" text-anchor="middle" class="sub">id 42, Asha</text>
 <rect x="20" y="166" width="110" height="40" rx="6" class="box"/><text x="75" y="184" text-anchor="middle" class="lbl">order_items</text><text x="75" y="199" text-anchor="middle" class="sub">2 rows</text>
 <line x1="140" y1="54" x2="175" y2="54" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
 <line x1="140" y1="124" x2="175" y2="124" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
 <line x1="140" y1="186" x2="175" y2="186" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
-<rect x="180" y="95" width="75" height="54" rx="6" class="box"/><text x="217" y="118" text-anchor="middle" class="lbl">JOIN</text><text x="217" y="134" text-anchor="middle" class="sub">on read</text>
+<rect x="180" y="95" width="75" height="54" rx="6" class="box"/><text x="217" y="118" text-anchor="middle" class="lbl">JOIN</text><text x="217" y="134" text-anchor="middle" class="sub">read par</text>
 
-<text x="350" y="20" class="lbl">Document: one item, one lookup</text>
+<text x="350" y="20" class="lbl">Document: ek item, ek lookup</text>
 <rect x="350" y="34" width="270" height="172" rx="8" class="box hi"/>
 <text x="365" y="56" class="sub">_id: 8812, status: "paid"</text>
 <rect x="362" y="66" width="246" height="38" rx="5" class="box"/><text x="374" y="82" class="sub">customer: { id: 42,</text><text x="374" y="97" class="sub">  name: "Asha", city: "Pune" }   &#8592; a copy</text>
 <rect x="362" y="112" width="246" height="56" rx="5" class="box"/><text x="374" y="130" class="sub">items: [</text><text x="374" y="145" class="sub">  { productId: 7, qty: 2 },</text><text x="374" y="160" class="sub">  { productId: 19, qty: 1 } ]</text>
-<text x="365" y="192" class="sub">one read, no joins</text>
+<text x="365" y="192" class="sub">ek read, koi join nahi</text>
 </svg>
 </div>
 
@@ -89,11 +89,11 @@ related: database-sharding, notification-service
 
 <p>Palta kahan hai? Pehle storage, baad me writes.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 150" role="img" aria-label="A scale from 50,000 to 50 million daily users. Below about 900,000 users SQL is the clear pick. At 900,000 the storage limit is reached and one machine fills within a year. At 4.3 million the write limit is reached. Above a few million NoSQL is the clear pick, with a judgement zone in between.">
+<svg viewBox="0 0 640 150" role="img" aria-label="50,000 se 50 million daily users tak ka scale. Lagbhag 900,000 users se neeche SQL hi saaf pasand hai. 900,000 par storage ki limit aa jati hai aur ek machine saal bhar mein bhar jati hai. 4.3 million par write ki limit aa jati hai. Kuch million se upar NoSQL saaf pasand hai, aur beech mein ek aisa zone hai jahan soch kar decide karna padta hai.">
 <line x1="40" y1="95" x2="615" y2="95" class="arr"/>
-<rect x="40" y="52" width="220" height="34" rx="6" class="box hi"/><text x="150" y="74" text-anchor="middle" class="lbl">SQL, no second thought</text>
-<rect x="266" y="52" width="150" height="34" rx="6" class="box warn"/><text x="341" y="74" text-anchor="middle" class="lbl">it depends</text>
-<rect x="422" y="52" width="193" height="34" rx="6" class="box hi"/><text x="518" y="74" text-anchor="middle" class="lbl">NoSQL, no second thought</text>
+<rect x="40" y="52" width="220" height="34" rx="6" class="box hi"/><text x="150" y="74" text-anchor="middle" class="lbl">SQL, bina soche</text>
+<rect x="266" y="52" width="150" height="34" rx="6" class="box warn"/><text x="341" y="74" text-anchor="middle" class="lbl">depend karta hai</text>
+<rect x="422" y="52" width="193" height="34" rx="6" class="box hi"/><text x="518" y="74" text-anchor="middle" class="lbl">NoSQL, bina soche</text>
 
 <line x1="263" y1="88" x2="263" y2="102" class="arr warnline"/>
 <line x1="419" y1="88" x2="419" y2="102" class="arr warnline"/>
@@ -103,7 +103,7 @@ related: database-sharding, notification-service
 <text x="419" y="133" text-anchor="middle" class="sub">writes flip</text>
 <text x="45" y="118" class="sub">50k</text>
 <text x="612" y="118" text-anchor="end" class="sub">50m</text>
-<text x="330" y="32" text-anchor="middle" class="sub">daily users &mdash; the only thing that changed</text>
+<text x="330" y="32" text-anchor="middle" class="sub">daily users &mdash; sirf yahi badla hai</text>
 </svg>
 </div>
 

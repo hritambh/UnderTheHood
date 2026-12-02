@@ -35,13 +35,13 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <li><strong>RDB child</strong>: ek forked child process jo snapshot likhta hai, taki main thread chalti rahe.</li>
 </ul>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Clients send commands to a single-threaded command loop, which updates the in-memory dataset, appends to the AOF buffer which flushes to the AOF files, while a forked child process writes the RDB snapshot to disk">
+<svg viewBox="0 0 640 240" role="img" aria-label="Clients commands ko ek single-threaded command loop ko bhejte hain, jo in-memory dataset ko update karta hai, AOF buffer me append karta hai jo aage AOF files me flush hota hai, aur isi beech ek forked child process RDB snapshot ko disk pe likhta hai">
 <defs><marker id="ah-redis-persistence" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="15" y="95" width="95" height="46" rx="8" class="box"/><text x="62" y="123" text-anchor="middle" class="lbl">Clients</text>
-<rect x="150" y="88" width="140" height="60" rx="8" class="box hi"/><text x="220" y="112" text-anchor="middle" class="lbl">Command loop</text><text x="220" y="130" text-anchor="middle" class="sub">one thread, one at a time</text>
+<rect x="150" y="88" width="140" height="60" rx="8" class="box hi"/><text x="220" y="112" text-anchor="middle" class="lbl">Command loop</text><text x="220" y="130" text-anchor="middle" class="sub">ek thread, ek ek karke</text>
 <rect x="340" y="20" width="130" height="50" rx="8" class="box"/><text x="405" y="42" text-anchor="middle" class="lbl">Dataset</text><text x="405" y="59" text-anchor="middle" class="sub">in memory</text>
-<rect x="340" y="100" width="130" height="50" rx="8" class="box"/><text x="405" y="122" text-anchor="middle" class="lbl">AOF buffer</text><text x="405" y="139" text-anchor="middle" class="sub">not on disk yet</text>
-<rect x="340" y="180" width="130" height="50" rx="8" class="box"/><text x="405" y="202" text-anchor="middle" class="lbl">RDB child</text><text x="405" y="219" text-anchor="middle" class="sub">forked copy</text>
+<rect x="340" y="100" width="130" height="50" rx="8" class="box"/><text x="405" y="122" text-anchor="middle" class="lbl">AOF buffer</text><text x="405" y="139" text-anchor="middle" class="sub">disk pe nahi</text>
+<rect x="340" y="180" width="130" height="50" rx="8" class="box"/><text x="405" y="202" text-anchor="middle" class="lbl">RDB child</text><text x="405" y="219" text-anchor="middle" class="sub">fork ki copy</text>
 <rect x="520" y="100" width="105" height="50" rx="8" class="box"/><text x="572" y="122" text-anchor="middle" class="lbl">Disk</text><text x="572" y="139" text-anchor="middle" class="sub">AOF + dump.rdb</text>
 <line x1="110" y1="118" x2="148" y2="118" class="arr" marker-end="url(#ah-redis-persistence)"/>
 <line x1="290" y1="105" x2="338" y2="55" class="arr" marker-end="url(#ah-redis-persistence)"/>
@@ -66,16 +66,16 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <li>Lagbhag har second, ek background thread <code>fsync()</code> bulata hai, jo disk se kehta hai ki ab ise pakka kar do.</li>
 </ol>
 <div class="diagram">
-<svg viewBox="0 0 640 200" role="img" aria-label="Timeline of one SET command: memory updated and OK replied immediately, written to the operating system at the end of the loop, and fsynced up to a second later, leaving a window where a confirmed write is not yet on disk">
+<svg viewBox="0 0 640 200" role="img" aria-label="Ek SET command ki timeline: memory turant update hoti hai aur +OK chala jaata hai, loop ke end pe operating system ko write hota hai, aur fsync ek second tak baad me hota hai, jisse ek aisa window bachta hai jahan confirm ho chuka write abhi disk pe nahi hai">
 <defs><marker id="ah2-redis-persistence" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
 <line x1="40" y1="110" x2="610" y2="110" class="arr"/>
-<circle cx="80" cy="110" r="6" class="box hi"/><text x="80" y="92" text-anchor="middle" class="sub">memory updated</text>
-<circle cx="200" cy="110" r="6" class="box hi"/><text x="200" y="92" text-anchor="middle" class="sub">+OK to client</text>
-<circle cx="340" cy="110" r="6" class="box"/><text x="340" y="92" text-anchor="middle" class="sub">write() to the OS</text>
-<circle cx="560" cy="110" r="6" class="box"/><text x="560" y="92" text-anchor="middle" class="sub">fsync() to disk</text>
+<circle cx="80" cy="110" r="6" class="box hi"/><text x="80" y="92" text-anchor="middle" class="sub">memory update</text>
+<circle cx="200" cy="110" r="6" class="box hi"/><text x="200" y="92" text-anchor="middle" class="sub">+OK client ko</text>
+<circle cx="340" cy="110" r="6" class="box"/><text x="340" y="92" text-anchor="middle" class="sub">write() OS ko</text>
+<circle cx="560" cy="110" r="6" class="box"/><text x="560" y="92" text-anchor="middle" class="sub">fsync() disk pe</text>
 <rect x="200" y="130" width="360" height="26" rx="6" class="box warn"/>
-<text x="380" y="148" text-anchor="middle" class="sub">up to 1 second: the client thinks it is saved, the disk disagrees</text>
-<text x="40" y="180" class="sub">A crash anywhere in the red band loses this write. appendfsync always shrinks the band to nearly nothing, and costs a disk flush per write.</text>
+<text x="380" y="148" text-anchor="middle" class="sub">1 second tak: client samajhta hai save ho gaya, disk nahi</text>
+<text x="40" y="180" class="sub">Red band me kahin bhi crash hua to ye write gaya. appendfsync always band ko lagbhag zero kar deta hai, par har write pe ek disk flush.</text>
 </svg>
 </div>
 

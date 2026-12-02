@@ -77,7 +77,7 @@ export async function getInvoices(tenantId: string) {
 <p>Jis query me shard key <em>hai hi nahi</em> &mdash; jaise &ldquo;invoice 8812 dhoondho&rdquo; jab tenant pata hi na ho &mdash; usse har shard pe jaana padta hai aur jawabon ko merge karna padta hai. Ye <strong>scatter-gather</strong> hai, aur har naye shard ke saath aur bura hota jaata hai.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 290" role="img" aria-label="Request routed through a shard router to one of three shards">
+<svg viewBox="0 0 640 290" role="img" aria-label="Request shard router ke through teen shards me se ek pe jaati hai">
 <defs><marker id="ah-sh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="20" y="115" width="110" height="50" rx="8" class="box"/><text x="75" y="145" text-anchor="middle" class="lbl">User</text>
 <rect x="180" y="115" width="130" height="50" rx="8" class="box"/><text x="245" y="137" text-anchor="middle" class="lbl">API server</text><text x="245" y="154" text-anchor="middle" class="sub">+ shard router</text>
@@ -111,8 +111,8 @@ export async function getInvoices(tenantId: string) {
 <p><strong>Consistent hashing</strong> isse theek karti hai. Saari hash values ko ek circle pe rakh do, aur har <em>server ke naam</em> ko bhi usi circle pe hash kar do. Har key usse clockwise aane wale pehle server ki hoti hai, toh naya server sirf apne thik pehle wala arc leta hai.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="Hash ring before and after adding server D. Only key k1 moves.">
-<text x="150" y="18" text-anchor="middle" class="lbl">Before: servers A, B, C</text>
+<svg viewBox="0 0 640 300" role="img" aria-label="Hash ring, server D add karne se pehle aur baad me. Sirf key k1 hilti hai.">
+<text x="150" y="18" text-anchor="middle" class="lbl">Pehle: servers A, B, C</text>
 <circle cx="150" cy="140" r="90" class="box" style="fill:none"/>
 <circle cx="150" cy="50" r="9" class="box hi"/><text x="150" y="36" text-anchor="middle" class="lbl">A</text>
 <circle cx="228" cy="185" r="9" class="box hi"/><text x="246" y="200" class="lbl">B</text>
@@ -122,17 +122,17 @@ export async function getInvoices(tenantId: string) {
 <circle cx="119" cy="225" r="5" class="box"/><text x="80" y="248" class="sub">k3 → C</text>
 <circle cx="72" cy="95" r="5" class="box"/><text x="14" y="90" class="sub">k4 → A</text>
 
-<text x="470" y="18" text-anchor="middle" class="lbl">After: add server D</text>
+<text x="470" y="18" text-anchor="middle" class="lbl">Baad me: +server D</text>
 <circle cx="470" cy="140" r="90" class="box" style="fill:none"/>
 <circle cx="470" cy="50" r="9" class="box hi"/><text x="470" y="36" text-anchor="middle" class="lbl">A</text>
 <circle cx="548" cy="185" r="9" class="box hi"/><text x="566" y="200" class="lbl">B</text>
 <circle cx="392" cy="185" r="9" class="box hi"/><text x="366" y="200" class="lbl">C</text>
 <circle cx="557" cy="117" r="9" class="box warn"/><text x="573" y="121" class="lbl">D</text>
-<circle cx="548" cy="95" r="5" class="box warn"/><text x="500" y="80" class="sub">k1 → D (moved)</text>
+<circle cx="548" cy="95" r="5" class="box warn"/><text x="500" y="80" class="sub">k1 → D (hila)</text>
 <circle cx="560" cy="140" r="5" class="box"/><text x="572" y="156" class="sub">k2 → B</text>
 <circle cx="439" cy="225" r="5" class="box"/><text x="400" y="248" class="sub">k3 → C</text>
 <circle cx="392" cy="95" r="5" class="box"/><text x="334" y="90" class="sub">k4 → A</text>
-<text x="320" y="285" text-anchor="middle" class="sub">Each key walks clockwise to the first server. D only takes what used to walk past it to B.</text>
+<text x="320" y="285" text-anchor="middle" class="sub">Har key clockwise chal ke pehle server pe. D sirf wahi leta hai jo B pe jaata tha.</text>
 </svg>
 </div>
 

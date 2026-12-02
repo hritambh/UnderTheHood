@@ -126,12 +126,12 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 320" role="img" aria-label="Buyers and door staff reach a load balancer, which routes to an event service, an order service and a check-in service. The order service uses Redis for the ticket counter and waiting room, calls an outside payment provider, and writes orders to PostgreSQL. The event and check-in services read and write PostgreSQL.">
+<svg viewBox="0 0 640 320" role="img" aria-label="Buyers aur door staff ek load balancer tak pahunchte hain, jo unhe event service, order service aur check-in service pe bhejta hai. Order service ticket counter aur waiting room ke liye Redis use karta hai, bahar ke payment provider ko call karta hai, aur orders PostgreSQL me likhta hai. Event aur check-in service PostgreSQL se padhte aur usme likhte hain.">
 <defs><marker id="ah-ems-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="12" y="26" width="124" height="48" rx="8" class="box"/>
 <text x="74" y="48" text-anchor="middle" class="lbl">Buyers</text>
-<text x="74" y="65" text-anchor="middle" class="sub">2,500/s at on-sale</text>
+<text x="74" y="65" text-anchor="middle" class="sub">on-sale pe 2,500/s</text>
 
 <rect x="12" y="246" width="124" height="48" rx="8" class="box"/>
 <text x="74" y="268" text-anchor="middle" class="lbl">Door staff</text>
@@ -147,15 +147,15 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 
 <rect x="288" y="128" width="146" height="54" rx="8" class="box hi"/>
 <text x="361" y="150" text-anchor="middle" class="lbl">Order service</text>
-<text x="361" y="167" text-anchor="middle" class="sub">holds and payment</text>
+<text x="361" y="167" text-anchor="middle" class="sub">holds aur payment</text>
 
 <rect x="288" y="250" width="146" height="48" rx="8" class="box"/>
 <text x="361" y="272" text-anchor="middle" class="lbl">Check-in service</text>
-<text x="361" y="289" text-anchor="middle" class="sub">4.2/s per event</text>
+<text x="361" y="289" text-anchor="middle" class="sub">per event 4.2/s</text>
 
 <rect x="478" y="20" width="148" height="48" rx="8" class="box"/>
 <text x="552" y="42" text-anchor="middle" class="lbl">Payment provider</text>
-<text x="552" y="59" text-anchor="middle" class="sub">outside our system</text>
+<text x="552" y="59" text-anchor="middle" class="sub">bahar ka system</text>
 
 <rect x="478" y="112" width="148" height="48" rx="8" class="box hi"/>
 <text x="552" y="134" text-anchor="middle" class="lbl">Redis</text>
@@ -164,7 +164,7 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <rect x="478" y="202" width="148" height="56" rx="8" class="box"/>
 <text x="552" y="223" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="552" y="239" text-anchor="middle" class="sub">events, orders, tickets</text>
-<text x="552" y="252" text-anchor="middle" class="sub">the truth</text>
+<text x="552" y="252" text-anchor="middle" class="sub">asli sach</text>
 
 <line x1="136" y1="58" x2="154" y2="134" class="arr" marker-end="url(#ah-ems-arch)"/>
 <line x1="136" y1="262" x2="154" y2="180" class="arr" marker-end="url(#ah-ems-arch)"/>
@@ -186,22 +186,22 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <!-- section: deepDives -->
 <h4>50,000 log ek saath 5,000 tickets kaise kharidte hain?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="Two ways to handle an on-sale. Sending every buyer straight at one database row means they queue on a single lock. A waiting room plus a Redis counter lets a fixed rate through and gives everyone else a place in line.">
+<svg viewBox="0 0 640 250" role="img" aria-label="On-sale ko handle karne ke do tarike. Har buyer ko seedha ek hi database row pe bhejne ka matlab hai sab ek hi lock pe line me lag jaate hain. Waiting room aur Redis counter ek fix rate se logon ko andar jaane dete hain aur baaki sabko line me ek jagah de dete hain.">
 <defs><marker id="ah-ems-sale" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<text x="20" y="20" class="lbl">Straight at the row</text>
+<text x="20" y="20" class="lbl">Seedha row pe</text>
 <circle cx="34" cy="62" r="5" class="box"/><circle cx="34" cy="86" r="5" class="box"/><circle cx="34" cy="110" r="5" class="box"/><circle cx="34" cy="134" r="5" class="box"/><circle cx="34" cy="158" r="5" class="box"/>
 <rect x="170" y="86" width="112" height="56" rx="6" class="box warn"/>
 <text x="226" y="110" text-anchor="middle" class="lbl">tier row</text>
-<text x="226" y="127" text-anchor="middle" class="sub">one lock</text>
+<text x="226" y="127" text-anchor="middle" class="sub">ek lock</text>
 <line x1="44" y1="62" x2="166" y2="100" class="arr warnline"/>
 <line x1="44" y1="86" x2="166" y2="106" class="arr warnline"/>
 <line x1="44" y1="110" x2="166" y2="112" class="arr warnline"/>
 <line x1="44" y1="134" x2="166" y2="118" class="arr warnline"/>
 <line x1="44" y1="158" x2="166" y2="124" class="arr warnline"/>
-<text x="150" y="196" text-anchor="middle" class="sub">2 ms a turn is a 500/s ceiling</text>
-<text x="150" y="212" text-anchor="middle" class="sub">2,500/s arriving: the wait grows</text>
+<text x="150" y="196" text-anchor="middle" class="sub">2 ms per turn = 500/s ki limit</text>
+<text x="150" y="212" text-anchor="middle" class="sub">2,500/s aa rahe: wait badhta hai</text>
 
-<text x="340" y="20" class="lbl">Waiting room, then a counter</text>
+<text x="340" y="20" class="lbl">Waiting room, phir counter</text>
 <rect x="340" y="86" width="80" height="56" rx="6" class="box faintbox"/>
 <text x="380" y="110" text-anchor="middle" class="lbl">Queue</text>
 <text x="380" y="127" text-anchor="middle" class="sub">49,500</text>
@@ -213,8 +213,8 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <text x="585" y="127" text-anchor="middle" class="sub">DECRBY</text>
 <line x1="420" y1="114" x2="440" y2="114" class="arr" marker-end="url(#ah-ems-sale)"/>
 <line x1="518" y1="114" x2="538" y2="114" class="arr" marker-end="url(#ah-ems-sale)"/>
-<text x="484" y="196" text-anchor="middle" class="sub">everyone gets a place, nobody gets an error</text>
-<text x="484" y="212" text-anchor="middle" class="sub">then one small write to PostgreSQL</text>
+<text x="484" y="196" text-anchor="middle" class="sub">sabko jagah milti hai, error kisi ko nahi</text>
+<text x="484" y="212" text-anchor="middle" class="sub">phir ek chhota write PostgreSQL me</text>
 </svg>
 </div>
 <p>Jo transaction tier row ko lock karta hai wo lagbhag 2 ms leta hai, toh ek row roughly 500 buyers a second hi serve kar sakti hai &mdash; chahe tu kitne hi servers add kar le. Ek second me 2,500 pe wait tab tak badhta hai jab tak sab kuch timeout na ho jaaye.</p>
@@ -227,22 +227,22 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 
 <h4>Wifi marne pe darwaza chalta kaise rehta hai?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 190" role="img" aria-label="Offline check-in. Before doors open the scanner downloads the event's ticket codes. When the wifi dies, scans still work from the local copy. When it comes back, scans sync. A cloned code can admit two people, which is only found at sync time.">
+<svg viewBox="0 0 640 190" role="img" aria-label="Offline check-in. Doors khulne se pehle scanner event ke ticket codes download kar leta hai. Wifi jaane par scans local copy se chalte rehte hain. Wifi wapas aane par scans sync ho jaate hain. Ek copy kiya hua code do logon ko andar la sakta hai, aur ye sirf sync ke waqt pata chalta hai.">
 <defs><marker id="ah-ems-door" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="14" y="20" width="176" height="52" rx="8" class="box"/>
-<text x="102" y="42" text-anchor="middle" class="lbl">Before doors open</text>
-<text x="102" y="59" text-anchor="middle" class="sub">5,000 signed codes pulled down</text>
+<text x="102" y="42" text-anchor="middle" class="lbl">Doors se pehle</text>
+<text x="102" y="59" text-anchor="middle" class="sub">5,000 signed codes utar liye</text>
 <rect x="232" y="20" width="176" height="52" rx="8" class="box hi"/>
-<text x="320" y="42" text-anchor="middle" class="lbl">Wifi dies</text>
-<text x="320" y="59" text-anchor="middle" class="sub">scans carry on locally</text>
+<text x="320" y="42" text-anchor="middle" class="lbl">Wifi gaya</text>
+<text x="320" y="59" text-anchor="middle" class="sub">local se scans chalte</text>
 <rect x="450" y="20" width="176" height="52" rx="8" class="box"/>
-<text x="538" y="42" text-anchor="middle" class="lbl">Back online</text>
-<text x="538" y="59" text-anchor="middle" class="sub">scans sync, duplicates flagged</text>
+<text x="538" y="42" text-anchor="middle" class="lbl">Wapas online</text>
+<text x="538" y="59" text-anchor="middle" class="sub">scans sync, duplicates flag</text>
 <line x1="190" y1="46" x2="228" y2="46" class="arr" marker-end="url(#ah-ems-door)"/>
 <line x1="408" y1="46" x2="446" y2="46" class="arr" marker-end="url(#ah-ems-door)"/>
 <rect x="232" y="110" width="394" height="52" rx="8" class="box warn"/>
-<text x="429" y="132" text-anchor="middle" class="lbl">The price of staying open</text>
-<text x="429" y="149" text-anchor="middle" class="sub">a copied code can get two people in, and we only learn at sync</text>
+<text x="429" y="132" text-anchor="middle" class="lbl">Khula rakhne ki keemat</text>
+<text x="429" y="149" text-anchor="middle" class="sub">copy kiya code se do log andar, pata sync pe hi chalta hai</text>
 </svg>
 </div>
 <p>Har scan server pe bhejna tab tak theek lagta hai jab tak uplink gir na jaaye aur do hazaar logon ki line ruk na jaaye. Isliye scanner offline-first hai. Code signed hai, toh nakli code phone pe hi fail ho jaata hai, aur <em>usi</em> device pe do baar use hua code turant pakda jaata hai.</p>

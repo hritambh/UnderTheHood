@@ -70,31 +70,31 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 </ol>
 
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="Message flow for short polling, SSE and WebSocket">
+<svg viewBox="0 0 640 300" role="img" aria-label="Short polling, SSE aur WebSocket mein message kaise aate-jaate hain">
 <defs><marker id="ah-rt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <text x="20" y="22" class="lbl">Short polling</text>
-<text x="20" y="40" class="sub">Browser → Server, over and over</text>
+<text x="20" y="40" class="sub">Browser → Server, baar baar</text>
 <line x1="230" y1="30" x2="300" y2="30" class="arr" marker-end="url(#ah-rt)"/><line x1="300" y1="38" x2="230" y2="38" class="arr dim" marker-end="url(#ah-rt)"/>
 <line x1="350" y1="30" x2="420" y2="30" class="arr" marker-end="url(#ah-rt)"/><line x1="420" y1="38" x2="350" y2="38" class="arr dim" marker-end="url(#ah-rt)"/>
 <line x1="470" y1="30" x2="540" y2="30" class="arr" marker-end="url(#ah-rt)"/><line x1="540" y1="38" x2="470" y2="38" class="arr dim" marker-end="url(#ah-rt)"/>
-<text x="548" y="56" class="sub">mostly empty</text>
+<text x="548" y="56" class="sub">aksar khali</text>
 
 <text x="20" y="122" class="lbl">SSE</text>
-<text x="20" y="140" class="sub">One request, many updates down</text>
+<text x="20" y="140" class="sub">Ek request, kai updates niche</text>
 <line x1="230" y1="115" x2="300" y2="115" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="320" y1="135" x2="250" y2="135" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="420" y1="135" x2="350" y2="135" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="540" y1="135" x2="470" y2="135" class="arr" marker-end="url(#ah-rt)"/>
-<text x="548" y="156" class="sub">server only</text>
+<text x="548" y="156" class="sub">sirf server</text>
 
 <text x="20" y="222" class="lbl">WebSocket</text>
-<text x="20" y="240" class="sub">One connection, both directions</text>
+<text x="20" y="240" class="sub">Ek connection, dono taraf</text>
 <line x1="230" y1="215" x2="300" y2="215" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="320" y1="235" x2="250" y2="235" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="350" y1="215" x2="420" y2="215" class="arr" marker-end="url(#ah-rt)"/>
 <line x1="540" y1="235" x2="470" y2="235" class="arr" marker-end="url(#ah-rt)"/>
-<text x="548" y="256" class="sub">either side talks</text>
-<text x="200" y="288" class="sub">Arrows right = browser to server. Arrows left = server to browser.</text>
+<text x="548" y="256" class="sub">koi bhi bol sakta</text>
+<text x="200" y="288" class="sub">Daaye arrow = browser se server. Baaye arrow = server se browser.</text>
 </svg>
 </div>
 
@@ -102,31 +102,31 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 <p>Do sawaal tere liye option chun dete hain: data kis taraf bah raha hai, aur kitna fresh hona chahiye?</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 220" role="img" aria-label="Decision tree: one-way data with rare updates means polling, one-way live means SSE, two-way means WebSocket">
+<svg viewBox="0 0 640 220" role="img" aria-label="Decision tree: ek taraf ka data jo kabhi-kabhi badalta hai to polling, ek taraf live chahiye to SSE, dono taraf baat honi hai to WebSocket">
 <defs><marker id="ah2-rt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="14" y="80" width="150" height="54" rx="8" class="box hi"/>
-<text x="89" y="102" text-anchor="middle" class="lbl">Who sends?</text>
-<text x="89" y="120" text-anchor="middle" class="sub">browser, server, or both</text>
+<text x="89" y="102" text-anchor="middle" class="lbl">Kaun bhejta hai?</text>
+<text x="89" y="120" text-anchor="middle" class="sub">browser, server, ya dono</text>
 
 <rect x="250" y="12" width="150" height="54" rx="8" class="box"/>
-<text x="325" y="34" text-anchor="middle" class="lbl">Server only</text>
-<text x="325" y="52" text-anchor="middle" class="sub">how fresh?</text>
+<text x="325" y="34" text-anchor="middle" class="lbl">Sirf server</text>
+<text x="325" y="52" text-anchor="middle" class="sub">kitna fresh?</text>
 
 <rect x="250" y="148" width="150" height="54" rx="8" class="box"/>
-<text x="325" y="170" text-anchor="middle" class="lbl">Both sides</text>
-<text x="325" y="188" text-anchor="middle" class="sub">often, small messages</text>
+<text x="325" y="170" text-anchor="middle" class="lbl">Dono taraf</text>
+<text x="325" y="188" text-anchor="middle" class="sub">aksar, chhote messages</text>
 
 <rect x="470" y="-8" width="150" height="48" rx="8" class="box"/>
-<text x="545" y="14" text-anchor="middle" class="lbl">Minutes is fine</text>
+<text x="545" y="14" text-anchor="middle" class="lbl">Minute chalega</text>
 <text x="545" y="31" text-anchor="middle" class="sub">short polling</text>
 
 <rect x="470" y="56" width="150" height="48" rx="8" class="box hi"/>
-<text x="545" y="78" text-anchor="middle" class="lbl">Seconds matter</text>
+<text x="545" y="78" text-anchor="middle" class="lbl">Second zaroori</text>
 <text x="545" y="95" text-anchor="middle" class="sub">SSE</text>
 
 <rect x="470" y="150" width="150" height="48" rx="8" class="box hi"/>
 <text x="545" y="172" text-anchor="middle" class="lbl">WebSocket</text>
-<text x="545" y="189" text-anchor="middle" class="sub">long polling if blocked</text>
+<text x="545" y="189" text-anchor="middle" class="sub">block ho to long polling</text>
 
 <path d="M164 98 C 210 98, 210 40, 248 40" class="arr" fill="none" marker-end="url(#ah2-rt)"/>
 <path d="M164 116 C 210 116, 210 175, 248 175" class="arr" fill="none" marker-end="url(#ah2-rt)"/>

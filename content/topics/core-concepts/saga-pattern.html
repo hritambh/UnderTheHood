@@ -68,9 +68,9 @@ for (const step of steps) {
 </ol>
 
 <div class="diagram">
-<svg viewBox="0 0 640 270" role="img" aria-label="Two-phase commit: prepare and vote, then commit">
+<svg viewBox="0 0 640 270" role="img" aria-label="Two-phase commit: pehle prepare aur vote, phir commit">
 <defs><marker id="ah-2pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<rect x="20" y="105" width="140" height="56" rx="8" class="box hi"/><text x="90" y="129" text-anchor="middle" class="lbl">Coordinator</text><text x="90" y="147" text-anchor="middle" class="sub">decides</text>
+<rect x="20" y="105" width="140" height="56" rx="8" class="box hi"/><text x="90" y="129" text-anchor="middle" class="lbl">Coordinator</text><text x="90" y="147" text-anchor="middle" class="sub">faisla karta hai</text>
 <rect x="460" y="30" width="160" height="56" rx="8" class="box"/><text x="540" y="54" text-anchor="middle" class="lbl">Database A</text><text x="540" y="72" text-anchor="middle" class="sub">participant</text>
 <rect x="460" y="180" width="160" height="56" rx="8" class="box"/><text x="540" y="204" text-anchor="middle" class="lbl">Database B</text><text x="540" y="222" text-anchor="middle" class="sub">participant</text>
 <line x1="160" y1="115" x2="458" y2="50" class="arr" marker-end="url(#ah-2pc)"/>
@@ -82,8 +82,8 @@ for (const step of steps) {
 <text x="250" y="198" class="sub">1. prepare?</text>
 <text x="300" y="170" class="sub">2. vote YES</text>
 <text x="20" y="200" class="lbl">3. log COMMIT</text>
-<text x="20" y="218" class="sub">4. send commit to all</text>
-<text x="320" y="262" text-anchor="middle" class="sub">Between voting YES and hearing the decision, each database keeps its rows locked.</text>
+<text x="20" y="218" class="sub">4. sabko commit bhejo</text>
+<text x="320" y="262" text-anchor="middle" class="sub">YES vote aur decision sunne ke beech, har database apni rows locked rakhta hai.</text>
 </svg>
 </div>
 
@@ -99,22 +99,22 @@ for (const step of steps) {
 <p><strong>Ek saga</strong> aage chalta hai, aur fail hone pe ulta peeche:</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 260" role="img" aria-label="Saga steps forward and compensation backward">
+<svg viewBox="0 0 640 260" role="img" aria-label="Saga ke steps aage chalte hain aur compensation ulti taraf chalta hai">
 <defs>
 <marker id="ah-sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-sg2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
-<text x="20" y="30" class="sub">Forward steps (each one is a local transaction that commits immediately)</text>
-<rect x="20" y="45" width="130" height="54" rx="8" class="box"/><text x="85" y="68" text-anchor="middle" class="lbl">Create order</text><text x="85" y="86" text-anchor="middle" class="sub">PENDING</text>
-<rect x="180" y="45" width="130" height="54" rx="8" class="box"/><text x="245" y="68" text-anchor="middle" class="lbl">Reserve stock</text><text x="245" y="86" text-anchor="middle" class="sub">Inventory</text>
-<rect x="340" y="45" width="130" height="54" rx="8" class="box warn"/><text x="405" y="68" text-anchor="middle" class="lbl">Charge payment</text><text x="405" y="86" text-anchor="middle" class="sub">✘ declined</text>
-<rect x="500" y="45" width="120" height="54" rx="8" class="box faintbox"/><text x="560" y="76" text-anchor="middle" class="sub">Confirm order</text>
+<text x="20" y="30" class="sub">Forward steps (har ek local transaction jo turant commit karta hai)</text>
+<rect x="20" y="45" width="130" height="54" rx="8" class="box"/><text x="85" y="68" text-anchor="middle" class="lbl">Order banao</text><text x="85" y="86" text-anchor="middle" class="sub">PENDING</text>
+<rect x="180" y="45" width="130" height="54" rx="8" class="box"/><text x="245" y="68" text-anchor="middle" class="lbl">Stock reserve</text><text x="245" y="86" text-anchor="middle" class="sub">Inventory</text>
+<rect x="340" y="45" width="130" height="54" rx="8" class="box warn"/><text x="405" y="68" text-anchor="middle" class="lbl">Payment charge</text><text x="405" y="86" text-anchor="middle" class="sub">✘ declined</text>
+<rect x="500" y="45" width="120" height="54" rx="8" class="box faintbox"/><text x="560" y="76" text-anchor="middle" class="sub">Order confirm</text>
 <line x1="150" y1="72" x2="178" y2="72" class="arr" marker-end="url(#ah-sg)"/>
 <line x1="310" y1="72" x2="338" y2="72" class="arr" marker-end="url(#ah-sg)"/>
 <line x1="470" y1="72" x2="498" y2="72" class="arr faint" marker-end="url(#ah-sg)"/>
-<text x="20" y="160" class="sub">Compensations (run in reverse, for the steps that finished)</text>
-<rect x="20" y="175" width="130" height="54" rx="8" class="box"/><text x="85" y="198" text-anchor="middle" class="lbl">Cancel order</text><text x="85" y="216" text-anchor="middle" class="sub">CANCELLED</text>
-<rect x="180" y="175" width="130" height="54" rx="8" class="box"/><text x="245" y="198" text-anchor="middle" class="lbl">Release stock</text><text x="245" y="216" text-anchor="middle" class="sub">Inventory</text>
+<text x="20" y="160" class="sub">Compensations (ulte order mein, jo steps pure ho chuke)</text>
+<rect x="20" y="175" width="130" height="54" rx="8" class="box"/><text x="85" y="198" text-anchor="middle" class="lbl">Order cancel</text><text x="85" y="216" text-anchor="middle" class="sub">CANCELLED</text>
+<rect x="180" y="175" width="130" height="54" rx="8" class="box"/><text x="245" y="198" text-anchor="middle" class="lbl">Stock release</text><text x="245" y="216" text-anchor="middle" class="sub">Inventory</text>
 <line x1="405" y1="99" x2="312" y2="190" class="arr warnline" marker-end="url(#ah-sg2)"/>
 <line x1="180" y1="202" x2="152" y2="202" class="arr warnline" marker-end="url(#ah-sg2)"/>
 </svg>

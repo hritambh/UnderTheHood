@@ -52,17 +52,17 @@ latency average = 0.076 ms     tps = 13123
 $ pgbench -n -f one-query.sql -c 1 -T 3 -C pool_demo   # new each time
 latency average = 2.818 ms  (2.333 ms of it connecting)   tps = 355</code></pre>
 <div class="diagram">
-<svg viewBox="0 0 640 170" role="img" aria-label="Bar comparison: a reused connection runs the query in 0.076 ms, while a fresh connection spends 2.333 ms connecting before the same query">
-<text x="20" y="24" class="lbl">Same query, two ways</text>
+<svg viewBox="0 0 640 170" role="img" aria-label="Bar comparison: reuse ki hui connection wahi query 0.076 ms mein chala deti hai, jabki nayi connection usi query se pehle 2.333 ms sirf connect hone mein laga deti hai">
+<text x="20" y="24" class="lbl">Same query, do tarah</text>
 <text x="20" y="58" class="sub">reused connection</text>
 <rect x="170" y="44" width="10" height="20" rx="3" class="box hi"/>
-<text x="192" y="59" class="sub">0.076 ms — query only</text>
+<text x="192" y="59" class="sub">0.076 ms — sirf query</text>
 <text x="20" y="108" class="sub">new connection</text>
 <rect x="170" y="94" width="330" height="20" rx="3" class="box warn"/>
 <rect x="500" y="94" width="10" height="20" rx="3" class="box hi"/>
 <text x="180" y="109" class="sub">2.333 ms — process, TLS, password, warm-up</text>
 <text x="522" y="109" class="sub">query</text>
-<text x="20" y="150" class="sub">83% of the time is setup. Same laptop, no network, no encryption — over a real network it is worse.</text>
+<text x="20" y="150" class="sub">83% time setup mein jaata hai. Wahi laptop, no network, no encryption — asli network par aur bura.</text>
 </svg>
 </div>
 <p>Same query pe <strong>37 guna kam queries per second</strong>. Ye ek laptop run hai, aur sabse aasaan case bhi: na network, na encryption.</p>
@@ -78,19 +78,19 @@ latency average = 2.818 ms  (2.333 ms of it connecting)   tps = 355</code></pre>
 </ol>
 <p>Pool step 1 se 4 ek hi baar bharta hai aur uske baad skip kar deta hai. Request ko free connection turant mil jaati hai; koi free na ho to pool ek aur khol leta hai, apne maximum tak; maximum pe request queue me lag jaati hai, jab tak koi wapas na aaye ya timeout na ho jaaye. Backend ko kabhi pata hi nahi chalta ki uska user badal gaya.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Three app instances, each with its own small pool, connect to PgBouncer. PgBouncer holds many client connections and passes their queries over 20 real connections to PostgreSQL, where each real connection is one backend process.">
+<svg viewBox="0 0 640 240" role="img" aria-label="Teen app instance, har ek ke paas apna chhota pool, PgBouncer se judte hain. PgBouncer bahut saari client connections rakhta hai aur unki queries sirf 20 asli connections ke upar PostgreSQL tak pahunchata hai, jahan har asli connection ek backend process hai.">
 <defs><marker id="ah-connection-pooling" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<rect x="15" y="25" width="135" height="46" rx="8" class="box"/><text x="82" y="45" text-anchor="middle" class="lbl">App instance 1</text><text x="82" y="61" text-anchor="middle" class="sub">pool of 7</text>
-<rect x="15" y="97" width="135" height="46" rx="8" class="box"/><text x="82" y="117" text-anchor="middle" class="lbl">App instance 2</text><text x="82" y="133" text-anchor="middle" class="sub">pool of 7</text>
-<rect x="15" y="169" width="135" height="46" rx="8" class="box"/><text x="82" y="189" text-anchor="middle" class="lbl">App instance 3</text><text x="82" y="205" text-anchor="middle" class="sub">pool of 7</text>
-<rect x="248" y="90" width="150" height="60" rx="8" class="box hi"/><text x="323" y="116" text-anchor="middle" class="lbl">PgBouncer</text><text x="323" y="134" text-anchor="middle" class="sub">shares 20 between all</text>
+<rect x="15" y="25" width="135" height="46" rx="8" class="box"/><text x="82" y="45" text-anchor="middle" class="lbl">App instance 1</text><text x="82" y="61" text-anchor="middle" class="sub">7 ka pool</text>
+<rect x="15" y="97" width="135" height="46" rx="8" class="box"/><text x="82" y="117" text-anchor="middle" class="lbl">App instance 2</text><text x="82" y="133" text-anchor="middle" class="sub">7 ka pool</text>
+<rect x="15" y="169" width="135" height="46" rx="8" class="box"/><text x="82" y="189" text-anchor="middle" class="lbl">App instance 3</text><text x="82" y="205" text-anchor="middle" class="sub">7 ka pool</text>
+<rect x="248" y="90" width="150" height="60" rx="8" class="box hi"/><text x="323" y="116" text-anchor="middle" class="lbl">PgBouncer</text><text x="323" y="134" text-anchor="middle" class="sub">sabke beech 20 share</text>
 <rect x="490" y="90" width="140" height="60" rx="8" class="box"/><text x="560" y="116" text-anchor="middle" class="lbl">PostgreSQL</text><text x="560" y="134" text-anchor="middle" class="sub">20 backend processes</text>
 <line x1="150" y1="48" x2="246" y2="103" class="arr dim" marker-end="url(#ah-connection-pooling)"/>
 <line x1="150" y1="120" x2="246" y2="120" class="arr dim" marker-end="url(#ah-connection-pooling)"/>
 <line x1="150" y1="192" x2="246" y2="137" class="arr dim" marker-end="url(#ah-connection-pooling)"/>
 <line x1="398" y1="120" x2="488" y2="120" class="arr" marker-end="url(#ah-connection-pooling)"/>
-<text x="323" y="62" text-anchor="middle" class="sub">many client connections in</text>
-<text x="443" y="108" text-anchor="middle" class="sub">20 real</text>
+<text x="323" y="62" text-anchor="middle" class="sub">kaafi client connections</text>
+<text x="443" y="108" text-anchor="middle" class="sub">20 asli</text>
 <text x="443" y="140" text-anchor="middle" class="sub">connections</text>
 </svg>
 </div>

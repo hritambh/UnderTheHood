@@ -33,26 +33,26 @@ class OrderController {
 
 <!-- section: bigPicture -->
 <div class="diagram">
-<svg viewBox="0 0 640 285" role="img" aria-label="A request arrives at Tomcat's worker thread pool, passes through the filter chain to the DispatcherServlet, which calls the controller, service proxy and repository beans held in the application context, and from there to the Hikari connection pool and the database">
+<svg viewBox="0 0 640 285" role="img" aria-label="Ek request Tomcat ke worker thread pool par aati hai, filter chain se hote hue DispatcherServlet tak jaati hai, jo application context mein pade controller, service proxy aur repository beans ko bulata hai, aur wahan se Hikari connection pool aur database tak">
 <defs><marker id="ah-spring-boot-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="10" y="24" width="80" height="48" rx="8" class="box"/><text x="50" y="53" text-anchor="middle" class="lbl">Client</text>
 <rect x="130" y="24" width="150" height="48" rx="8" class="box hi"/><text x="205" y="45" text-anchor="middle" class="lbl">Tomcat 11</text><text x="205" y="62" text-anchor="middle" class="sub">200 worker threads</text>
 <rect x="320" y="24" width="110" height="48" rx="8" class="box"/><text x="375" y="45" text-anchor="middle" class="lbl">Filter chain</text><text x="375" y="62" text-anchor="middle" class="sub">security, CORS</text>
-<rect x="470" y="24" width="160" height="48" rx="8" class="box hi"/><text x="550" y="45" text-anchor="middle" class="lbl">DispatcherServlet</text><text x="550" y="62" text-anchor="middle" class="sub">one servlet, mapped to /</text>
+<rect x="470" y="24" width="160" height="48" rx="8" class="box hi"/><text x="550" y="45" text-anchor="middle" class="lbl">DispatcherServlet</text><text x="550" y="62" text-anchor="middle" class="sub">ek servlet, / par mapped</text>
 <line x1="90" y1="48" x2="128" y2="48" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <line x1="280" y1="48" x2="318" y2="48" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <line x1="430" y1="48" x2="468" y2="48" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <rect x="8" y="152" width="502" height="96" rx="10" class="box faintbox"/>
 <rect x="20" y="175" width="130" height="50" rx="8" class="box"/><text x="85" y="197" text-anchor="middle" class="lbl">Controller</text><text x="85" y="214" text-anchor="middle" class="sub">@RestController</text>
 <rect x="185" y="175" width="140" height="50" rx="8" class="box hi"/><text x="255" y="197" text-anchor="middle" class="lbl">Service proxy</text><text x="255" y="214" text-anchor="middle" class="sub">@Transactional wrapper</text>
-<rect x="360" y="175" width="130" height="50" rx="8" class="box"/><text x="425" y="197" text-anchor="middle" class="lbl">Repository</text><text x="425" y="214" text-anchor="middle" class="sub">JPA or JDBC</text>
+<rect x="360" y="175" width="130" height="50" rx="8" class="box"/><text x="425" y="197" text-anchor="middle" class="lbl">Repository</text><text x="425" y="214" text-anchor="middle" class="sub">JPA ya JDBC</text>
 <rect x="525" y="175" width="105" height="50" rx="8" class="box"/><text x="577" y="197" text-anchor="middle" class="lbl">Hikari pool</text><text x="577" y="214" text-anchor="middle" class="sub">10 connections</text>
 <line x1="150" y1="200" x2="183" y2="200" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <line x1="325" y1="200" x2="358" y2="200" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <line x1="490" y1="200" x2="523" y2="200" class="arr" marker-end="url(#ah-spring-boot-request)"/>
 <path d="M550 74 C 550 124, 300 118, 88 172" class="arr" fill="none" marker-end="url(#ah-spring-boot-request)"/>
-<text x="330" y="140" text-anchor="middle" class="sub">looks up the handler for GET /orders/{id}</text>
-<text x="259" y="242" text-anchor="middle" class="sub">ApplicationContext — one shared instance of each, built at startup</text>
+<text x="330" y="140" text-anchor="middle" class="sub">GET /orders/{id} ka handler dhoondta hai</text>
+<text x="259" y="242" text-anchor="middle" class="sub">ApplicationContext — har ek ka ek shared instance, startup par bana</text>
 </svg>
 </div>
 <p>Isme se zyadatar ka naam tu pehle se jaanta hai:</p>
@@ -81,19 +81,19 @@ class OrderController {
 </ol>
 <p>Jo farak tu mehsoos karega wo step 7 hai. Database sochta rehta hai aur thread kahin nahi jaata.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 215" role="img" aria-label="Two timelines of the same 100 millisecond request. In Spring Boot one worker thread is held for the whole time, including the 80 milliseconds spent waiting for the database. In Node the thread is handed back during the wait and serves other requests.">
-<text x="18" y="30" class="lbl">Spring Boot: the thread stays with the request</text>
+<svg viewBox="0 0 640 215" role="img" aria-label="Ek hi 100 millisecond ki request ki do timeline. Spring Boot mein ek worker thread poore time ke liye ruka rehta hai, un 80 millisecond ke sath jo database ka wait karte hue jaate hain. Node mein wait ke dauraan thread wapas de diya jaata hai aur wo dusri requests sambhalta hai.">
+<text x="18" y="30" class="lbl">Spring Boot: thread request ke saath hi rehta hai</text>
 <rect x="60" y="42" width="70" height="28" rx="5" class="box"/><text x="95" y="61" text-anchor="middle" class="sub">route</text>
-<rect x="130" y="42" width="70" height="28" rx="5" class="box hi"/><text x="165" y="61" text-anchor="middle" class="sub">your code</text>
-<rect x="200" y="42" width="270" height="28" rx="5" class="box warn"/><text x="335" y="61" text-anchor="middle" class="sub">held, waiting for the database</text>
+<rect x="130" y="42" width="70" height="28" rx="5" class="box hi"/><text x="165" y="61" text-anchor="middle" class="sub">aapka code</text>
+<rect x="200" y="42" width="270" height="28" rx="5" class="box warn"/><text x="335" y="61" text-anchor="middle" class="sub">ruka hai, database ka wait</text>
 <rect x="470" y="42" width="90" height="28" rx="5" class="box"/><text x="515" y="61" text-anchor="middle" class="sub">JSON</text>
-<text x="60" y="90" class="sub">one of the 200 worker threads, busy for the whole 100 ms</text>
-<text x="18" y="135" class="lbl">Node: the thread is handed back while waiting</text>
+<text x="60" y="90" class="sub">200 worker threads mein se ek, poore 100 ms busy</text>
+<text x="18" y="135" class="lbl">Node: wait ke time thread wapas de diya jaata hai</text>
 <rect x="60" y="147" width="70" height="28" rx="5" class="box"/><text x="95" y="166" text-anchor="middle" class="sub">route</text>
-<rect x="130" y="147" width="70" height="28" rx="5" class="box hi"/><text x="165" y="166" text-anchor="middle" class="sub">your code</text>
-<rect x="200" y="147" width="270" height="28" rx="5" class="box faintbox"/><text x="335" y="166" text-anchor="middle" class="sub">free — serving other requests</text>
+<rect x="130" y="147" width="70" height="28" rx="5" class="box hi"/><text x="165" y="166" text-anchor="middle" class="sub">aapka code</text>
+<rect x="200" y="147" width="270" height="28" rx="5" class="box faintbox"/><text x="335" y="166" text-anchor="middle" class="sub">free — dusri requests le raha</text>
 <rect x="470" y="147" width="90" height="28" rx="5" class="box"/><text x="515" y="166" text-anchor="middle" class="sub">callback</text>
-<text x="60" y="195" class="sub">the same single thread; waiting is free, but your own CPU work blocks everyone</text>
+<text x="60" y="195" class="sub">wahi ek thread; wait free hai, par aapka CPU work sabko rokta hai</text>
 </svg>
 </div>
 

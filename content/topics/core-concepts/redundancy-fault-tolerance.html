@@ -61,21 +61,21 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 </ol>
 
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="Clients reach the database through a proxy. The primary in zone A has stopped answering heartbeats from three monitors, so the standby in zone B has been promoted and the proxy now sends traffic to it.">
+<svg viewBox="0 0 640 250" role="img" aria-label="Clients database tak ek proxy ke through pahunchte hain. Zone A ka primary teen monitors ke heartbeats ka jawab dena band kar chuka hai, isliye zone B wale standby ko promote kar diya gaya hai aur proxy ab traffic usi ko bhej raha hai.">
 <defs>
 <marker id="ah-redundancy-fault-tolerance" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-redundancy-fault-tolerance-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
 <rect x="15" y="100" width="95" height="50" rx="8" class="box"/><text x="62" y="130" text-anchor="middle" class="lbl">Clients</text>
-<rect x="150" y="100" width="110" height="50" rx="8" class="box"/><text x="205" y="122" text-anchor="middle" class="lbl">Proxy</text><text x="205" y="139" text-anchor="middle" class="sub">one address</text>
-<rect x="320" y="20" width="160" height="50" rx="8" class="box warn"/><text x="400" y="42" text-anchor="middle" class="lbl">Primary</text><text x="400" y="59" text-anchor="middle" class="sub">zone A, no reply</text>
+<rect x="150" y="100" width="110" height="50" rx="8" class="box"/><text x="205" y="122" text-anchor="middle" class="lbl">Proxy</text><text x="205" y="139" text-anchor="middle" class="sub">ek address</text>
+<rect x="320" y="20" width="160" height="50" rx="8" class="box warn"/><text x="400" y="42" text-anchor="middle" class="lbl">Primary</text><text x="400" y="59" text-anchor="middle" class="sub">zone A, chup hai</text>
 <rect x="320" y="180" width="160" height="50" rx="8" class="box hi"/><text x="400" y="202" text-anchor="middle" class="lbl">Standby</text><text x="400" y="219" text-anchor="middle" class="sub">zone B, promoted</text>
 <rect x="530" y="100" width="100" height="50" rx="8" class="box"/><text x="580" y="122" text-anchor="middle" class="lbl">3 monitors</text><text x="580" y="139" text-anchor="middle" class="sub">heartbeats</text>
 <line x1="110" y1="125" x2="148" y2="125" class="arr" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 <line x1="260" y1="112" x2="318" y2="58" class="arr faint"/>
 <line x1="260" y1="138" x2="318" y2="192" class="arr" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 <line x1="400" y1="70" x2="400" y2="178" class="arr dim" marker-end="url(#ah-redundancy-fault-tolerance)"/>
-<text x="408" y="129" class="sub">copies writes</text>
+<text x="408" y="129" class="sub">writes copy</text>
 <line x1="560" y1="100" x2="483" y2="60" class="arr warnline" marker-end="url(#ah-redundancy-fault-tolerance-warn)"/>
 <line x1="560" y1="150" x2="483" y2="190" class="arr dim" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 </svg>
@@ -87,24 +87,24 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <p>Do sawaal: spares kaam aapas me kaise baantte hain, aur data ki ek copy up to date kaise rehti hai?</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Parts in a row multiply their availability downwards; copies side by side multiply only their failure chances, pushing availability up">
+<svg viewBox="0 0 640 230" role="img" aria-label="Ek line mein lage parts apni availability ko guna karke neeche le jaate hain; saath-saath rakhi copies sirf failure ke chances ko guna karti hain, jis se availability upar jaati hai">
 <defs><marker id="ah2-rft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<text x="20" y="22" class="lbl">In a row: every part must work</text>
+<text x="20" y="22" class="lbl">Ek line mein: har part chahiye</text>
 <rect x="30" y="40" width="110" height="44" rx="8" class="box"/><text x="85" y="67" text-anchor="middle" class="sub">Load balancer</text>
 <rect x="190" y="40" width="110" height="44" rx="8" class="box"/><text x="245" y="67" text-anchor="middle" class="sub">App server</text>
 <rect x="350" y="40" width="110" height="44" rx="8" class="box"/><text x="405" y="67" text-anchor="middle" class="sub">Database</text>
 <line x1="140" y1="62" x2="188" y2="62" class="arr" marker-end="url(#ah2-rft)"/>
 <line x1="300" y1="62" x2="348" y2="62" class="arr" marker-end="url(#ah2-rft)"/>
-<text x="480" y="59" class="lbl">99.7%</text><text x="480" y="77" class="sub">0.999³ — worse than any one</text>
+<text x="480" y="59" class="lbl">99.7%</text><text x="480" y="77" class="sub">0.999³ — kisi ek se bhi kam</text>
 
-<text x="20" y="134" class="lbl">Side by side: one is enough</text>
+<text x="20" y="134" class="lbl">Saath-saath: ek hi kaafi</text>
 <rect x="190" y="150" width="110" height="36" rx="8" class="box hi"/><text x="245" y="173" text-anchor="middle" class="sub">App server A</text>
 <rect x="190" y="194" width="110" height="36" rx="8" class="box hi"/><text x="245" y="217" text-anchor="middle" class="sub">App server B</text>
 <rect x="30" y="172" width="110" height="36" rx="8" class="box"/><text x="85" y="195" text-anchor="middle" class="sub">Traffic</text>
 <line x1="140" y1="184" x2="188" y2="170" class="arr" marker-end="url(#ah2-rft)"/>
 <line x1="140" y1="192" x2="188" y2="210" class="arr" marker-end="url(#ah2-rft)"/>
-<text x="330" y="180" class="lbl">99.9999%</text><text x="330" y="198" class="sub">only down when both are</text>
-<text x="330" y="216" class="sub">…on paper. Shared causes decide the real number</text>
+<text x="330" y="180" class="lbl">99.9999%</text><text x="330" y="198" class="sub">dono gire tabhi down</text>
+<text x="330" y="216" class="sub">…kaagaz pe. Asli number shared causes se tay</text>
 </svg>
 </div>
 

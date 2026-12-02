@@ -48,7 +48,7 @@ related: authentication-authorisation, indexing-strategies, caching-and-invalida
 
 <!-- section: architecture -->
 <div class="diagram">
-<svg viewBox="0 0 640 262" role="img" aria-label="A five-level hierarchy from WEST zone down through MP 2 cluster, MP state, Bhopal city to the Hoshangabad branch. A state manager is assigned the first three levels, so their granted regions are ga_west, ga_MP_2 and ga_MP. A cron running every fifteen minutes walks down from the deepest one and writes every group beneath it into their authorised regions.">
+<svg viewBox="0 0 640 262" role="img" aria-label="Paanch level ki hierarchy: WEST zone se neeche MP 2 cluster, MP state, Bhopal city aur Hoshangabad branch tak. State manager ko pehle teen level diye jaate hain, to uske granted regions hain ga_west, ga_MP_2 aur ga_MP. Har pandrah minute mein chalne wala cron sabse gehre wale se neeche utarta hai aur uske neeche ka har group uske authorised regions mein likh deta hai.">
 <defs><marker id="ah-group-hierarchy-access" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="16" width="100" height="34" rx="6" class="box hi"/><text x="64" y="38" text-anchor="middle" class="lbl">WEST</text>
@@ -60,22 +60,22 @@ related: authentication-authorisation, indexing-strategies, caching-and-invalida
 <line x1="234" y1="33" x2="252" y2="33" class="arr dim"/>
 <line x1="340" y1="33" x2="358" y2="33" class="arr dim"/>
 <line x1="460" y1="33" x2="478" y2="33" class="arr dim"/>
-<text x="177" y="66" text-anchor="middle" class="sub">what a state manager is assigned</text>
-<text x="500" y="66" text-anchor="middle" class="sub">everything below is implied, not stored</text>
+<text x="177" y="66" text-anchor="middle" class="sub">state manager ko jo milta hai</text>
+<text x="500" y="66" text-anchor="middle" class="sub">neeche ka sab implied hai, store nahi</text>
 
 <rect x="14" y="84" width="608" height="44" rx="8" class="box"/>
 <text x="318" y="103" text-anchor="middle" class="lbl">user.granted_regions</text>
 <text x="318" y="120" text-anchor="middle" class="sub">ga_west · ga_MP_2 · ga_MP</text>
 
 <path d="M 318 128 L 318 158" class="arr" fill="none" marker-end="url(#ah-group-hierarchy-access)"/>
-<text x="330" y="148" class="sub">a cron every 15 minutes walks down from the deepest one</text>
+<text x="330" y="148" class="sub">har 15 minute ka cron sabse gehre se neeche chalta hai</text>
 
 <rect x="14" y="164" width="608" height="44" rx="8" class="box hi"/>
 <text x="318" y="183" text-anchor="middle" class="lbl">user.authorised_regions</text>
-<text x="318" y="200" text-anchor="middle" class="sub">every group under MP: BHOPAL · HOSHANGABAD · INDORE · …</text>
+<text x="318" y="200" text-anchor="middle" class="sub">MP ke neeche ka har group: BHOPAL · HOSHANGABAD · INDORE · …</text>
 
 <rect x="14" y="220" width="608" height="36" rx="8" class="box"/>
-<text x="318" y="243" text-anchor="middle" class="sub">a lead in that branch stores its lineage upward: WEST · MP_2 · MP · BHOPAL · HOSHANGABAD</text>
+<text x="318" y="243" text-anchor="middle" class="sub">us branch ka lead apni lineage upar tak rakhta hai: WEST · MP_2 · MP · BHOPAL · HOSHANGABAD</text>
 </svg>
 </div>
 <p>Groups pehle hi bana diye jaate hain, har node ke liye ek, har client ke liye alag. Cron hi wo cheez hai jo posting ko matlab deti hai: uske bina ek state manager ke paas teen aise ids reh jaate hain jo kisi record se match hi nahi karte, kyunki record kabhi assignment id store karta hi nahi.</p>
@@ -98,27 +98,27 @@ db.leads.find({
 
 <!-- section: hardParts -->
 <div class="diagram">
-<svg viewBox="0 0 640 170" role="img" aria-label="A lead in Hoshangabad carries WEST, MP 2, MP, Bhopal and Hoshangabad. The state manager's expanded array contains Hoshangabad so they are allowed. A field officer in Indore shares nothing and is denied. The zonal head's expanded array also contains Hoshangabad so they are allowed.">
+<svg viewBox="0 0 640 170" role="img" aria-label="Hoshangabad ke ek lead ke paas WEST, MP 2, MP, Bhopal aur Hoshangabad hain. State manager ke expanded array mein Hoshangabad hai, is liye use access milta hai. Indore ka field officer kuch bhi share nahi karta, to use mana kar diya jaata hai. Zonal head ke expanded array mein bhi Hoshangabad hai, to use bhi access milta hai.">
 <rect x="20" y="16" width="600" height="40" rx="8" class="box hi"/>
-<text x="320" y="33" text-anchor="middle" class="sub">the lead’s accessible_regions</text>
+<text x="320" y="33" text-anchor="middle" class="sub">lead ke accessible_regions</text>
 <text x="320" y="49" text-anchor="middle" class="lbl">WEST · MP_2 · MP · BHOPAL · HOSHANGABAD</text>
 
 <rect x="20" y="76" width="196" height="36" rx="6" class="box"/>
-<text x="118" y="92" text-anchor="middle" class="sub">state manager, expanded</text>
+<text x="118" y="92" text-anchor="middle" class="sub">state manager ka expanded</text>
 <text x="118" y="106" text-anchor="middle" class="lbl">… HOSHANGABAD …</text>
 <rect x="222" y="76" width="196" height="36" rx="6" class="box warn"/>
-<text x="320" y="92" text-anchor="middle" class="sub">officer in Indore</text>
+<text x="320" y="92" text-anchor="middle" class="sub">Indore ka officer</text>
 <text x="320" y="106" text-anchor="middle" class="lbl">INDORE</text>
 <rect x="424" y="76" width="196" height="36" rx="6" class="box"/>
-<text x="522" y="92" text-anchor="middle" class="sub">zonal head, expanded</text>
+<text x="522" y="92" text-anchor="middle" class="sub">zonal head ka expanded</text>
 <text x="522" y="106" text-anchor="middle" class="lbl">… HOSHANGABAD …</text>
 
 <text x="118" y="134" text-anchor="middle" class="lbl">ALLOWED</text>
-<text x="118" y="151" text-anchor="middle" class="sub">arrays overlap</text>
+<text x="118" y="151" text-anchor="middle" class="sub">dono mein common</text>
 <text x="320" y="134" text-anchor="middle" class="lbl">DENIED</text>
-<text x="320" y="151" text-anchor="middle" class="sub">nothing in common</text>
+<text x="320" y="151" text-anchor="middle" class="sub">kuch bhi common nahi</text>
 <text x="522" y="134" text-anchor="middle" class="lbl">ALLOWED</text>
-<text x="522" y="151" text-anchor="middle" class="sub">arrays overlap</text>
+<text x="522" y="151" text-anchor="middle" class="sub">dono mein common</text>
 </svg>
 </div>
 <p>Check to aasaan wala aadha hissa hai. Business neeche se khiskta rehta hai, aur us dauraan dono arrays ko sach rakhna &mdash; asli kaam wo hai.</p>

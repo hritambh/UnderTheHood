@@ -51,7 +51,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 
 <!-- section: internals -->
 <div class="diagram">
-<svg viewBox="0 0 640 260" role="img" aria-label="A read checks the cache first. On a hit the answer comes straight back. On a miss the app queries the database, writes the answer into the cache, and returns it. A write updates the database and then deletes the cached copy.">
+<svg viewBox="0 0 640 260" role="img" aria-label="Ek read pehle cache check karta hai. Hit par jawab seedha wapas aa jata hai. Miss par app database se query karta hai, jawab cache mein likhta hai, aur wapas bhej deta hai. Ek write pehle database update karta hai, phir cache wali copy delete kar deta hai.">
 <defs><marker id="ah-caching-and-invalidation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="16" y="54" width="104" height="48" rx="8" class="box"/>
@@ -63,7 +63,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 
 <rect x="480" y="54" width="130" height="48" rx="8" class="box"/>
 <text x="545" y="76" text-anchor="middle" class="lbl">Database</text>
-<text x="545" y="93" text-anchor="middle" class="sub">the truth</text>
+<text x="545" y="93" text-anchor="middle" class="sub">asli sach</text>
 
 <line x1="120" y1="70" x2="232" y2="70" class="arr" marker-end="url(#ah-caching-and-invalidation)"/>
 <text x="176" y="62" text-anchor="middle" class="sub">1 · get</text>
@@ -79,11 +79,11 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 
 <rect x="16" y="190" width="104" height="48" rx="8" class="box warn"/>
 <text x="68" y="212" text-anchor="middle" class="lbl">Write</text>
-<text x="68" y="229" text-anchor="middle" class="sub">edit a product</text>
+<text x="68" y="229" text-anchor="middle" class="sub">product edit</text>
 <line x1="120" y1="206" x2="476" y2="94" class="arr warnline" marker-end="url(#ah-caching-and-invalidation)"/>
-<text x="300" y="176" text-anchor="middle" class="sub">6 · update the database first</text>
+<text x="300" y="176" text-anchor="middle" class="sub">6 · pehle database update</text>
 <line x1="120" y1="220" x2="286" y2="108" class="arr warnline" marker-end="url(#ah-caching-and-invalidation)"/>
-<text x="250" y="232" text-anchor="middle" class="sub">7 · then delete the key</text>
+<text x="250" y="232" text-anchor="middle" class="sub">7 · phir key delete</text>
 </svg>
 </div>
 
@@ -102,26 +102,26 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <p>Stale answer serve karna band karne ke teen tareeke.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Three invalidation strategies on a timeline. With a time to live the cache stays wrong from the write until the entry expires. With delete on write the wrong window is milliseconds. With versioned keys the new version misses immediately and the old key is never read again.">
-<text x="16" y="20" class="lbl">TTL only</text>
+<svg viewBox="0 0 640 230" role="img" aria-label="Timeline par teen invalidation strategies. Sirf TTL ke saath cache write se lekar entry expire hone tak galat rehta hai. Delete on write ke saath galat window sirf milliseconds ki hoti hai. Versioned keys ke saath nayi version turant miss hoti hai aur purani key dobara kabhi padhi hi nahi jati.">
+<text x="16" y="20" class="lbl">sirf TTL</text>
 <rect x="16" y="28" width="604" height="26" rx="5" class="box faintbox"/>
 <rect x="190" y="28" width="300" height="26" rx="5" class="box warn"/>
-<text x="340" y="46" text-anchor="middle" class="sub">wrong for up to the whole TTL</text>
+<text x="340" y="46" text-anchor="middle" class="sub">poore TTL tak galat</text>
 <line x1="190" y1="60" x2="190" y2="70" class="arr warnline"/>
 <text x="190" y="82" text-anchor="middle" class="sub">write</text>
 <line x1="490" y1="60" x2="490" y2="70" class="arr dim"/>
 <text x="490" y="82" text-anchor="middle" class="sub">expires</text>
 
-<text x="16" y="118" class="lbl">Delete on write</text>
+<text x="16" y="118" class="lbl">write pe delete</text>
 <rect x="16" y="126" width="604" height="26" rx="5" class="box faintbox"/>
 <rect x="190" y="126" width="14" height="26" rx="4" class="box warn"/>
-<text x="300" y="144" text-anchor="middle" class="sub">wrong only between the write and the delete</text>
+<text x="300" y="144" text-anchor="middle" class="sub">galat sirf write aur delete ke beech</text>
 <line x1="190" y1="158" x2="190" y2="168" class="arr warnline"/>
-<text x="190" y="180" text-anchor="middle" class="sub">write, then del</text>
+<text x="190" y="180" text-anchor="middle" class="sub">write, phir del</text>
 
 <text x="16" y="200" class="lbl">Versioned keys</text>
 <rect x="16" y="208" width="604" height="22" rx="5" class="box hi"/>
-<text x="340" y="223" text-anchor="middle" class="sub">the write changes the key, so the new read cannot find an old answer</text>
+<text x="340" y="223" text-anchor="middle" class="sub">write key badal deta hai, isliye naya read purana answer dhoondh hi nahi sakta</text>
 </svg>
 </div>
 

@@ -118,7 +118,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 330" role="img" aria-label="Driver apps send positions through a load balancer to a location service that writes them into a Redis cell index. Rider apps reach a trip service backed by PostgreSQL. A matching service reads candidate drivers from Redis and writes offers, and asks an outside map provider for road distance.">
+<svg viewBox="0 0 640 330" role="img" aria-label="Driver apps apni position load balancer ke through location service ko bhejte hain, jo use Redis cell index me likh deta hai. Rider apps trip service tak pahunchte hain, jiske peeche PostgreSQL hai. Matching service Redis se candidate drivers padhta hai aur offers likhta hai, aur road distance ke liye bahar ke map provider se poochta hai.">
 <defs><marker id="ah-rh-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="12" y="20" width="118" height="50" rx="8" class="box"/>
@@ -127,7 +127,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 
 <rect x="12" y="250" width="118" height="50" rx="8" class="box"/>
 <text x="71" y="272" text-anchor="middle" class="lbl">Rider apps</text>
-<text x="71" y="289" text-anchor="middle" class="sub">70 trips/s at peak</text>
+<text x="71" y="289" text-anchor="middle" class="sub">peak pe 70 trips/s</text>
 
 <rect x="152" y="134" width="96" height="52" rx="8" class="box"/>
 <text x="200" y="156" text-anchor="middle" class="lbl">Load</text>
@@ -135,28 +135,28 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 
 <rect x="278" y="16" width="146" height="50" rx="8" class="box hi"/>
 <text x="351" y="38" text-anchor="middle" class="lbl">Location service</text>
-<text x="351" y="55" text-anchor="middle" class="sub">writes only, no reads</text>
+<text x="351" y="55" text-anchor="middle" class="sub">sirf writes, reads nahi</text>
 
 <rect x="278" y="134" width="146" height="52" rx="8" class="box hi"/>
 <text x="351" y="156" text-anchor="middle" class="lbl">Matching service</text>
-<text x="351" y="173" text-anchor="middle" class="sub">offers, one at a time</text>
+<text x="351" y="173" text-anchor="middle" class="sub">offers, ek ek karke</text>
 
 <rect x="278" y="252" width="146" height="50" rx="8" class="box"/>
 <text x="351" y="274" text-anchor="middle" class="lbl">Trip service</text>
-<text x="351" y="291" text-anchor="middle" class="sub">the state machine</text>
+<text x="351" y="291" text-anchor="middle" class="sub">state machine hai</text>
 
 <rect x="468" y="16" width="158" height="50" rx="8" class="box"/>
 <text x="547" y="38" text-anchor="middle" class="lbl">Redis cell index</text>
-<text x="547" y="55" text-anchor="middle" class="sub">live positions, in memory</text>
+<text x="547" y="55" text-anchor="middle" class="sub">live positions, memory me</text>
 
 <rect x="468" y="134" width="158" height="52" rx="8" class="box"/>
 <text x="547" y="156" text-anchor="middle" class="lbl">Map provider</text>
-<text x="547" y="173" text-anchor="middle" class="sub">outside our system</text>
+<text x="547" y="173" text-anchor="middle" class="sub">bahar ka system</text>
 
 <rect x="468" y="246" width="158" height="56" rx="8" class="box"/>
 <text x="547" y="267" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="547" y="283" text-anchor="middle" class="sub">trips, events, fares</text>
-<text x="547" y="296" text-anchor="middle" class="sub">the truth</text>
+<text x="547" y="296" text-anchor="middle" class="sub">asli sach</text>
 
 <line x1="130" y1="52" x2="148" y2="138" class="arr" marker-end="url(#ah-rh-arch)"/>
 <line x1="130" y1="268" x2="148" y2="182" class="arr" marker-end="url(#ah-rh-arch)"/>
@@ -177,26 +177,26 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <!-- section: deepDives -->
 <h4>Paanch lakh chalti hui cars ko index kaise karoge?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Two ways to hold moving positions. A tree index must be rebalanced on every one of 125,000 writes a second. A cell index overwrites one field in a hash per car, and a search reads the nine cells around the pickup point.">
-<text x="20" y="20" class="lbl">Tree index, rewritten</text>
+<svg viewBox="0 0 640 230" role="img" aria-label="Chalti hui positions rakhne ke do tarike. Tree index ko har second ke 125,000 writes me se har ek pe rebalance karna padta hai. Cell index har car ke liye ek hash me sirf ek field overwrite karta hai, aur search pickup point ke aas-paas ke nau cells padh leta hai.">
+<text x="20" y="20" class="lbl">Tree index, rewrite</text>
 <rect x="20" y="36" width="250" height="110" rx="6" class="box warn"/>
 <text x="145" y="78" text-anchor="middle" class="lbl">125,000 writes/s</text>
-<text x="145" y="98" text-anchor="middle" class="sub">every ping moves a key</text>
-<text x="145" y="115" text-anchor="middle" class="sub">in a sorted structure</text>
-<text x="145" y="172" text-anchor="middle" class="sub">the index never stops rebuilding</text>
-<text x="145" y="188" text-anchor="middle" class="sub">and the writes are the cheap part</text>
+<text x="145" y="98" text-anchor="middle" class="sub">har ping ek key hilata</text>
+<text x="145" y="115" text-anchor="middle" class="sub">sorted structure me</text>
+<text x="145" y="172" text-anchor="middle" class="sub">index rebuild hota hi rehta hai</text>
+<text x="145" y="188" text-anchor="middle" class="sub">aur writes to sasta hissa hain</text>
 
-<text x="350" y="20" class="lbl">Cell index, overwritten</text>
+<text x="350" y="20" class="lbl">Cell index, overwrite</text>
 <rect x="350" y="36" width="36" height="36" class="box"/><rect x="390" y="36" width="36" height="36" class="box"/><rect x="430" y="36" width="36" height="36" class="box"/>
 <rect x="350" y="76" width="36" height="36" class="box"/><rect x="390" y="76" width="36" height="36" class="box hi"/><rect x="430" y="76" width="36" height="36" class="box"/>
 <rect x="350" y="116" width="36" height="36" class="box"/><rect x="390" y="116" width="36" height="36" class="box"/><rect x="430" y="116" width="36" height="36" class="box"/>
 <circle cx="408" cy="94" r="4" class="box warn"/>
-<text x="484" y="62" class="sub">one hash per cell</text>
+<text x="484" y="62" class="sub">per cell ek hash</text>
 <text x="484" y="80" class="sub">driver id &rarr; position</text>
-<text x="484" y="98" class="sub">a ping is one HSET</text>
-<text x="484" y="116" class="sub">no sorting, no moving</text>
-<text x="408" y="172" text-anchor="middle" class="sub">a search reads the 9 cells</text>
-<text x="408" y="188" text-anchor="middle" class="sub">around the pickup pin</text>
+<text x="484" y="98" class="sub">ek ping = ek HSET</text>
+<text x="484" y="116" class="sub">na sorting, na hilana</text>
+<text x="408" y="172" text-anchor="middle" class="sub">search 9 cells padhta hai</text>
+<text x="408" y="188" text-anchor="middle" class="sub">pickup pin ke around</text>
 </svg>
 </div>
 <p><em>Property Listing Service</em> me ek geo problem ko geo index se solve kiya tha, aur wahan wahi sahi jawab tha: ek crore pins jo kabhi hilte hi nahi aur padhe lagatar jaate hain. Yahan pins har chaar second me hilte hain aur read sirf kuch sau baar per second hote hain. Jo index positions ko sort karke rakhta hai, uski poori zindagi rebuild hone me hi nikal jaayegi.</p>
@@ -208,24 +208,24 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 
 <h4>Do riders ko ek hi driver kaise nahi milta?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 170" role="img" aria-label="Offer timeline. The trip is offered to the first driver who has eight seconds to answer. The driver does not reply, the hold is released, and the offer passes to the second driver, who accepts after four seconds.">
+<svg viewBox="0 0 640 170" role="img" aria-label="Offer ki timeline. Trip pehle driver ko offer hoti hai, jiske paas jawab dene ke liye aath second hote hain. Driver jawab nahi deta, hold chhod diya jaata hai, aur offer doosre driver ke paas chali jaati hai, jo chaar second baad accept kar leta hai.">
 <defs><marker id="ah-rh-offer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <line x1="30" y1="86" x2="606" y2="86" class="arr" marker-end="url(#ah-rh-offer)"/>
 <line x1="60" y1="78" x2="60" y2="94" class="arr"/>
 <text x="60" y="68" text-anchor="middle" class="sub">0 s</text>
-<text x="60" y="112" text-anchor="middle" class="sub">offered to</text>
+<text x="60" y="112" text-anchor="middle" class="sub">offer gaya</text>
 <text x="60" y="126" text-anchor="middle" class="sub">driver A</text>
 <rect x="60" y="80" width="190" height="12" class="box warn"/>
-<text x="155" y="48" text-anchor="middle" class="sub">A is locked for 8 seconds</text>
+<text x="155" y="48" text-anchor="middle" class="sub">A 8 second ke liye lock</text>
 <line x1="250" y1="78" x2="250" y2="94" class="arr"/>
 <text x="250" y="68" text-anchor="middle" class="sub">8 s</text>
-<text x="250" y="112" text-anchor="middle" class="sub">no answer:</text>
-<text x="250" y="126" text-anchor="middle" class="sub">lock released</text>
+<text x="250" y="112" text-anchor="middle" class="sub">jawab nahi</text>
+<text x="250" y="126" text-anchor="middle" class="sub">lock chhoda</text>
 <rect x="250" y="80" width="110" height="12" class="box hi"/>
 <text x="360" y="68" text-anchor="middle" class="sub">12 s</text>
 <line x1="360" y1="78" x2="360" y2="94" class="arr"/>
-<text x="370" y="112" class="sub">driver B accepts &mdash; the unique index</text>
-<text x="370" y="126" class="sub">confirms it, and nobody else was offered</text>
+<text x="370" y="112" class="sub">driver B accept karta hai &mdash; unique</text>
+<text x="370" y="126" class="sub">index confirm, kisi aur ko offer nahi</text>
 </svg>
 </div>
 <p>Aas-paas ke har driver ko broadcast karne se jawab jaldi milta hai aur paanch drivers ek rider ke liye race karne lagte hain; chaar haar jaate hain aur dheere-dheere offers ignore karna seekh lete hain. Isliye hum ek baar me ek hi driver ko offer karte hain.</p>

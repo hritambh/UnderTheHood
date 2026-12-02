@@ -114,7 +114,7 @@ CREATE TABLE click_daily (
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 360" role="img" aria-label="Clients reach a load balancer, which sends redirects to a redirect service and creates to a create service. The redirect service reads Redis first and PostgreSQL only on a miss, and drops a click event on a queue. The create service writes to PostgreSQL. A counter worker rolls click events up into PostgreSQL.">
+<svg viewBox="0 0 640 360" role="img" aria-label="Clients ek load balancer tak pahunchte hain, jo redirects ko redirect service par aur creates ko create service par bhejta hai. Redirect service pehle Redis padhti hai aur miss hone par hi PostgreSQL, aur ek click event queue par daal deti hai. Create service PostgreSQL mein likhti hai. Ek counter worker click events ko rollup karke PostgreSQL mein daalta hai.">
 <defs><marker id="ah-us-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="10" y="150" width="110" height="56" rx="8" class="box"/>
@@ -127,7 +127,7 @@ CREATE TABLE click_daily (
 
 <rect x="270" y="30" width="152" height="56" rx="8" class="box hi"/>
 <text x="346" y="52" text-anchor="middle" class="lbl">Redirect service</text>
-<text x="346" y="69" text-anchor="middle" class="sub">reads only, no body</text>
+<text x="346" y="69" text-anchor="middle" class="sub">sirf reads, body nahi</text>
 
 <rect x="270" y="150" width="152" height="56" rx="8" class="box"/>
 <text x="346" y="172" text-anchor="middle" class="lbl">Create service</text>
@@ -135,7 +135,7 @@ CREATE TABLE click_daily (
 
 <rect x="270" y="274" width="152" height="52" rx="8" class="box"/>
 <text x="346" y="296" text-anchor="middle" class="lbl">Click queue</text>
-<text x="346" y="313" text-anchor="middle" class="sub">fire and forget</text>
+<text x="346" y="313" text-anchor="middle" class="sub">bhejo aur bhool jao</text>
 
 <rect x="456" y="30" width="172" height="56" rx="8" class="box hi"/>
 <text x="542" y="52" text-anchor="middle" class="lbl">Redis</text>
@@ -147,7 +147,7 @@ CREATE TABLE click_daily (
 
 <rect x="456" y="274" width="172" height="52" rx="8" class="box"/>
 <text x="542" y="296" text-anchor="middle" class="lbl">Rollup worker</text>
-<text x="542" y="313" text-anchor="middle" class="sub">clicks per day</text>
+<text x="542" y="313" text-anchor="middle" class="sub">roz ke clicks</text>
 
 <line x1="120" y1="178" x2="142" y2="178" class="arr" marker-end="url(#ah-us-arch)"/>
 <line x1="242" y1="164" x2="266" y2="62" class="arr" marker-end="url(#ah-us-arch)"/>
@@ -168,12 +168,12 @@ CREATE TABLE click_daily (
 <!-- section: deepDives -->
 <h4>Code aata kahan se hai?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="One counter row in PostgreSQL hands each application server a block of ten thousand ids. Each server encodes its own ids to base62 locally, so creating a link needs no coordination and no collision check.">
+<svg viewBox="0 0 640 210" role="img" aria-label="PostgreSQL ki ek counter row har application server ko das hazaar ids ka ek block de deti hai. Har server apni ids ko base62 mein khud local hi encode karta hai, is liye link banane ke liye na koi coordination chahiye na koi collision check.">
 <defs><marker id="ah-us-code" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="215" y="14" width="210" height="54" rx="8" class="box hi"/>
-<text x="320" y="36" text-anchor="middle" class="lbl">One counter row</text>
-<text x="320" y="53" text-anchor="middle" class="sub">UPDATE &hellip; RETURNING, once per 10,000</text>
+<text x="320" y="36" text-anchor="middle" class="lbl">Ek counter row</text>
+<text x="320" y="53" text-anchor="middle" class="sub">UPDATE &hellip; RETURNING, har 10,000 par</text>
 
 <rect x="18" y="124" width="176" height="60" rx="8" class="box"/>
 <text x="106" y="146" text-anchor="middle" class="lbl">Server A</text>
@@ -201,35 +201,35 @@ CREATE TABLE click_daily (
 
 <h4>302 kyun, 301 kyun nahi?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="With a 301 the browser caches the redirect, so the second click goes straight to the target and never reaches us. With a 302 every click reaches us first.">
+<svg viewBox="0 0 640 210" role="img" aria-label="301 ke saath browser redirect ko cache kar leta hai, is liye doosra click seedha target par jaata hai aur hum tak kabhi pahunchta hi nahi. 302 ke saath har click pehle hum tak aata hai.">
 <defs><marker id="ah-us-redir" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <text x="16" y="16" class="lbl">301 Moved Permanently</text>
 <rect x="16" y="28" width="76" height="40" rx="6" class="box"/><text x="54" y="53" text-anchor="middle" class="sub">Browser</text>
-<rect x="124" y="28" width="68" height="40" rx="6" class="box"/><text x="158" y="53" text-anchor="middle" class="sub">Us</text>
+<rect x="124" y="28" width="68" height="40" rx="6" class="box"/><text x="158" y="53" text-anchor="middle" class="sub">Hum</text>
 <rect x="224" y="28" width="76" height="40" rx="6" class="box"/><text x="262" y="53" text-anchor="middle" class="sub">Target</text>
 <line x1="92" y1="48" x2="120" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="192" y1="48" x2="220" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="16" y="96" class="sub">second click</text>
+<text x="16" y="96" class="sub">doosra click</text>
 <rect x="16" y="104" width="76" height="40" rx="6" class="box"/><text x="54" y="129" text-anchor="middle" class="sub">Browser</text>
-<rect x="124" y="104" width="68" height="40" rx="6" class="box faintbox"/><text x="158" y="129" text-anchor="middle" class="sub">Us</text>
+<rect x="124" y="104" width="68" height="40" rx="6" class="box faintbox"/><text x="158" y="129" text-anchor="middle" class="sub">Hum</text>
 <rect x="224" y="104" width="76" height="40" rx="6" class="box"/><text x="262" y="129" text-anchor="middle" class="sub">Target</text>
 <path d="M92,132 C140,168 196,168 220,136" class="arr warnline" marker-end="url(#ah-us-redir)"/>
-<text x="158" y="192" text-anchor="middle" class="sub">no count, no expiry, no kill switch</text>
+<text x="158" y="192" text-anchor="middle" class="sub">na count, na expiry, na kill switch</text>
 
 <text x="340" y="16" class="lbl">302 Found</text>
 <rect x="340" y="28" width="76" height="40" rx="6" class="box"/><text x="378" y="53" text-anchor="middle" class="sub">Browser</text>
-<rect x="448" y="28" width="68" height="40" rx="6" class="box hi"/><text x="482" y="53" text-anchor="middle" class="sub">Us</text>
+<rect x="448" y="28" width="68" height="40" rx="6" class="box hi"/><text x="482" y="53" text-anchor="middle" class="sub">Hum</text>
 <rect x="548" y="28" width="76" height="40" rx="6" class="box"/><text x="586" y="53" text-anchor="middle" class="sub">Target</text>
 <line x1="416" y1="48" x2="444" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="516" y1="48" x2="544" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="340" y="96" class="sub">second click</text>
+<text x="340" y="96" class="sub">doosra click</text>
 <rect x="340" y="104" width="76" height="40" rx="6" class="box"/><text x="378" y="129" text-anchor="middle" class="sub">Browser</text>
-<rect x="448" y="104" width="68" height="40" rx="6" class="box hi"/><text x="482" y="129" text-anchor="middle" class="sub">Us</text>
+<rect x="448" y="104" width="68" height="40" rx="6" class="box hi"/><text x="482" y="129" text-anchor="middle" class="sub">Hum</text>
 <rect x="548" y="104" width="76" height="40" rx="6" class="box"/><text x="586" y="129" text-anchor="middle" class="sub">Target</text>
 <line x1="416" y1="124" x2="444" y2="124" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="516" y1="124" x2="544" y2="124" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="482" y="192" text-anchor="middle" class="sub">every click is ours to count and stop</text>
+<text x="482" y="192" text-anchor="middle" class="sub">har click humara, count aur stop dono</text>
 </svg>
 </div>
 <p><code>301</code> humare liye sasta hai aur user ke liye fast: browser use yaad rakh leta hai aur agli baar humein skip kar deta hai. Lekin wo humse expiry, click counts aur us link ko maar dene ki power chheen leta hai jo baad me malware nikla. Browsers 301 ko kaafi lambe time tak cache karte hain aur use wapas bulaane ka koi tareeka nahi hai. Hum traffic le lete hain aur <code>302</code> bhejte hain.</p>

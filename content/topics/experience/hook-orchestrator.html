@@ -44,16 +44,16 @@ related: redis-job-scheduler, rabbitmq-routing, notification-service
 
 <!-- section: architecture -->
 <div class="diagram">
-<svg viewBox="0 0 640 265" role="img" aria-label="A caller posts to the data service. Before its transaction the data service makes a blocking call to the hook orchestrator, which answers allow or deny. After the transaction commits it publishes an event to RabbitMQ, which the orchestrator consumes in the background and runs actions, or registers a job with the scheduler service that comes back through the queue later.">
+<svg viewBox="0 0 640 265" role="img" aria-label="Ek caller data service pe post karta hai. Apne transaction se pehle data service hook orchestrator ko ek blocking call karti hai, jo allow ya deny bolta hai. Transaction commit hone ke baad wo RabbitMQ pe ek event publish karti hai, jise orchestrator background mein consume karke actions chalata hai, ya scheduler service ke saath ek job register kar deta hai jo baad mein usi queue se wapas aata hai.">
 <defs><marker id="ah-hook-orchestrator" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="60" width="96" height="44" rx="8" class="box"/>
 <text x="62" y="80" text-anchor="middle" class="lbl">Caller</text>
-<text x="62" y="96" text-anchor="middle" class="sub">create a lead</text>
+<text x="62" y="96" text-anchor="middle" class="sub">ek lead banao</text>
 
 <rect x="152" y="60" width="118" height="44" rx="8" class="box"/>
 <text x="211" y="80" text-anchor="middle" class="lbl">Data service</text>
-<text x="211" y="96" text-anchor="middle" class="sub">owns the rows</text>
+<text x="211" y="96" text-anchor="middle" class="sub">rows ka malik</text>
 
 <rect x="330" y="20" width="140" height="48" rx="8" class="box hi"/>
 <text x="400" y="40" text-anchor="middle" class="lbl">Hook orchestrator</text>
@@ -72,20 +72,20 @@ related: redis-job-scheduler, rabbitmq-routing, notification-service
 
 <rect x="506" y="60" width="118" height="44" rx="8" class="box"/>
 <text x="565" y="80" text-anchor="middle" class="lbl">Database</text>
-<text x="565" y="96" text-anchor="middle" class="sub">the write itself</text>
+<text x="565" y="96" text-anchor="middle" class="sub">asli write yahan</text>
 
 <line x1="110" y1="82" x2="150" y2="82" class="arr" marker-end="url(#ah-hook-orchestrator)"/>
 <path d="M 250 60 L 250 44 L 328 44" class="arr" fill="none" marker-end="url(#ah-hook-orchestrator)"/>
-<text x="290" y="36" text-anchor="middle" class="sub">1. before</text>
+<text x="290" y="36" text-anchor="middle" class="sub">1. pehle</text>
 <path d="M 330 66 L 252 66 L 252 60" class="arr dim" fill="none" marker-end="url(#ah-hook-orchestrator)"/>
 <line x1="270" y1="82" x2="504" y2="82" class="arr" marker-end="url(#ah-hook-orchestrator)"/>
-<text x="387" y="76" text-anchor="middle" class="sub">2. only if allowed</text>
+<text x="387" y="76" text-anchor="middle" class="sub">2. allow hua to hi</text>
 <path d="M 200 104 L 200 138" class="arr" fill="none" marker-end="url(#ah-hook-orchestrator)"/>
-<text x="196" y="124" text-anchor="end" class="sub">3. after</text>
+<text x="196" y="124" text-anchor="end" class="sub">3. baad</text>
 <line x1="270" y1="162" x2="328" y2="162" class="arr" marker-end="url(#ah-hook-orchestrator)"/>
 <path d="M 400 188 L 400 210" class="arr" fill="none" marker-end="url(#ah-hook-orchestrator)"/>
 <path d="M 330 233 L 211 233 L 211 186" class="arr dim" fill="none" marker-end="url(#ah-hook-orchestrator)"/>
-<text x="268" y="228" text-anchor="middle" class="sub">4. fires days later, back through the queue</text>
+<text x="268" y="228" text-anchor="middle" class="sub">4. dino baad chalta hai, queue se wapas</text>
 </svg>
 </div>
 <p>NestJS aur TypeScript, hook configuration aur audit trail ke liye PostgreSQL, events ke liye RabbitMQ, locks aur short-lived caching ke liye Redis. Data service aur broker pehle se the; orchestrator aur uska database nahi the.</p>
@@ -122,29 +122,29 @@ CREATE TABLE hook_actions (
 <p>At-least-once delivery ka matlab hai ki ek redelivered event email do baar bhej dega. Har event ek Redis lock leta hai, jiski key transaction, record, phase aur operation se banti hai. Lock nahi, to kaam nahi.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 150" role="img" aria-label="Two deliveries of the same entity event both try to take one Redis lock keyed on transaction, record, phase and operation. The first delivery gets the lock and runs the actions. The redelivery finds the lock taken and is dropped without doing anything.">
+<svg viewBox="0 0 640 150" role="img" aria-label="Ek hi entity event ki do deliveries dono ek hi Redis lock lene ki koshish karti hain, jiski key transaction, record, phase aur operation se banti hai. Pehli delivery ko lock mil jaata hai aur wo actions chala deti hai. Redelivery ko lock pehle se liya hua milta hai, isliye use bina kuch kiye chhod diya jaata hai.">
 <rect x="16" y="20" width="132" height="40" rx="8" class="box"/>
 <text x="82" y="38" text-anchor="middle" class="lbl">delivery 1</text>
-<text x="82" y="53" text-anchor="middle" class="sub">the event</text>
+<text x="82" y="53" text-anchor="middle" class="sub">ye event</text>
 <rect x="16" y="92" width="132" height="40" rx="8" class="box"/>
 <text x="82" y="110" text-anchor="middle" class="lbl">delivery 2</text>
-<text x="82" y="125" text-anchor="middle" class="sub">a redelivery</text>
+<text x="82" y="125" text-anchor="middle" class="sub">redelivery</text>
 
 <rect x="208" y="48" width="188" height="56" rx="8" class="box hi"/>
-<text x="302" y="70" text-anchor="middle" class="lbl">one Redis lock</text>
+<text x="302" y="70" text-anchor="middle" class="lbl">ek Redis lock</text>
 <text x="302" y="88" text-anchor="middle" class="sub">transaction : record : phase : op</text>
 
 <rect x="456" y="20" width="168" height="40" rx="8" class="box"/>
-<text x="540" y="45" text-anchor="middle" class="lbl">run the actions</text>
+<text x="540" y="45" text-anchor="middle" class="lbl">actions chalao</text>
 <rect x="456" y="92" width="168" height="40" rx="8" class="box faintbox"/>
-<text x="540" y="117" text-anchor="middle" class="sub">dropped, nothing happens</text>
+<text x="540" y="117" text-anchor="middle" class="sub">chhoda, kuch nahi hua</text>
 
 <path d="M 148 40 L 178 40 L 178 64 L 206 64" class="arr" fill="none"/>
 <path d="M 148 112 L 178 112 L 178 88 L 206 88" class="arr dim" fill="none"/>
 <path d="M 396 64 L 426 64 L 426 40 L 454 40" class="arr" fill="none"/>
-<text x="426" y="32" text-anchor="middle" class="sub">got it</text>
+<text x="426" y="32" text-anchor="middle" class="sub">mila</text>
 <path d="M 396 88 L 426 88 L 426 112 L 454 112" class="arr faint" fill="none"/>
-<text x="428" y="128" text-anchor="middle" class="sub">no lock</text>
+<text x="428" y="128" text-anchor="middle" class="sub">lock nahi</text>
 </svg>
 </div>
 

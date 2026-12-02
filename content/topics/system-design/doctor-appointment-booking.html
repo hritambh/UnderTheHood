@@ -108,7 +108,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 330" role="img" aria-label="Clients reach a load balancer, which sends search requests to a search service backed by a search index and a cache, and booking requests to a booking service backed by PostgreSQL. A change feed copies slot changes from PostgreSQL into the search index, and a queue feeds a reminder worker.">
+<svg viewBox="0 0 640 330" role="img" aria-label="Clients load balancer tak aate hain, jo search requests ko search service pe bhejta hai (uske peeche ek search index aur ek cache hai) aur booking requests ko booking service pe (uske peeche PostgreSQL hai). Ek change feed slot ke badlaav PostgreSQL se search index me copy karti hai, aur ek queue reminder worker ko chalati hai.">
 <defs><marker id="ah-doctor-appointment-booking" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="128" width="96" height="48" rx="8" class="box"/>
@@ -121,11 +121,11 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 
 <rect x="276" y="52" width="130" height="48" rx="8" class="box hi"/>
 <text x="341" y="74" text-anchor="middle" class="lbl">Search service</text>
-<text x="341" y="91" text-anchor="middle" class="sub">1,150/s at peak</text>
+<text x="341" y="91" text-anchor="middle" class="sub">peak pe 1,150/s</text>
 
 <rect x="276" y="200" width="130" height="48" rx="8" class="box hi"/>
 <text x="341" y="222" text-anchor="middle" class="lbl">Booking service</text>
-<text x="341" y="239" text-anchor="middle" class="sub">30/s at peak</text>
+<text x="341" y="239" text-anchor="middle" class="sub">peak pe 30/s</text>
 
 <rect x="446" y="14" width="124" height="44" rx="8" class="box"/>
 <text x="508" y="34" text-anchor="middle" class="lbl">Cache</text>
@@ -133,12 +133,12 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 
 <rect x="446" y="76" width="124" height="48" rx="8" class="box"/>
 <text x="508" y="98" text-anchor="middle" class="lbl">Search index</text>
-<text x="508" y="115" text-anchor="middle" class="sub">one doc per doctor</text>
+<text x="508" y="115" text-anchor="middle" class="sub">per doctor ek doc</text>
 
 <rect x="446" y="196" width="124" height="56" rx="8" class="box"/>
 <text x="508" y="218" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="508" y="235" text-anchor="middle" class="sub">slots, appointments</text>
-<text x="508" y="248" text-anchor="middle" class="sub">the truth</text>
+<text x="508" y="248" text-anchor="middle" class="sub">asli sach</text>
 
 <rect x="276" y="276" width="130" height="44" rx="8" class="box"/>
 <text x="341" y="296" text-anchor="middle" class="lbl">Queue</text>
@@ -158,7 +158,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 <line x1="341" y1="248" x2="341" y2="274" class="arr dim" marker-end="url(#ah-doctor-appointment-booking)"/>
 
 <path d="M508,194 L508,140" class="arr warnline" marker-end="url(#ah-doctor-appointment-booking)"/>
-<text x="596" y="166" text-anchor="end" class="sub">change feed: slot taken or freed</text>
+<text x="596" y="166" text-anchor="end" class="sub">change feed: slot bhara ya free</text>
 </svg>
 </div>
 
@@ -170,16 +170,16 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 <p>Slot 90183371 ke liye do requests ek millisecond ke andar aa jaati hain.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Two approaches compared. Checking whether a slot is free and then inserting lets both requests see it free and both succeed. Inserting against a unique constraint lets the first commit win and the second fail with a duplicate key error.">
-<text x="20" y="20" class="lbl">Check, then insert &mdash; broken</text>
-<rect x="20" y="32" width="128" height="40" rx="6" class="box"/><text x="84" y="56" text-anchor="middle" class="sub">A: is it free? yes</text>
-<rect x="166" y="32" width="128" height="40" rx="6" class="box"/><text x="230" y="56" text-anchor="middle" class="sub">B: is it free? yes</text>
+<svg viewBox="0 0 640 230" role="img" aria-label="Do tareekon ki tulna. Pehle check karna ki slot free hai ya nahi aur phir insert karna &mdash; isme dono requests ko slot free dikhta hai aur dono kaamyaab ho jaati hain. Unique constraint ke khilaaf insert karne me pehla commit jeet jaata hai aur doosra duplicate key error ke saath fail ho jaata hai.">
+<text x="20" y="20" class="lbl">Check, phir insert &mdash; galat</text>
+<rect x="20" y="32" width="128" height="40" rx="6" class="box"/><text x="84" y="56" text-anchor="middle" class="sub">A: free hai? haan</text>
+<rect x="166" y="32" width="128" height="40" rx="6" class="box"/><text x="230" y="56" text-anchor="middle" class="sub">B: free hai? haan</text>
 <rect x="312" y="32" width="120" height="40" rx="6" class="box warn"/><text x="372" y="56" text-anchor="middle" class="sub">A inserts</text>
-<rect x="450" y="32" width="120" height="40" rx="6" class="box warn"/><text x="510" y="56" text-anchor="middle" class="sub">B inserts too</text>
-<text x="300" y="92" text-anchor="middle" class="sub">both patients turn up at 4:30</text>
+<rect x="450" y="32" width="120" height="40" rx="6" class="box warn"/><text x="510" y="56" text-anchor="middle" class="sub">B bhi inserts</text>
+<text x="300" y="92" text-anchor="middle" class="sub">dono patients 4:30 pe aa gaye</text>
 
-<text x="20" y="140" class="lbl">Insert against a unique constraint &mdash; safe</text>
-<rect x="20" y="152" width="150" height="44" rx="6" class="box"/><text x="95" y="172" text-anchor="middle" class="sub">A: INSERT slot_id</text><text x="95" y="188" text-anchor="middle" class="sub">commits first</text>
+<text x="20" y="140" class="lbl">Unique constraint pe insert &mdash; safe</text>
+<rect x="20" y="152" width="150" height="44" rx="6" class="box"/><text x="95" y="172" text-anchor="middle" class="sub">A: INSERT slot_id</text><text x="95" y="188" text-anchor="middle" class="sub">pehle commit</text>
 <rect x="196" y="152" width="150" height="44" rx="6" class="box hi"/><text x="271" y="172" text-anchor="middle" class="sub">unique index on</text><text x="271" y="188" text-anchor="middle" class="sub">slot_id where booked</text>
 <rect x="372" y="152" width="110" height="44" rx="6" class="box"/><text x="427" y="178" text-anchor="middle" class="sub">A &rarr; 201</text>
 <rect x="500" y="152" width="110" height="44" rx="6" class="box warn"/><text x="555" y="172" text-anchor="middle" class="sub">B &rarr; duplicate</text><text x="555" y="188" text-anchor="middle" class="sub">key &rarr; 409</text>

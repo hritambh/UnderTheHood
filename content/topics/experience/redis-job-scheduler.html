@@ -44,16 +44,16 @@ related: hook-orchestrator, rabbitmq-routing, redis-persistence
 
 <!-- section: architecture -->
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="A caller registers a job, which is written to PostgreSQL and added to a Redis sorted set scored by its due time. A worker sleeps until the next due time, claims due jobs with a Lua script, publishes each to RabbitMQ and marks it enqueued. A reaper moves claims that have gone stale back into the ready set.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Ek caller job register karta hai, jo PostgreSQL mein likhi jati hai aur Redis ke ek sorted set mein uske due time ke score ke saath daal di jati hai. Ek worker agle due time tak sota hai, due jobs ko ek Lua script se claim karta hai, har ek ko RabbitMQ par publish karta hai aur use enqueued mark kar deta hai. Ek reaper un claims ko jo stale ho gayi hain wapas ready set mein daal deta hai.">
 <defs><marker id="ah-redis-job-scheduler" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="18" width="116" height="42" rx="8" class="box"/>
 <text x="72" y="38" text-anchor="middle" class="lbl">Caller</text>
-<text x="72" y="54" text-anchor="middle" class="sub">register a job</text>
+<text x="72" y="54" text-anchor="middle" class="sub">job register karo</text>
 
 <rect x="176" y="18" width="128" height="42" rx="8" class="box"/>
 <text x="240" y="38" text-anchor="middle" class="lbl">PostgreSQL</text>
-<text x="240" y="54" text-anchor="middle" class="sub">what the job is</text>
+<text x="240" y="54" text-anchor="middle" class="sub">job kya hai</text>
 
 <rect x="176" y="92" width="128" height="48" rx="8" class="box hi"/>
 <text x="240" y="112" text-anchor="middle" class="lbl">sorted set</text>
@@ -61,11 +61,11 @@ related: hook-orchestrator, rabbitmq-routing, redis-persistence
 
 <rect x="360" y="92" width="130" height="48" rx="8" class="box hi"/>
 <text x="425" y="112" text-anchor="middle" class="lbl">Worker</text>
-<text x="425" y="129" text-anchor="middle" class="sub">sleeps till next due</text>
+<text x="425" y="129" text-anchor="middle" class="sub">agle due tak sota hai</text>
 
 <rect x="528" y="92" width="98" height="48" rx="8" class="box"/>
 <text x="577" y="112" text-anchor="middle" class="lbl">RabbitMQ</text>
-<text x="577" y="129" text-anchor="middle" class="sub">the consumer</text>
+<text x="577" y="129" text-anchor="middle" class="sub">consumer</text>
 
 <rect x="360" y="178" width="130" height="40" rx="8" class="box warn"/>
 <text x="425" y="203" text-anchor="middle" class="lbl">Reaper</text>
@@ -76,7 +76,7 @@ related: hook-orchestrator, rabbitmq-routing, redis-persistence
 <text x="331" y="106" text-anchor="middle" class="sub">claim</text>
 <line x1="490" y1="114" x2="526" y2="114" class="arr" marker-end="url(#ah-redis-job-scheduler)"/>
 <path d="M 360 198 L 240 198 L 240 142" class="arr warnline" fill="none" marker-end="url(#ah-redis-job-scheduler)"/>
-<text x="300" y="214" text-anchor="middle" class="sub">puts stale claims back</text>
+<text x="300" y="214" text-anchor="middle" class="sub">stale claims wapas</text>
 <path d="M 425 140 L 425 176" class="arr dim" fill="none"/>
 </svg>
 </div>
@@ -107,7 +107,7 @@ return ids</code></pre>
 <p>Isiliye claimed ek sorted set hai, list nahi: uska score ye hai ki claim <em>kab</em> hua. Ek reaper har aadhe minute chalta hai, jo bhi claim timeout se purana hai use uthata hai, aur use uske original due time pe wapas ready set me daal deta hai. Hash pe attempt counter ka matlab ye hai ki jo job baar-baar apne worker ko maar rahi hai wo pakdi ja sakti hai, hamesha loop karti nahi rahegi.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 165" role="img" aria-label="A job moves from the ready set to the claimed set when a worker takes it, then out of the claimed set once it has been published to the queue. If a worker dies while holding a claim, the reaper moves the job from the claimed set back to the ready set.">
+<svg viewBox="0 0 640 165" role="img" aria-label="Ek job ready set se claimed set mein jati hai jab koi worker use uthata hai, aur queue par publish hone ke baad claimed set se bahar ho jati hai. Agar koi worker claim pakde hue hi mar jaye, toh reaper us job ko claimed set se wapas ready set mein daal deta hai.">
 <defs><marker id="ah-redis-job-scheduler-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="26" y="52" width="140" height="48" rx="8" class="box"/>
 <text x="96" y="72" text-anchor="middle" class="lbl">ready</text>
@@ -119,15 +119,15 @@ return ids</code></pre>
 
 <rect x="474" y="52" width="140" height="48" rx="8" class="box"/>
 <text x="544" y="72" text-anchor="middle" class="lbl">published</text>
-<text x="544" y="89" text-anchor="middle" class="sub">off the books</text>
+<text x="544" y="89" text-anchor="middle" class="sub">list se bahar</text>
 
 <line x1="166" y1="76" x2="248" y2="76" class="arr" marker-end="url(#ah-redis-job-scheduler-2)"/>
-<text x="207" y="68" text-anchor="middle" class="sub">a worker takes it</text>
+<text x="207" y="68" text-anchor="middle" class="sub">worker ne liya</text>
 <line x1="390" y1="76" x2="472" y2="76" class="arr" marker-end="url(#ah-redis-job-scheduler-2)"/>
-<text x="431" y="68" text-anchor="middle" class="sub">on the queue</text>
+<text x="431" y="68" text-anchor="middle" class="sub">queue par</text>
 
 <path d="M 300 100 L 300 134 L 116 134 L 116 102" class="arr warnline" fill="none" marker-end="url(#ah-redis-job-scheduler-2)"/>
-<text x="208" y="152" text-anchor="middle" class="sub">the reaper, if the claim goes stale: the worker died holding it</text>
+<text x="208" y="152" text-anchor="middle" class="sub">reaper, agar claim stale ho gaya: worker mar gaya tha</text>
 </svg>
 </div>
 

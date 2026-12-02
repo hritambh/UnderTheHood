@@ -114,7 +114,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 340" role="img" aria-label="Clients reach a load balancer, which routes posts to a post service and feed opens to a feed service. The post service writes to PostgreSQL and drops a job on a fan-out queue, whose workers push post ids into per-user Redis feed lists. The feed service reads ids from Redis and turns them into posts using a post cache, falling back to PostgreSQL on a miss.">
+<svg viewBox="0 0 640 340" role="img" aria-label="Clients ek load balancer tak pahunchte hain, jo posts ko post service pe aur feed opens ko feed service pe bhejta hai. Post service PostgreSQL mein likhti hai aur ek fan-out queue pe job daal deti hai, jiske workers har user ki Redis feed list mein post ids push karte hain. Feed service Redis se ids padhti hai aur post cache ki madad se unhe posts mein badalti hai, aur miss hone pe PostgreSQL se le aati hai.">
 <defs><marker id="ah-nf-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="6" y="140" width="92" height="64" rx="8" class="box"/>
@@ -131,7 +131,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 
 <rect x="212" y="248" width="132" height="62" rx="8" class="box hi"/>
 <text x="278" y="272" text-anchor="middle" class="lbl">Feed service</text>
-<text x="278" y="290" text-anchor="middle" class="sub">ids, then posts</text>
+<text x="278" y="290" text-anchor="middle" class="sub">ids, phir posts</text>
 
 <rect x="378" y="24" width="124" height="62" rx="8" class="box"/>
 <text x="440" y="48" text-anchor="middle" class="lbl">Fan-out queue</text>
@@ -140,7 +140,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <rect x="378" y="134" width="124" height="76" rx="8" class="box"/>
 <text x="440" y="162" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="440" y="180" text-anchor="middle" class="sub">posts, follows,</text>
-<text x="440" y="196" text-anchor="middle" class="sub">sharded by author</text>
+<text x="440" y="196" text-anchor="middle" class="sub">author se sharded</text>
 
 <rect x="530" y="24" width="104" height="62" rx="8" class="box hi"/>
 <text x="582" y="48" text-anchor="middle" class="lbl">Redis</text>
@@ -157,9 +157,9 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <line x1="344" y1="72" x2="374" y2="148" class="arr dim" marker-end="url(#ah-nf-arch)"/>
 <line x1="502" y1="54" x2="526" y2="54" class="arr" marker-end="url(#ah-nf-arch)"/>
 <path d="M344,262 C420,250 470,180 526,66" class="arr" marker-end="url(#ah-nf-arch)"/>
-<text x="430" y="238" text-anchor="middle" class="sub">read the ids</text>
+<text x="430" y="238" text-anchor="middle" class="sub">ids padho</text>
 <line x1="344" y1="286" x2="526" y2="286" class="arr" marker-end="url(#ah-nf-arch)"/>
-<text x="434" y="306" text-anchor="middle" class="sub">then the posts</text>
+<text x="434" y="306" text-anchor="middle" class="sub">phir posts</text>
 <path d="M582,248 L582,214" class="arr dim" marker-end="url(#ah-nf-arch)"/>
 <line x1="526" y1="196" x2="506" y2="190" class="arr dim" marker-end="url(#ah-nf-arch)"/>
 </svg>
@@ -172,9 +172,9 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <!-- section: deepDives -->
 <h4>Post push karein, ya pull?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Fan-out on write costs 300 inserts when you post and one Redis read when a feed opens. Fan-out on read costs one insert when you post and 300 queries plus a merge when a feed opens. Reads outnumber writes 100 to 1, so the cost is paid on the write.">
-<text x="160" y="22" text-anchor="middle" class="lbl">when you post</text>
-<text x="446" y="22" text-anchor="middle" class="lbl">when a feed opens</text>
+<svg viewBox="0 0 640 240" role="img" aria-label="Fan-out on write mein post karte waqt 300 inserts lagte hain aur feed khulne pe ek Redis read. Fan-out on read mein post karte waqt ek insert lagta hai aur feed khulne pe 300 queries plus ek merge. Reads writes se 100 guna zyada hain, isliye kharcha write pe diya jaata hai.">
+<text x="160" y="22" text-anchor="middle" class="lbl">jab post karo</text>
+<text x="446" y="22" text-anchor="middle" class="lbl">jab feed khule</text>
 
 <text x="14" y="62" class="sub">on write</text>
 <rect x="76" y="38" width="180" height="46" rx="6" class="box warn"/>
@@ -186,10 +186,10 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <rect x="76" y="118" width="180" height="46" rx="6" class="box hi"/>
 <text x="166" y="147" text-anchor="middle" class="lbl">1 insert</text>
 <rect x="356" y="118" width="180" height="46" rx="6" class="box warn"/>
-<text x="446" y="147" text-anchor="middle" class="lbl">300 queries, then a merge</text>
+<text x="446" y="147" text-anchor="middle" class="lbl">300 queries, phir merge</text>
 
-<text x="320" y="200" text-anchor="middle" class="sub">feed opens outnumber posts 100 to 1, so the bill goes on the post</text>
-<text x="320" y="222" text-anchor="middle" class="sub">174,000 inserts a second to serve 58,000 feed opens a second</text>
+<text x="320" y="200" text-anchor="middle" class="sub">feed opens posts se 100 guna zyada, isliye bill post pe</text>
+<text x="320" y="222" text-anchor="middle" class="sub">58,000 feed opens ke liye 174,000 inserts har second</text>
 </svg>
 </div>
 <p>Fan-out on read posting ko sasta rakhta hai aur saara kaam har feed open pe daal deta hai: 300 queries, ek merge aur ek sort, second me 58,000 baar, aur reader tab tak wait kar raha hai. Fan-out on write posting ko 300 appends bana deta hai, aur feed kholna bas ek list ka read reh jaata hai &mdash; wo list pehle se sahi order me hai.</p>
@@ -197,29 +197,29 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 
 <h4>Jiske 100 million followers hain, uska kya?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 200" role="img" aria-label="A reader's feed list in Redis holds pushed posts from the normal accounts they follow. The few very large accounts they follow are queried live instead, and the feed service merges both by post id into one page.">
+<svg viewBox="0 0 640 200" role="img" aria-label="Ek reader ki Redis wali feed list mein un normal accounts ki pushed posts hoti hain jinhe wo follow karta hai. Jo gine-chune bahut bade accounts wo follow karta hai, unhe live query kiya jaata hai, aur feed service dono ko post id se merge karke ek page bana deti hai.">
 <defs><marker id="ah-nf-merge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="12" y="24" width="222" height="58" rx="8" class="box hi"/>
-<text x="123" y="48" text-anchor="middle" class="lbl">feed:u_77 in Redis</text>
-<text x="123" y="66" text-anchor="middle" class="sub">295 ordinary accounts, pushed</text>
+<text x="123" y="48" text-anchor="middle" class="lbl">Redis ka feed:u_77</text>
+<text x="123" y="66" text-anchor="middle" class="sub">295 normal accounts, pushed</text>
 
 <rect x="12" y="110" width="222" height="58" rx="8" class="box"/>
-<text x="123" y="134" text-anchor="middle" class="lbl">5 huge accounts</text>
-<text x="123" y="152" text-anchor="middle" class="sub">queried live, never pushed</text>
+<text x="123" y="134" text-anchor="middle" class="lbl">5 bade accounts</text>
+<text x="123" y="152" text-anchor="middle" class="sub">live query hote, push nahi</text>
 
 <rect x="290" y="68" width="126" height="56" rx="8" class="box hi"/>
 <text x="353" y="92" text-anchor="middle" class="lbl">merge</text>
-<text x="353" y="110" text-anchor="middle" class="sub">by post id</text>
+<text x="353" y="110" text-anchor="middle" class="sub">post id se</text>
 
 <rect x="472" y="68" width="156" height="56" rx="8" class="box"/>
-<text x="550" y="92" text-anchor="middle" class="lbl">one page</text>
-<text x="550" y="110" text-anchor="middle" class="sub">20 posts, newest first</text>
+<text x="550" y="92" text-anchor="middle" class="lbl">ek page</text>
+<text x="550" y="110" text-anchor="middle" class="sub">20 posts, naye pehle</text>
 
 <line x1="234" y1="56" x2="286" y2="84" class="arr" marker-end="url(#ah-nf-merge)"/>
 <line x1="234" y1="138" x2="286" y2="108" class="arr" marker-end="url(#ah-nf-merge)"/>
 <line x1="416" y1="96" x2="468" y2="96" class="arr" marker-end="url(#ah-nf-merge)"/>
-<text x="320" y="186" text-anchor="middle" class="sub">a post reaches 100 million feeds without a single insert</text>
+<text x="320" y="186" text-anchor="middle" class="sub">ek post 100 million feeds tak, ek bhi insert nahi</text>
 </svg>
 </div>
 <p>174,000 inserts a second pe, 100 million followers wale account ka ek post deliver hone me 575 seconds lagte hain. Baaki sabke posts uske peeche queue me lag jaate hain. Fan-out capacity dus guna bhi kar do, to bhi ek post ke liye ek minute bachta hai.</p>

@@ -25,10 +25,10 @@ related: indexing-strategies, table-partitioning, connection-pooling, sql-vs-nos
 
 <!-- section: bigPicture -->
 <div class="diagram">
-<svg viewBox="0 0 640 275" role="img" aria-label="A table page holds an old version and a new version of one row. An index points at the old version, which points on to the new one. A reader and a writer both reach the page. The versions are checked against the commit log, changes are recorded in the WAL, and vacuum removes dead versions.">
+<svg viewBox="0 0 640 275" role="img" aria-label="Ek table page mein ek hi row ke do version pade hain: purana aur naya. Index purane version ko point karta hai, aur wo aage naye version ko point karta hai. Reader aur writer dono isi page tak pahunchte hain. Version commit log se check hote hain, har change WAL mein likha jaata hai, aur vacuum dead versions ko hata deta hai.">
 <defs><marker id="ah-postgresql-mvcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<rect x="250" y="12" width="130" height="46" rx="8" class="box"/><text x="315" y="32" text-anchor="middle" class="lbl">Index on id</text><text x="315" y="48" text-anchor="middle" class="sub">id 1 is in slot 1</text>
+<rect x="250" y="12" width="130" height="46" rx="8" class="box"/><text x="315" y="32" text-anchor="middle" class="lbl">id ka index</text><text x="315" y="48" text-anchor="middle" class="sub">id 1 slot 1 mein</text>
 
 <rect x="215" y="82" width="200" height="180" rx="8" class="box faintbox"/><text x="315" y="100" text-anchor="middle" class="sub">Table page</text>
 <rect x="235" y="110" width="160" height="52" rx="8" class="box"/><text x="315" y="132" text-anchor="middle" class="lbl">Old version: 500</text><text x="315" y="149" text-anchor="middle" class="sub">xmin 100 · xmax 101</text>
@@ -37,9 +37,9 @@ related: indexing-strategies, table-partitioning, connection-pooling, sql-vs-nos
 <rect x="15" y="110" width="140" height="52" rx="8" class="box"/><text x="85" y="132" text-anchor="middle" class="lbl">Reader</text><text x="85" y="149" text-anchor="middle" class="sub">snapshot before 101</text>
 <rect x="15" y="194" width="140" height="52" rx="8" class="box"/><text x="85" y="216" text-anchor="middle" class="lbl">Writer</text><text x="85" y="233" text-anchor="middle" class="sub">transaction 101</text>
 
-<rect x="475" y="12" width="150" height="46" rx="8" class="box"/><text x="550" y="32" text-anchor="middle" class="lbl">Vacuum</text><text x="550" y="48" text-anchor="middle" class="sub">removes dead versions</text>
-<rect x="475" y="110" width="150" height="52" rx="8" class="box"/><text x="550" y="132" text-anchor="middle" class="lbl">Commit log</text><text x="550" y="149" text-anchor="middle" class="sub">did 101 commit?</text>
-<rect x="475" y="194" width="150" height="52" rx="8" class="box"/><text x="550" y="216" text-anchor="middle" class="lbl">WAL</text><text x="550" y="233" text-anchor="middle" class="sub">every change, on disk</text>
+<rect x="475" y="12" width="150" height="46" rx="8" class="box"/><text x="550" y="32" text-anchor="middle" class="lbl">Vacuum</text><text x="550" y="48" text-anchor="middle" class="sub">dead versions hataata</text>
+<rect x="475" y="110" width="150" height="52" rx="8" class="box"/><text x="550" y="132" text-anchor="middle" class="lbl">Commit log</text><text x="550" y="149" text-anchor="middle" class="sub">101 commit hua?</text>
+<rect x="475" y="194" width="150" height="52" rx="8" class="box"/><text x="550" y="216" text-anchor="middle" class="lbl">WAL</text><text x="550" y="233" text-anchor="middle" class="sub">har change, disk par</text>
 
 <line x1="315" y1="58" x2="315" y2="108" class="arr" marker-end="url(#ah-postgresql-mvcc)"/>
 <line x1="315" y1="162" x2="315" y2="192" class="arr" marker-end="url(#ah-postgresql-mvcc)"/>
@@ -75,7 +75,7 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <li><strong>Writer commit karta hai:</strong> ek WAL record, phir commit log me ek nishaan. Koi row chhui nahi jaati, toh commit ek row ke liye utna hi mehnga hai jitna das lakh ke liye. Ab naya transaction 400 padhta hai. Slot 1 ek dead row hai, par vacuum use tabhi le sakta hai jab kisi snapshot ko uski zaroorat na ho &mdash; aur hamare reader ko hai.</li>
 </ol>
 <div class="diagram">
-<svg viewBox="0 0 640 200" role="img" aria-label="A timeline. The reader takes its snapshot before transaction 101 commits, so every query it makes returns 500, even after the commit. A transaction that starts after the commit returns 400. The old version can only be vacuumed once the reader has finished.">
+<svg viewBox="0 0 640 200" role="img" aria-label="Ek timeline. Reader apna snapshot transaction 101 ke commit hone se pehle leta hai, isliye wo jo bhi query kare use 500 hi milta hai, commit ke baad bhi. Jo transaction commit ke baad shuru hoti hai use 400 milta hai. Purana version tabhi vacuum ho sakta hai jab reader khatam ho jaaye.">
 <defs><marker id="ah2-postgresql-mvcc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <line x1="30" y1="150" x2="615" y2="150" class="arr" marker-end="url(#ah2-postgresql-mvcc)"/>
@@ -88,10 +88,10 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <line x1="490" y1="40" x2="490" y2="150" class="arr faint"/>
 <text x="490" y="30" text-anchor="middle" class="sub">reader ends</text>
 
-<rect x="155" y="55" width="160" height="34" rx="6" class="box"/><text x="235" y="77" text-anchor="middle" class="lbl">reader sees 500</text>
+<rect x="155" y="55" width="160" height="34" rx="6" class="box"/><text x="235" y="77" text-anchor="middle" class="lbl">reader ko 500</text>
 <rect x="335" y="55" width="150" height="34" rx="6" class="box"/><text x="410" y="77" text-anchor="middle" class="lbl">still 500</text>
 <rect x="335" y="99" width="150" height="34" rx="6" class="box hi"/><text x="410" y="121" text-anchor="middle" class="lbl">new txn: 400</text>
-<rect x="497" y="99" width="118" height="34" rx="6" class="box warn"/><text x="556" y="121" text-anchor="middle" class="lbl">vacuum can run</text>
+<rect x="497" y="99" width="118" height="34" rx="6" class="box warn"/><text x="556" y="121" text-anchor="middle" class="lbl">vacuum chalega</text>
 
 <text x="90" y="77" text-anchor="middle" class="sub">balance 500</text>
 </svg>

@@ -22,12 +22,12 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 
 <!-- section: bigPicture -->
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="A publisher opens one TCP connection carrying several channels. Messages go to an exchange, which uses bindings to copy them into queues. Each queue pushes to its own consumers.">
+<svg viewBox="0 0 640 250" role="img" aria-label="Ek publisher ek TCP connection kholta hai jiske andar kai channels chalte hain. Messages exchange pe jaate hain, aur exchange bindings dekh ke unhe queues me copy karta hai. Har queue apne consumers ko push karti hai.">
 <defs><marker id="ah-rabbitmq-routing" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="12" y="84" width="92" height="52" rx="8" class="box"/>
 <text x="58" y="106" text-anchor="middle" class="lbl">Publisher</text>
-<text x="58" y="123" text-anchor="middle" class="sub">your service</text>
+<text x="58" y="123" text-anchor="middle" class="sub">tera service</text>
 
 <rect x="124" y="70" width="86" height="80" rx="8" class="box faintbox"/>
 <text x="167" y="62" text-anchor="middle" class="sub">1 TCP connection</text>
@@ -77,29 +77,29 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 <!-- section: walkthrough -->
 <p>Ek message: order place hua, aur <code>orders</code> topic exchange pe <code>order.created.in</code> ki tarah publish hua.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="The routing key order.created.in is split into three words and tested against three binding patterns. The star pattern matches because it stands for exactly one word, the hash pattern matches because it stands for any number of words, and the payment pattern does not match at all.">
+<svg viewBox="0 0 640 210" role="img" aria-label="Routing key order.created.in teen words me tooti hai aur teen binding patterns se check hoti hai. Star wala pattern match karta hai kyunki wo theek ek word ke liye hai, hash wala match karta hai kyunki wo kitne bhi words ke liye hai, aur payment wala bilkul match nahi karta.">
 <text x="20" y="24" class="lbl">routing key</text>
 <rect x="150" y="8" width="90" height="26" rx="5" class="box hi"/><text x="195" y="26" text-anchor="middle" class="sub">order</text>
 <rect x="244" y="8" width="96" height="26" rx="5" class="box hi"/><text x="292" y="26" text-anchor="middle" class="sub">created</text>
 <rect x="344" y="8" width="70" height="26" rx="5" class="box hi"/><text x="379" y="26" text-anchor="middle" class="sub">in</text>
-<text x="430" y="26" class="sub">three words, split on the dots</text>
+<text x="430" y="26" class="sub">teen words, dots pe toote</text>
 
 <rect x="20" y="62" width="600" height="38" rx="6" class="box"/>
 <text x="34" y="86" class="sub">order.created.*</text>
-<text x="230" y="80" class="sub">* stands for exactly one word</text>
-<text x="230" y="94" class="sub">order &#10003;&nbsp;&nbsp;created &#10003;&nbsp;&nbsp;* takes &ldquo;in&rdquo;</text>
+<text x="230" y="80" class="sub">* matlab theek ek word</text>
+<text x="230" y="94" class="sub">order &#10003;&nbsp;&nbsp;created &#10003;&nbsp;&nbsp;* leta hai &ldquo;in&rdquo;</text>
 <text x="600" y="86" text-anchor="end" class="lbl">match</text>
 
 <rect x="20" y="110" width="600" height="38" rx="6" class="box"/>
 <text x="34" y="134" class="sub">order.#</text>
-<text x="230" y="128" class="sub"># stands for any number of words</text>
-<text x="230" y="142" class="sub">order &#10003;&nbsp;&nbsp;# takes &ldquo;created.in&rdquo;</text>
+<text x="230" y="128" class="sub"># matlab kitne bhi words</text>
+<text x="230" y="142" class="sub">order &#10003;&nbsp;&nbsp;# leta hai &ldquo;created.in&rdquo;</text>
 <text x="600" y="134" text-anchor="end" class="lbl">match</text>
 
 <rect x="20" y="158" width="600" height="38" rx="6" class="box faintbox"/>
 <text x="34" y="182" class="sub">payment.#</text>
-<text x="230" y="182" class="sub">first word is not &ldquo;payment&rdquo;</text>
-<text x="600" y="182" text-anchor="end" class="sub">no match</text>
+<text x="230" y="182" class="sub">pehla word &ldquo;payment&rdquo; nahi</text>
+<text x="600" y="182" text-anchor="end" class="sub">match nahi</text>
 </svg>
 </div>
 
