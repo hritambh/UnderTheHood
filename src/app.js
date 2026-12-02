@@ -646,6 +646,7 @@
 
       /* How human a voice is likely to sound. It goes on the name the engine
          reports, so it is a guess, but a reliable one. */
+      function isEn(v) { return /^en/i.test(v.lang) ? 1 : 0; }
       function grade(v) {
         var n = v.name || '';
         if (/natural|neural/i.test(n)) return 5;      // Edge's free neural voices
@@ -658,9 +659,13 @@
       function fillVoices() {
         var allV = synth.getVoices() || [];
         if (!allV.length) return;
-        var en = allV.filter(function (v) { return /^en/i.test(v.lang); });
-        voices = (en.length ? en : allV).slice().sort(function (a, b) {
-          return grade(b) - grade(a) || a.name.localeCompare(b.name);
+        /* English and Hindi both, because the topics are Hinglish: an English
+           voice mangles the Hindi and a Hindi one mangles "PostgreSQL", so the
+           reader picks whichever they can live with. English still wins ties,
+           since most of what is on the page is English technical vocabulary. */
+        var useful = allV.filter(function (v) { return /^(en|hi)/i.test(v.lang); });
+        voices = (useful.length ? useful : allV).slice().sort(function (a, b) {
+          return grade(b) - grade(a) || isEn(b) - isEn(a) || a.name.localeCompare(b.name);
         });
         voiceSel.textContent = '';
         voices.forEach(function (v) {
@@ -668,12 +673,13 @@
           var tier = TIER[grade(v)];
           o.value = v.voiceURI || v.name;
           o.textContent = v.name.replace(/\s*\(.*\)$/, '').replace(/^(Microsoft|Google)\s+/, '') +
-            (tier ? ' · ' + tier : '');
+            (isEn(v) ? '' : ' · Hindi') + (tier ? ' · ' + tier : '');
           voiceSel.appendChild(o);
         });
         if (!voiceById(voiceId)) {
           // the best there is, and never a novelty voice unless nothing else exists
-          var best = voices.filter(function (v) { return grade(v) >= 2; })[0] || voices[0];
+          var ok = voices.filter(function (v) { return grade(v) >= 2; });
+          var best = ok.filter(isEn)[0] || ok[0] || voices[0];
           voiceId = best ? (best.voiceURI || best.name) : '';
         }
         voiceSel.value = voiceId;
