@@ -40,7 +40,7 @@ The file order is fixed by the guide. This is the order to think in.
 
 The reader wants to understand this well enough to explain it and use it. Everything past that is weight.
 
-- Budget: **about 2,500 words** for the whole topic, 100 to 200 per section, 300 at the very most. It is a target, not a wall: a subject that genuinely needs more room gets it. Full rule: `TOPIC_STYLE.md` part 7.
+- Budget: **about 2,500 words** for the whole topic, 100 to 200 per section. A suggestion, not a limit: a subject that needs more room takes it, and nothing is trimmed just to hit a number. Full rule: `TOPIC_STYLE.md` part 7.
 - **Draw first.** Sketch the two diagrams before writing prose: the attacker's path in `attack`, and where the fix sits in `defence`. Then write only what the diagrams don't already say.
 - A table beats three paragraphs comparing things. A numbered list beats a paragraph of steps.
 - Say the useful thing in a section, then stop. A short section is not a thin one.

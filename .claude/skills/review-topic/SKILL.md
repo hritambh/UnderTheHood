@@ -23,7 +23,7 @@ The first thing to check is always the same: **is this easy to learn from?** Mod
 
 3. **Run `npm run build`.**
    - Errors: the file breaks the format. These must be fixed.
-   - Lines starting with `Note:`: problems the build can detect. Length and visuals (topic over its track's limit, sections over 300, fewer than two diagrams, four paragraphs in a row with nothing between them), and style (missing sections, wrong heading level, unwrapped table, hard-coded colour, repeated id, repeated order number, formal words, a revision that is more than a list).
+   - Lines starting with `Note:`: problems the build can detect. Length and visuals (topic over its track's limit, long sections, fewer than two diagrams, four paragraphs in a row with nothing between them), and style (missing sections, wrong heading level, unwrapped table, hard-coded colour, repeated id, repeated order number, formal words, a revision that is more than a list).
 
 4. **Read the whole topic file** and check what the build cannot:
 
@@ -39,8 +39,8 @@ The first thing to check is always the same: **is this easy to learn from?** Mod
    - Read the `revision` list on its own, as it appears on `/revise/<track>.html`, with the topic hidden. Every point still has to make sense there. Flag any that only works next to the paragraph above it.
 
    **Depth, length and visuals** (`TOPIC_STYLE.md` part 7)
-   - The whole topic is near 2,500 words, a 12 to 13 minute read. That is a target, not a wall: flag padding, not length that the subject earns. The build prints the notes; the page header shows the time.
-   - No section runs past about 300 words, and no paragraph past 5 sentences.
+   - The whole topic is near 2,500 words, a 12 to 13 minute read. That is a suggestion, not a limit: flag padding, never length the subject earns, and never ask for a cut just to hit a number. The build prints the notes; the page header shows the time.
+   - Sections usually sit near 150 words and no paragraph runs past 5 sentences. A long section is only a finding if it is padded.
    - At least two diagrams, in the places the format file names.
    - The depth is moderate: what it is, why, how it works at whiteboard level, when to use it, what it costs, the usual mistakes. Flag every list of options and flags, long edge-case chain, history lesson, and second example that makes the same point as the first.
    - Nothing is explained twice. Flag a paragraph that says what a diagram, table or list next to it already says.

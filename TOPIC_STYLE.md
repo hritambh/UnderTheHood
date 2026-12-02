@@ -276,13 +276,13 @@ A topic exists so the reader can **understand the idea, explain it to someone el
 
 | | Target | Hard limit |
 |---|---|---|
-| Whole topic | about 2,500 words (a 12 to 13 minute read) | no wall; a `Note:` past 3,000 |
-| One section | 100 to 200 words | 300 words |
+| Whole topic | about 2,500 words (a 12 to 13 minute read) | none; the build only notes it past 3,600 |
+| One section | 100 to 200 words | none |
 | One paragraph | 2 to 4 sentences | 5 sentences |
 
 `npm run build` prints a `Note:` when a topic or a section goes over the hard limit. The reading time is shown on the card and under the page title.
 
-**2,500 is a target, not a wall.** A subject that genuinely needs more room gets it. What is never acceptable is padding: a long topic has to be long because every part of it earns its place, not because the cutting pass was skipped. `system-design` usually lands at the top of the range, because its format carries an estimates table, an endpoint table, a schema, a failure table, a scaling table and an interview plan on top of the prose. Tables and schemas are scanned, not read line by line, so the same word count is a shorter sitting. Its `deepDives` section holds 2 to 4 sub-dives, so that one section is allowed 500 words instead of 300.
+**2,500 is a suggestion, not a limit.** It never blocks anything, and writing is never trimmed just to land under it. What is never acceptable is padding: a long topic has to be long because every part of it earns its place, not because the cutting pass was skipped. `system-design` usually lands at the top of the range, because its format carries an estimates table, an endpoint table, a schema, a failure table, a scaling table and an interview plan on top of the prose. Tables and schemas are scanned, not read line by line, so the same word count is a shorter sitting. Its `deepDives` section holds 2 to 4 sub-dives, so that one section is allowed 500 words instead of 300.
 
 A topic that runs long is not more useful. It just means the cutting pass has not happened yet.
 
@@ -463,7 +463,7 @@ A language pass changes words. Nothing else.
 - [ ] Every new term is explained where it first appears.
 - [ ] The language reads as natural Hinglish or clear English, whichever suits each sentence, with technical terms left in English and nothing translated for the sake of it.
 - [ ] The tone is developer to developer, with no words from the "Don't write" list.
-- [ ] The topic is near 2,500 words, and no section is over about 300 words.
+- [ ] The topic's length is deliberate. 2,500 words is the usual shape, and going past it is fine when the subject earns it.
 - [ ] At least two diagrams, and every comparison of options is a table, not prose.
 - [ ] The cutting pass (part 7) has been done, not just planned.
 - [ ] Code uses `&lt;`, `&gt;`, `&amp;`.

@@ -17,8 +17,8 @@ Read first:
 
 | | Target | Hard limit |
 |---|---|---|
-| Whole topic | about 2,500 words (12 to 13 min) | no wall; a `Note:` past 3,000 |
-| One section | 100 to 200 words | 300 (500 for `system-design` `deepDives`) |
+| Whole topic | about 2,500 words (12 to 13 min) | none; a `Note:` past 3,600 |
+| One section | 100 to 200 words | none |
 | Diagrams | 2 or 3, where the format file says | at least 2 |
 
 All 12 sections stay. Every "Must have" item stays. The id, the title and the `related` links stay, so saved progress and links keep working.

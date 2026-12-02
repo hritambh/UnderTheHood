@@ -12,7 +12,7 @@ The user only has to say what they want added, for example "add a topic on rate 
 
 A topic is one file, `content/topics/<track>/<id>.html`.
 
-**What a topic is for.** The reader is learning, not looking something up. A topic has to be easy to get through: moderate depth, short, and as visual as you can make it. That means **about 2,500 words, a 12 to 13 minute read, with at least two diagrams**. It is a target, not a wall: a subject that genuinely needs more room gets it rather than being cut until the required parts go missing, and what is never acceptable is padding. All 12 sections are still written; each one is just short. `TOPIC_STYLE.md` part 7 is the full rule, and the build prints a `Note:` well past the target.
+**What a topic is for.** The reader is learning, not looking something up. A topic has to be easy to get through: moderate depth, short, and as visual as you can make it. That means **about 2,500 words, a 12 to 13 minute read, with at least two diagrams**. The word count is a suggestion, not a limit: it never blocks anything, a subject that needs more room takes it, and nothing is trimmed just to hit a number. What is never acceptable is padding. All 12 sections are still written; each one is just short. `TOPIC_STYLE.md` part 7 is the full rule, and the build prints a `Note:` well past the target.
 
 Three files define how it must be written:
 
@@ -72,7 +72,7 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
    - Write all 12 sections of that track, in the file order the guide gives, each holding what its row in the guide's table asks for. The playbook may tell you to work them out in a different order. The file order never changes.
    - Include every item in the guide's "Must have" list.
    - Use only the building blocks from `TOPIC_STYLE.md`.
-   - **Keep it tight.** 100 to 200 words per section, 300 at the very most. Cover what it is, why it exists, how it works at whiteboard level, where to use it, what it costs, and the usual mistakes. Leave out every option and flag, long edge-case chains, history, and second examples that make the same point.
+   - **Keep it tight.** 100 to 200 words per section is usual, and longer is fine where the section earns it. Cover what it is, why it exists, how it works at whiteboard level, where to use it, what it costs, and the usual mistakes. Leave out every option and flag, long edge-case chains, history, and second examples that make the same point.
    - **Draw before you write.** Sketch the diagrams the guide asks for first, then write only what they don't already say. A diagram replaces prose, it is not added next to it.
    - Pick the shape that fits: arrows for something moving, a table for options compared, a numbered list for steps, prose only for why it matters. Three paragraphs in a row with nothing between them means something should have been drawn.
    - Follow "Writing style" in `TOPIC_STYLE.md`. The language is natural Hinglish and the tone is one developer explaining to another at a whiteboard:
