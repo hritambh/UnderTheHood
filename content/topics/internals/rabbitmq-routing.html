@@ -1,24 +1,24 @@
 <!--
 title: How RabbitMQ Routes a Message
-summary: A publisher never sends to a queue. It sends to an exchange, and bindings decide which queues get a copy. How channels, topic patterns, prefetch and acks fit together.
+summary: Publisher kabhi queue ko nahi bhejta. Wo exchange ko bhejta hai, aur bindings tay karti hain ki copy kis-kis queue me jaayegi. Channels, topic patterns, prefetch aur acks is sab me fit kaise hote hain.
 category: RabbitMQ
 order: 40
 related: notification-service, saga-pattern, realtime-communication, redis-persistence
 -->
 
 <!-- section: what -->
-<p><strong>RabbitMQ</strong> is a message broker. One service hands it a message, it holds on to it, and another service picks it up later. The two never talk to each other and never have to be up at the same time.</p>
-<p>This topic looks inside one thing: <strong>how a published message finds its way to a consumer</strong>. That path is where queues, exchanges, bindings and channels all show up, and where most RabbitMQ confusion lives. Everything here is <strong>RabbitMQ 4</strong> speaking AMQP 0-9-1.</p>
-<p class="note">One-line version: you cannot publish to a queue. You publish to an exchange with a routing key, and the bindings decide which queues get a copy &mdash; maybe several, maybe none at all.</p>
+<p><strong>RabbitMQ</strong> ek message broker hai. Ek service use message deti hai, wo use pakde rehta hai, aur doosri service baad me utha leti hai. Dono kabhi aapas me baat nahi karti aur na hi dono ka ek saath up hona zaroori hai.</p>
+<p>Ye topic ek hi cheez ke andar dekhta hai: <strong>publish kiya hua message consumer tak pahunchta kaise hai</strong>. Usi raaste pe queues, exchanges, bindings aur channels sab aate hain, aur RabbitMQ ki zyadatar confusion bhi wahin rehti hai. Yahan sab kuch <strong>RabbitMQ 4</strong> ka hai, AMQP 0-9-1 bolte hue.</p>
+<p class="note">One-line version: tu queue ko publish kar hi nahi sakta. Tu ek exchange ko routing key ke saath publish karta hai, aur bindings tay karti hain ki copy kis-kis queue me jaayegi &mdash; shayad kai me, shayad kisi me bhi nahi.</p>
 
 <!-- section: why -->
-<p>Three bugs stop being mysteries once you know this path.</p>
+<p>Ye raasta samajhte hi teen bugs ka rahasya khatam ho jaata hai.</p>
 <ul>
-<li><strong>&ldquo;The message vanished.&rdquo;</strong> It was published to an exchange with no matching binding. RabbitMQ dropped it and said nothing, because that is what it is meant to do.</li>
-<li><strong>&ldquo;One consumer is doing all the work.&rdquo;</strong> Nobody set a prefetch, so the first consumer to connect was handed thousands of messages at once.</li>
-<li><strong>&ldquo;We restarted the broker and lost everything.&rdquo;</strong> The queue was durable but the messages were not, which are two separate settings.</li>
+<li><strong>&ldquo;Message gayab ho gaya.&rdquo;</strong> Wo us exchange pe publish hua tha jiski koi matching binding nahi thi. RabbitMQ ne use gira diya aur kuch bola nahi, kyunki use yahi karna hai.</li>
+<li><strong>&ldquo;Saara kaam ek hi consumer kar raha hai.&rdquo;</strong> Kisi ne prefetch set hi nahi kiya, toh jo consumer pehle connect hua use ek saath hazaaron messages de diye gaye.</li>
+<li><strong>&ldquo;Broker restart kiya aur sab chala gaya.&rdquo;</strong> Queue durable thi par messages nahi, aur ye do alag settings hain.</li>
 </ul>
-<p>It also answers the question every messaging interview asks: what exactly happens between <code>publish</code> and your handler running?</p>
+<p>Aur isi se wo sawaal bhi hal hota hai jo har messaging interview poochhta hai: <code>publish</code> aur tere handler ke chalne ke beech theek hota kya hai?</p>
 
 <!-- section: bigPicture -->
 <div class="diagram">
@@ -66,17 +66,16 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 </div>
 
 <ul>
-<li><strong>Connection</strong> &mdash; one TCP connection to the broker. Expensive to open, so you keep it.</li>
-<li><strong>Channel</strong> &mdash; a lightweight conversation inside that connection. All publishing and consuming happens on a channel, and each thread gets its own.</li>
-<li><strong>Exchange</strong> &mdash; where messages are published. It stores nothing; it only decides where to copy them.</li>
-<li><strong>Binding</strong> &mdash; a rule joining an exchange to a queue, usually with a pattern to match against the routing key.</li>
-<li><strong>Queue</strong> &mdash; the thing that actually holds messages, in order, until someone acks them.</li>
-<li><strong>Consumer</strong> &mdash; subscribes on a channel and has messages pushed to it.</li>
+<li><strong>Connection</strong> &mdash; broker tak ek TCP connection. Kholna mehnga hai, isliye use pakde rakhte hain.</li>
+<li><strong>Channel</strong> &mdash; usi connection ke andar ek halki si baatcheet. Publishing aur consuming sab channel pe hota hai, aur har thread ko apna milta hai.</li>
+<li><strong>Exchange</strong> &mdash; jahan messages publish hote hain. Wo kuch store nahi karta; wo sirf tay karta hai ki copy kahan jaaye.</li>
+<li><strong>Binding</strong> &mdash; ek rule jo exchange ko queue se jodta hai, aam taur pe ek pattern ke saath jo routing key se match kiya jaata hai.</li>
+<li><strong>Queue</strong> &mdash; asal me jo messages rakhti hai, order me, jab tak koi unhe ack na kar de.</li>
+<li><strong>Consumer</strong> &mdash; channel pe subscribe karta hai aur usko messages push kiye jaate hain.</li>
 </ul>
 
 <!-- section: walkthrough -->
-<p>One message: an order was placed, published as <code>order.created.in</code> to the <code>orders</code> topic exchange.</p>
-
+<p>Ek message: order place hua, aur <code>orders</code> topic exchange pe <code>order.created.in</code> ki tarah publish hua.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 210" role="img" aria-label="The routing key order.created.in is split into three words and tested against three binding patterns. The star pattern matches because it stands for exactly one word, the hash pattern matches because it stands for any number of words, and the payment pattern does not match at all.">
 <text x="20" y="24" class="lbl">routing key</text>
@@ -105,73 +104,73 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 </div>
 
 <ol>
-<li>The publisher opens a channel on its existing connection and calls <code>basic.publish</code> with the exchange name, the routing key and the body.</li>
-<li>The exchange splits the routing key on dots and tests it against every binding. <code>*</code> stands for exactly one word, <code>#</code> for any number.</li>
-<li>Two bindings match, so the message is <strong>copied into Queue A and Queue B</strong>. Queue C never sees it. If nothing had matched, the message would be dropped &mdash; silently, unless the publisher set <code>mandatory</code>.</li>
-<li>Each queue appends its copy and, if the message is persistent, writes it to disk.</li>
-<li>Each queue pushes to its consumers in turn, as long as a consumer is under its <strong>prefetch</strong> limit &mdash; the cap on how many messages it may hold unacked.</li>
-<li>The consumer's handler runs. Until it acks, the message is still the queue's, just marked as out on loan.</li>
-<li><code>basic.ack</code> arrives and the queue drops its copy. A <code>nack</code> with requeue puts it back instead.</li>
+<li>Publisher apne maujooda connection pe ek channel kholta hai aur <code>basic.publish</code> bulaata hai, exchange ka naam, routing key aur body ke saath.</li>
+<li>Exchange routing key ko dots pe todta hai aur har binding ke against test karta hai. <code>*</code> theek ek word hai, <code>#</code> kitne bhi words.</li>
+<li>Do bindings match karti hain, toh message ki <strong>Queue A aur Queue B dono me copy</strong> jaati hai. Queue C use dekhti hi nahi. Agar kuch bhi match na karta, to message gira diya jaata &mdash; chupchaap, jab tak publisher ne <code>mandatory</code> set na kiya ho.</li>
+<li>Har queue apni copy append karti hai, aur message persistent ho to use disk pe likh deti hai.</li>
+<li>Har queue apne consumers ko baari-baari push karti hai, jab tak consumer apni <strong>prefetch</strong> limit ke neeche hai &mdash; matlab wo kitne unacked messages pakad sakta hai.</li>
+<li>Consumer ka handler chalta hai. Jab tak wo ack nahi karta, message queue ka hi hai, bas udhaar diya hua mark hai.</li>
+<li><code>basic.ack</code> aata hai aur queue apni copy gira deti hai. <code>nack</code> with requeue uski jagah use wapas rakh deta hai.</li>
 </ol>
-<p>Step 3 is the one to remember. One publish became two messages, and a third queue that looked related got nothing.</p>
+<p>Step 3 hi yaad rakhne wala hai. Ek publish do messages ban gaya, aur teesri queue jo related lag rahi thi usko kuch nahi mila.</p>
 
 <!-- section: storage -->
 <div class="table-wrap"><table>
-<tr><th>What</th><th>Where it lives</th><th>What it holds</th></tr>
-<tr><td>Connection and channel state</td><td>Memory only</td><td>Open channels, consumer tags, how many messages are out unacked</td></tr>
-<tr><td>Exchanges and bindings</td><td>The broker's own metadata store, on disk and shared across the cluster</td><td>The routing table &mdash; survives a restart if declared durable</td></tr>
-<tr><td>Classic queue contents</td><td>Memory, with bodies written to disk when the message is persistent</td><td>The messages waiting, in order</td></tr>
-<tr><td>Quorum queue contents</td><td>A replicated log on disk, on every replica</td><td>The same messages, agreed by a majority before the publisher is told</td></tr>
-<tr><td>Unacked messages</td><td>Memory, tracked per channel</td><td>What each consumer is holding right now</td></tr>
+<tr><th>Kya</th><th>Rehta kahan hai</th><th>Usme kya hai</th></tr>
+<tr><td>Connection aur channel state</td><td>Sirf memory</td><td>Khule channels, consumer tags, aur kitne messages unacked bahar hain</td></tr>
+<tr><td>Exchanges aur bindings</td><td>Broker ka apna metadata store, disk pe aur poore cluster me shared</td><td>Routing table &mdash; durable declare kiya ho to restart jheel leta hai</td></tr>
+<tr><td>Classic queue ka saamaan</td><td>Memory, aur message persistent ho to bodies disk pe</td><td>Wo messages jo wait kar rahe hain, order me</td></tr>
+<tr><td>Quorum queue ka saamaan</td><td>Har replica pe disk pe ek replicated log</td><td>Wahi messages, jinhe publisher ko batane se pehle majority ne maan liya ho</td></tr>
+<tr><td>Unacked messages</td><td>Memory, per channel track hote hue</td><td>Abhi har consumer ke paas kya pada hai</td></tr>
 </table></div>
-<p>Two things follow. An exchange stores nothing, so declaring one costs almost nothing and there is nothing to &ldquo;fill up&rdquo;. And because unacked messages are tracked against a <em>channel</em>, closing that channel is what sends them back to the queue.</p>
+<p>Isse do baatein nikalti hain. Exchange kuch store nahi karta, toh use declare karna lagbhag muft hai aur usme &ldquo;bharne&rdquo; ko kuch hai hi nahi. Aur kyunki unacked messages <em>channel</em> ke khaate me hain, us channel ko band karna hi unhe queue me wapas bhejta hai.</p>
 
 <!-- section: guarantees -->
-<h4>You can rely on</h4>
+<h4>In pe bharosa kar sakte ho</h4>
 <ul>
-<li><strong>At-least-once delivery</strong>, if you ack manually and handle redelivery. A message is only dropped from the queue once it is acked.</li>
-<li><strong>Order within one queue</strong>, as long as there is a single consumer and nothing is requeued.</li>
-<li><strong>Survival of a restart</strong>, if the queue is durable <em>and</em> the message is published as persistent. Both, not either.</li>
-<li><strong>Publisher confirms</strong>: once the broker acks your publish, it has taken responsibility for it.</li>
+<li><strong>At-least-once delivery</strong>, agar tu manually ack kare aur redelivery sambhale. Message queue se tabhi girta hai jab wo ack ho jaaye.</li>
+<li><strong>Ek queue ke andar order</strong>, jab tak ek hi consumer ho aur kuch requeue na ho.</li>
+<li><strong>Restart ke baad bach jaana</strong>, agar queue durable ho <em>aur</em> message persistent publish hua ho. Dono, koi ek nahi.</li>
+<li><strong>Publisher confirms</strong>: broker ne tere publish ko ack kar diya, matlab ab zimmedari uski hai.</li>
 </ul>
 
-<h4>You cannot rely on</h4>
+<h4>In pe bharosa nahi kar sakte</h4>
 <ul>
-<li><strong>Exactly-once.</strong> A consumer that crashes after its work and before its ack will get the message again. Your handler has to cope with that.</li>
-<li><strong>Order with several consumers.</strong> Two consumers on one queue finish at their own pace, and a requeue puts a message back behind work that came after it.</li>
-<li><strong>A successful publish meaning a queued message.</strong> Without confirms, <code>basic.publish</code> returns as soon as it is written to the socket, matched nothing, and you never hear about it.</li>
-<li><strong>A queue being a backup.</strong> It holds messages until they are acked, not for as long as you might like.</li>
+<li><strong>Exactly-once.</strong> Jo consumer apna kaam karke ack se pehle crash ho jaaye, use message dobara milega. Tere handler ko ye jhelna aana chahiye.</li>
+<li><strong>Kai consumers ke saath order.</strong> Ek queue pe do consumers apni-apni raftaar se khatam karte hain, aur requeue message ko us kaam ke peeche rakh deta hai jo uske baad aaya tha.</li>
+<li><strong>Successful publish matlab queued message.</strong> Confirms ke bina <code>basic.publish</code> socket pe likhte hi laut aata hai, kuch match hi nahi hua, aur tujhe kabhi pata nahi chalta.</li>
+<li><strong>Queue ka backup hona.</strong> Wo messages tab tak rakhti hai jab tak wo ack na hon, utni der nahi jitni tu chahe.</li>
 </ul>
 
 <!-- section: performance -->
-<p>Everything cheap or costly here comes straight out of those seven steps.</p>
+<p>Yahan jo bhi sasta ya mehnga hai, wo seedha unhi saat steps se nikalta hai.</p>
 <ul>
-<li><strong>Cheap:</strong> matching a routing key, copying to a few queues, a non-persistent message through memory. Steps 2 and 3 are pointer work.</li>
-<li><strong>Costly:</strong> step 4 when the message is persistent, because it has to reach disk; and a quorum queue, which also waits for a majority of replicas to agree.</li>
-<li><strong>Quietly costly:</strong> opening a connection per message instead of reusing one. The handshake dwarfs the publish.</li>
-<li><strong>The usual throughput killer:</strong> no prefetch. One consumer is handed the whole backlog, so the others sit idle and the queue's memory goes up with it.</li>
+<li><strong>Sasta:</strong> routing key match karna, kuch queues me copy karna, aur memory se guzarta non-persistent message. Step 2 aur 3 bas pointer ka kaam hain.</li>
+<li><strong>Mehnga:</strong> step 4 jab message persistent ho, kyunki use disk tak pahunchna hai; aur quorum queue, jo replicas ki majority ke maanne ka bhi wait karti hai.</li>
+<li><strong>Chupke se mehnga:</strong> ek connection reuse karne ki jagah har message pe naya connection kholna. Handshake publish se kahin bada pad jaata hai.</li>
+<li><strong>Throughput ka aam katil:</strong> prefetch na hona. Ek consumer ko poora backlog de diya jaata hai, toh baaki khaali baithe rehte hain aur queue ki memory uske saath badhti jaati hai.</li>
 </ul>
-<p><strong>Made-up example</strong> to show the shape, not a benchmark: if a non-persistent publish costs 1 unit of work, a persistent one costs perhaps 10 because of the disk write, and a quorum queue perhaps 20 because of the disk write plus the round trip to the replicas. Pick the weakest guarantee your use allows.</p>
+<p><strong>Made-up example</strong> sirf shape dikhane ke liye, benchmark nahi: agar non-persistent publish 1 unit kaam hai, to persistent shayad 10 hai disk write ki wajah se, aur quorum queue shayad 20, disk write plus replicas tak ke round trip ki wajah se. Apne use ke liye sabse kamzor guarantee chuno jo chal jaaye.</p>
 
 <!-- section: failure -->
-<p>The same message, and the broker is killed at different moments.</p>
+<p>Wahi message, aur broker ko alag-alag palon pe maara ja raha hai.</p>
 <ol>
-<li><strong>After the publish, before the exchange matched it.</strong> Without publisher confirms, the publisher believes it was sent. The message is gone. This is the gap confirms exist to close.</li>
-<li><strong>After the copies landed in the queues, with everything durable and persistent.</strong> On restart the queues are rebuilt from disk and both copies are there.</li>
-<li><strong>Same point, but the queue was not durable.</strong> The queue itself is gone on restart, along with everything in it.</li>
-<li><strong>After the consumer got the message, before it acked.</strong> The channel dies with the connection, so the queue takes the message back and gives it to whoever is next. The handler may already have run &mdash; this is exactly where at-least-once bites.</li>
+<li><strong>Publish ke baad, exchange ke match karne se pehle.</strong> Publisher confirms ke bina publisher samajhta hai ki bhej diya. Message gaya. Confirms isi gap ko band karne ke liye hain.</li>
+<li><strong>Copies queues me pahunchne ke baad, sab kuch durable aur persistent ke saath.</strong> Restart pe queues disk se dobara ban jaati hain aur dono copies wahan hoti hain.</li>
+<li><strong>Wahi pal, par queue durable nahi thi.</strong> Restart pe queue khud chali gayi, aur uske andar ka sab bhi.</li>
+<li><strong>Consumer ko message milne ke baad, ack se pehle.</strong> Channel connection ke saath marta hai, toh queue message wapas le leti hai aur agle ko de deti hai. Handler shayad pehle hi chal chuka ho &mdash; at-least-once yahin kaatta hai.</li>
 </ol>
-<p>So the only combination that survives a crash between publish and ack is: durable queue, persistent message, publisher confirms on, manual acks, and a handler that can safely run twice.</p>
+<p>Toh publish aur ack ke beech ke crash me sirf yahi combination bachta hai: durable queue, persistent message, publisher confirms on, manual acks, aur aisa handler jo do baar chalne pe bhi safe ho.</p>
 
 <!-- section: settings -->
 <div class="table-wrap"><table>
-<tr><th>Setting</th><th>What it changes</th><th>When you touch it</th></tr>
-<tr><td><code>basic.qos</code> prefetch</td><td>How many unacked messages one consumer may hold. Unlimited if never set</td><td>Always. Start low for slow handlers, higher for fast ones</td></tr>
-<tr><td>Queue <code>durable</code></td><td>Whether the queue itself survives a broker restart</td><td>On for anything that matters. It does not make the messages survive</td></tr>
-<tr><td>Message persistent</td><td>Whether the message is written to disk</td><td>Together with a durable queue, or neither has any effect</td></tr>
-<tr><td><code>confirm.select</code></td><td>The broker acks each publish once it has taken responsibility</td><td>When losing a publish silently is not acceptable</td></tr>
-<tr><td><code>mandatory</code></td><td>An unroutable message is returned to the publisher instead of dropped</td><td>While developing, to catch a binding you forgot</td></tr>
-<tr><td><code>x-queue-type: quorum</code></td><td>A replicated queue agreed by a majority. Replaces the mirrored queues removed in 4.0</td><td>When losing a queue with its node is not acceptable</td></tr>
+<tr><th>Setting</th><th>Kya badalta hai</th><th>Kab chhuo</th></tr>
+<tr><td><code>basic.qos</code> prefetch</td><td>Ek consumer kitne unacked messages pakad sakta hai. Set na karo to unlimited</td><td>Hamesha. Slow handlers ke liye kam se shuru karo, fast ke liye zyada</td></tr>
+<tr><td>Queue <code>durable</code></td><td>Queue khud broker restart jheelti hai ya nahi</td><td>Jo bhi matter karta ho uske liye on. Isse messages nahi bachte</td></tr>
+<tr><td>Message persistent</td><td>Message disk pe likha jaata hai ya nahi</td><td>Durable queue ke saath, warna dono me se kisi ka koi asar nahi</td></tr>
+<tr><td><code>confirm.select</code></td><td>Broker har publish ko ack karta hai jab zimmedari le leta hai</td><td>Jab ek publish chupchaap kho jaana manzoor na ho</td></tr>
+<tr><td><code>mandatory</code></td><td>Jo message route na ho use gira dene ki jagah publisher ko lauta diya jaata hai</td><td>Development ke dauraan, jo binding bhool gaye use pakadne ke liye</td></tr>
+<tr><td><code>x-queue-type: quorum</code></td><td>Ek replicated queue jise majority maanti hai. 4.0 me hatai gayi mirrored queues ki jagah</td><td>Jab ek node ke saath queue kho jaana manzoor na ho</td></tr>
 </table></div>
 
 <!-- section: tryIt -->
@@ -182,29 +181,29 @@ docker run -it --rm --name rabbit -p 5672:5672 -p 15672:15672 rabbitmq:4-managem
 docker exec rabbit rabbitmqctl list_exchanges name type
 docker exec rabbit rabbitmqctl list_bindings source_name routing_key destination_name
 docker exec rabbit rabbitmqctl list_queues name messages messages_unacknowledged</code></pre>
-<p>Declare a topic exchange and two queues in the UI, bind them with <code>order.created.*</code> and <code>order.#</code>, then publish <code>order.created.in</code> from the exchange's own page. Watch <code>list_queues</code>: <strong>both</strong> counts go to 1 from one publish. Publish <code>payment.failed</code> and nothing moves anywhere &mdash; that is the silent drop, happening in front of you.</p>
-<p>Then consume one message without acking and watch <code>messages_unacknowledged</code> sit at 1. Close that connection and it goes straight back to <code>messages</code>.</p>
+<p>UI me ek topic exchange aur do queues declare karo, unhe <code>order.created.*</code> aur <code>order.#</code> se bind karo, phir exchange ke apne page se <code>order.created.in</code> publish karo. <code>list_queues</code> dekho: ek publish se <strong>dono</strong> counts 1 ho jaate hain. Ab <code>payment.failed</code> publish karo aur kahin kuch nahi hilta &mdash; wahi silent drop hai, tere saamne hota hua.</p>
+<p>Phir ek message bina ack kiye consume karo aur dekho ki <code>messages_unacknowledged</code> 1 pe baitha hai. Us connection ko band karo aur wo seedha <code>messages</code> me wapas chala jaata hai.</p>
 
 <!-- section: myths -->
 <ul>
-<li><strong>&ldquo;You publish to a queue.&rdquo;</strong> You publish to an exchange. Clients that look like they publish to a queue are using the default exchange, a direct exchange with no name that every queue is automatically bound to by its own name.</li>
-<li><strong>&ldquo;A durable queue keeps your messages.&rdquo;</strong> It keeps the queue. The messages also have to be published as persistent.</li>
-<li><strong>&ldquo;An unroutable message is an error.&rdquo;</strong> It is dropped without a word unless you set <code>mandatory</code> or an alternate exchange.</li>
-<li><strong>&ldquo;A channel is just a connection.&rdquo;</strong> Many channels share one TCP connection, but an error on one closes that channel alone &mdash; and sharing a channel between threads is a well-known way to cause one.</li>
-<li><strong>&ldquo;Messages are delivered once.&rdquo;</strong> At-least-once is the promise. Plan for the same message arriving twice.</li>
-<li><strong>&ldquo;A topic exchange is slower because it matches patterns.&rdquo;</strong> Matching is cheap. What costs you is fanning one publish out into many queues, whatever the exchange type.</li>
+<li><strong>&ldquo;Tu queue ko publish karta hai.&rdquo;</strong> Tu exchange ko publish karta hai. Jo clients queue ko publish karte dikhte hain wo default exchange use kar rahe hote hain, ek bina naam wala direct exchange jis se har queue apne naam se apne aap bandhi hoti hai.</li>
+<li><strong>&ldquo;Durable queue tere messages rakhti hai.&rdquo;</strong> Wo queue rakhti hai. Messages ko bhi persistent publish karna padta hai.</li>
+<li><strong>&ldquo;Unroutable message ek error hai.&rdquo;</strong> Wo bina kuch bole gira diya jaata hai, jab tak tu <code>mandatory</code> ya koi alternate exchange set na kare.</li>
+<li><strong>&ldquo;Channel bas ek connection hai.&rdquo;</strong> Kai channels ek TCP connection share karte hain, par ek pe error aaye to sirf wahi channel band hota hai &mdash; aur ek channel ko threads ke beech share karna error laane ka jaana-pehchana tareeka hai.</li>
+<li><strong>&ldquo;Messages ek hi baar deliver hote hain.&rdquo;</strong> Waada at-least-once ka hai. Maan ke chalo ki wahi message do baar aayega.</li>
+<li><strong>&ldquo;Topic exchange slow hai kyunki wo patterns match karta hai.&rdquo;</strong> Matching sasta hai. Mehnga padta hai ek publish ka kai queues me failna, chahe exchange ka type kuch bhi ho.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>A publisher sends to an exchange with a routing key. Bindings decide which queues get a copy; exchanges store nothing.</li>
-<li>Four exchange types: direct, fanout, topic and headers. In a topic pattern <code>*</code> is exactly one word and <code>#</code> is any number.</li>
-<li>One publish can land in several queues, or in none. No match means a silent drop unless <code>mandatory</code> is set.</li>
-<li>A channel is a conversation inside one TCP connection. Unacked messages are tracked per channel, so closing it requeues them.</li>
-<li>Prefetch caps how many unacked messages a consumer holds. With no prefetch, one consumer takes the lot.</li>
-<li>A message stays in the queue, marked out on loan, until it is acked.</li>
-<li>Surviving a restart needs a durable queue <em>and</em> persistent messages. They are two separate settings.</li>
-<li>Publisher confirms close the gap between &ldquo;sent&rdquo; and &ldquo;the broker has it&rdquo;.</li>
-<li>Delivery is at-least-once, so a handler has to be safe to run twice.</li>
-<li>Quorum queues replicate through a majority and replaced the mirrored queues removed in RabbitMQ 4.0.</li>
+<li>Publisher ek exchange ko routing key ke saath bhejta hai. Bindings tay karti hain ki copy kis queue me jaaye; exchanges kuch store nahi karte.</li>
+<li>Chaar exchange types: direct, fanout, topic aur headers. Topic pattern me <code>*</code> theek ek word hai aur <code>#</code> kitne bhi.</li>
+<li>Ek publish kai queues me ja sakta hai, ya kisi me bhi nahi. Match na ho to chupchaap drop, jab tak <code>mandatory</code> set na ho.</li>
+<li>Channel ek TCP connection ke andar ki baatcheet hai. Unacked messages per channel track hote hain, isliye use band karna unhe requeue kar deta hai.</li>
+<li>Prefetch tay karti hai ki consumer kitne unacked messages pakde. Prefetch na ho to ek hi consumer sab utha leta hai.</li>
+<li>Message queue me hi rehta hai, udhaar diya hua mark, jab tak ack na ho jaaye.</li>
+<li>Restart jheelne ke liye durable queue <em>aur</em> persistent messages dono chahiye. Ye do alag settings hain.</li>
+<li>Publisher confirms &ldquo;bhej diya&rdquo; aur &ldquo;broker ke paas hai&rdquo; ke beech ka gap band karte hain.</li>
+<li>Delivery at-least-once hai, toh handler ko do baar chalne pe safe hona chahiye.</li>
+<li>Quorum queues majority ke zariye replicate karti hain, aur RabbitMQ 4.0 me hatai gayi mirrored queues ki jagah aayi hain.</li>
 </ul>

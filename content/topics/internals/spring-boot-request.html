@@ -1,14 +1,14 @@
 <!--
 title: How Spring Boot Serves a Request
-summary: Spring Boot builds every object once at startup and keeps them in one container. A request is then one thread walking through those objects and back — the opposite shape to Node, where one thread handles everything.
+summary: Spring Boot har object startup pe ek baar banata hai aur unhe ek container me rakhta hai. Request matlab ek thread un objects ke beech se guzar ke wapas aata hai &mdash; Node se bilkul ulta shape, jahan ek hi thread sab sambhalta hai.
 category: Spring
 order: 30
 related: connection-pooling, authentication-authorisation, realtime-communication
 -->
 
 <!-- section: what -->
-<p><strong>Spring Boot</strong> is the Spring Framework plus two conveniences: <strong>auto-configuration</strong> (it guesses your setup from what is on the classpath) and an <strong>embedded server</strong> (Tomcat ships inside your JAR, so you run <code>java -jar app.jar</code>).</p>
-<p>This topic looks inside one part: what happens between the TCP socket and your controller method. Everything here is <strong>Spring Boot 4.1</strong> on Java 17 or newer, with embedded <strong>Tomcat 11</strong>.</p>
+<p><strong>Spring Boot</strong> matlab Spring Framework plus do suvidhaayein: <strong>auto-configuration</strong> (classpath pe jo pada hai usse wo tera setup andaaza laga leta hai) aur ek <strong>embedded server</strong> (Tomcat tere JAR ke andar aata hai, toh tu bas <code>java -jar app.jar</code> chalaata hai).</p>
+<p>Ye topic ek hi hisse ke andar dekhta hai: TCP socket aur tere controller method ke beech hota kya hai. Yahan sab kuch <strong>Spring Boot 4.1</strong> ka hai, Java 17 ya naye pe, embedded <strong>Tomcat 11</strong> ke saath.</p>
 <pre><code>// OrderController.java
 @RestController
 class OrderController {
@@ -18,18 +18,18 @@ class OrderController {
   @GetMapping("/orders/{id}")
   Order get(@PathVariable long id) { return service.find(id); }
 }</code></pre>
-<p>In Express you write <code>app.get(path, fn)</code> and the function <em>is</em> the route. Here the route is an annotation on a method of an object you never created. Spring created it at startup and holds it forever. Nearly every Spring surprise comes from that one difference.</p>
-<p class="note">One-line version: Spring builds every object once at startup and keeps them in a container. A request is one thread walking through those objects and back out.</p>
+<p>Express me tu <code>app.get(path, fn)</code> likhta hai aur wo function hi route <em>hai</em>. Yahan route ek annotation hai, us object ke method pe jise tune kabhi banaya hi nahi. Spring ne use startup pe banaya aur hamesha ke liye pakad ke rakh liya. Spring ke lagbhag saare jhatke isi ek farak se nikalte hain.</p>
+<p class="note">One-line version: Spring har object startup pe ek baar banata hai aur unhe ek container me rakhta hai. Request matlab ek thread un objects ke beech se guzarta hai aur wapas bahar aa jaata hai.</p>
 
 <!-- section: why -->
-<p>“Walk me through what happens when a request hits your app” is the question every Spring interview opens with. It is this whole topic, and the follow-ups come from the same picture:</p>
+<p>&ldquo;Request aane pe tere app me hota kya hai, bata&rdquo; &mdash; har Spring interview isi se shuru hota hai. Jawab yahi poora topic hai, aur follow-ups bhi isi picture se aate hain:</p>
 <ul>
-<li><strong>“Why is my injected field null?”</strong> Because something made that object with <code>new</code>. Spring only wires objects it built.</li>
-<li><strong>“Why did the app fall over at a few hundred users when the CPU was idle?”</strong> Because it ran out of threads, not CPU. See <em>performance</em>.</li>
-<li><strong>“Why didn’t my rollback happen?”</strong> Because the method was called from inside the same class and skipped the proxy.</li>
-<li><strong>“Why is startup slow but the first request fast?”</strong> Because all the wiring happens before any traffic arrives.</li>
+<li><strong>&ldquo;Mera injected field null kyun hai?&rdquo;</strong> Kyunki wo object kisi ne <code>new</code> se banaya hai. Spring sirf unhi objects ko wire karta hai jo usne banaye ho.</li>
+<li><strong>&ldquo;CPU khaali tha phir bhi kuch sau users pe app kyun gir gaya?&rdquo;</strong> Kyunki threads khatam ho gaye the, CPU nahi. <em>performance</em> dekho.</li>
+<li><strong>&ldquo;Mera rollback kyun nahi hua?&rdquo;</strong> Kyunki method usi class ke andar se bulaya gaya tha aur proxy skip ho gaya.</li>
+<li><strong>&ldquo;Startup slow hai par pehli request fast, aisa kyun?&rdquo;</strong> Kyunki saari wiring traffic aane se pehle ho chuki hoti hai.</li>
 </ul>
-<p>Coming from Node, the useful move is to stop reading Spring as magic and start reading it as “a map of pre-built objects, plus a thread”.</p>
+<p>Node se aa rahe ho to kaam ki baat ye hai: Spring ko jaadoo ki tarah padhna band karo aur ise &ldquo;pehle se bane objects ka naksha, plus ek thread&rdquo; ki tarah padhna shuru karo.</p>
 
 <!-- section: bigPicture -->
 <div class="diagram">
@@ -55,31 +55,31 @@ class OrderController {
 <text x="259" y="242" text-anchor="middle" class="sub">ApplicationContext — one shared instance of each, built at startup</text>
 </svg>
 </div>
-<p>Most of it has a name you already know:</p>
+<p>Isme se zyadatar ka naam tu pehle se jaanta hai:</p>
 <div class="table-wrap"><table>
-<tr><th>In Node</th><th>In Spring Boot</th></tr>
-<tr><td><code>app.listen()</code></td><td>Embedded Tomcat, started by <code>SpringApplication.run</code></td></tr>
-<tr><td>Express middleware</td><td>Filters (and interceptors)</td></tr>
-<tr><td>The router</td><td><code>DispatcherServlet</code> plus its handler mapping</td></tr>
-<tr><td>A Nest controller class</td><td>A <code>@RestController</code> bean</td></tr>
-<tr><td>A Nest module’s providers</td><td><code>@Service</code> and <code>@Component</code> beans in the ApplicationContext</td></tr>
-<tr><td>The module cache: one instance per file</td><td>Singleton scope: one instance per bean</td></tr>
-<tr><td>A <code>pg</code> Pool</td><td>HikariCP</td></tr>
+<tr><th>Node me</th><th>Spring Boot me</th></tr>
+<tr><td><code>app.listen()</code></td><td>Embedded Tomcat, jise <code>SpringApplication.run</code> chalu karta hai</td></tr>
+<tr><td>Express middleware</td><td>Filters (aur interceptors)</td></tr>
+<tr><td>Router</td><td><code>DispatcherServlet</code> plus uski handler mapping</td></tr>
+<tr><td>Nest controller class</td><td>Ek <code>@RestController</code> bean</td></tr>
+<tr><td>Nest module ke providers</td><td>ApplicationContext me <code>@Service</code> aur <code>@Component</code> beans</td></tr>
+<tr><td>Module cache: per file ek instance</td><td>Singleton scope: per bean ek instance</td></tr>
+<tr><td><code>pg</code> Pool</td><td>HikariCP</td></tr>
 </table></div>
 
 <!-- section: walkthrough -->
-<p>Follow one <code>GET /orders/42</code>.</p>
+<p>Ek <code>GET /orders/42</code> ka peechha karte hain.</p>
 <ol>
-<li>Tomcat accepts the connection and hands it to a free <strong>worker thread</strong>, named something like <code>http-nio-8080-exec-7</code>. That thread belongs to this request until the response is written.</li>
-<li>The <strong>filter chain</strong> runs. Spring Security, if you have it, is one filter. Same job and same ordering traps as Express middleware.</li>
-<li>The <strong>DispatcherServlet</strong> takes over. It is the single servlet mapped to <code>/</code>.</li>
-<li>It looks up <code>GET /orders/{id}</code> in a table of routes built at startup, and finds <code>OrderController.get</code>. Nothing is scanned now.</li>
-<li>Argument resolvers turn the <code>42</code> into a <code>long</code>. A JSON body would become an object here, via Jackson.</li>
-<li>Your method runs — on the one shared <code>OrderController</code> instance that every other thread is also using.</li>
-<li>It calls <code>service.find(42)</code>. That object is not your class: it is a <strong>proxy</strong> wrapping it. <code>@Transactional</code> makes the proxy borrow a connection from Hikari, open a transaction, call your method, then commit and hand the connection back.</li>
-<li>The returned <code>Order</code> goes back to the DispatcherServlet, which writes it as JSON. The thread writes the bytes and returns to the pool.</li>
+<li>Tomcat connection accept karta hai aur use kisi khaali <strong>worker thread</strong> ko de deta hai, jiska naam kuch aisa hota hai <code>http-nio-8080-exec-7</code>. Wo thread response likhe jaane tak isi request ka hai.</li>
+<li><strong>Filter chain</strong> chalti hai. Spring Security ho to wo ek filter hai. Wahi kaam aur wahi ordering ke jhanjhat jo Express middleware me hote hain.</li>
+<li><strong>DispatcherServlet</strong> sambhal leta hai. Ye wo akela servlet hai jo <code>/</code> pe mapped hai.</li>
+<li>Wo <code>GET /orders/{id}</code> ko startup pe bani routes ki table me dhoondhta hai, aur <code>OrderController.get</code> paa leta hai. Abhi kuch scan nahi hota.</li>
+<li>Argument resolvers us <code>42</code> ko <code>long</code> bana dete hain. JSON body hoti to Jackson se yahin object ban jaati.</li>
+<li>Tera method chalta hai &mdash; usi ek shared <code>OrderController</code> instance pe jise baaki har thread bhi use kar raha hai.</li>
+<li>Wo <code>service.find(42)</code> bulaata hai. Wo object teri class ka nahi hai: wo ek <strong>proxy</strong> hai jo use lapet ke baitha hai. <code>@Transactional</code> ki wajah se proxy Hikari se ek connection udhaar leta hai, transaction kholta hai, tera method bulaata hai, phir commit karke connection wapas kar deta hai.</li>
+<li>Jo <code>Order</code> laut ke aaya wo DispatcherServlet tak jaata hai, jo use JSON ki tarah likh deta hai. Thread bytes likhta hai aur pool me wapas chala jaata hai.</li>
 </ol>
-<p>The difference you can feel is step 7. The thread does not go anywhere while the database thinks.</p>
+<p>Jo farak tu mehsoos karega wo step 7 hai. Database sochta rehta hai aur thread kahin nahi jaata.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 215" role="img" aria-label="Two timelines of the same 100 millisecond request. In Spring Boot one worker thread is held for the whole time, including the 80 milliseconds spent waiting for the database. In Node the thread is handed back during the wait and serves other requests.">
 <text x="18" y="30" class="lbl">Spring Boot: the thread stays with the request</text>
@@ -98,100 +98,100 @@ class OrderController {
 </div>
 
 <!-- section: storage -->
-<p>Nothing above is built per request. It all exists before the first client connects:</p>
+<p>Upar ka kuch bhi per request nahi banta. Ye sab pehle client ke connect hone se pehle maujood hota hai:</p>
 <div class="table-wrap"><table>
-<tr><th>What</th><th>Where</th><th>Holds</th></tr>
-<tr><td>ApplicationContext</td><td>Heap, for the app’s life</td><td>Every bean, looked up by name and by type</td></tr>
-<tr><td>Singleton cache</td><td>Inside the context</td><td>The built objects, so a lookup is a map read</td></tr>
-<tr><td>Proxies</td><td>Heap</td><td>The wrappers that add transactions, security and caching</td></tr>
-<tr><td>Handler mapping</td><td>Heap</td><td>Every URL pattern → controller method, built at startup</td></tr>
-<tr><td>Worker pool</td><td>OS threads</td><td>Up to 200 threads, each with its own stack</td></tr>
-<tr><td>Hikari pool</td><td>Heap + sockets</td><td>Open database connections, 10 by default</td></tr>
+<tr><th>Kya</th><th>Kahan</th><th>Usme kya hai</th></tr>
+<tr><td>ApplicationContext</td><td>Heap, app ki poori umr tak</td><td>Har bean, naam se aur type se dhoondhne layak</td></tr>
+<tr><td>Singleton cache</td><td>Context ke andar</td><td>Bane hue objects, toh lookup bas ek map read hai</td></tr>
+<tr><td>Proxies</td><td>Heap</td><td>Wo wrappers jo transactions, security aur caching jodte hain</td></tr>
+<tr><td>Handler mapping</td><td>Heap</td><td>Har URL pattern &rarr; controller method, startup pe bani hui</td></tr>
+<tr><td>Worker pool</td><td>OS threads</td><td>200 tak threads, har ek ka apna stack</td></tr>
+<tr><td>Hikari pool</td><td>Heap + sockets</td><td>Khuli database connections, default 10</td></tr>
 </table></div>
-<p>The line that matters: <strong>a bean is a singleton</strong>. One <code>OrderService</code> object serves every request. So a field on it is shared by up to 200 threads at the same instant. In Node a module-level variable is shared too, but one thread means two requests never touch it in the same moment. In Spring they do. Keep request state in method parameters and local variables, never in fields.</p>
+<p>Jo line sabse zyada matter karti hai: <strong>bean ek singleton hai</strong>. Ek hi <code>OrderService</code> object har request ko serve karta hai. Toh uske upar pada ek field ek hi pal me 200 threads ke beech shared hai. Node me module-level variable bhi shared hota hai, par ek thread ka matlab hai ki do requests use ek hi pal me kabhi nahi chhoti. Spring me chhoti hain. Request ka data method parameters aur local variables me rakho, fields me kabhi nahi.</p>
 
 <!-- section: guarantees -->
-<p><strong>You can rely on:</strong></p>
+<p><strong>In pe bharosa kar sakte ho:</strong></p>
 <ul>
-<li>Every singleton bean is fully built before the first request. A missing dependency fails the startup, not a request at 3 a.m.</li>
-<li>Constructor injection hands you a complete object, so the field can be <code>final</code> and never null.</li>
-<li><code>@Transactional</code> on a public method called from outside the class commits when the method returns, and rolls back on a <code>RuntimeException</code>.</li>
-<li>One thread per request, so <code>ThreadLocal</code> works. That is how the current user and the logging context follow the request without being passed around.</li>
+<li>Har singleton bean pehli request se pehle poora ban chuka hota hai. Koi dependency missing ho to startup fail hota hai, raat ke teen baje ki request nahi.</li>
+<li>Constructor injection tujhe poora bana hua object deta hai, toh field <code>final</code> ho sakta hai aur kabhi null nahi hota.</li>
+<li>Class ke bahar se bulaye gaye public method pe <code>@Transactional</code> method khatam hote hi commit karta hai, aur <code>RuntimeException</code> pe rollback.</li>
+<li>Per request ek thread, isliye <code>ThreadLocal</code> chalta hai. Isi se current user aur logging context request ke saath chalte hain bina kahin pass kiye.</li>
 </ul>
-<p><strong>People wrongly rely on:</strong></p>
+<p><strong>Log galti se in pe bharosa karte hain:</strong></p>
 <ul>
-<li><strong>“<code>@Transactional</code> always applies.”</strong> Calling another method on <code>this</code> goes straight to the object and skips the proxy. No proxy, no transaction.</li>
-<li><strong>“Any exception rolls back.”</strong> By default only unchecked exceptions do. A checked one commits unless you set <code>rollbackFor</code>.</li>
-<li><strong>“Injection works on an object I made with <code>new</code>.”</strong> Spring wires what Spring built. Everything else gets null fields.</li>
-<li><strong>“The thread-local context follows my <code>@Async</code> call.”</strong> That runs on a different thread, which has its own empty one.</li>
+<li><strong>&ldquo;<code>@Transactional</code> hamesha lagta hai.&rdquo;</strong> <code>this</code> pe doosra method bulana seedha object tak jaata hai aur proxy skip ho jaata hai. Proxy nahi, to transaction nahi.</li>
+<li><strong>&ldquo;Koi bhi exception rollback kar deta hai.&rdquo;</strong> Default me sirf unchecked exceptions karte hain. Checked wala commit kar deta hai, jab tak tu <code>rollbackFor</code> set na kare.</li>
+<li><strong>&ldquo;Jo object maine <code>new</code> se banaya us pe injection chalega.&rdquo;</strong> Spring wahi wire karta hai jo Spring ne banaya. Baaki sabko null fields milte hain.</li>
+<li><strong>&ldquo;Thread-local context mere <code>@Async</code> call ke saath chala jaayega.&rdquo;</strong> Wo doosre thread pe chalta hai, jiska apna khaali context hota hai.</li>
 </ul>
 
 <!-- section: performance -->
-<p>From the steps above, with <strong>made-up numbers to show the shape, not benchmarks</strong>:</p>
+<p>Upar wale steps se, aur <strong>numbers sirf shape dikhane ke liye hain, benchmarks nahi</strong>:</p>
 <ul>
-<li><strong>Steps 3 to 5 are nearly free.</strong> Routing is a map read, because the wiring was done at startup.</li>
-<li><strong>Step 7 is the whole cost</strong>, and mostly as waiting, not work.</li>
-<li><strong>The ceiling is threads, not CPU.</strong> Say a request takes 100 ms, 80 ms of it waiting on the database. 200 threads ÷ 0.1 s = about <strong>2,000 requests/s</strong>. Let the request take 200 ms and the ceiling halves, with the CPU still idle.</li>
-<li><strong>The pool below is smaller.</strong> 200 threads share 10 Hikari connections, so 190 can be queued behind the database. That is usually the real limit — see Connection Pooling.</li>
-<li><strong>Node has the opposite shape.</strong> Waiting is free, so one process holds thousands of waiting requests — but 50 ms of your own CPU work stalls all of them.</li>
+<li><strong>Steps 3 se 5 lagbhag muft hain.</strong> Routing ek map read hai, kyunki wiring startup pe ho chuki thi.</li>
+<li><strong>Poori keemat step 7 me hai</strong>, aur wo bhi zyadatar wait me, kaam me nahi.</li>
+<li><strong>Chhat threads hain, CPU nahi.</strong> Maan le request 100 ms leti hai, jisme 80 ms database ka wait hai. 200 threads &divide; 0.1 s = lagbhag <strong>2,000 requests/s</strong>. Request ko 200 ms kar do aur chhat aadhi ho jaati hai, CPU phir bhi khaali.</li>
+<li><strong>Neeche wala pool chhota hai.</strong> 200 threads 10 Hikari connections baantte hain, toh 190 database ke peeche line me lag sakte hain. Asli limit aam taur pe wahi hoti hai &mdash; Connection Pooling dekho.</li>
+<li><strong>Node ka shape ulta hai.</strong> Wait muft hai, toh ek process hazaaron waiting requests pakad leta hai &mdash; par tere apne 50 ms ke CPU kaam se wo sab ruk jaati hain.</li>
 </ul>
-<p><strong>Virtual threads</strong> (<code>spring.threads.virtual.enabled=true</code>, Java 21 or newer) give Spring Node’s shape without changing your code: the thread parks during the wait instead of being held, so the 200-thread limit stops mattering. The database pool still does.</p>
+<p><strong>Virtual threads</strong> (<code>spring.threads.virtual.enabled=true</code>, Java 21 ya naya) Spring ko Node wala shape de dete hain, bina tera code badle: wait ke dauraan thread park ho jaata hai, pakda nahi rehta, toh 200-thread limit matter karna band kar deti hai. Database pool phir bhi karta hai.</p>
 
 <!-- section: failure -->
-<p>Same request, but the database has stopped answering.</p>
+<p>Wahi request, par database ne jawab dena band kar diya hai.</p>
 <ol>
-<li>At step 7 the proxy asks Hikari for a connection. None is free, so it waits — 30 seconds by default.</li>
-<li>It gives up and throws. The proxy sees an unchecked exception, rolls the transaction back, and returns the connection.</li>
-<li>The exception travels back up through your service and controller, on the same thread.</li>
-<li>Spring turns it into a response: your <code>@ControllerAdvice</code> handler if you wrote one, otherwise a default JSON body with the status and path. The client gets a 500.</li>
-<li>The thread goes back to the pool. The app is still running.</li>
+<li>Step 7 pe proxy Hikari se connection maangta hai. Koi khaali nahi, toh wo wait karta hai &mdash; default 30 second.</li>
+<li>Wo haar maan ke throw kar deta hai. Proxy unchecked exception dekhta hai, transaction rollback karta hai, aur connection wapas kar deta hai.</li>
+<li>Exception usi thread pe tere service aur controller se hota hua wapas upar jaata hai.</li>
+<li>Spring use response bana deta hai: tera <code>@ControllerAdvice</code> handler agar likha ho, warna status aur path wali default JSON body. Client ko 500 milta hai.</li>
+<li>Thread pool me wapas chala jaata hai. App abhi bhi chal raha hai.</li>
 </ol>
-<p><strong>Nothing is half-written.</strong> The transaction rolled back, so the database is as it was. The case you cannot see is a failure just after the commit: the row is there, and the client is told it failed.</p>
-<p>The worse version is the pile-up. If every request waits 30 seconds, all 200 threads fill. New connections sit in Tomcat’s accept queue, 100 of them by default, and after that the operating system refuses them. Clients see “connection refused” and the load balancer drops the instance, routes that never touch that database included. Short timeouts matter more here than the thread count.</p>
+<p><strong>Kuch aadha likha nahi jaata.</strong> Transaction rollback ho gaya, toh database waisa hi hai jaisa tha. Jo haalat tu dekh hi nahi sakta wo hai commit ke theek baad ka failure: row wahan hai, aur client ko bataya gaya ki fail ho gaya.</p>
+<p>Isse bura version hai jamaav. Agar har request 30 second wait kare, to saare 200 threads bhar jaate hain. Nayi connections Tomcat ki accept queue me baithti hain, default 100, aur uske baad operating system unhe mana kar deta hai. Clients ko &ldquo;connection refused&rdquo; dikhta hai aur load balancer us instance ko nikal deta hai &mdash; un routes samet jo us database ko chhoti bhi nahi. Yahan thread count se zyada chhote timeouts matter karte hain.</p>
 
 <!-- section: settings -->
 <div class="table-wrap"><table>
-<tr><th>Setting</th><th>What it changes</th><th>When to touch it</th></tr>
-<tr><td><code>server.tomcat.threads.max</code></td><td>How many requests can be in flight at once. 200 by default.</td><td>Raise it when threads are waiting on something slow, never when the CPU is the busy part.</td></tr>
-<tr><td><code>server.tomcat.accept-count</code></td><td>How many connections queue once every thread is busy. 100 by default.</td><td>It decides whether a spike waits or gets refused.</td></tr>
-<tr><td><code>spring.threads.virtual.enabled</code></td><td>Runs requests on virtual threads, so the pool size stops being the ceiling.</td><td>On Java 21 or newer, for an app that mostly waits on other services.</td></tr>
-<tr><td><code>spring.datasource.hikari.maximum-pool-size</code></td><td>How many database connections this instance may hold. 10 by default.</td><td>The real ceiling under load. Work it out as instances × pool size.</td></tr>
-<tr><td><code>spring.main.lazy-initialization</code></td><td>Builds beans on first use instead of at startup.</td><td>Faster restarts while developing. It also delays wiring mistakes until a request hits them.</td></tr>
+<tr><th>Setting</th><th>Kya badalta hai</th><th>Kab chhuo</th></tr>
+<tr><td><code>server.tomcat.threads.max</code></td><td>Ek saath kitni requests chal sakti hain. Default 200.</td><td>Tab badhao jab threads kisi slow cheez ka wait kar rahe hon, CPU busy ho to kabhi nahi.</td></tr>
+<tr><td><code>server.tomcat.accept-count</code></td><td>Saare threads busy hone pe kitni connections line me lagti hain. Default 100.</td><td>Yahi tay karta hai ki spike wait karega ya mana kiya jaayega.</td></tr>
+<tr><td><code>spring.threads.virtual.enabled</code></td><td>Requests virtual threads pe chalata hai, toh pool size chhat nahi rehti.</td><td>Java 21 ya naye pe, us app ke liye jo zyadatar doosri services ka wait karta hai.</td></tr>
+<tr><td><code>spring.datasource.hikari.maximum-pool-size</code></td><td>Ye instance kitni database connections rakh sakta hai. Default 10.</td><td>Load me asli chhat yahi hai. Hisaab instances &times; pool size se lagao.</td></tr>
+<tr><td><code>spring.main.lazy-initialization</code></td><td>Beans startup ki jagah pehli baar use hone pe banata hai.</td><td>Development me restarts fast karne ke liye. Isse wiring ki galtiyan bhi request tak taal jaati hain.</td></tr>
 </table></div>
 
 <!-- section: tryIt -->
-<p>Run the JAR with <code>--debug</code> to see what auto-configuration decided:</p>
+<p>JAR ko <code>--debug</code> ke saath chalao aur dekho ki auto-configuration ne kya tay kiya:</p>
 <pre><code>java -jar target/app.jar --debug</code></pre>
-<p>Read the condition report it prints. <strong>Positive matches</strong> shows what was switched on and which condition passed; <strong>negative matches</strong> shows what was skipped and what was missing. That report is the answer to “where did my Tomcat come from”.</p>
-<p>Add <code>spring-boot-starter-actuator</code>, expose the endpoints, and look at the container itself:</p>
+<p>Jo condition report wo chhaapta hai use padho. <strong>Positive matches</strong> dikhata hai ki kya on hua aur kaunsi condition pass hui; <strong>negative matches</strong> dikhata hai ki kya chhoda gaya aur kya missing tha. &ldquo;Mera Tomcat aaya kahan se&rdquo; ka jawab wahi report hai.</p>
+<p><code>spring-boot-starter-actuator</code> jodo, endpoints expose karo, aur container ko khud dekho:</p>
 <pre><code># application.properties
 management.endpoints.web.exposure.include=beans,conditions,health</code></pre>
 <pre><code>curl -s localhost:8080/actuator/beans | jq '.contexts[].beans | length'
 curl -s localhost:8080/actuator/conditions | head</code></pre>
-<p>Then watch the threads. With the app running, take a thread dump:</p>
+<p>Phir threads dekho. App chalte hue ek thread dump lo:</p>
 <pre><code>jcmd $(jcmd -l | grep app.jar | cut -d' ' -f1) Thread.print | grep http-nio</code></pre>
-<p>You will see a handful of idle <code>http-nio-8080-exec-N</code> threads. Fire fifty slow requests at it and dump again — the count climbs toward 200 and stops. That is the whole thread model, on screen.</p>
+<p>Tujhe kuch gine-chune khaali <code>http-nio-8080-exec-N</code> threads dikhenge. Us pe pachaas slow requests maaro aur dobara dump lo &mdash; count 200 ki taraf chadhta hai aur wahin ruk jaata hai. Yahi poora thread model hai, screen pe.</p>
 
 <!-- section: myths -->
 <ul>
-<li><strong>“A new controller object is made for each request.”</strong> One object, shared by every thread. That is why a field on it is a bug waiting to happen.</li>
-<li><strong>“All those annotations mean slow reflection on every request.”</strong> The scanning and wiring happen once at startup. A request is a map lookup and a method call.</li>
-<li><strong>“Spring Boot needs a Tomcat installed on the server.”</strong> Tomcat is a library inside your JAR. There is nothing to install.</li>
-<li><strong>“More threads means more throughput.”</strong> Threads cost memory, and they all queue for the same ten database connections. Past that point, raising the number just moves the queue.</li>
-<li><strong>“Virtual threads make blocking code free.”</strong> They make waiting cheap. Every other limit — the connection pool, the database, your own CPU work — is exactly where it was.</li>
-<li><strong>“<code>spring-boot-starter-web</code> is the one to use.”</strong> In Spring Boot 4 it is deprecated in favour of <code>spring-boot-starter-webmvc</code>. Same Tomcat underneath.</li>
+<li><strong>&ldquo;Har request pe naya controller object banta hai.&rdquo;</strong> Ek hi object, har thread ke saath shared. Isiliye us pe pada field ek bug hai jo hone ka wait kar raha hai.</li>
+<li><strong>&ldquo;Itne saare annotations matlab har request pe slow reflection.&rdquo;</strong> Scanning aur wiring startup pe ek baar hoti hai. Request ek map lookup aur ek method call hai.</li>
+<li><strong>&ldquo;Spring Boot ke liye server pe Tomcat install karna padta hai.&rdquo;</strong> Tomcat tere JAR ke andar ek library hai. Install karne ko kuch hai hi nahi.</li>
+<li><strong>&ldquo;Zyada threads matlab zyada throughput.&rdquo;</strong> Threads memory lete hain, aur wo sab unhi das database connections ke liye line me lagte hain. Us point ke baad number badhane se line bas sarak jaati hai.</li>
+<li><strong>&ldquo;Virtual threads blocking code ko muft bana dete hain.&rdquo;</strong> Wo wait ko sasta banate hain. Baaki har limit &mdash; connection pool, database, tera apna CPU kaam &mdash; wahin ki wahin hai.</li>
+<li><strong>&ldquo;<code>spring-boot-starter-web</code> hi use karna chahiye.&rdquo;</strong> Spring Boot 4 me wo deprecated hai aur uski jagah <code>spring-boot-starter-webmvc</code> hai. Neeche Tomcat wahi hai.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Spring Boot is Spring plus auto-configuration plus an embedded Tomcat, so you run a plain JAR.</li>
-<li>At startup it builds one instance of every bean and keeps them in the ApplicationContext.</li>
-<li>A request is one Tomcat worker thread walking through those pre-built objects and back out.</li>
-<li>The DispatcherServlet finds the controller method in a route table built at startup, so routing itself is cheap.</li>
-<li>Your <code>@Service</code> is reached through a proxy, which is where <code>@Transactional</code> and security actually happen.</li>
-<li>Calling a <code>@Transactional</code> method on <code>this</code> skips the proxy, so no transaction starts.</li>
-<li>Beans are shared by every thread at once, so request state belongs in locals, never in fields.</li>
-<li>The thread is held for the whole request, waiting included, so 200 threads cap how many can be in flight.</li>
-<li>Virtual threads remove that cap; the connection pool below it, 10 by default, does not move.</li>
-<li>When the database stalls, threads pile up, the accept queue fills, and the whole instance stops answering.</li>
+<li>Spring Boot matlab Spring plus auto-configuration plus embedded Tomcat, toh tu ek saadharan JAR chalaata hai.</li>
+<li>Startup pe wo har bean ka ek instance banata hai aur unhe ApplicationContext me rakhta hai.</li>
+<li>Request matlab ek Tomcat worker thread un pehle se bane objects se guzar ke wapas bahar aata hai.</li>
+<li>DispatcherServlet controller method ko startup pe bani route table me dhoondhta hai, isliye routing khud sasti hai.</li>
+<li>Tera <code>@Service</code> ek proxy ke zariye milta hai, aur <code>@Transactional</code> aur security asal me wahin hoti hain.</li>
+<li><code>this</code> pe <code>@Transactional</code> method bulana proxy skip kar deta hai, toh koi transaction shuru hi nahi hota.</li>
+<li>Beans har thread ke saath ek hi pal me shared hain, toh request ka data locals me rakho, fields me kabhi nahi.</li>
+<li>Thread poori request tak pakda rehta hai, wait samet, isliye 200 threads tay karte hain ki ek saath kitni chal sakti hain.</li>
+<li>Virtual threads wo chhat hata dete hain; neeche wala connection pool, default 10, wahin ka wahin rehta hai.</li>
+<li>Database atak jaaye to threads jam jaate hain, accept queue bhar jaati hai, aur poora instance jawab dena band kar deta hai.</li>
 </ul>

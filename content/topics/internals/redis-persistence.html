@@ -1,40 +1,39 @@
 <!--
 title: How Redis Saves Data to Disk
-summary: Redis keeps everything in memory, so a restart would lose it all. Two mechanisms stop that: RDB snapshots and the AOF log. What each one writes, and exactly how much you can lose when the power goes.
+summary: Redis sab kuch memory me rakhta hai, toh ek restart sab uda deta. Do cheezein ise rokti hain: RDB snapshots aur AOF log. Dono likhte kya hain, aur bijli jaane pe theek kitna data ja sakta hai.
 category: Redis
 order: 20
 related: realtime-communication, authentication-authorisation, sql-vs-nosql
 -->
 
 <!-- section: what -->
-<p><strong>Redis</strong> is a key-value store that keeps the whole dataset in memory. That is where the speed comes from, and it is also the problem: memory is gone when the process dies.</p>
-<p>So Redis writes to disk in two ways, and this topic is about those two. Everything here is <strong>Redis 7</strong>, open-source.</p>
+<p><strong>Redis</strong> ek key-value store hai jo poora dataset memory me rakhta hai. Speed wahin se aati hai, aur problem bhi wahi hai: process mara, memory gayi.</p>
+<p>Isliye Redis do tareekon se disk pe likhta hai, aur ye topic unhi dono ke baare me hai. Yahan sab kuch <strong>Redis 7</strong>, open-source ka hai.</p>
 <ul>
-<li><strong>RDB</strong>: a snapshot. The whole dataset copied into one file, every so often.</li>
-<li><strong>AOF</strong> (append-only file): a log. Every write command appended as it happens, and replayed on startup.</li>
+<li><strong>RDB</strong>: ek snapshot. Poora dataset ek file me copy, thodi-thodi der me.</li>
+<li><strong>AOF</strong> (append-only file): ek log. Har write command hote hi append ho jaata hai, aur startup pe replay hota hai.</li>
 </ul>
-<p>You can run either, both, or neither. Both is the usual production answer, and neither is a real choice when Redis is only a cache.</p>
-<p class="note">One-line version: RDB is a photograph taken now and then, AOF is a diary written as you go. The gap between the last photo or diary entry and the crash is what you lose.</p>
+<p>Tu in me se ek chala sakta hai, dono, ya koi nahi. Production me aam jawab dono hai, aur Redis sirf cache ho to &ldquo;koi nahi&rdquo; bhi asli chunav hai.</p>
+<p class="note">One-line version: RDB ek photo hai jo beech-beech me li jaati hai, AOF ek diary hai jo saath-saath likhi jaati hai. Aakhri photo ya diary entry aur crash ke beech ka gap hi tera nuksaan hai.</p>
 
 <!-- section: why -->
-<p>Knowing this changes three decisions you will actually face:</p>
+<p>Ye jaanna un teen decisions ko badalta hai jo tujhe sach me lene padenge:</p>
 <ul>
-<li><strong>“Is my data safe in Redis?”</strong> The honest answer is a number of seconds, and it depends on settings you choose. You can’t give that answer without this.</li>
-<li><strong>Memory alarms during saves.</strong> Redis can briefly use much more memory than the dataset size, and the reason is in the walkthrough below.</li>
-<li><strong>Slow startup.</strong> A Redis that takes minutes to come back after a restart is replaying a log, and the size of that log is something you control.</li>
+<li><strong>&ldquo;Mera data Redis me safe hai kya?&rdquo;</strong> Imaandaar jawab seconds ka ek number hai, aur wo un settings pe tika hai jo tu chunta hai. Ye jaane bina wo jawab de hi nahi sakte.</li>
+<li><strong>Saves ke dauraan memory alarms.</strong> Redis thodi der ke liye dataset size se kahin zyada memory le sakta hai, aur uski wajah neeche walkthrough me hai.</li>
+<li><strong>Slow startup.</strong> Jo Redis restart ke baad minuton me wapas aata hai wo ek log replay kar raha hai, aur us log ka size tere haath me hai.</li>
 </ul>
-<p>It also answers the interview question behind “why not use Redis as your main database?” — which is really a question about durability, not speed.</p>
+<p>Aur isi se &ldquo;Redis ko main database kyun na banayein?&rdquo; wale interview sawaal ka jawab milta hai &mdash; jo asal me durability ka sawaal hai, speed ka nahi.</p>
 
 <!-- section: bigPicture -->
-<p>Five parts matter here:</p>
+<p>Yahan paanch hisse matter karte hain:</p>
 <ul>
-<li><strong>The command loop</strong>: one thread, running commands one at a time. No command overlaps another.</li>
-<li><strong>The dataset</strong>: your keys and values, in memory.</li>
-<li><strong>The AOF buffer</strong>: a small in-memory buffer where write commands land before they reach the file.</li>
-<li><strong>The AOF files</strong>: the log on disk, in a directory Redis 7 calls <code>appendonlydir</code>.</li>
-<li><strong>The RDB child</strong>: a forked child process that writes the snapshot, so the main thread keeps serving.</li>
+<li><strong>Command loop</strong>: ek thread, ek baar me ek command. Koi command doosre ke upar nahi chadhta.</li>
+<li><strong>Dataset</strong>: teri keys aur values, memory me.</li>
+<li><strong>AOF buffer</strong>: ek chhota in-memory buffer jahan write commands file tak pahunchne se pehle girte hain.</li>
+<li><strong>AOF files</strong>: disk pe wo log, ek directory me jise Redis 7 <code>appendonlydir</code> kehta hai.</li>
+<li><strong>RDB child</strong>: ek forked child process jo snapshot likhta hai, taki main thread chalti rahe.</li>
 </ul>
-
 <div class="diagram">
 <svg viewBox="0 0 640 240" role="img" aria-label="Clients send commands to a single-threaded command loop, which updates the in-memory dataset, appends to the AOF buffer which flushes to the AOF files, while a forked child process writes the RDB snapshot to disk">
 <defs><marker id="ah-redis-persistence" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -54,19 +53,18 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 </svg>
 </div>
 
-<p>Note what is <em>not</em> in the picture: no write-ahead log the way a relational database has one. Redis answers the client first and writes to disk after.</p>
+<p>Gaur karo ki picture me kya <em>nahi</em> hai: koi write-ahead log nahi, jaisa relational database rakhta hai. Redis pehle client ko jawab deta hai, disk pe baad me likhta hai.</p>
 
 <!-- section: walkthrough -->
-<p>Follow one command: <code>SET user:42 "Asha"</code>, with AOF on and the default <code>appendfsync everysec</code>.</p>
+<p>Ek command ka peechha karte hain: <code>SET user:42 "Asha"</code>, AOF on aur default <code>appendfsync everysec</code> ke saath.</p>
 <ol>
-<li>The command arrives and waits its turn. The loop is single-threaded, so it runs alone.</li>
-<li>Redis updates the <strong>dataset in memory</strong>. The new value is live now — any client reading <code>user:42</code> sees Asha.</li>
-<li>Redis appends the command to the <strong>AOF buffer</strong>, still in memory.</li>
-<li>Redis <strong>replies <code>+OK</code> to the client</strong>. Note the order: the client is told it worked while the write exists only in memory.</li>
-<li>At the end of the event loop iteration, the buffer is written to the AOF file with <code>write()</code>. That hands the bytes to the operating system, which may still hold them in its own cache.</li>
-<li>About once a second, a background thread calls <code>fsync()</code>, which tells the disk to make it permanent.</li>
+<li>Command aata hai aur apni baari ka wait karta hai. Loop single-threaded hai, toh wo akela chalta hai.</li>
+<li>Redis <strong>memory wala dataset</strong> update karta hai. Nayi value ab live hai &mdash; jo bhi client <code>user:42</code> padhega use Asha dikhegi.</li>
+<li>Redis us command ko <strong>AOF buffer</strong> me append karta hai, jo abhi bhi memory me hai.</li>
+<li>Redis <strong>client ko <code>+OK</code> bhej deta hai</strong>. Order gaur karo: client ko bata diya gaya ki ho gaya, jabki write sirf memory me hai.</li>
+<li>Event loop ke us chakkar ke aakhir me, buffer <code>write()</code> se AOF file me chala jaata hai. Isse bytes operating system ko mil jaate hain, jo abhi bhi unhe apne cache me rakh sakta hai.</li>
+<li>Lagbhag har second, ek background thread <code>fsync()</code> bulata hai, jo disk se kehta hai ki ab ise pakka kar do.</li>
 </ol>
-
 <div class="diagram">
 <svg viewBox="0 0 640 200" role="img" aria-label="Timeline of one SET command: memory updated and OK replied immediately, written to the operating system at the end of the loop, and fsynced up to a second later, leaving a window where a confirmed write is not yet on disk">
 <defs><marker id="ah2-redis-persistence" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
@@ -81,97 +79,97 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 </svg>
 </div>
 
-<p>RDB works differently. When a save point fires, Redis <strong>forks</strong>. The child gets a frozen view of memory and writes the whole snapshot to <code>dump.rdb</code>; the parent keeps serving clients. The operating system only copies a memory page when the parent changes it, which is why a write-heavy moment during a save makes memory grow.</p>
+<p>RDB alag tareeke se chalta hai. Jab koi save point aata hai, Redis <strong>fork</strong> karta hai. Child ko memory ka ek jama hua view milta hai aur wo poora snapshot <code>dump.rdb</code> me likh deta hai; parent clients ko serve karta rehta hai. Operating system kisi memory page ki copy tabhi banata hai jab parent use badalta hai, aur isiliye save ke beech aaya write-heavy daur memory badha deta hai.</p>
 
 <!-- section: storage -->
 <div class="table-wrap"><table>
-<tr><th>What</th><th>Where</th><th>Holds</th></tr>
-<tr><td>Dataset</td><td>Memory</td><td>Every key and value. The only copy that is fully current.</td></tr>
-<tr><td>AOF buffer</td><td>Memory</td><td>Write commands not yet handed to the OS.</td></tr>
-<tr><td><code>appendonlydir/</code></td><td>Disk</td><td>Redis 7 splits the AOF into a base file, incremental files, and a manifest listing them.</td></tr>
-<tr><td><code>dump.rdb</code></td><td>Disk</td><td>One compact snapshot of the whole dataset at a moment in time.</td></tr>
+<tr><th>Kya</th><th>Kahan</th><th>Usme hai</th></tr>
+<tr><td>Dataset</td><td>Memory</td><td>Har key aur value. Ek hi copy jo poori tarah current hai.</td></tr>
+<tr><td>AOF buffer</td><td>Memory</td><td>Wo write commands jo abhi OS ko diye hi nahi gaye.</td></tr>
+<tr><td><code>appendonlydir/</code></td><td>Disk</td><td>Redis 7 AOF ko ek base file, incremental files aur unki list wale manifest me baantta hai.</td></tr>
+<tr><td><code>dump.rdb</code></td><td>Disk</td><td>Ek waqt ke poore dataset ka ek compact snapshot.</td></tr>
 </table></div>
-<p>The AOF is a log of <em>commands</em>, so it grows forever if nothing trims it. <strong>AOF rewrite</strong> fixes that: Redis writes a new base file holding the current state, then keeps appending from there. A million <code>INCR</code> calls on one key collapse into one entry.</p>
-<p>With <code>aof-use-rdb-preamble</code> on, that base file is written in RDB format — a snapshot with a command log after it, which is why startup from AOF is faster than replaying a million commands.</p>
+<p>AOF <em>commands</em> ka log hai, toh kuch na kaate to wo hamesha badhta rahega. <strong>AOF rewrite</strong> ise theek karta hai: Redis ek nayi base file likhta hai jisme current state hai, phir wahan se append karta rehta hai. Ek hi key pe das lakh <code>INCR</code> ek entry me simat jaate hain.</p>
+<p><code>aof-use-rdb-preamble</code> on ho to wo base file RDB format me likhi jaati hai &mdash; ek snapshot aur uske baad command log. Isiliye AOF se startup das lakh commands replay karne se tez hota hai.</p>
 
 <!-- section: guarantees -->
-<p><strong>You can rely on:</strong></p>
+<p><strong>In pe bharosa kar sakte ho:</strong></p>
 <ul>
-<li>Anything fsynced is on disk. With <code>appendfsync always</code>, that means every confirmed write, at the cost of a flush per write.</li>
-<li>A partly-written AOF from a crash is detected at startup, and Redis can truncate the broken tail (<code>aof-load-truncated</code> is on by default).</li>
-<li>An RDB file is a consistent point in time, because the child works from a frozen copy. It is never half-updated.</li>
+<li>Jo fsync ho gaya wo disk pe hai. <code>appendfsync always</code> ke saath iska matlab har confirmed write, par keemat per write ek flush.</li>
+<li>Crash se aadhi likhi AOF startup pe pakad li jaati hai, aur Redis tooti hui poonch kaat sakta hai (<code>aof-load-truncated</code> default se on hai).</li>
+<li>RDB file ek waqt ka consistent point hai, kyunki child ek jamee hui copy pe kaam karta hai. Wo kabhi aadhi-updated nahi hoti.</li>
 </ul>
-<p><strong>People wrongly rely on:</strong></p>
+<p><strong>Log galti se in pe bharosa karte hain:</strong></p>
 <ul>
-<li><strong>“<code>+OK</code> means saved.”</strong> It means in memory. With <code>everysec</code>, up to a second of confirmed writes can disappear.</li>
-<li><strong>“Replicas make it durable.”</strong> Replication is asynchronous: the primary doesn’t wait. A primary that dies can lose writes the replicas never saw.</li>
-<li><strong>“AOF means no data loss.”</strong> Only with <code>always</code>. The default is <code>everysec</code>.</li>
-<li><strong>“Redis is transactional.”</strong> <code>MULTI/EXEC</code> runs commands together without interleaving, but there is no rollback, and durability still depends on these settings.</li>
+<li><strong>&ldquo;<code>+OK</code> matlab save ho gaya.&rdquo;</strong> Uska matlab memory me hai. <code>everysec</code> ke saath ek second tak ke confirmed writes gayab ho sakte hain.</li>
+<li><strong>&ldquo;Replicas se durable ho jaata hai.&rdquo;</strong> Replication asynchronous hai: primary wait nahi karta. Jo primary mar gaya wo wo writes kho sakta hai jo replicas ne dekhi hi nahi.</li>
+<li><strong>&ldquo;AOF matlab data loss nahi.&rdquo;</strong> Sirf <code>always</code> ke saath. Default <code>everysec</code> hai.</li>
+<li><strong>&ldquo;Redis transactional hai.&rdquo;</strong> <code>MULTI/EXEC</code> commands ko bina beech me ghuse saath chalata hai, par rollback hai hi nahi, aur durability abhi bhi inhi settings pe tiki hai.</li>
 </ul>
 
 <!-- section: performance -->
-<p>From the steps above, with <strong>example numbers for the shape of it, not benchmarks</strong>:</p>
+<p>Upar wale steps se, aur <strong>numbers sirf shape dikhane ke liye hain, benchmarks nahi</strong>:</p>
 <ul>
-<li><strong>The write itself is cheap.</strong> Steps 1–4 are memory work. The reply does not wait for the disk.</li>
-<li><strong><code>appendfsync always</code> is the expensive setting.</strong> Every write waits for a disk flush, so throughput falls to what your disk can sync, which on a network disk can be a few thousand a second instead of tens of thousands.</li>
-<li><strong>Fork is a pause.</strong> The fork itself blocks the one thread while the OS copies page tables — longer with a bigger dataset. Afterwards, every page the parent writes to gets copied.</li>
-<li><strong>Memory can nearly double</strong> during a save on a write-heavy instance, because of those copies. This is the classic cause of an out-of-memory kill during a nightly snapshot.</li>
-<li><strong>A big AOF makes restarts slow</strong>, since startup replays it. That is what rewrite is for.</li>
+<li><strong>Write khud sasta hai.</strong> Steps 1 se 4 memory ka kaam hain. Reply disk ka wait nahi karta.</li>
+<li><strong><code>appendfsync always</code> hi mehnga setting hai.</strong> Har write ek disk flush ka wait karta hai, toh throughput utna hi reh jaata hai jitna teri disk sync kar sake &mdash; network disk pe dasion hazaar ki jagah kuch hazaar per second.</li>
+<li><strong>Fork ek pause hai.</strong> Fork khud us ek thread ko rokta hai jab tak OS page tables copy karta hai &mdash; dataset bada ho to lamba. Uske baad parent jis bhi page pe likhta hai wo copy ho jaata hai.</li>
+<li><strong>Memory lagbhag dugni ho sakti hai</strong> write-heavy instance pe save ke dauraan, unhi copies ki wajah se. Raat ke snapshot ke waqt out-of-memory kill ki classic wajah yahi hai.</li>
+<li><strong>Badi AOF restarts slow kar deti hai</strong>, kyunki startup use replay karta hai. Rewrite isi ke liye hai.</li>
 </ul>
 
 <!-- section: failure -->
-<p>The power goes right after step 4 of the walkthrough: the client holds <code>+OK</code> for <code>user:42</code>, and the bytes are in the AOF buffer.</p>
+<p>Bijli walkthrough ke step 4 ke theek baad jaati hai: client ke paas <code>user:42</code> ka <code>+OK</code> hai, aur bytes AOF buffer me hain.</p>
 <ol>
-<li>The buffer is memory. It is gone, and so is that write.</li>
-<li>On restart, Redis loads from the AOF directory if AOF is on, otherwise from <code>dump.rdb</code>.</li>
-<li>If the crash landed mid-<code>write()</code>, the last entry is incomplete. Redis truncates that tail and logs a warning.</li>
-<li>The dataset comes back as of the last durable point. <code>user:42</code> is missing or holds its old value.</li>
-<li>The client was never told. It believes the write happened.</li>
+<li>Buffer memory hai. Wo gaya, aur uske saath wo write bhi.</li>
+<li>Restart pe Redis AOF directory se load karta hai agar AOF on hai, warna <code>dump.rdb</code> se.</li>
+<li>Crash <code>write()</code> ke beech me pada ho to aakhri entry adhoori hai. Redis us poonch ko kaat deta hai aur warning log karta hai.</li>
+<li>Dataset aakhri durable point tak wapas aata hai. <code>user:42</code> gayab hai ya apni purani value rakhe hue hai.</li>
+<li>Client ko kabhi bataya hi nahi gaya. Uske hisaab se write ho chuka hai.</li>
 </ol>
-<p>How much you lose: nearly nothing with <code>always</code>, up to about a second with <code>everysec</code>, whatever the OS had cached with <code>no</code>, and up to the whole gap since the last snapshot with RDB alone. A disk that fills up is worse — writes to the AOF start failing, and with <code>stop-writes-on-bgsave-error</code> on, Redis refuses writes rather than pretending.</p>
+<p>Nuksaan kitna: <code>always</code> ke saath lagbhag kuch nahi, <code>everysec</code> ke saath lagbhag ek second, <code>no</code> ke saath jo bhi OS ne cache kiya tha, aur akele RDB ke saath aakhri snapshot se ab tak ka poora gap. Disk bhar jaana isse bhi bura hai &mdash; AOF pe writes fail hone lagti hain, aur <code>stop-writes-on-bgsave-error</code> on ho to Redis bahana karne ki jagah writes mana kar deta hai.</p>
 
 <!-- section: settings -->
 <div class="table-wrap"><table>
-<tr><th>Setting</th><th>What it changes</th><th>When to touch it</th></tr>
-<tr><td><code>appendonly</code></td><td>AOF on or off. Off in the shipped config.</td><td>Turn it on for anything you would miss.</td></tr>
-<tr><td><code>appendfsync</code></td><td><code>always</code>, <code>everysec</code> (default), or <code>no</code>.</td><td><code>always</code> when a lost second is unacceptable, and you accept the throughput cost.</td></tr>
-<tr><td><code>save</code></td><td>Snapshot points, like “after 60 seconds if 10,000 keys changed”.</td><td>Empty it to turn snapshots off on a pure cache.</td></tr>
-<tr><td><code>auto-aof-rewrite-percentage</code></td><td>Rewrite when the AOF has grown this much over its last size.</td><td>Raise it if rewrites run too often on a busy instance.</td></tr>
-<tr><td><code>stop-writes-on-bgsave-error</code></td><td>Refuse writes when the last snapshot failed.</td><td>Leave it on, so a broken disk is loud instead of silent.</td></tr>
-<tr><td><code>dir</code></td><td>Where both files are written.</td><td>Point it at a disk with room for a second copy during rewrite.</td></tr>
+<tr><th>Setting</th><th>Kya badalta hai</th><th>Kab chhuo</th></tr>
+<tr><td><code>appendonly</code></td><td>AOF on ya off. Shipped config me off.</td><td>Jo cheez kho jaane pe bura lage, uske liye on karo.</td></tr>
+<tr><td><code>appendfsync</code></td><td><code>always</code>, <code>everysec</code> (default), ya <code>no</code>.</td><td><code>always</code> jab ek second ka nuksaan bardasht na ho, aur throughput ki keemat manzoor ho.</td></tr>
+<tr><td><code>save</code></td><td>Snapshot points, jaise &ldquo;60 second baad agar 10,000 keys badli hon&rdquo;.</td><td>Pure cache pe snapshots band karne ke liye ise khaali kar do.</td></tr>
+<tr><td><code>auto-aof-rewrite-percentage</code></td><td>AOF pichhle size se itna badhne pe rewrite.</td><td>Busy instance pe rewrites bahut baar chalein to ise badha do.</td></tr>
+<tr><td><code>stop-writes-on-bgsave-error</code></td><td>Aakhri snapshot fail hua ho to writes mana karo.</td><td>On hi rehne do, taki kharab disk chupchaap nahi, zor se dikhe.</td></tr>
+<tr><td><code>dir</code></td><td>Dono files kahan likhi jaati hain.</td><td>Ise us disk pe rakho jisme rewrite ke dauraan doosri copy ki jagah ho.</td></tr>
 </table></div>
 
 <!-- section: tryIt -->
-<p>On a default install, with <code>redis-cli</code>:</p>
+<p>Default install pe, <code>redis-cli</code> se:</p>
 <pre><code>redis-cli CONFIG GET appendonly appendfsync save
 redis-cli SET user:42 "Asha"
 redis-cli LASTSAVE        # unix time of the last successful snapshot
 redis-cli BGSAVE          # take one now; LASTSAVE should move
 redis-cli INFO persistence</code></pre>
-<p>In the <code>INFO persistence</code> output, look for <code>aof_enabled</code>, <code>rdb_last_bgsave_status</code> and <code>aof_last_write_status</code> (both should be <code>ok</code>), <code>rdb_changes_since_last_save</code> (how much is not in a snapshot yet), and <code>aof_rewrite_in_progress</code>.</p>
+<p><code>INFO persistence</code> ke output me dekho: <code>aof_enabled</code>, <code>rdb_last_bgsave_status</code> aur <code>aof_last_write_status</code> (dono <code>ok</code> hone chahiye), <code>rdb_changes_since_last_save</code> (kitna abhi tak kisi snapshot me nahi hai), aur <code>aof_rewrite_in_progress</code>.</p>
 <pre><code>redis-cli CONFIG SET appendonly yes    # creates appendonlydir
 redis-cli BGREWRITEAOF                 # collapse the log
 ls -l $(redis-cli CONFIG GET dir | tail -1)</code></pre>
-<p>To see a loss for yourself on a scratch instance: <code>SET</code> a key, then kill the process hard (<code>kill -9</code>) instead of using <code>SHUTDOWN</code>, and restart. With <code>everysec</code> and bad timing, the key is not there. <code>SHUTDOWN</code> saves first, which is why a clean restart never shows this.</p>
+<p>Nuksaan apni aankhon se dekhna ho to kisi scratch instance pe: ek key <code>SET</code> karo, phir <code>SHUTDOWN</code> ki jagah process ko zabardasti maaro (<code>kill -9</code>), aur restart karo. <code>everysec</code> aur kharab timing ke saath wo key wahan nahi hogi. <code>SHUTDOWN</code> pehle save karta hai, isiliye saaf restart me ye kabhi nahi dikhta.</p>
 
 <!-- section: myths -->
 <ul>
-<li><strong>“Redis is memory-only, so it can’t be a database.”</strong> It persists, and with <code>always</code> it is durable. The real limits are dataset size against RAM, and the recovery window you accept.</li>
-<li><strong>“AOF is slower than RDB.”</strong> Writing AOF entries is cheap. The cost is the fsync policy you choose, not the format.</li>
-<li><strong>“Snapshots are free because a child does the work.”</strong> The fork pauses the main thread, and copy-on-write can nearly double memory.</li>
-<li><strong>“Turning on AOF means I can stop taking snapshots.”</strong> Snapshots restore faster and are easier to copy elsewhere as a backup. Most setups keep both.</li>
-<li><strong>“Single-threaded means slow.”</strong> One thread avoids locks, and the usual limit is the network, not the CPU. It does mean one slow command, like <code>KEYS</code> on a big dataset, blocks everyone.</li>
+<li><strong>&ldquo;Redis memory-only hai, toh database ban hi nahi sakta.&rdquo;</strong> Wo persist karta hai, aur <code>always</code> ke saath durable hai. Asli limits hain dataset size vs RAM, aur wo recovery window jo tu manzoor karta hai.</li>
+<li><strong>&ldquo;AOF, RDB se slow hai.&rdquo;</strong> AOF entries likhna sasta hai. Keemat us fsync policy ki hai jo tu chunta hai, format ki nahi.</li>
+<li><strong>&ldquo;Snapshots free hain kyunki kaam child karta hai.&rdquo;</strong> Fork main thread ko rokta hai, aur copy-on-write memory lagbhag dugni kar sakta hai.</li>
+<li><strong>&ldquo;AOF on kar diya, ab snapshots ki zaroorat nahi.&rdquo;</strong> Snapshots jaldi restore hote hain aur backup ki tarah kahin aur bhejne me aasaan hain. Zyadatar setups dono rakhte hain.</li>
+<li><strong>&ldquo;Single-threaded matlab slow.&rdquo;</strong> Ek thread locks se bacha leta hai, aur aam limit network hoti hai, CPU nahi. Haan, iska matlab ye zaroor hai ki ek slow command, jaise bade dataset pe <code>KEYS</code>, sabko rok deti hai.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Redis holds the dataset in memory and persists in two ways: RDB snapshots and the AOF command log.</li>
-<li>A write updates memory and replies <code>+OK</code> before anything reaches the disk.</li>
-<li>AOF entries go to a buffer, then to the OS at the end of the loop, then to disk on fsync.</li>
-<li><code>appendfsync everysec</code> is the default and risks about a second of confirmed writes. <code>always</code> is durable and costs a flush per write.</li>
-<li>RDB forks a child that writes a consistent snapshot while the parent serves traffic.</li>
-<li>Fork pauses the thread briefly, and copy-on-write can nearly double memory during a save.</li>
-<li>The AOF grows until a rewrite collapses it into a fresh base file.</li>
-<li>Replication is asynchronous, so replicas are not a durability guarantee.</li>
-<li>After a crash Redis loads the last durable point and truncates a broken AOF tail; anything newer is gone.</li>
+<li>Redis dataset memory me rakhta hai aur do tareekon se persist karta hai: RDB snapshots aur AOF command log.</li>
+<li>Ek write memory update karta hai aur disk pe kuch pahunchne se pehle hi <code>+OK</code> bhej deta hai.</li>
+<li>AOF entries buffer me jaati hain, phir loop ke aakhir me OS ko, phir fsync pe disk pe.</li>
+<li><code>appendfsync everysec</code> default hai aur lagbhag ek second ke confirmed writes ka risk leta hai. <code>always</code> durable hai aur per write ek flush maangta hai.</li>
+<li>RDB ek child fork karta hai jo consistent snapshot likhta hai jabki parent traffic serve karta rehta hai.</li>
+<li>Fork thread ko thodi der rokta hai, aur save ke dauraan copy-on-write memory lagbhag dugni kar sakta hai.</li>
+<li>AOF tab tak badhta hai jab tak koi rewrite use ek nayi base file me simet na de.</li>
+<li>Replication asynchronous hai, toh replicas durability ki guarantee nahi hain.</li>
+<li>Crash ke baad Redis aakhri durable point load karta hai aur tooti AOF poonch kaat deta hai; usse naya jo bhi tha wo gaya.</li>
 </ul>
