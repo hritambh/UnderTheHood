@@ -1,46 +1,46 @@
 <!--
 title: Two Sum
-summary: Find the two numbers in an array that add up to a target, and return their positions. One pass, one hash map, and the “look for the partner” move behind a whole family of problems.
+summary: Array me wo do numbers dhoondo jo target banate hain, aur unki positions wapas karo. Ek pass, ek hash map, aur wo &ldquo;partner dhoondo&rdquo; wala move jis pe problems ka poora parivaar khada hai.
 category: Hash Map
 order: 20
 related: longest-subarray-sum-k
 -->
 
 <!-- section: problem -->
-<p>You get an array of whole numbers, <code>nums</code>, and a number <code>target</code>. Find the two numbers that add up to <code>target</code>, and return their <strong>positions</strong> in the array.</p>
-<p>Two rules. You can’t use the same position twice &mdash; <code>[3]</code> with a target of 6 is not an answer. The same <em>value</em> twice is fine, as long as it sits at two different positions.</p>
-<p>Limits for this version: 2 to 100,000 numbers, each between −1,000,000,000 and 1,000,000,000. The array is not sorted, it may hold repeats, and exactly one pair works. Return the two positions in any order. This is the problem usually listed as “Two Sum”.</p>
-<p class="note">One-line version: walk the array once, and at each number ask a map “have I already seen <code>target − this number</code>?”</p>
+<p>Tujhe poore numbers ka ek array milta hai, <code>nums</code>, aur ek number <code>target</code>. Wo do numbers dhoondo jo <code>target</code> banate hain, aur array me unki <strong>positions</strong> wapas karo.</p>
+<p>Do rules. Ek hi position do baar use nahi kar sakte &mdash; target 6 ke liye <code>[3]</code> jawab nahi hai. Ek hi <em>value</em> do baar chalti hai, bas wo do alag positions pe honi chahiye.</p>
+<p>Is version ki limits: 2 se 100,000 numbers, har ek &minus;1,000,000,000 aur 1,000,000,000 ke beech. Array sorted nahi hai, usme repeats ho sakte hain, aur theek ek pair kaam karta hai. Dono positions kisi bhi order me do. Ye wahi problem hai jo aam taur pe &ldquo;Two Sum&rdquo; ke naam se milti hai.</p>
+<p class="note">One-line version: array pe ek baar chalo, aur har number pe map se poochho &ldquo;kya maine <code>target &minus; ye number</code> pehle dekha hai?&rdquo;</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
-<tr><th><code>nums</code></th><th><code>target</code></th><th>Answer</th><th>Why</th></tr>
-<tr><td><code>[2, 7, 11, 15]</code></td><td>9</td><td><code>[0, 1]</code></td><td>2 + 7 = 9. The pair is right at the front.</td></tr>
-<tr><td><code>[3, 2, 4]</code></td><td>6</td><td><code>[1, 2]</code></td><td>2 + 4 = 6. The tempting wrong answer is 3 + 3, which would use position 0 twice.</td></tr>
-<tr><td><code>[3, 3]</code></td><td>6</td><td><code>[0, 1]</code></td><td>The same value at two positions. Both are real, so this one counts.</td></tr>
+<tr><th><code>nums</code></th><th><code>target</code></th><th>Jawab</th><th>Kyun</th></tr>
+<tr><td><code>[2, 7, 11, 15]</code></td><td>9</td><td><code>[0, 1]</code></td><td>2 + 7 = 9. Pair bilkul shuru me hi hai.</td></tr>
+<tr><td><code>[3, 2, 4]</code></td><td>6</td><td><code>[1, 2]</code></td><td>2 + 4 = 6. Lubhaane wala galat jawab 3 + 3 hai, jo position 0 ko do baar use karta.</td></tr>
+<tr><td><code>[3, 3]</code></td><td>6</td><td><code>[0, 1]</code></td><td>Ek hi value do positions pe. Dono asli hain, isliye ye chalta hai.</td></tr>
 </table></div>
-<p>The last two rows are the whole difficulty: a position can’t pair with itself, but two equal values can pair with each other.</p>
+<p>Aakhri do rows me hi poori dikkat hai: ek position khud se pair nahi kar sakti, par do barabar values aapas me pair kar sakti hain.</p>
 
 <!-- section: think -->
-<h4>Questions to ask the interviewer</h4>
+<h4>Interviewer se poochhne wale sawaal</h4>
 <ul>
-<li><strong>Positions or values?</strong> Positions here. It matters, because sorting the array throws the original positions away.</li>
-<li><strong>Can one position be used twice?</strong> No. Can the same value appear twice? Yes.</li>
-<li><strong>Is it sorted?</strong> No. If it were, there is a cheaper solution &mdash; see the pattern section.</li>
-<li><strong>Always exactly one answer?</strong> Here, yes. Ask anyway, because “none” and “several” change what you return.</li>
+<li><strong>Positions ya values?</strong> Yahan positions. Ye matter karta hai, kyunki array sort karne se original positions chali jaati hain.</li>
+<li><strong>Ek position do baar use ho sakti hai?</strong> Nahi. Ek hi value do baar aa sakti hai? Haan.</li>
+<li><strong>Sorted hai kya?</strong> Nahi. Agar hota to sasta solution hai &mdash; pattern wala section dekho.</li>
+<li><strong>Hamesha theek ek jawab?</strong> Yahan haan. Phir bhi poochho, kyunki &ldquo;koi nahi&rdquo; aur &ldquo;kai&rdquo; dono return badal dete hain.</li>
 </ul>
 
-<h4>What the limits tell you</h4>
+<h4>Limits kya batati hain</h4>
 <ul>
-<li>100,000 numbers means about 5 billion pairs. Too many, so checking every pair is out.</li>
-<li>Negative numbers are allowed, so nothing may assume sums only grow.</li>
+<li>100,000 numbers matlab lagbhag 5 billion pairs. Bahut zyada, toh har pair check karna out hai.</li>
+<li>Negative numbers allowed hain, toh koi cheez ye maan ke na chale ki sums sirf badhte hi hain.</li>
 </ul>
 
-<h4>What the examples have in common</h4>
-<p>Once you fix one number, the other one is decided: it has to be <code>target − that number</code>. So this is not really a search for a pair. It is a search for <strong>one</strong> value, repeated for every number in the array.</p>
+<h4>Examples me common kya hai</h4>
+<p>Ek number fix kar lo, doosra apne aap tay ho jaata hai: use <code>target &minus; wo number</code> hi hona padega. Toh ye asal me pair ki talaash hai hi nahi. Ye <strong>ek</strong> value ki talaash hai, array ke har number ke liye dohrayi gayi.</p>
 
 <!-- section: brute -->
-<p>The obvious way: take each number, and try it against every number after it.</p>
+<p>Seedha tareeka: har number lo, aur use apne baad ke har number se try karo.</p>
 <pre><code>// two-sum-slow.ts
 function twoSumSlow(nums: number[], target: number): [number, number] | null {
   for (let i = 0; i &lt; nums.length; i++) {
@@ -50,13 +50,12 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
   }
   return null;
 }</code></pre>
-<p>Starting the inner loop at <code>i + 1</code> is what stops a position pairing with itself, and it means no pair is tried twice. The cost is <strong>O(n²) time</strong> &mdash; the inner step runs n × (n − 1) ÷ 2 times &mdash; and <strong>O(1) space</strong>.</p>
-<p>At n = 100,000 that is about <strong>5 billion</strong> checks when the pair sits at the end. At a billion steps a second (a round number, not a measurement) that is several seconds for an answer you can get in 100,000 steps.</p>
+<p>Inner loop ko <code>i + 1</code> se shuru karna hi wo cheez hai jo position ko khud se pair karne se rokti hai, aur isi se koi pair do baar try nahi hota. Keemat hai <strong>O(n&sup2;) time</strong> &mdash; inner step n &times; (n &minus; 1) &divide; 2 baar chalta hai &mdash; aur <strong>O(1) space</strong>.</p>
+<p>n = 100,000 pe, jab pair aakhir me ho, ye lagbhag <strong>5 billion</strong> checks hain. Ek second me ek billion steps maan lein (ye ek gol number hai, koi measurement nahi) to ye kai second lagta hai, us jawab ke liye jo 100,000 steps me mil sakta tha.</p>
 
 <!-- section: idea -->
-<p>The slow way searches the rest of the array for the partner. But we don’t need to search: the partner’s <em>value</em> is known the moment we pick a number. For <code>nums[j]</code>, the partner must be <code>target − nums[j]</code>. Call it <code>need</code>.</p>
-<p>So keep a <strong>map</strong> of every value seen so far, pointing at the position it was seen at. A map answers “is this value in here?” in about the same time however big it gets. The search becomes one lookup.</p>
-
+<p>Slow tareeka partner ke liye baaki array me dhoondhta hai. Par dhoondhne ki zaroorat hi nahi: jis pal humne number chuna, partner ki <em>value</em> pata chal gayi. <code>nums[j]</code> ke liye partner <code>target &minus; nums[j]</code> hi hoga. Use <code>need</code> kehte hain.</p>
+<p>Toh ab tak dekhi gayi har value ka ek <strong>map</strong> rakho, jo us position ko point kare jahan wo dikhi thi. Map &ldquo;ye value isme hai kya?&rdquo; ka jawab lagbhag ek hi time me deta hai, chahe wo kitna bhi bada ho. Talaash ek lookup ban jaati hai.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 205" role="img" aria-label="At position 2 of the array 3, 2, 4 with target 6, the number needed is 6 minus 4 equals 2. A map of values seen so far holds 3 at index 0 and 2 at index 1, so the lookup finds 2 at index 1 and the answer is positions 1 and 2.">
 <defs><marker id="ah-two-sum" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -85,11 +84,10 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 </svg>
 </div>
 
-<p>One detail makes it correct: <strong>look before you store</strong>. The map only ever holds numbers from <em>earlier</em> positions, so a number can never find itself. It is the same guard as <code>j = i + 1</code> in the slow version. It is also why <code>[3, 3]</code> works: the 3 at position 1 looks up a map that already holds the 3 at position 0.</p>
+<p>Ek detail ise sahi banati hai: <strong>pehle dekho, phir store karo</strong>. Map me sirf <em>pehle</em> wali positions ke numbers hote hain, toh koi number khud ko dhoondh hi nahi sakta. Ye wahi guard hai jo slow version me <code>j = i + 1</code> tha. Aur isiliye <code>[3, 3]</code> bhi chalta hai: position 1 wala 3 us map me dekhta hai jisme position 0 wala 3 pehle se pada hai.</p>
 
 <!-- section: walkthrough -->
-<p><code>nums = [3, 2, 4]</code>, <code>target = 6</code>. The map, <code>seen</code>, starts empty.</p>
-
+<p><code>nums = [3, 2, 4]</code>, <code>target = 6</code>. Map, <code>seen</code>, khaali se shuru hota hai.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 215" role="img" aria-label="Three steps. At j equals 0 the number is 3, it needs 3, the map is empty so 3 maps to 0 is stored. At j equals 1 the number is 2, it needs 4, not found, so 2 maps to 1 is stored. At j equals 2 the number is 4, it needs 2, which is in the map at position 1, so the answer is positions 1 and 2.">
 <text x="20" y="42" class="lbl">j = 0</text>
@@ -116,12 +114,12 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 </div>
 
 <div class="table-wrap"><table>
-<tr><th><code>j</code></th><th><code>nums[j]</code></th><th><code>need</code></th><th>Is <code>need</code> in <code>seen</code>?</th><th><code>seen</code> after this step</th></tr>
-<tr><td>0</td><td>3</td><td>3</td><td>No, it is empty</td><td>3 → 0</td></tr>
-<tr><td>1</td><td>2</td><td>4</td><td>No</td><td>3 → 0, 2 → 1</td></tr>
-<tr><td>2</td><td>4</td><td>2</td><td>Yes, at 1. Answer <code>[1, 2]</code></td><td>never stored, we returned</td></tr>
+<tr><th><code>j</code></th><th><code>nums[j]</code></th><th><code>need</code></th><th>Kya <code>need</code> <code>seen</code> me hai?</th><th>Is step ke baad <code>seen</code></th></tr>
+<tr><td>0</td><td>3</td><td>3</td><td>Nahi, wo khaali hai</td><td>3 &rarr; 0</td></tr>
+<tr><td>1</td><td>2</td><td>4</td><td>Nahi</td><td>3 &rarr; 0, 2 &rarr; 1</td></tr>
+<tr><td>2</td><td>4</td><td>2</td><td>Haan, 1 pe. Jawab <code>[1, 2]</code></td><td>store hua hi nahi, hum return kar gaye</td></tr>
 </table></div>
-<p>Row 0 is the one to notice. The number is 3 and it needs a 3, but nothing is stored yet, so it doesn’t match itself. Had we stored first and looked after, it would have returned <code>[0, 0]</code>.</p>
+<p>Row 0 gaur karne wali hai. Number 3 hai aur use 3 hi chahiye, par abhi kuch stored nahi hai, isliye wo khud se match nahi karta. Pehle store karte aur baad me dekhte, to ye <code>[0, 0]</code> de deta.</p>
 
 <!-- section: code -->
 <pre><code>// two-sum.ts
@@ -139,93 +137,93 @@ function twoSum(nums: number[], target: number): [number, number] | null {
   return null;                              // no pair
 }</code></pre>
 <ul>
-<li><strong>The order of the two lines is the whole trick.</strong> Looking up before storing is what keeps a position from pairing with itself.</li>
-<li><strong>Repeats overwrite, and that is fine.</strong> Only one position per value is ever needed, and a later one works just as well.</li>
-<li><strong>The <code>!</code> is only for TypeScript</strong> &mdash; <code>has</code> already proved the value is there.</li>
-<li><strong>Returning <code>null</code></strong> covers no pair, one number, or none at all. The limits promise a pair; the function still shouldn’t fall over without one.</li>
+<li><strong>In do lines ka order hi poora trick hai.</strong> Store se pehle lookup karna hi position ko khud se pair hone se rokta hai.</li>
+<li><strong>Repeats overwrite kar dete hain, aur ye theek hai.</strong> Har value ke liye ek hi position chahiye, aur baad wali bhi utna hi kaam karti hai.</li>
+<li><strong><code>!</code> sirf TypeScript ke liye hai</strong> &mdash; <code>has</code> pehle hi saabit kar chuka hai ki value wahan hai.</li>
+<li><strong><code>null</code> return karna</strong> teen haalaton ko cover karta hai: koi pair nahi, ek number, ya bilkul khaali. Limits pair ka waada karti hain; phir bhi function uske bina gir nahi jaana chahiye.</li>
 </ul>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>
 <tr><th></th><th>Time</th><th>Space</th></tr>
-<tr><td>Every pair</td><td>O(n²)</td><td>O(1)</td></tr>
-<tr><td>One pass with a map</td><td>O(n)</td><td>O(n)</td></tr>
+<tr><td>Har pair</td><td>O(n&sup2;)</td><td>O(1)</td></tr>
+<tr><td>Map ke saath ek pass</td><td>O(n)</td><td>O(n)</td></tr>
 </table></div>
 <ul>
-<li><strong>Time O(n).</strong> Each number is looked at once, and the lookup and the store each take about the same time whatever the map holds. Ten times more numbers, ten times more work.</li>
-<li><strong>Space O(n).</strong> In the worst case the pair is the last two numbers, so almost every value ends up in the map.</li>
-<li><strong>The slow one is O(1) space</strong> and that is its only advantage. It is the trade: a map full of numbers in return for 100,000 steps instead of 5 billion.</li>
+<li><strong>Time O(n).</strong> Har number ek baar dekha jaata hai, aur lookup aur store dono lagbhag ek hi time lete hain chahe map me kitna bhi ho. Das guna numbers, das guna kaam.</li>
+<li><strong>Space O(n).</strong> Sabse kharab haalat me pair aakhri do numbers hain, toh lagbhag har value map me pahunch jaati hai.</li>
+<li><strong>Slow wala O(1) space hai</strong> aur bas yahi uska ek faayda hai. Sauda ye hai: numbers se bhara ek map, badle me 5 billion ki jagah 100,000 steps.</li>
 </ul>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Should return</th><th>Why it is easy to get wrong</th></tr>
-<tr><td><code>[3, 2, 4]</code>, target 6</td><td><code>[1, 2]</code></td><td>Store before you look, and 3 finds itself: <code>[0, 0]</code>.</td></tr>
-<tr><td><code>[3, 3]</code>, target 6</td><td><code>[0, 1]</code></td><td>Equal values must still pair. A “skip values I already stored” guard breaks this.</td></tr>
-<tr><td><code>[0, 0]</code>, target 0</td><td><code>[0, 1]</code></td><td>Zero and a target of 0: <code>need</code> and the value are the same number again.</td></tr>
-<tr><td><code>[4, 4, 4, 4]</code>, target 8</td><td><code>[0, 1]</code></td><td>All the same. The first pair found is the first two positions.</td></tr>
-<tr><td><code>[-4, 1, -6, 10]</code>, target −10</td><td><code>[0, 2]</code></td><td>Negatives. Subtraction handles them; anything that assumes growing sums does not.</td></tr>
-<tr><td><code>[]</code> or <code>[5]</code></td><td><code>null</code></td><td>The loop runs 0 or 1 times and never matches. Don’t return undefined or throw.</td></tr>
-<tr><td>100,000 numbers, pair at the end</td><td>the last two positions</td><td>The largest input, and the worst case for both time and memory.</td></tr>
+<tr><th>Input</th><th>Return hona chahiye</th><th>Galti kyun aasaan hai</th></tr>
+<tr><td><code>[3, 2, 4]</code>, target 6</td><td><code>[1, 2]</code></td><td>Dekhne se pehle store karo, aur 3 khud ko dhoondh leta hai: <code>[0, 0]</code>.</td></tr>
+<tr><td><code>[3, 3]</code>, target 6</td><td><code>[0, 1]</code></td><td>Barabar values ko phir bhi pair karna hai. &ldquo;Jo value store ho chuki use skip karo&rdquo; wala guard ise tod deta hai.</td></tr>
+<tr><td><code>[0, 0]</code>, target 0</td><td><code>[0, 1]</code></td><td>Zero aur target 0: <code>need</code> aur value phir se ek hi number hain.</td></tr>
+<tr><td><code>[4, 4, 4, 4]</code>, target 8</td><td><code>[0, 1]</code></td><td>Sab ek jaise. Jo pair pehle milta hai wo pehli do positions ka hai.</td></tr>
+<tr><td><code>[-4, 1, -6, 10]</code>, target &minus;10</td><td><code>[0, 2]</code></td><td>Negatives. Subtraction inhe sambhal leta hai; jo badhte sums maan le wo nahi.</td></tr>
+<tr><td><code>[]</code> ya <code>[5]</code></td><td><code>null</code></td><td>Loop 0 ya 1 baar chalta hai aur kabhi match nahi karta. Undefined mat do aur throw mat karo.</td></tr>
+<tr><td>100,000 numbers, pair aakhir me</td><td>aakhri do positions</td><td>Sabse bada input, aur time aur memory dono ke liye sabse kharab haalat.</td></tr>
 </table></div>
-<p>Both solutions on this page were run on every row above and on the three examples, and they give the same answers.</p>
+<p>Is page ke dono solutions upar ki har row pe aur teeno examples pe chalaye gaye, aur dono ek hi jawab dete hain.</p>
 
 <!-- section: pattern -->
-<p>The technique is a <strong>complement lookup</strong>: when two things must combine to a known total, fix one and the other is decided. All that is left is “have I seen that value?”, which a hash map answers in one step. Walk once, look up the partner, then store yourself.</p>
+<p>Technique hai <strong>complement lookup</strong>: jab do cheezon ko milkar ek pata hua total banana ho, to ek fix karo aur doosri tay ho jaati hai. Bachta hai sirf &ldquo;kya maine wo value dekhi hai?&rdquo;, jiska jawab hash map ek step me deta hai. Ek baar chalo, partner dhoondo, phir khud ko store karo.</p>
 
-<h4>Signals that point to it</h4>
+<h4>Ye signals isi taraf ishara karte hain</h4>
 <ul>
-<li>“Find two things that add up to / differ by / multiply to” some exact value.</li>
-<li>The input is unsorted, and sorting would lose something you need (here, the positions).</li>
-<li>The obvious solution is every pair, and the limits make that too slow.</li>
+<li>&ldquo;Do aisi cheezein dhoondo jo jud ke / ghatne pe / guna hone pe&rdquo; koi exact value banati hon.</li>
+<li>Input unsorted hai, aur sort karne se kuch aisa chala jaata jo tujhe chahiye (yahan positions).</li>
+<li>Seedha solution har pair check karna hai, aur limits use bahut slow bana deti hain.</li>
 </ul>
 
-<h4>When a different move is better</h4>
+<h4>Jab koi doosra move behtar hai</h4>
 <div class="table-wrap"><table>
-<tr><th>Situation</th><th>Better move</th><th>Cost</th></tr>
-<tr><td>Array is already sorted</td><td>Two pointers, one at each end: too big, move the right one in; too small, move the left one out.</td><td>O(n) time, O(1) space</td></tr>
-<tr><td>Many targets, same array</td><td>Build the map once, answer each target with one pass.</td><td>O(n) once, then O(n) each</td></tr>
-<tr><td>Three numbers adding to a target</td><td>Sort, fix one number, two pointers on the rest.</td><td>O(n²) time</td></tr>
+<tr><th>Haalat</th><th>Behtar move</th><th>Keemat</th></tr>
+<tr><td>Array pehle se sorted hai</td><td>Do pointers, ek dono sire pe: bada ho to right wale ko andar lao, chhota ho to left wale ko bahar.</td><td>O(n) time, O(1) space</td></tr>
+<tr><td>Ek hi array, bahut saare targets</td><td>Map ek baar banao, har target ka jawab ek pass me do.</td><td>Ek baar O(n), phir har ek O(n)</td></tr>
+<tr><td>Teen numbers ka target</td><td>Sort karo, ek number fix karo, baaki pe do pointers.</td><td>O(n&sup2;) time</td></tr>
 </table></div>
-<p>The same move works on stretches of an array instead of single numbers: keep a running sum and look up <code>sum − k</code>. That is the Longest Subarray With Sum K topic, and the family is the same.</p>
-<p>Other well-known problems on this pattern: Two Sum II &mdash; Input Array Is Sorted, 3Sum, and Subarray Sum Equals K.</p>
+<p>Yahi move single numbers ki jagah array ke tukdon pe bhi chalta hai: ek running sum rakho aur <code>sum &minus; k</code> dhoondo. Wahi Longest Subarray With Sum K wala topic hai, aur parivaar wahi hai.</p>
+<p>Isi pattern ki aur mashhoor problems: Two Sum II &mdash; Input Array Is Sorted, 3Sum, aur Subarray Sum Equals K.</p>
 
 <!-- section: interview -->
-<h4>How to talk through it</h4>
+<h4>Ise bolte kaise hain</h4>
 <ol>
-<li><strong>Repeat the two rules back:</strong> a position can’t be used twice, equal values at different positions can.</li>
-<li><strong>Say the slow solution and its cost:</strong> every pair, O(n²), about 5 billion checks at these limits. Don’t write it unless asked.</li>
-<li><strong>State the idea in one sentence:</strong> “Once I pick a number, its partner is decided, so I look it up instead of searching for it.”</li>
-<li><strong>Say the guard out loud:</strong> look before you store, so nothing pairs with itself.</li>
-<li><strong>Write it, trace <code>[3, 2, 4]</code> through it,</strong> and give the cost: O(n) time, O(n) space.</li>
+<li><strong>Dono rules dohra do:</strong> ek position do baar nahi, par alag positions pe barabar values chal jaati hain.</li>
+<li><strong>Slow solution aur uski keemat bolo:</strong> har pair, O(n&sup2;), in limits pe lagbhag 5 billion checks. Jab tak bolein nahi, likho mat.</li>
+<li><strong>Idea ek line me bolo:</strong> &ldquo;Ek number chunte hi uska partner tay ho jaata hai, isliye main use dhoondhta nahi, lookup karta hoon.&rdquo;</li>
+<li><strong>Guard zor se bolo:</strong> store se pehle dekho, taki kuch khud se pair na kare.</li>
+<li><strong>Likho, <code>[3, 2, 4]</code> us pe trace karo,</strong> aur keemat batao: O(n) time, O(n) space.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Sorted input?</strong> Two pointers from both ends. O(1) extra space.</li>
-<li><strong>Return every pair, not the first?</strong> Don’t return early, and store a list of positions per value.</li>
-<li><strong>No pair exists?</strong> Say what you return &mdash; <code>null</code>, an empty array, or an exception &mdash; and be consistent.</li>
-<li><strong>Numbers arrive as a stream?</strong> The same map works. It is already one pass and never looks back.</li>
-<li><strong>Too big to fit in memory?</strong> Sort on disk, then two pointers, carrying the original positions along with the values.</li>
+<li><strong>Sorted input?</strong> Dono sire se do pointers. O(1) extra space.</li>
+<li><strong>Pehla nahi, har pair chahiye?</strong> Jaldi return mat karo, aur har value ke liye positions ki list store karo.</li>
+<li><strong>Koi pair hai hi nahi?</strong> Bolo ki tu kya return karega &mdash; <code>null</code>, khaali array, ya exception &mdash; aur usi pe tika reh.</li>
+<li><strong>Numbers stream me aa rahe hon?</strong> Wahi map chalta hai. Wo pehle se ek pass hai aur kabhi peeche nahi dekhta.</li>
+<li><strong>Memory me fit hi na ho?</strong> Disk pe sort karo, phir do pointers, aur values ke saath original positions bhi saath le chalo.</li>
 </ul>
 
-<h4>Mistakes people make</h4>
+<h4>Jo galtiyan log karte hain</h4>
 <ul>
-<li>Storing before looking up, so a number pairs with itself.</li>
-<li>Skipping a value already in the map, which breaks <code>[3, 3]</code>.</li>
-<li>Sorting first, then returning positions from the sorted array.</li>
-<li>Returning values instead of positions.</li>
+<li>Lookup se pehle store kar dena, jisse number khud se pair kar jaata hai.</li>
+<li>Jo value map me pehle se hai use skip karna, jo <code>[3, 3]</code> tod deta hai.</li>
+<li>Pehle sort karna, phir sorted array ki positions return karna.</li>
+<li>Positions ki jagah values return kar dena.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Two Sum asks for the positions of the two numbers that add up to a target, in an unsorted array that may hold repeats.</li>
-<li>A position can’t pair with itself, but two equal values at different positions can pair with each other.</li>
-<li>Checking every pair is correct and O(n²), which is about 5 billion checks at 100,000 numbers.</li>
-<li>Once you pick a number, its partner is decided: it has to be <code>target − that number</code>.</li>
-<li>A hash map from value to position turns the search for the partner into one lookup.</li>
-<li>Look up the partner before storing the current number, so the map only ever holds earlier positions.</li>
-<li>The one-pass solution is O(n) time and O(n) space, trading memory for speed.</li>
-<li>If the array is sorted, two pointers from both ends solve it in O(1) extra space.</li>
-<li>The same complement move with a running sum solves subarray-sum problems.</li>
+<li>Two Sum un do numbers ki positions maangta hai jo target banate hain, ek unsorted array me jisme repeats ho sakte hain.</li>
+<li>Ek position khud se pair nahi kar sakti, par alag positions pe padi do barabar values aapas me pair kar sakti hain.</li>
+<li>Har pair check karna sahi hai aur O(n&sup2;) hai, jo 100,000 numbers pe lagbhag 5 billion checks hain.</li>
+<li>Ek number chunte hi uska partner tay ho jaata hai: use <code>target &minus; wo number</code> hona hi padega.</li>
+<li>Value se position wala hash map partner ki talaash ko ek lookup bana deta hai.</li>
+<li>Current number store karne se pehle partner dekho, taki map me sirf pehle wali positions rahein.</li>
+<li>One-pass solution O(n) time aur O(n) space hai, matlab memory dekar speed kharidna.</li>
+<li>Array sorted ho to dono sire se do pointers ise O(1) extra space me hal kar dete hain.</li>
+<li>Yahi complement move running sum ke saath subarray-sum problems hal karta hai.</li>
 </ul>
