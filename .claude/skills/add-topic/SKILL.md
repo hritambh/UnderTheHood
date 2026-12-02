@@ -75,7 +75,10 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
    - **Keep it tight.** 100 to 200 words per section, 300 at the very most. Cover what it is, why it exists, how it works at whiteboard level, where to use it, what it costs, and the usual mistakes. Leave out every option and flag, long edge-case chains, history, and second examples that make the same point.
    - **Draw before you write.** Sketch the diagrams the guide asks for first, then write only what they don't already say. A diagram replaces prose, it is not added next to it.
    - Pick the shape that fits: arrows for something moving, a table for options compared, a numbered list for steps, prose only for why it matters. Three paragraphs in a row with nothing between them means something should have been drawn.
-   - Follow "Writing style" in `TOPIC_STYLE.md`. The tone is one developer explaining to another at a whiteboard:
+   - Follow "Writing style" in `TOPIC_STYLE.md`. The language is natural Hinglish and the tone is one developer explaining to another at a whiteboard:
+     - Hindi and English mixed in Roman script, whichever carries the idea better. Never forced: if a sentence is clearer in English, write it in English, and a whole English paragraph is fine.
+     - technical terms always stay English (database, cache, race condition, shard key). Never translate them.
+     - no translating a clear English sentence into Hindi, and no random Hindi words dropped into one that already works
      - plain everyday words, no formal or academic ones (use the swap table)
      - short sentences, mostly under 20 words, one idea each
      - talk to the reader with "you" and "we"

@@ -53,6 +53,7 @@ The first thing to check is always the same: **is this easy to learn from?** Mod
 
    **Writing**
    - The tone is one developer explaining to another. Read a few paragraphs out loud in your head. Flag anything that sounds like a textbook, a docs page or a blog post.
+   - The language is natural Hinglish, or clear English where that reads better. Flag forced Hinglish: a clear English sentence translated into Hindi for the sake of it, random Hindi words dropped into a sentence that already worked, formal or awkward Hindi, a translated technical term, or "dekh bhai" style openers used in every paragraph. An English paragraph is not a finding when English says it better.
    - Plain everyday words. Flag every word from the swap table in `TOPIC_STYLE.md`, and any other word a developer would not say out loud to a teammate.
    - Short sentences. Flag sentences over about 25 words, or with more than one idea.
    - It talks to the reader with "you" and "we", in active voice.
@@ -78,6 +79,7 @@ The first thing to check is always the same: **is this easy to learn from?** Mod
 
 6. **Fixing.**
    - If you wrote the topic in this session, fix everything you found, then build again. That includes cutting it to length and drawing the missing diagrams. Cutting is not optional because the writing is good.
+   - A language fix is words only: never remove or regenerate a diagram or image, never change an SVG's geometry or marker ids, never re-path an asset.
    - If the user wrote it, fix only mechanical problems (escaping, a missing wrapper, a repeated id). List wording, structure and accuracy problems and let the user choose before you rewrite their text.
    - Private details are the exception: point them out at once, whoever wrote the topic.
 

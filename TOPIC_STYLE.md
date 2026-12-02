@@ -341,6 +341,36 @@ Short writing takes a second pass. Always do it:
 
 The same in every track.
 
+### Language: natural Hinglish
+
+Write the way a developer actually talks to a friend: Hindi and English mixed, Roman script, whichever one carries the idea better at that moment.
+
+**Don't force it.** The goal is understanding, not a Hindi-to-English ratio.
+
+- Use Hindi and English wherever each one fits best.
+- If a sentence is simpler and clearer in English, write it in English. A whole English paragraph is fine.
+- If an explanation feels more natural in Hindi, write that in Roman script.
+- **Technical terms stay in English.** Database, middleware, race condition, transaction, cache, event loop, shard key, idempotent. Never translate them.
+- Don't translate a clear English sentence into Hindi to make the page look Hinglish.
+- Don't drop random Hindi words into a sentence that already works.
+- No formal Hindi, no awkward translation, no artificial Hinglish.
+- &ldquo;Dekh bhai&rdquo;, &ldquo;maan le&rdquo;, &ldquo;ab scene ye hai&rdquo; are fine where they land naturally. Not in every paragraph.
+- It should read as conversational and approachable, never as formal technical documentation.
+
+**Naturalness first, then clarity, then any consistency of language.** Never spoil a good explanation to make it sound more Hinglish.
+
+Good, natural Hinglish:
+
+> Dekh bhai, maan le tere paas 3 API pods hain. Each pod maintains its own local cache. Ab problem tab aati hai jab ek pod ka data update hota hai but baaki pods ko us change ka pata nahi chalta.
+
+Also good, plain English, because it is already clear. There is no reason to translate this:
+
+> A race condition happens when multiple operations access shared data concurrently and the final result depends on the order in which they execute.
+
+Bad, forced Hinglish. The same sentence translated for the sake of it:
+
+> Ek race condition tab hoti hai jab multiple operations ek shared data ko concurrently access karte hain aur final result unke execute hone ke order par nirbhar karta hai.
+
 ### Tone: one developer explaining to another
 
 Write the way you would explain it to a teammate at a whiteboard. Not like a textbook, a docs page, or a blog post.
@@ -353,7 +383,7 @@ Write the way you would explain it to a teammate at a whiteboard. Not like a tex
 - Technical terms are fine. Words like "shard key", "idempotent" and "cursor" are the vocabulary of the job. Explain each one once in plain words, then use it freely. This rule is about the words around the terms.
 - Test: read it out loud. If it sounds like a lecture, rewrite it.
 
-Plain words to use:
+Plain words to use. This applies to the English you write, in a Hinglish sentence or an English one:
 
 | Don't write | Write |
 |---|---|
@@ -386,6 +416,16 @@ Before and after:
 
 - Before: "In order to mitigate this issue, one may utilize a cursor."
 - After: "To avoid this, use a cursor."
+
+### Changing the language of an existing topic
+
+A language pass changes words. Nothing else.
+
+- Don't remove, regenerate or replace a diagram, an image or any other visual asset.
+- Don't change an image path, filename, reference or asset location.
+- **Leave every SVG's geometry and its marker ids exactly as they are.** The interactive diagrams work out which arrow touches which box from those coordinates at runtime, so moving a number breaks them silently.
+- Keep the layout, the section order, the tables and the code blocks.
+- You may reword a diagram's `sub` caption or its `aria-label` where the new style genuinely needs it. That is editing text inside a picture, not redrawing the picture.
 
 ### Other writing rules
 
@@ -421,6 +461,7 @@ Before and after:
 - [ ] All 12 sections of the track's format are there, in order, or one is left out on purpose.
 - [ ] Every item in the format file's "Must have" list is there.
 - [ ] Every new term is explained where it first appears.
+- [ ] The language reads as natural Hinglish or clear English, whichever suits each sentence, with technical terms left in English and nothing translated for the sake of it.
 - [ ] The tone is developer to developer, with no words from the "Don't write" list.
 - [ ] The topic is near 2,500 words, and no section is over about 300 words.
 - [ ] At least two diagrams, and every comparison of options is a table, not prose.

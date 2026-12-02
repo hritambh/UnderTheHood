@@ -57,6 +57,17 @@ All 12 sections stay. Every "Must have" item stays. The id, the title and the `r
 
 10. **Report**: the before and after reading time, what you cut, what you drew, and anything you removed that the user may want back.
 
+## A language pass
+
+Reworking a topic's words into the current style is words only.
+
+- Do not remove, regenerate or replace a diagram, an image or any other visual asset.
+- Do not change an image path, filename, reference or asset location.
+- Do not change an SVG's geometry or its marker ids. `setupDiagrams()` works out which arrow touches which box from those coordinates at runtime, so moving a number breaks the interactive diagrams without the build noticing.
+- Keep the layout, the section order, the tables and the code blocks.
+- Reword a `sub` caption or an `aria-label` only where the new style genuinely needs it.
+- Code stays as it is. Comments inside a code block may be reworded; identifiers, SQL and output never are.
+
 ## Do not
 
 - Do not change the file name, the `title`, or the `order`. Links and saved reading progress depend on the id.
