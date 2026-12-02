@@ -20,7 +20,7 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <p>Ye jaanna un teen decisions ko badalta hai jo tujhe sach me lene padenge:</p>
 <ul>
 <li><strong>&ldquo;Mera data Redis me safe hai kya?&rdquo;</strong> Imaandaar jawab seconds ka ek number hai, aur wo un settings pe tika hai jo tu chunta hai. Ye jaane bina wo jawab de hi nahi sakte.</li>
-<li><strong>Saves ke dauraan memory alarms.</strong> Redis thodi der ke liye dataset size se kahin zyada memory le sakta hai, aur uski wajah neeche walkthrough me hai.</li>
+<li><strong>Saves ke time memory alarms.</strong> Redis thodi der ke liye dataset size se kahin zyada memory le sakta hai, aur uski wajah neeche walkthrough me hai.</li>
 <li><strong>Slow startup.</strong> Jo Redis restart ke baad minuton me wapas aata hai wo ek log replay kar raha hai, aur us log ka size tere haath me hai.</li>
 </ul>
 <p>Aur isi se &ldquo;Redis ko main database kyun na banayein?&rdquo; wale interview sawaal ka jawab milta hai &mdash; jo asal me durability ka sawaal hai, speed ka nahi.</p>
@@ -87,7 +87,7 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <tr><td>Dataset</td><td>Memory</td><td>Har key aur value. Ek hi copy jo poori tarah current hai.</td></tr>
 <tr><td>AOF buffer</td><td>Memory</td><td>Wo write commands jo abhi OS ko diye hi nahi gaye.</td></tr>
 <tr><td><code>appendonlydir/</code></td><td>Disk</td><td>Redis 7 AOF ko ek base file, incremental files aur unki list wale manifest me baantta hai.</td></tr>
-<tr><td><code>dump.rdb</code></td><td>Disk</td><td>Ek waqt ke poore dataset ka ek compact snapshot.</td></tr>
+<tr><td><code>dump.rdb</code></td><td>Disk</td><td>Kisi ek point in time ke poore dataset ka ek compact snapshot.</td></tr>
 </table></div>
 <p>AOF <em>commands</em> ka log hai, toh kuch na kaate to wo hamesha badhta rahega. <strong>AOF rewrite</strong> ise theek karta hai: Redis ek nayi base file likhta hai jisme current state hai, phir wahan se append karta rehta hai. Ek hi key pe das lakh <code>INCR</code> ek entry me simat jaate hain.</p>
 <p><code>aof-use-rdb-preamble</code> on ho to wo base file RDB format me likhi jaati hai &mdash; ek snapshot aur uske baad command log. Isiliye AOF se startup das lakh commands replay karne se tez hota hai.</p>
@@ -95,9 +95,9 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <!-- section: guarantees -->
 <p><strong>In pe bharosa kar sakte ho:</strong></p>
 <ul>
-<li>Jo fsync ho gaya wo disk pe hai. <code>appendfsync always</code> ke saath iska matlab har confirmed write, par keemat per write ek flush.</li>
+<li>Jo fsync ho gaya wo disk pe hai. <code>appendfsync always</code> ke saath iska matlab har confirmed write, par cost per write ek flush.</li>
 <li>Crash se aadhi likhi AOF startup pe pakad li jaati hai, aur Redis tooti hui poonch kaat sakta hai (<code>aof-load-truncated</code> default se on hai).</li>
-<li>RDB file ek waqt ka consistent point hai, kyunki child ek jamee hui copy pe kaam karta hai. Wo kabhi aadhi-updated nahi hoti.</li>
+<li>RDB file ek point in time pe consistent hai, kyunki child ek jamee hui copy pe kaam karta hai. Wo kabhi aadhi-updated nahi hoti.</li>
 </ul>
 <p><strong>Log galti se in pe bharosa karte hain:</strong></p>
 <ul>
@@ -110,10 +110,10 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <!-- section: performance -->
 <p>Upar wale steps se, aur <strong>numbers sirf shape dikhane ke liye hain, benchmarks nahi</strong>:</p>
 <ul>
-<li><strong>Write khud sasta hai.</strong> Steps 1 se 4 memory ka kaam hain. Reply disk ka wait nahi karta.</li>
-<li><strong><code>appendfsync always</code> hi mehnga setting hai.</strong> Har write ek disk flush ka wait karta hai, toh throughput utna hi reh jaata hai jitna teri disk sync kar sake &mdash; network disk pe dasion hazaar ki jagah kuch hazaar per second.</li>
+<li><strong>Write khud cheap hai.</strong> Steps 1 se 4 memory ka kaam hain. Reply disk ka wait nahi karta.</li>
+<li><strong><code>appendfsync always</code> hi expensive setting hai.</strong> Har write ek disk flush ka wait karta hai, toh throughput utna hi reh jaata hai jitna teri disk sync kar sake &mdash; network disk pe dasion hazaar ki jagah kuch hazaar per second.</li>
 <li><strong>Fork ek pause hai.</strong> Fork khud us ek thread ko rokta hai jab tak OS page tables copy karta hai &mdash; dataset bada ho to lamba. Uske baad parent jis bhi page pe likhta hai wo copy ho jaata hai.</li>
-<li><strong>Memory lagbhag dugni ho sakti hai</strong> write-heavy instance pe save ke dauraan, unhi copies ki wajah se. Raat ke snapshot ke waqt out-of-memory kill ki classic wajah yahi hai.</li>
+<li><strong>Memory lagbhag dugni ho sakti hai</strong> write-heavy instance pe save ke time, unhi copies ki wajah se. Raat ke snapshot ke waqt out-of-memory kill ki classic wajah yahi hai.</li>
 <li><strong>Badi AOF restarts slow kar deti hai</strong>, kyunki startup use replay karta hai. Rewrite isi ke liye hai.</li>
 </ul>
 
@@ -132,11 +132,11 @@ related: realtime-communication, authentication-authorisation, sql-vs-nosql
 <div class="table-wrap"><table>
 <tr><th>Setting</th><th>Kya badalta hai</th><th>Kab chhuo</th></tr>
 <tr><td><code>appendonly</code></td><td>AOF on ya off. Shipped config me off.</td><td>Jo cheez kho jaane pe bura lage, uske liye on karo.</td></tr>
-<tr><td><code>appendfsync</code></td><td><code>always</code>, <code>everysec</code> (default), ya <code>no</code>.</td><td><code>always</code> jab ek second ka nuksaan bardasht na ho, aur throughput ki keemat manzoor ho.</td></tr>
+<tr><td><code>appendfsync</code></td><td><code>always</code>, <code>everysec</code> (default), ya <code>no</code>.</td><td><code>always</code> jab ek second ka nuksaan bardasht na ho, aur throughput ki cost manzoor ho.</td></tr>
 <tr><td><code>save</code></td><td>Snapshot points, jaise &ldquo;60 second baad agar 10,000 keys badli hon&rdquo;.</td><td>Pure cache pe snapshots band karne ke liye ise khaali kar do.</td></tr>
 <tr><td><code>auto-aof-rewrite-percentage</code></td><td>AOF pichhle size se itna badhne pe rewrite.</td><td>Busy instance pe rewrites bahut baar chalein to ise badha do.</td></tr>
 <tr><td><code>stop-writes-on-bgsave-error</code></td><td>Aakhri snapshot fail hua ho to writes mana karo.</td><td>On hi rehne do, taki kharab disk chupchaap nahi, zor se dikhe.</td></tr>
-<tr><td><code>dir</code></td><td>Dono files kahan likhi jaati hain.</td><td>Ise us disk pe rakho jisme rewrite ke dauraan doosri copy ki jagah ho.</td></tr>
+<tr><td><code>dir</code></td><td>Dono files kahan likhi jaati hain.</td><td>Ise us disk pe rakho jisme rewrite ke time doosri copy ki jagah ho.</td></tr>
 </table></div>
 
 <!-- section: tryIt -->
@@ -155,7 +155,7 @@ ls -l $(redis-cli CONFIG GET dir | tail -1)</code></pre>
 <!-- section: myths -->
 <ul>
 <li><strong>&ldquo;Redis memory-only hai, toh database ban hi nahi sakta.&rdquo;</strong> Wo persist karta hai, aur <code>always</code> ke saath durable hai. Asli limits hain dataset size vs RAM, aur wo recovery window jo tu manzoor karta hai.</li>
-<li><strong>&ldquo;AOF, RDB se slow hai.&rdquo;</strong> AOF entries likhna sasta hai. Keemat us fsync policy ki hai jo tu chunta hai, format ki nahi.</li>
+<li><strong>&ldquo;AOF, RDB se slow hai.&rdquo;</strong> AOF entries likhna cheap hai. Cost us fsync policy ki hai jo tu chunta hai, format ki nahi.</li>
 <li><strong>&ldquo;Snapshots free hain kyunki kaam child karta hai.&rdquo;</strong> Fork main thread ko rokta hai, aur copy-on-write memory lagbhag dugni kar sakta hai.</li>
 <li><strong>&ldquo;AOF on kar diya, ab snapshots ki zaroorat nahi.&rdquo;</strong> Snapshots jaldi restore hote hain aur backup ki tarah kahin aur bhejne me aasaan hain. Zyadatar setups dono rakhte hain.</li>
 <li><strong>&ldquo;Single-threaded matlab slow.&rdquo;</strong> Ek thread locks se bacha leta hai, aur aam limit network hoti hai, CPU nahi. Haan, iska matlab ye zaroor hai ki ek slow command, jaise bade dataset pe <code>KEYS</code>, sabko rok deti hai.</li>
@@ -168,7 +168,7 @@ ls -l $(redis-cli CONFIG GET dir | tail -1)</code></pre>
 <li>AOF entries buffer me jaati hain, phir loop ke aakhir me OS ko, phir fsync pe disk pe.</li>
 <li><code>appendfsync everysec</code> default hai aur lagbhag ek second ke confirmed writes ka risk leta hai. <code>always</code> durable hai aur per write ek flush maangta hai.</li>
 <li>RDB ek child fork karta hai jo consistent snapshot likhta hai jabki parent traffic serve karta rehta hai.</li>
-<li>Fork thread ko thodi der rokta hai, aur save ke dauraan copy-on-write memory lagbhag dugni kar sakta hai.</li>
+<li>Fork thread ko thodi der rokta hai, aur save ke time copy-on-write memory lagbhag dugni kar sakta hai.</li>
 <li>AOF tab tak badhta hai jab tak koi rewrite use ek nayi base file me simet na de.</li>
 <li>Replication asynchronous hai, toh replicas durability ki guarantee nahi hain.</li>
 <li>Crash ke baad Redis aakhri durable point load karta hai aur tooti AOF poonch kaat deta hai; usse naya jo bhi tha wo gaya.</li>

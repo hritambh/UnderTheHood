@@ -1,16 +1,16 @@
 <!--
 title: Table Partitioning
-summary: Ek bade table ko usi database ke andar chhote tables me baant dena, taki purana data ek hi step me gir jaaye aur queries sirf unhi tukdon ko chhuein jinki zaroorat hai.
+summary: Ek bade table ko usi database ke andar chhote tables me baant dena, taki purana data ek hi step me gir jaaye aur queries sirf unhi chunks ko chhuein jinki zaroorat hai.
 category: Scaling
 order: 20
 related: indexing-strategies, database-sharding, sql-vs-nosql
 -->
 
 <!-- section: what -->
-<p><strong>Partitioning</strong> matlab ek bade table ko apne chune hue rule se kai chhote tables me kaat dena: January ke orders ek tukde me, February ke agle me. Har tukda ek <strong>partition</strong> hai, aur jis column ko rule dekhta hai wo <strong>partition key</strong> hai.</p>
-<p>Tere app ko ye tukde dikhte hi nahi. Wo ek hi table <code>orders</code> padhta aur likhta hai; database har row ko sahi partition tak pahuncha deta hai aur query ke liye sirf wahi tukde padhta hai jinki zaroorat ho sakti hai.</p>
-<p>Sab kuch <em>ek hi database, ek hi machine</em> pe rehta hai &mdash; yahi <strong>sharding</strong> se farak hai, jahan tukde alag machines pe hote hain. Partitioning chhota kadam hai, aur jin tables ko in dono me se ek chahiye, unme se zyadatar ko bas yahi chahiye. Examples <strong>PostgreSQL 14</strong> ke hain; MySQL me bhi partitioning hai, ek extra limit ke saath: partitioned InnoDB table me foreign keys nahi ho sakti.</p>
-<p class="note">One-line version: app ke liye ek table, disk pe kai chhote tables, kisi column (jaise date) se bante hue. Queries bekaar tukde skip kar deti hain, aur purane tukde poore ke poore gira diye jaate hain.</p>
+<p><strong>Partitioning</strong> matlab ek bade table ko apne chune hue rule se kai chhote tables me kaat dena: January ke orders ek chunk me, February ke agle me. Har chunk ek <strong>partition</strong> hai, aur jis column ko rule dekhta hai wo <strong>partition key</strong> hai.</p>
+<p>Tere app ko ye chunks dikhte hi nahi. Wo ek hi table <code>orders</code> padhta aur likhta hai; database har row ko sahi partition tak pahuncha deta hai aur query ke liye sirf wahi chunks padhta hai jinki zaroorat ho sakti hai.</p>
+<p>Sab kuch <em>ek hi database, ek hi machine</em> pe rehta hai &mdash; yahi <strong>sharding</strong> se farak hai, jahan chunks alag machines pe hote hain. Partitioning chhota kadam hai, aur jin tables ko in dono me se ek chahiye, unme se zyadatar ko bas yahi chahiye. Examples <strong>PostgreSQL 14</strong> ke hain; MySQL me bhi partitioning hai, ek extra limit ke saath: partitioned InnoDB table me foreign keys nahi ho sakti.</p>
+<p class="note">One-line version: app ke liye ek table, disk pe kai chhote tables, kisi column (jaise date) se bante hue. Queries bekaar chunks skip kar deti hain, aur purane chunks poore ke poore gira diye jaate hain.</p>
 
 <!-- section: why -->
 <p>Kuch million rows ko iski zaroorat hi nahi. Dikkat tab shuru hoti hai jab rows sau-sau million me hon aur abhi bhi badh rahi hon, aur ye teen jagah dikhti hai.</p>
@@ -115,10 +115,10 @@ CREATE TABLE sessions_0 PARTITION OF sessions
 <tr><th></th><th>Range</th><th>List</th><th>Hash</th></tr>
 <tr><td>Aam key</td><td>Date ya time</td><td>Country, tenant</td><td>User ID</td></tr>
 <tr><td>Purana data ek step me girana</td><td>Haan</td><td>Ek group ek baar me</td><td>Nahi &mdash; purana aur naya mila hua hai</td></tr>
-<tr><td>Barabar sizes</td><td>Traffic steady ho to haan</td><td>Aksar nahi</td><td>Haan</td></tr>
+<tr><td>Equal sizes</td><td>Traffic steady ho to haan</td><td>Aksar nahi</td><td>Haan</td></tr>
 <tr><td>Chalta rehne wala kaam</td><td>Naye partitions time pe banana</td><td>Har nayi value pe ek add karna</td><td>Kuch nahi</td></tr>
 <tr><td>Pruning kiske liye chalti hai</td><td>Ranges aur exact values</td><td>Exact values aur <code>IN</code></td><td>Sirf exact values</td></tr>
-<tr><td>Asli catch</td><td>Sabse naya partition lagbhag saari writes le leta hai</td><td>80% ek hi country me ho to ek tukda bahut bada</td><td>Count badalna matlab rows hilana</td></tr>
+<tr><td>Asli catch</td><td>Sabse naya partition lagbhag saari writes le leta hai</td><td>80% ek hi country me ho to ek chunk bahut bada</td><td>Count badalna matlab rows hilana</td></tr>
 </table></div>
 
 <!-- section: numbers -->
@@ -163,7 +163,7 @@ CREATE INDEX CONCURRENTLY orders_2026_03_customer_idx
   ON orders_2026_03 (customer_id);
 ALTER INDEX orders_customer_idx
   ATTACH PARTITION orders_2026_03_customer_idx;   -- repeat per partition</code></pre>
-<p>Parent pe seedha <code>CREATE INDEX</code> har partition pe banta hai aur poore waqt writes rokta hai, aur PostgreSQL 14 wahan <code>CONCURRENTLY</code> leta hi nahi. Isliye har tukda alag banao aur attach karo; aakhri attach hote hi parent ka index valid ho jaata hai, aur baad ke partitions ko ye apne aap mil jaata hai.</p>
+<p>Parent pe seedha <code>CREATE INDEX</code> har partition pe banta hai aur poore waqt writes rokta hai, aur PostgreSQL 14 wahan <code>CONCURRENTLY</code> leta hi nahi. Isliye har chunk alag banao aur attach karo; aakhri attach hote hi parent ka index valid ho jaata hai, aur baad ke partitions ko ye apne aap mil jaata hai.</p>
 
 <h4>Check karo ki pruning ho rahi hai</h4>
 <pre><code>EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF)
@@ -234,7 +234,7 @@ WHERE created_at &gt;= to_timestamp('2026-04-10', 'YYYY-MM-DD');
 <li>Parent me rows nahi hoti, sirf rules. Har partition apne index wala normal table hai.</li>
 <li>Insert us partition me jaata hai jiski range key se match kare, warna fail ho jaata hai.</li>
 <li>Partition pruning un partitions ko skip karti hai jo match kar hi nahi sakte, aur iske liye key pe seedhi condition chahiye. Bina uske query har partition padhti hai, aur plain table se bhi slow ho sakti hai.</li>
-<li>Range time-based data ke liye, list fixed groups ke liye, hash un barabar tukdon ke liye jinhe tu age out nahi kar sakta.</li>
+<li>Range time-based data ke liye, list fixed groups ke liye, hash un equal chunks ke liye jinhe tu age out nahi kar sakta.</li>
 <li>Purana data hatana matlab ek detach aur ek drop: turant, aur disk bhi wapas milti hai. <code>DELETE</code> slow hai aur kuch free nahi karta.</li>
 <li>Unique rule me partition key honi chahiye, kyunki koi index sab partitions pe nahi failta.</li>
 <li>Naye partitions unki rows aane se pehle maujood hone chahiye, aur hazaaron partitions query planning slow kar dete hain.</li>

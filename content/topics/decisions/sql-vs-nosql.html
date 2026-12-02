@@ -13,7 +13,7 @@ related: database-sharding, notification-service
 <li>Jab koi naya feature aisa data le aaye jo baaki sab se alag ho &mdash; shopping app me chat messages.</li>
 <li>Jab database haanf raha ho aur koi bole &ldquo;humein doosra wala use karna chahiye tha&rdquo;.</li>
 </ul>
-<p>Ye mushkil ek hi wajah se hai: chhote size pe dono theek chalte hain. Farak tabhi dikhta hai jab data bada ho jaaye, sawaal badal jaayein, ya do cheezein saath badalni pade &mdash; aur tab tak badalna mehnga ho chuka hota hai.</p>
+<p>Ye mushkil ek hi wajah se hai: chhote size pe dono theek chalte hain. Farak tabhi dikhta hai jab data bada ho jaaye, sawaal badal jaayein, ya do cheezein saath badalni pade &mdash; aur tab tak badalna expensive ho chuka hota hai.</p>
 <p class="note">One-line version: SQL ek main machine pe koi bhi sawaal aur safe changes deta hai. NoSQL lagbhag kisi bhi size pe kuch gine-chune planned sawaal deta hai. Chunav isse karo ki data padhega kaise aur asal me badhega kitna.</p>
 
 <!-- section: options -->
@@ -64,7 +64,7 @@ related: database-sharding, notification-service
 </svg>
 </div>
 
-<p>Document customer ke naam ki ek <em>copy</em> rakhta hai &mdash; isi ko <strong>denormalising</strong> kehte hain. Read ek hi tez lookup ban jaati hai; keemat ye ki Asha apna naam badle to har order me purana naam dikhta rahega jab tak tera code sab update na kar de.</p>
+<p>Document customer ke naam ki ek <em>copy</em> rakhta hai &mdash; isi ko <strong>denormalising</strong> kehte hain. Read ek hi tez lookup ban jaati hai; cost ye ki Asha apna naam badle to har order me purana naam dikhta rahega jab tak tera code sab update na kar de.</p>
 <!-- section: compare -->
 <div class="table-wrap"><table>
 <tr><th></th><th>SQL</th><th>NoSQL</th></tr>
@@ -84,7 +84,7 @@ related: database-sharding, notification-service
 <tr><td>Peak pe writes</td><td><strong>58/s</strong> &mdash; ek machine ka lagbhag 1%</td><td><strong>58,000/s</strong> &mdash; lagbhag 12 machines jitna</td></tr>
 <tr><td>Saal bhar ka storage</td><td><strong>110 GB</strong> &mdash; 2 TB disk 18 saal chalegi</td><td><strong>110 TB</strong> &mdash; <em>har saal</em> 55 machines jitna</td></tr>
 <tr><td>Aasaan chunav</td><td><strong>SQL.</strong> Ek table, conversation aur time pe index. Sender names join se, moderator search muft, aur ek user ke saare messages ek statement me delete</td><td><strong>NoSQL.</strong> Conversation ID partition key, writes khud ko faila leti hain, aur main read ek hi machine pe jahan rows pehle se order me hain</td></tr>
-<tr><td>Doosre ki keemat</td><td>110 GB ke liye NoSQL teen machines maangta hai, aur har extra sawaal pe data ki ek aur copy</td><td>SQL matlab khud sharding karna, jiske baad joins aur transactions sirf ek shard ke andar chalte hain</td></tr>
+<tr><td>Doosre ki cost</td><td>110 GB ke liye NoSQL teen machines maangta hai, aur har extra sawaal pe data ki ek aur copy</td><td>SQL matlab khud sharding karna, jiske baad joins aur transactions sirf ek shard ke andar chalte hain</td></tr>
 </table></div>
 
 <p>Palta kahan hai? Pehle storage, baad me writes.</p>
@@ -129,14 +129,14 @@ related: database-sharding, notification-service
 <p>Ek hi product me aksar do tarah ka data hota hai, toh do databases use karo: Notification Service wale design me settings tables PostgreSQL me hain aur bada inbox Cassandra me. Aur kabhi-kabhi ye matter karta hi nahi &mdash; kuch GB ka simple data saalon tak dono me se kisi pe bhi chal jaata hai, prototype ko wahi use karna chahiye jo aaj ship ho jaaye, aur &ldquo;kuch flexible fields chahiye&rdquo; ka jawab normal table me ek JSON column hai.</p>
 
 <!-- section: hiddenCosts -->
-<h4>SQL ki wo keemat jo baad me dikhti hai</h4>
+<h4>SQL ki wo cost jo baad me dikhti hai</h4>
 <ul>
 <li><strong>Huge table badalna.</strong> Ek billion rows me column ya index add karna ghanton le sakta hai aur writes rok deta hai.</li>
 <li><strong>Jis din ek machine kaafi na ho.</strong> Machines me baantna mahinon ka kaam hai, aur usme kuch joins aur transactions chhin jaate hain.</li>
 <li><strong>Writes ke liye ek hi main machine.</strong> Wo gire to koi copy sambhaalti hai, aur writes kuch second se kuch minute tak ruk jaati hain &mdash; isliye kisi ne use test kiya hona chahiye.</li>
 </ul>
 
-<h4>NoSQL ki wo keemat jo baad me dikhti hai</h4>
+<h4>NoSQL ki wo cost jo baad me dikhti hai</h4>
 <ul>
 <li><strong>Wo sawaal jiska kisi ne plan hi nahi kiya.</strong> Padhne ka naya tareeka matlab naya table ya index, plus ek job jo use purane saare data se bhare.</li>
 <li><strong>Copies jo alag-alag ho jaati hain.</strong> Ek hi baat speed ke liye kai jagah padi hai, aur tera code ek jagah bhool jaaye to koi shikayat nahi karta.</li>
@@ -157,7 +157,7 @@ related: database-sharding, notification-service
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Us scale ke liye chunna jo hai hi nahi.</strong> Ek billion rows ke liye bana cluster das lakh rows ke table pe bahut mehnga shauk hai.</li>
+<li><strong>Us scale ke liye chunna jo hai hi nahi.</strong> Ek billion rows ke liye bana cluster das lakh rows ke table pe bahut expensive shauk hai.</li>
 <li><strong>Ye samajhna ki NoSQL matlab koi schema nahi.</strong> Data ka structure hamesha hota hai. Sawaal sirf itna hai ki use check database karta hai ya tera code.</li>
 <li><strong>NoSQL ko ek cheez samajhna.</strong> Redis, MongoDB aur Cassandra me aapas me utna bhi common nahi jitna MongoDB aur PostgreSQL me hai. &ldquo;NoSQL use karein kya?&rdquo; poora sawaal hi nahi hai.</li>
 <li><strong>NoSQL store ko SQL ki tarah use karna.</strong> Judi hui collections jinhe tu apne code me join karta hai, matlab dono ke slow hisse ek saath.</li>
@@ -180,10 +180,10 @@ related: database-sharding, notification-service
 <ul>
 <li><strong>ACID ka matlab kya hai?</strong> Transaction ke chaar waade: ya sab ya kuch nahi, schema ke rules hamesha bane rahein, transactions ek doosre me na uljhein, aur ek baar save hua to save hi rahe.</li>
 <li><strong>Kya SQL machines pe scale kar sakta hai?</strong> Haan: copies reads le leti hain, sharding writes baant deta hai. Us store se zyada kaam hai jo isi ke liye bana ho.</li>
-<li><strong>Kya NoSQL transactions kar sakta hai?</strong> Ek item pe hamesha; items ke beech kuch kar lete hain, limits aur speed ki keemat ke saath.</li>
+<li><strong>Kya NoSQL transactions kar sakta hai?</strong> Ek item pe hamesha; items ke beech kuch kar lete hain, limits aur speed ki cost ke saath.</li>
 </ul>
 
-<p>Achha jawab chunav se pehle reads aur numbers rakhta hai, NoSQL ka <em>kism</em> bataata hai, apne hi chunav ki ek keemat khud bolta hai, aur ye bhi bataata hai ki kya hone pe wo palat jaayega.</p>
+<p>Achha jawab chunav se pehle reads aur numbers rakhta hai, NoSQL ka <em>kism</em> bataata hai, apne hi chunav ki ek cost khud bolta hai, aur ye bhi bataata hai ki kya hone pe wo palat jaayega.</p>
 
 <!-- section: revision -->
 <ul>

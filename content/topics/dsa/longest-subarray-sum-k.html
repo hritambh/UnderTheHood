@@ -1,6 +1,6 @@
 <!--
 title: Longest Subarray With Sum K
-summary: Array me paas-paas pade numbers ka sabse lamba tukda dhoondo jo theek k banata ho. Hal hota hai ek running sum aur ek map se, jo numbers negative hone pe bhi chalta hai.
+summary: Array me paas-paas pade numbers ka sabse lamba chunk dhoondo jo theek k banata ho. Hal hota hai ek running sum aur ek map se, jo numbers negative hone pe bhi chalta hai.
 category: Prefix Sum
 order: 10
 related:
@@ -8,18 +8,18 @@ related:
 
 <!-- section: problem -->
 <p>Tujhe poore numbers ka ek array milta hai, <code>nums</code>, aur ek target <code>k</code>. Sabse lamba <strong>contiguous subarray</strong> dhoondo jiske numbers theek <code>k</code> banate hon, aur uski length wapas karo &mdash; ya 0 agar koi na ho.</p>
-<p>Contiguous subarray matlab padosiyon ka ek tukda: ek start aur ek end chuno, beech ka sab lo, kuch bhi mat chhodo. Numbers positive, negative ya zero ho sakte hain &mdash; aur yahi ek baat tay karti hai ki kaunsi technique chalegi.</p>
+<p>Contiguous subarray matlab padosiyon ka ek chunk: ek start aur ek end chuno, beech ka sab lo, kuch bhi mat chhodo. Numbers positive, negative ya zero ho sakte hain &mdash; aur yahi ek baat tay karti hai ki kaunsi technique chalegi.</p>
 <p>Limits: 0 se 1,000,000 numbers, har ek &minus;10,000 aur 10,000 ke beech, aur <code>k</code> &minus;1,000,000,000 se 1,000,000,000 ke beech. Ye tujhe &ldquo;Maximum Size Subarray Sum Equals k&rdquo; naam se bhi mil sakta hai.</p>
-<p class="note">One-line version: array pe chalte waqt ek running sum rakho, aur ye yaad rakho ki har running sum pehli baar kahan dikha tha. Agar &ldquo;running sum &minus; k&rdquo; pehle dikha hai, to tab se ab tak ka tukda k banata hai.</p>
+<p class="note">One-line version: array pe chalte waqt ek running sum rakho, aur ye yaad rakho ki har running sum pehli baar kahan dikha tha. Agar &ldquo;running sum &minus; k&rdquo; pehle dikha hai, to tab se ab tak ka chunk k banata hai.</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
 <tr><th><code>nums</code></th><th><code>k</code></th><th>Jawab</th><th>Kyun</th></tr>
-<tr><td><code>[1, 2, 3, 1, 1, 1, 1]</code></td><td>3</td><td>3</td><td>Teen tarah ke tukde 3 banate hain: <code>[1, 2]</code>, <code>[3]</code>, aur <code>[1, 1, 1]</code>. Sabse lambe me 3 numbers hain.</td></tr>
+<tr><td><code>[1, 2, 3, 1, 1, 1, 1]</code></td><td>3</td><td>3</td><td>Teen tarah ke chunks 3 banate hain: <code>[1, 2]</code>, <code>[3]</code>, aur <code>[1, 1, 1]</code>. Sabse lambe me 3 numbers hain.</td></tr>
 <tr><td><code>[2, 3, 5]</code></td><td>5</td><td>2</td><td><code>[2, 3]</code> aur <code>[5]</code> dono 5 banate hain. Humein lamba wala chahiye.</td></tr>
 <tr><td><code>[1, -1, 5, -2, 3]</code></td><td>3</td><td>4</td><td><code>[1, -1, 5, -2]</code> 3 banata hai. <code>[5, -2]</code> aur <code>[3]</code> bhi banate hain, par wo chhote hain.</td></tr>
 </table></div>
-<p>Teesra wala hi tedha hai. Negative numbers ki wajah se tukda badhne pe sum upar-neeche hota rehta hai. Sabse lamba jawab bilkul pehle number se shuru hota hai, aur raaste me aise sums se guzarta hai jo bade pad jaate hain.</p>
+<p>Teesra wala hi tedha hai. Negative numbers ki wajah se chunk badhne pe sum upar-neeche hota rehta hai. Sabse lamba jawab bilkul pehle number se shuru hota hai, aur raaste me aise sums se guzarta hai jo bade pad jaate hain.</p>
 
 <!-- section: think -->
 <h4>Interviewer se poochhne wale sawaal</h4>
@@ -38,7 +38,7 @@ related:
 <h4>Examples me common kya hai</h4>
 <ul>
 <li>&ldquo;Contiguous&rdquo; plus &ldquo;sum&rdquo; ka matlab aam taur pe <strong>running sum</strong> rakhna hota hai: shuruaat se lekar jahan tu hai wahan tak ka total.</li>
-<li>Har example me ek se zyada tukde chalte hain, toh <em>koi</em> ek tukda dhoondh lena kaafi nahi. Ek diye hue end ke liye humein wo chahiye jo sabse pehle shuru hota ho.</li>
+<li>Har example me ek se zyada chunks chalte hain, toh <em>koi</em> ek chunk dhoondh lena kaafi nahi. Ek diye hue end ke liye humein wo chahiye jo sabse pehle shuru hota ho.</li>
 </ul>
 
 <!-- section: brute -->
@@ -55,11 +55,11 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
   }
   return best;
 }</code></pre>
-<p>Sahi hai, negative numbers ke saath bhi chalta hai, aur zor se bolne ke liye achha pehla jawab hai. Keemat <strong>O(n&sup2;) time</strong> hai &mdash; inner step n &times; (n + 1) &divide; 2 baar chalta hai, toh das guna numbers matlab sau guna kaam &mdash; aur <strong>O(1) space</strong>.</p>
+<p>Sahi hai, negative numbers ke saath bhi chalta hai, aur zor se bolne ke liye achha pehla jawab hai. Cost <strong>O(n&sup2;) time</strong> hai &mdash; inner step n &times; (n + 1) &divide; 2 baar chalta hai, toh das guna numbers matlab sau guna kaam &mdash; aur <strong>O(1) space</strong>.</p>
 <p>Yahan ye slow kyun hai: n = 1,000,000 pe inner step lagbhag <strong>500 billion baar</strong> chalta hai. Ek second me ek billion steps maan lein (gol number hai, measurement nahi) to ye 500 second hua, matlab <strong>8 minute se zyada</strong>. Har number ko ek baar dekhna 1,000,000 steps hai: 500,000 guna kam kaam.</p>
 
 <!-- section: idea -->
-<p>Slow tareeka ek hi numbers ko baar-baar jodta hai. Iska ilaaj hai tukde jodna band karo aur <strong>running sums</strong> compare karna shuru karo.</p>
+<p>Slow tareeka ek hi numbers ko baar-baar jodta hai. Iska ilaaj hai chunks jodna band karo aur <strong>running sums</strong> compare karna shuru karo.</p>
 <p>Maan le position <code>j</code> pe running sum <code>S</code> hai: array ki shuruaat se <code>j</code> tak sab kuch. Agar kahin pehle, position <code>i</code> pe, running sum <code>S &minus; k</code> tha, to <code>i</code> ke <em>baad</em> se <code>j</code> tak ke numbers theek <code>k</code> banate honge &mdash; wo in do running sums ka antar hi to hain.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 175" role="img" aria-label="Position j pe running sum S hai. Wo bana hai pehle wale running sum S minus k se, aur uske baad ke us hisse se jo milke k banta hai.">
@@ -76,7 +76,7 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <p>Toh har position pe hum ek hi sawaal poochhte hain: <em>&ldquo;Kya maine running sum <code>S &minus; k</code> pehle dekha hai, aur kahan?&rdquo;</em> Jaldi jawab dene ke liye hum running sum se position ka ek <strong>map</strong> rakhte hain; map lookup lagbhag ek hi time leta hai chahe wo kitna bada ho.</p>
 <p>Do detail ise sahi banate hain:</p>
 <ul>
-<li><strong>Har sum ke liye sirf pehli position rakho.</strong> Start jitna pehle, tukda utna lamba, isliye running sum dobara aaye to jo stored hai use badalna nahi hai.</li>
+<li><strong>Har sum ke liye sirf pehli position rakho.</strong> Start jitna pehle, chunk utna lamba, isliye running sum dobara aaye to jo stored hai use badalna nahi hai.</li>
 <li><strong>Map ko sum 0, position &minus;1 se shuru karo.</strong> Array shuru hone se pehle running sum 0 hota hai. Iske bina har wo jawab chhoot jaata hai jo pehle number se shuru hota hai.</li>
 </ul>
 
@@ -121,7 +121,7 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <tr><td>4</td><td>3</td><td>6</td><td>3</td><td>Haan, 3 pe. Length 4 &minus; 3 = 1</td><td>4</td><td>0 &rarr; &minus;1, 1 &rarr; 0, 5 &rarr; 2, 3 &rarr; 3, 6 &rarr; 4</td></tr>
 </table></div>
 
-<p>Jawab hai <strong>4</strong>. Do rows matter karti hain. <code>j = 1</code> pe running sum dobara 0 hai, aur hum stored position ko haath nahi lagate &mdash; agar use 1 se badal dete, to row 3 ko length 3 &minus; 1 = 2 milti aur jawab galat ho jaata. <code>j = 3</code> pe humein sum 0 chahiye, aur wo sirf shuruaati entry me &minus;1 pe pada hai. Isi tarah bilkul pehle number se shuru hone wala tukda milta hai.</p>
+<p>Jawab hai <strong>4</strong>. Do rows matter karti hain. <code>j = 1</code> pe running sum dobara 0 hai, aur hum stored position ko haath nahi lagate &mdash; agar use 1 se badal dete, to row 3 ko length 3 &minus; 1 = 2 milti aur jawab galat ho jaata. <code>j = 3</code> pe humein sum 0 chahiye, aur wo sirf shuruaati entry me &minus;1 pe pada hai. Isi tarah bilkul pehle number se shuru hone wala chunk milta hai.</p>
 
 <!-- section: code -->
 <pre><code>// longest-subarray.ts
@@ -149,8 +149,8 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
 }</code></pre>
 <p>Kuch cheezein gaur karne layak:</p>
 <ul>
-<li><strong>Length <code>j - i</code> hai, <code>j - i + 1</code> nahi.</strong> Tukda <code>i</code> ke ek step <em>baad</em> shuru hota hai. Wo <code>i + 1</code> se <code>j</code> tak chalta hai, matlab <code>j &minus; i</code> numbers.</li>
-<li><strong><code>sum</code> store karne se pehle <code>need</code> dekho.</strong> Jab <code>k</code> 0 ho to dono ek hi number hain, toh pehle store karne se ek position khud se match kar sakti hai. Yahan ye harmless hai, par &ldquo;kitne hain&rdquo; wale version me ye ek khaali tukda gin leta. Pehle lookup karna hamesha safe hai.</li>
+<li><strong>Length <code>j - i</code> hai, <code>j - i + 1</code> nahi.</strong> Chunk <code>i</code> ke ek step <em>baad</em> shuru hota hai. Wo <code>i + 1</code> se <code>j</code> tak chalta hai, matlab <code>j &minus; i</code> numbers.</li>
+<li><strong><code>sum</code> store karne se pehle <code>need</code> dekho.</strong> Jab <code>k</code> 0 ho to dono ek hi number hain, toh pehle store karne se ek position khud se match kar sakti hai. Yahan ye harmless hai, par &ldquo;kitne hain&rdquo; wale version me ye ek khaali chunk gin leta. Pehle lookup karna hamesha safe hai.</li>
 <li><strong>Array khaali ho to loop chalta hi nahi</strong> aur function 0 return karta hai.</li>
 </ul>
 
@@ -172,15 +172,15 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
 <tr><td><code>[]</code>, k = 5</td><td>0</td><td>Loop chalta hi nahi. Dhyaan rakho ki function 0 de, &minus;1 ya error nahi.</td></tr>
 <tr><td><code>[7]</code>, k = 7</td><td>1</td><td>Sum 7 hai aur humein 0 chahiye. Ye sirf shuruaati entry, sum 0 at &minus;1, ki wajah se milta hai.</td></tr>
 <tr><td><code>[0, 0, 0, 0]</code>, k = 0</td><td>4</td><td>Har running sum 0 hai. Har baar stored position badal doge to 1 milega.</td></tr>
-<tr><td><code>[2, 2, 2, 2]</code>, k = 4</td><td>2</td><td>Teen alag tukde chalte hain. Sabki length 2 hai, toh jawab 2 hai, 3 nahi.</td></tr>
-<tr><td><code>[1, -1]</code>, k = 0</td><td>2</td><td>k = 0 pe khaali tukda ginna nahi chahiye. Jawab dono numbers ke cancel hone se aata hai.</td></tr>
+<tr><td><code>[2, 2, 2, 2]</code>, k = 4</td><td>2</td><td>Teen alag chunks chalte hain. Sabki length 2 hai, toh jawab 2 hai, 3 nahi.</td></tr>
+<tr><td><code>[1, -1]</code>, k = 0</td><td>2</td><td>k = 0 pe khaali chunk ginna nahi chahiye. Jawab dono numbers ke cancel hone se aata hai.</td></tr>
 <tr><td><code>[-2, -1, 2, 1]</code>, k = &minus;3</td><td>2</td><td>k negative ho sakta hai. Code me kuch bhi ye na maane ki sums sirf badhte hain.</td></tr>
 <tr><td>1,000,000 zeros, k = 0</td><td>1,000,000</td><td>Sabse bada input. Simple tareeka minutes lega. Map poore waqt ek hi entry rakhta hai.</td></tr>
 </table></div>
 <p>Is page ke dono solutions upar ki har row pe aur teeno examples pe chalaye gaye, aur dono ek hi jawab dete hain.</p>
 
 <!-- section: pattern -->
-<p>Technique hai <strong>prefix sum with a map</strong> &mdash; &ldquo;prefix sum&rdquo; running sum ka hi doosra naam hai. Move hamesha wahi hai: <em>tukde</em> ka sawaal <em>do running sums</em> ka sawaal ban jaata hai, aur map ek step me bata deta hai ki &ldquo;doosra wala dekha hai kya?&rdquo;</p>
+<p>Technique hai <strong>prefix sum with a map</strong> &mdash; &ldquo;prefix sum&rdquo; running sum ka hi doosra naam hai. Move hamesha wahi hai: <em>chunk</em> ka sawaal <em>do running sums</em> ka sawaal ban jaata hai, aur map ek step me bata deta hai ki &ldquo;doosra wala dekha hai kya?&rdquo;</p>
 
 <h4>Ye signals isi taraf ishara karte hain</h4>
 <ul>
@@ -197,7 +197,7 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
 </ul>
 
 <h4>Jab sliding window hi kaafi hai</h4>
-<p>Sirf positive numbers hon to tukda badhane se sum hamesha badhta hai, toh ek left aur ek right edge kaam kar jaata hai: badhane ke liye right ko aage, sum bada pad jaaye to left ko aage. Na map, O(1) space. Negatives ise tod dete hain &mdash; ek number jodne se sum ghat bhi sakta hai, toh &ldquo;bada hai, left se chhota karo&rdquo; safe nahi rehta. Teesre example me window pehle numbers tabhi phenk deti hai jab sum 3 paar karta hai, aur phir kabhi nahi dekh paati ki &minus;2 use wapas neeche le aaya.</p>
+<p>Sirf positive numbers hon to chunk badhane se sum hamesha badhta hai, toh ek left aur ek right edge kaam kar jaata hai: badhane ke liye right ko aage, sum bada pad jaaye to left ko aage. Na map, O(1) space. Negatives ise tod dete hain &mdash; ek number jodne se sum ghat bhi sakta hai, toh &ldquo;bada hai, left se chhota karo&rdquo; safe nahi rehta. Teesre example me window pehle numbers tabhi phenk deti hai jab sum 3 paar karta hai, aur phir kabhi nahi dekh paati ki &minus;2 use wapas neeche le aaya.</p>
 
 <p>Isi pattern ki aur mashhoor problems: Subarray Sum Equals K, Contiguous Array, Subarray Sums Divisible by K.</p>
 
@@ -206,16 +206,16 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
 <ol>
 <li><strong>Sabse pehle negative numbers ke baare me poochho.</strong> Isse dikhta hai ki tujhe pata hai jawab isi pe tika hai.</li>
 <li><strong>Simple solution bolo:</strong> do loops, O(n&sup2;), sahi par das lakh numbers ke liye bahut slow. Jab tak bolein nahi, likho mat.</li>
-<li><strong>Code se pehle idea samjhao.</strong> &ldquo;Agar abhi running sum S hai aur maine pehle S &minus; k dekha tha, to beech ka tukda k banata hai.&rdquo; Do bars bana do.</li>
+<li><strong>Code se pehle idea samjhao.</strong> &ldquo;Agar abhi running sum S hai aur maine pehle S &minus; k dekha tha, to beech ka chunk k banata hai.&rdquo; Do bars bana do.</li>
 <li><strong>Dono detail zor se bolo:</strong> sirf pehli position, aur sum 0 at &minus;1.</li>
-<li><strong>Code likho,</strong> ek chhota example us pe chala ke dikhao, aur keemat batao: O(n) memory dekar O(n) time.</li>
+<li><strong>Code likho,</strong> ek chhota example us pe chala ke dikhao, aur cost batao: O(n) memory dekar O(n) time.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 <ul>
 <li><strong>Saare numbers positive hon?</strong> Sliding window: O(n) time, O(1) space, koi map nahi.</li>
 <li><strong>Subarray khud return karna ho?</strong> Behtar length milne pe start <code>i + 1</code> aur end <code>j</code> bhi save kar lo.</li>
-<li><strong>Kitne tukde k banate hain, ye ginna ho?</strong> Har running sum kitni baar aaya ye store karo, aur <code>sum &minus; k</code> ka count jodte jao.</li>
+<li><strong>Kitne chunks k banate hain, ye ginna ho?</strong> Har running sum kitni baar aaya ye store karo, aur <code>sum &minus; k</code> ka count jodte jao.</li>
 <li><strong>Sabse chhota dhoondhna ho?</strong> Har running sum ki pehli nahi, aakhri position store karo.</li>
 <li><strong>Sums number me fit hi na hon?</strong> JavaScript me <code>BigInt</code>, Java ya C++ me 64-bit type. In limits pe iski zaroorat nahi.</li>
 </ul>
@@ -224,13 +224,13 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
 
 <!-- section: revision -->
 <ul>
-<li>Problem padosi numbers ka sabse lamba tukda maangti hai jo theek k banata ho, aur numbers negative ho sakte hain.</li>
+<li>Problem padosi numbers ka sabse lamba chunk maangti hai jo theek k banata ho, aur numbers negative ho sakte hain.</li>
 <li>Har start aur end try karna sahi hai par O(n&sup2;) time leta hai, jo das lakh numbers pe lagbhag 500 billion steps hai.</li>
 <li>Running sum array ki shuruaat se current position tak ka total hai.</li>
-<li>Agar abhi running sum S hai aur running sum S &minus; k pehle dikha tha, to un do positions ke beech ka tukda k banata hai.</li>
+<li>Agar abhi running sum S hai aur running sum S &minus; k pehle dikha tha, to un do positions ke beech ka chunk k banata hai.</li>
 <li>Running sum se position ka map ek step me bata deta hai ki &ldquo;S &minus; k dekha hai, aur kahan?&rdquo;</li>
-<li>Har running sum ki sirf pehli position store karne se sabse lamba tukda milta hai.</li>
-<li>Map ko sum 0 at position &minus;1 se shuru karne se tukda pehle number se shuru ho paata hai.</li>
+<li>Har running sum ki sirf pehli position store karne se sabse lamba chunk milta hai.</li>
+<li>Map ko sum 0 at position &minus;1 se shuru karne se chunk pehle number se shuru ho paata hai.</li>
 <li>Fast solution O(n) time aur O(n) space leta hai, kyunki wo memory dekar speed kharidta hai.</li>
-<li>Sliding window tabhi chalti hai jab har number positive ho, kyunki tabhi lamba tukda hamesha bada sum deta hai.</li>
+<li>Sliding window tabhi chalti hai jab har number positive ho, kyunki tabhi lamba chunk hamesha bada sum deta hai.</li>
 </ul>

@@ -41,7 +41,7 @@ related: saga-pattern
 <li><strong>Counter ke upar wali order screen read side hai.</strong> Wo bade akshron me &ldquo;order 42: ready&rdquo; dikhati hai. Wo ek nazar me padhne ke liye bani hai, aur use kitchen ke rules ka kuch nahi pata.</li>
 <li><strong>Cook ka &ldquo;done&rdquo; dabana</strong> wo event hai jo screen update karta hai.</li>
 </ul>
-<p>Customers screen dekhte hain aur cooks ko chhodte hain, toh kitchen fast bani rehti hai. Keemat bhi kahani me hi hai: screen kuch second peeche rehti hai. Tera khana screen ke bolne se pehle taiyaar ho sakta hai, aur us screen ko chalaata rakhne ki zimmedari bhi kisi ki hai.</p>
+<p>Customers screen dekhte hain aur cooks ko chhodte hain, toh kitchen fast bani rehti hai. Cost bhi kahani me hi hai: screen kuch second peeche rehti hai. Tera khana screen ke bolne se pehle taiyaar ho sakta hai, aur us screen ko chalaata rakhne ki zimmedari bhi kisi ki hai.</p>
 
 <!-- section: how -->
 <ol>
@@ -78,7 +78,7 @@ related: saga-pattern
 <p>Wahi gap <strong>eventual consistency</strong> hai: read side peeche se pakad leti hai, par turant nahi.</p>
 
 <!-- section: code -->
-<p>Pehle: ek hi service sab kuch karti hai, aur list endpoint har call pe joins ki keemat bharta hai.</p>
+<p>Pehle: ek hi service sab kuch karti hai, aur list endpoint har call pe joins ki cost bharta hai.</p>
 <pre><code>// orders.service.ts (before)
 async listForCustomer(customerId: string) {
   return this.db.query(`
@@ -92,7 +92,7 @@ async listForCustomer(customerId: string) {
     WHERE o.customer_id = $1
     GROUP BY o.id, c.name, p.status, s.eta`, [customerId]);
 }</code></pre>
-<p>Baad me: teen chhote tukde. List ab ek hi table ki read hai.</p>
+<p>Baad me: teen chhote chunks. List ab ek hi table ki read hai.</p>
 <pre><code>// place-order.handler.ts (write side)
 async execute(cmd: PlaceOrderCommand) {
   await this.db.transaction(async (tx) =&gt; {
@@ -138,7 +138,7 @@ async execute(q: ListOrdersQuery) {
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Purani reads.</strong> User save karta hai, list reload hoti hai, aur change wahan hai hi nahi. UI ko iska plan rakhna padta hai.</li>
-<li><strong>Zyada chalte-phirte hisse.</strong> Events, projectors aur doosra store &mdash; sabko deploy, monitor aur zinda rakhna padta hai.</li>
+<li><strong>Zyada chalte-phirte hisse.</strong> Events, projectors aur doosra store &mdash; sabko deploy, monitor aur alive rakhna padta hai.</li>
 <li><strong>Har change zyada jagah chhota hai.</strong> Ek naya field matlab ek command, ek event, ek projector aur ek read table.</li>
 <li><strong>Rebuilds.</strong> Projector ka bug peeche galat rows chhod jaata hai. Code theek karo, phir read model ko events ya write database se dobara bana lo.</li>
 <li><strong>Debugging mushkil.</strong> &ldquo;Ye row galat kyun hai?&rdquo; ab write side, event aur projector teeno se guzarta hai.</li>
@@ -148,7 +148,7 @@ async execute(q: ListOrdersQuery) {
 <h4>Tab use karo jab</h4>
 <ul>
 <li>Reads writes se kahin zyada hon, aur tu dono ko alag-alag scale karna chahta ho.</li>
-<li>Screens ko aise shapes chahiye jo write tables sasta nahi de sakte: dashboards, search, feeds.</li>
+<li>Screens ko aise shapes chahiye jo write tables cheap me nahi de sakte: dashboards, search, feeds.</li>
 <li>Write rules complex hon aur read code baar-baar unme ulajh raha ho.</li>
 <li>System ke ek hisse me ye problem ho. Wahin use karo, har jagah nahi.</li>
 </ul>
@@ -175,7 +175,7 @@ async execute(q: ListOrdersQuery) {
 <li><strong>Outbox</strong> iske saath chalta hai. Wo write ke baad event ko bharose ke saath bahar nikaalta hai. Saga Pattern wala topic ise samjhata hai.</li>
 <li><strong>Event sourcing</strong> aksar iske saath joda jaata hai, par wo alag sawaal ka jawab hai: write side data store kaise karta hai. CQRS reads ko writes se alag karne ke baare me hai.</li>
 <li><strong>Read replicas</strong> ise samajhne me gadbad kar dete hain. Replica wahi tables doosre server pe copy ki hui hain. Read model ka shape alag hota hai.</li>
-<li><strong>Materialised views</strong> aisa read model hain jise database khud maintain karta hai. Ek hi database ke andar, ye CQRS ka sabse sasta roop hai.</li>
+<li><strong>Materialised views</strong> aisa read model hain jise database khud maintain karta hai. Ek hi database ke andar, ye CQRS ka sabse cheap version hai.</li>
 <li><strong>Caching</strong> bhi reads ek copy se deti hai. Cache kabhi bhi phenk ke dobara bhara ja sakta hai. Read model soch-samajh ke design, store aur sync kiya jaata hai.</li>
 <li><strong>Saga</strong> kai services ke beech writes coordinate karta hai. CQRS ek hi service ke andar reads ko writes se alag karta hai.</li>
 </ul>

@@ -154,10 +154,10 @@ LIMIT 3;
 </svg>
 </div>
 
-<p>Banana sasta aur disk pe chhota. Kamzori: cluster ke kinaare pe padi query un neighbours ko miss kar deti hai jo kisi aise cluster me the jise tune probe hi nahi kiya.</p>
+<p>Banana cheap aur disk pe chhota. Kamzori: cluster ke kinaare pe padi query un neighbours ko miss kar deti hai jo kisi aise cluster me the jise tune probe hi nahi kiya.</p>
 
 <h4>HNSW</h4>
-<p>Upar wala layered graph. Usi speed pe behtar recall, aur nayi rows aate hi le leta hai. Banane me mehnga hai aur poora graph memory me chahta hai.</p>
+<p>Upar wala layered graph. Usi speed pe behtar recall, aur nayi rows aate hi le leta hai. Banane me expensive hai aur poora graph memory me chahta hai.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Exact</th><th>IVFFlat</th><th>HNSW</th></tr>
@@ -215,7 +215,7 @@ SELECT pg_size_pretty(pg_relation_size('docs_embed_hnsw'));</code></pre>
 <li><strong>Build time vs query time.</strong> HNSW banane me slow aur query me fast. IVFFlat ulta.</li>
 <li><strong>Memory vs disk.</strong> ANN indexes maan ke chalte hain ki wo memory me hain. Jis din graph disk pe girta hai, random reads zyadatar faayda kha jaate hain.</li>
 <li><strong>Matlab vs exactness.</strong> Embeddings wo cheezein dhoondh lete hain jo kisi keyword se match nahi hoti, par ye waada nahi kar sakte ki row me koi word, price ya date hai. Wahan keyword search hi jeetta hai.</li>
-<li><strong>Ek database vs specialist database.</strong> pgvector vectors ko teri rows ke bagal me rakhta hai, toh ek hi query filter aur search dono kar leti hai. Dedicated vector database billions aur sharding sambhalta hai, keemat ye ki do stores ko step me rakhna padta hai.</li>
+<li><strong>Ek database vs specialist database.</strong> pgvector vectors ko teri rows ke bagal me rakhta hai, toh ek hi query filter aur search dono kar leti hai. Dedicated vector database billions aur sharding sambhalta hai, cost ye ki do stores ko step me rakhna padta hai.</li>
 </ul>
 
 <!-- section: whenToUse -->
@@ -248,7 +248,7 @@ SELECT pg_size_pretty(pg_relation_size('docs_embed_hnsw'));</code></pre>
 <h4>Common questions</h4>
 <ul>
 <li><strong>B-tree ye kyun nahi kar sakta?</strong> Wo ek dimension me value se sort karta hai. 768 dimensions me &ldquo;paas&rdquo; hona sorted list me koi position nahi hai, toh neeche chalne ko kuch hai hi nahi.</li>
-<li><strong>&ldquo;Approximate&rdquo; ki keemat kya hai?</strong> Recall. Index us asli neighbour ko miss kar sakta hai jahan wo gaya hi nahi. <code>ef_search</code> aur <code>probes</code> use wapas kharidte hain.</li>
+<li><strong>&ldquo;Approximate&rdquo; ki cost kya hai?</strong> Recall. Index us asli neighbour ko miss kar sakta hai jahan wo gaya hi nahi. <code>ef_search</code> aur <code>probes</code> use wapas kharidte hain.</li>
 <li><strong>HNSW ya IVFFlat?</strong> Rows lagatar aati rahein to HNSW. Index jaldi banna chahiye ya chhota rehna chahiye aur data batches me aata ho, to IVFFlat.</li>
 <li><strong>Filters ke saath kaise milaoge?</strong> Chhota filtered set: pehle filter, phir exact search. Bada set: <code>ef_search</code> badhao, phir jo aaye use filter karo.</li>
 </ul>
@@ -267,7 +267,7 @@ SELECT pg_size_pretty(pg_relation_size('docs_embed_hnsw'));</code></pre>
 <li>Embedding numbers ki list hai jo text, image ya sound ko represent karti hai; milte-julte matlab milte-julte numbers dete hain. Vector database ek hi sawaal ka jawab deta hai: is vector ke sabse paas kaunse vectors hain.</li>
 <li>Kuch sorted hai hi nahi, toh exact jawab matlab query ko har row se compare karna &mdash; ek million 768-number vectors pe lagbhag 1.5 second. ANN indexes usi exactness ko dekar speed kharidte hain.</li>
 <li>HNSW ek layered graph hai. Upar se andar ghuso, query ki taraf hop karo, aur layers utarte jao, aakhir me layer 0 ki dhyaan wali search tak.</li>
-<li>IVFFlat vectors ko clusters me baant deta hai aur sirf sabse paas wale kuch me dhoondhta hai. Banana sasta, cluster ke kinaaron pe kamzor.</li>
+<li>IVFFlat vectors ko clusters me baant deta hai aur sirf sabse paas wale kuch me dhoondhta hai. Banana cheap, cluster ke kinaaron pe kamzor.</li>
 <li><code>ef_search</code> aur <code>probes</code> recall ke knobs hain: zyada rakho to asli neighbours zyada milte hain aur time bhi zyada lagta hai.</li>
 <li>Index ki operator class query ke operator se match honi chahiye, warna index kabhi use nahi hota. Vectors ek hi model se bandhe hain, toh model badalna matlab sab kuch dobara embed karna.</li>
 <li>Keyword search aur vector search alag problems hal karte hain; asli systems aam taur pe dono chalate hain aur results merge kar dete hain.</li>

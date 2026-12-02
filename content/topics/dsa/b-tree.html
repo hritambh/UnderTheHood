@@ -9,7 +9,7 @@ related: indexing-strategies, inverted-indexes, pagination
 <!-- section: problem -->
 <p>Ek <strong>B-tree</strong> aisa sorted tree hai jiske har node me ek nahi, bahut saari keys hoti hain. Ek node ek disk page bharta hai, aur har leaf ek hi depth pe baithta hai, toh koi key upar se kisi doosri se zyada door nahi hoti.</p>
 <p>Ye jo problem hal karta hai: lakhon keys ko <em>disk</em> pe sorted rakho, aur teen cheezein chalne do &mdash; key dhoondho, key daalo, range ko order me chalo &mdash; utne hi kam disk reads me jitne mumkin ho.</p>
-<p>Limits: ek billion keys tak, har ek 8 bytes, 4 KB pages. SSD pe ek disk read lagbhag 0.1 ms ka hai; ek comparison lagbhag 100 ns ka. Read lagbhag hazaar guna mehnga hai, isliye <strong>disk reads hi cost ki ikai hain</strong>.</p>
+<p>Limits: ek billion keys tak, har ek 8 bytes, 4 KB pages. SSD pe ek disk read lagbhag 0.1 ms ka hai; ek comparison lagbhag 100 ns ka. Read lagbhag hazaar guna expensive hai, isliye <strong>disk reads hi cost ki ikai hain</strong>.</p>
 <p class="note">One-line version: node ko disk page jitna chaudha bana do, aur tree itna chhota ho jaata hai ki chaar reads me kuch bhi mil jaaye.</p>
 
 <!-- section: examples -->
@@ -40,7 +40,7 @@ related: indexing-strategies, inverted-indexes, pagination
 <p>Tu disk se kabhi 8 bytes nahi padhta &mdash; utne hi daam me poora 4 KB page padhta hai. Jis node me ek hi key hai, wo tere diye hue daam ka 99% bekaar kar deta hai.</p>
 
 <h4>Teeno operations me common kya hai</h4>
-<p>Teeno upar se leaf tak chalte hain, toh har cheez ki keemat <strong>height</strong> hai. Tree ko chhota karo aur teeno ek saath fast ho jaate hain.</p>
+<p>Teeno upar se leaf tak chalte hain, toh har cheez ki cost <strong>height</strong> hai. Tree ko chhota karo aur teeno ek saath fast ho jaate hain.</p>
 
 <!-- section: brute -->
 <p>Seedha tareeka: ek balanced binary search tree. Per node ek key, do children.</p>
@@ -225,17 +225,17 @@ class BTree {
 <tr><td>Khaali tree, kuch bhi dhoondo</td><td><code>false</code></td><td>Root ek khaali leaf hai, <code>null</code> nahi.</td></tr>
 <tr><td>Jo key pehle se hai use daalo</td><td>Kuch nahi badalta</td><td>Sirf leaves check karoge to internal node wali key chhoot jaati hai, aur wo dobara daal di jaati hai.</td></tr>
 <tr><td>Keys order me daali, 1 se n</td><td>Chalta hai, par har node aadha hi bharta hai</td><td>Isi code pe 100,000 keys pe naapa gaya: ascending me nodes <strong>50.0%</strong> bhare, shuffled me lagbhag <strong>68%</strong>. Sorted bulk load aadha index bekaar kar deta hai.</td></tr>
-<tr><td>Keys ulte order me daali</td><td>Phir bhi balanced, saare leaves barabar</td><td>Jahan saadharan BST ek list ban jaata hai. B-tree ban hi nahi sakta, kyunki wo root se badhta hai.</td></tr>
+<tr><td>Keys ulte order me daali</td><td>Phir bhi balanced, saare leaves same level pe</td><td>Jahan saadharan BST ek list ban jaata hai. B-tree ban hi nahi sakta, kyunki wo root se badhta hai.</td></tr>
 <tr><td>Internal node split karna</td><td>Uske children bhi jaate hain</td><td>Keys hilana par child pointers na hilana &mdash; yahi classic bug hai.</td></tr>
 </table></div>
 <p>Is page ka code upar ki har row pe chalaya gaya, phir 2,000 keys ke 200 random trees pe. Saare leaves ek hi depth pe rahe, koi node <code>MAX</code> se upar ya aadhe se neeche nahi gaya, aur koi lookup galat nahi nikla.</p>
 
 <!-- section: pattern -->
-<p>Technique hai <strong>node ko block ke barabar banana</strong>. Jab padhne ki keemat per block ho, per byte nahi, to apne structure ki ikai ek block rakho, taki ek read jitna la sakta hai utna laaye.</p>
+<p>Technique hai <strong>node ko block ke size ka banana</strong>. Jab padhne ki cost per block ho, per byte nahi, to apne structure ki ikai ek block rakho, taki ek read jitna la sakta hai utna laaye.</p>
 
 <h4>Ye signals isi taraf ishara karte hain</h4>
 <ul>
-<li>Data disk pe ya network ke us paar hai, jahan ek fetch comparison se kahin mehnga hai.</li>
+<li>Data disk pe ya network ke us paar hai, jahan ek fetch comparison se kahin expensive hai.</li>
 <li>Tujhe sorted order chahiye &mdash; ranges, prefixes, &ldquo;agle 20 rows&rdquo; &mdash; toh hash table se kaam nahi chalega.</li>
 <li>Seedha structure O(log n) hai, par uska har step ek alag fetch hai.</li>
 </ul>
@@ -251,7 +251,7 @@ class BTree {
 <!-- section: interview -->
 <h4>How to talk through it</h4>
 <ol>
-<li><strong>Poochho ki ye rehta kahan hai,</strong> aur bolo ki ek disk read lagbhag hazaar comparisons ke barabar hai. Phir binary tree do: ek billion keys pe 30 reads, aur 8 bytes lautane ke liye 120 KB padha gaya.</li>
+<li><strong>Poochho ki ye rehta kahan hai,</strong> aur bolo ki ek disk read lagbhag hazaar comparisons ke equal hai. Phir binary tree do: ek billion keys pe 30 reads, aur 8 bytes lautane ke liye 120 KB padha gaya.</li>
 <li><strong>Idea ek line me:</strong> &ldquo;Ek node ek page bharta hai, toh har read 2 nahi, 256 branches me se chunta hai.&rdquo;</li>
 <li><strong>Hisaab karo:</strong> 256&#8308; = 4.29 billion, toh chaar levels, aur upar ke do cached.</li>
 <li><strong>Ek split bana ke dikhao</strong> aur rule bolo: beech wali key upar jaati hai, aur tree sirf root se badhta hai.</li>
@@ -275,10 +275,10 @@ class BTree {
 <!-- section: revision -->
 <ul>
 <li>B-tree ek sorted tree hai jiske nodes me bahut si keys hoti hain, aur node ka size itna rakha jaata hai ki ek node ek page bhar de.</li>
-<li>Ek disk read lagbhag hazaar comparisons ke barabar hai, isliye height hi matter karti hai.</li>
+<li>Ek disk read lagbhag hazaar comparisons ke equal hai, isliye height hi matter karti hai.</li>
 <li>Balanced binary tree ko ek billion keys pe lagbhag 30 reads chahiye, per node ek sawaal.</li>
 <li>4 KB page me 16 bytes ki 256 entries aati hain, toh 256&#8308; = 4.29 billion keys chaar levels me fit hain &mdash; aur upar ke levels cached rehte hain.</li>
-<li>Insert neeche leaf tak chalta hai; jis node me ek key zyada ho jaaye wo apni beech wali key parent ko bhej deta hai. Tree tabhi lamba hota hai jab ye root tak pahunche, aur isiliye har leaf barabar rehta hai.</li>
+<li>Insert neeche leaf tak chalta hai; jis node me ek key zyada ho jaaye wo apni beech wali key parent ko bhej deta hai. Tree tabhi lamba hota hai jab ye root tak pahunche, aur isiliye har leaf same level pe rehta hai.</li>
 <li>Sorted order me daalne se har node aadha bharta hai, isliye bulk loads neeche se upar banaye jaate hain.</li>
 <li>B+ tree keys sirf leaves me rakhta hai aur unhe chain karta hai, aur databases wahi use karte hain.</li>
 </ul>

@@ -26,7 +26,7 @@ related: caching-and-invalidation, redis-persistence, database-sharding, load-ba
 <ul>
 <li><strong>Fast.</strong> Data centre ke andar p99 2 ms se neeche. Isse slow hua to database hi theek tha.</li>
 <li><strong>Shared.</strong> Har API server ko ek key ke liye wahi entry dikhe.</li>
-<li><strong>Data khone ki ijaazat ho.</strong> Ek miss ki keemat ek database read hai, galat jawab nahi.</li>
+<li><strong>Data khone ki ijaazat ho.</strong> Ek miss ki cost ek database read hai, galat jawab nahi.</li>
 <li><strong>Memory pe predictable.</strong> Apni limit se aage kabhi badhta nahi. Badhne ki jagah evict karta hai.</li>
 <li><strong>Available.</strong> Ek machine marne se hit rate girta hai; site neeche nahi jaati.</li>
 </ul>
@@ -50,7 +50,7 @@ related: caching-and-invalidation, redis-persistence, database-sharding, load-ba
 
 <p><strong>Reads aur writes.</strong> 200,000 &times; 0.95 = <strong>190,000 reads/s</strong>. 200,000 &times; 0.05 = <strong>10,000 writes/s</strong>. Matlab read-to-write ratio <strong>19:1</strong> &mdash; aur isiliye ye cheez cache karne layak hai.</p>
 <p><strong>Misses.</strong> 190,000 &times; 10% = <strong>19,000 reads/s</strong> phir bhi database tak pahunchti hain. Baaki 171,000 cache khud absorb kar leta hai.</p>
-<p><strong>Memory.</strong> Har entry ki keemat 2,048 + 40 + 100 &asymp; <strong>2,140 bytes</strong>. 20,000,000 &times; 2,140 = <strong>42.8 GB</strong>.</p>
+<p><strong>Memory.</strong> Har entry ki cost 2,048 + 40 + 100 &asymp; <strong>2,140 bytes</strong>. 20,000,000 &times; 2,140 = <strong>42.8 GB</strong>.</p>
 <p><strong>Kitne nodes.</strong> Memory kehti hai 42.8 &divide; 16 = 2.7, toh <strong>3</strong>. Throughput kehti hai 200,000 &divide; 100,000 = <strong>2</strong>. Memory ko speed se zyada nodes chahiye, aur aage badhne pe bhi yahi haal rehta hai. Thodi headroom ke liye <strong>4 shards</strong> chalao.</p>
 
 <div class="table-wrap"><table>
@@ -80,7 +80,7 @@ PUT /v1/keys/user:8821
 { "value": "{\"id\":8821,\"name\":\"Ada\"}", "ttl_seconds": 300 }
 &rarr; 204 No Content</code></pre>
 <p><code>DELETE</code> us key ke liye bhi <code>204</code> deta hai jo kabhi thi hi nahi. Purani copy hata rahe caller ko isse farak nahi padta ki wahan kuch tha bhi ya nahi.</p>
-<p>HTTP isliye dikhaya hai kyunki padhne me saaf lagta hai. Asli cache ek binary protocol use karta hai, ek khuli rakhi TCP connection pe: 200,000 requests a second pe HTTP headers khud lookup se zyada mehnge pad jaate hain.</p>
+<p>HTTP isliye dikhaya hai kyunki padhne me saaf lagta hai. Asli cache ek binary protocol use karta hai, ek khuli rakhi TCP connection pe: 200,000 requests a second pe HTTP headers khud lookup se zyada expensive ho jaate hain.</p>
 
 <!-- section: data -->
 <p><strong>Yahan koi database hai hi nahi, aur yahi to design hai.</strong> Store matlab RAM me padi ek hash table. Disk se to hum bhaag hi rahe hain, aur durable copy pehle se peeche wale database me baithi hai.</p>
@@ -194,20 +194,20 @@ PUT /v1/keys/user:8821
 
 <!-- section: deepDives -->
 <h4>Kaunsa shard kaunsi key rakhta hai?</h4>
-<p>Seedha <code>hash(key) % 4</code> tab tak kaam karta hai jab tak hum paanchva shard na jodein &mdash; us waqt lagbhag har key hil jaati hai aur hit rate seedha gir jaata hai. Isliye client <strong>consistent hashing</strong> use karta hai: shards aur keys dono ek ring pe aa jaate hain, aur ek key clockwise agle shard ki hoti hai. Paanchva jodne pe roughly 1/5 keys hilti hain. Ring khud Database Sharding me cover hai.</p>
-<p>Ye kaam client karta hai, koi proxy nahi. Proxy matlab 200,000 requests a second me se har ek pe ek aur hop, aur ek aur cheez jise zinda rakhna padega.</p>
+<p>Seedha <code>hash(key) % 4</code> tab tak kaam karta hai jab tak hum paanchva shard na jodein &mdash; tab lagbhag har key hil jaati hai aur hit rate seedha gir jaata hai. Isliye client <strong>consistent hashing</strong> use karta hai: shards aur keys dono ek ring pe aa jaate hain, aur ek key clockwise agle shard ki hoti hai. Paanchva jodne pe roughly 1/5 keys hilti hain. Ring khud Database Sharding me cover hai.</p>
+<p>Ye kaam client karta hai, koi proxy nahi. Proxy matlab 200,000 requests a second me se har ek pe ek aur hop, aur ek aur cheez jise alive rakhna padega.</p>
 
 <h4>Memory bhar jaaye to nikaalein kya?</h4>
 <div class="table-wrap"><table>
-<tr><th>Policy</th><th>Kya bacha ke rakhti hai</th><th>Keemat</th></tr>
+<tr><th>Policy</th><th>Kya bacha ke rakhti hai</th><th>Cost</th></tr>
 <tr><td>Random</td><td>khaas kuch nahi</td><td>free hai, par hot keys bhi gira deti hai</td></tr>
 <tr><td>TTL only</td><td>jo abhi expire nahi hui</td><td>do expiries ke beech memory phir bhi overflow hoti hai</td></tr>
 <tr><td><strong>LRU</strong></td><td>haal hi me use hui keys</td><td>har entry pe do pointers</td></tr>
 <tr><td>LFU</td><td>baar-baar use hone wali keys</td><td>har key pe ek counter, aur ye kal ki hot keys ko pakde rehti hai</td></tr>
 </table></div>
 <p>Hum <strong>LRU</strong> chunte hain: wo key nikaalo jiska last read ya write sabse purana hai. Ye traffic ke asli behaviour se match karta hai &mdash; jo product ek ghante pehle popular tha, wo aam taur pe ab bhi hai.</p>
-<p><code>data</code> wala structure hi ise sasta banata hai. Hash table key ko ek step me dhoondh leti hai; sabse thandi entry bas wahi hai jo peeche padi hai. Read aur eviction dono bas ginti ke pointer writes hain, <strong>O(1)</strong> &mdash; shard me 10 keys hon ya 10 million. Iski jagah har entry pe timestamp lagana aur sabse purani dhoondhne ke liye scan karna matlab har eviction O(n) &mdash; ek shard me 5 million entries pe wo scan hi poora budget kha jaata hai.</p>
-<p>Read bhi ek use maana jaata hai, sirf write nahi. Yahi rule ek hot key ko zinda rakhta hai jabki uske aas-paas thandi keys girti rehti hain.</p>
+<p><code>data</code> wala structure hi ise cheap banata hai. Hash table key ko ek step me dhoondh leti hai; sabse thandi entry bas wahi hai jo peeche padi hai. Read aur eviction dono bas ginti ke pointer writes hain, <strong>O(1)</strong> &mdash; shard me 10 keys hon ya 10 million. Iski jagah har entry pe timestamp lagana aur sabse purani dhoondhne ke liye scan karna matlab har eviction O(n) &mdash; ek shard me 5 million entries pe wo scan hi poora budget kha jaata hai.</p>
+<p>Read bhi ek use maana jaata hai, sirf write nahi. Yahi rule ek hot key ko alive rakhta hai jabki uske aas-paas thandi keys girti rehti hain.</p>
 
 <h4>Cold start pe kya hota hai?</h4>
 <p>Shard restart karo aur uske paas kuch nahi hota. Uski keys ki har request ek saath miss karti hai aur database pe aisa spike aata hai jiske liye wo kabhi size hi nahi hua tha &mdash; isse <strong>stampede</strong> kehte hain. Do bachav: har TTL pe thoda random jitter, taki saath likhi gayi keys saath me expire na ho jaayein, aur miss pe ek chhota per-key lock, taki ek request refill kare aur baaki wait karein.</p>
@@ -236,16 +236,16 @@ PUT /v1/keys/user:8821
 <tr><td>Ek shard mar jaata hai</td><td>Kuch nahi, bas thodi der pages slow</td><td>Chauthai keys miss karti hain aur database se refill ho jaati hain. Replica promote hota hai; ring usse bypass kar deti hai.</td></tr>
 <tr><td>Poora cache chala jaata hai</td><td>Slow pages, ya outage</td><td>19,000 misses/s seedha 190,000 ban jaata hai. Database gir jaata hai. Asli risk yahi hai: client ko cap karna padega ki per key kitni misses aage jaane de.</td></tr>
 <tr><td>Ek shard slow hai, ya pahunch se bahar</td><td>Har page slow</td><td>Mare hue se bhi bura. <strong>Cache client</strong> ek hard timeout rakhta hai, lagbhag 10 ms, aur slow ya na-milne wale shard ko miss gin leta hai. Jis cache tak tu pahunch nahi sakta wo kabhi error nahi banna chahiye.</td></tr>
-<tr><td>Traffic spike</td><td>Hit rate neeche</td><td>Nayi keys purani ko tezi se evict karti hain, toh cheez dheere-dheere degrade hoti hai. Fixed memory limit ka point hi yahi hai. Har key pe TTL wo backstop hai jo kisi cheez ko hamesha zinda nahi rehne deta.</td></tr>
+<tr><td>Traffic spike</td><td>Hit rate neeche</td><td>Nayi keys purani ko tezi se evict karti hain, toh cheez dheere-dheere degrade hoti hai. Fixed memory limit ka point hi yahi hai. Har key pe TTL wo backstop hai jo kisi cheez ko hamesha alive nahi rehne deta.</td></tr>
 <tr><td>Database neeche chala jaata hai</td><td>Hits chalte rehte hain, misses fail</td><td>Cache apne 90% memory se serve karta rehta hai, jo thoda time khareed leta hai. Error cache mat karo: key ke neeche likha hua ek <code>500</code> database ke ek chhote blip ko lambe outage me badal deta hai.</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Cache-aside vs read-through.</strong> Caller cache bharta hai, toh cache ko database ke baare me kuch pata hi nahi hota &mdash; par har caller ko miss-phir-fill wala kaam sahi karna padega. Read-through ye chhupa leta hai, keemat ye ki cache ke paas database credentials aa jaate hain.</li>
+<li><strong>Cache-aside vs read-through.</strong> Caller cache bharta hai, toh cache ko database ke baare me kuch pata hi nahi hota &mdash; par har caller ko miss-phir-fill wala kaam sahi karna padega. Read-through ye chhupa leta hai, cost ye ki cache ke paas database credentials aa jaate hain.</li>
 <li><strong>Write pe delete vs update.</strong> Delete galat value chhod hi nahi sakta, par guarantee deta hai ki agla reader ek miss bharega. Update hit rate upar rakhta hai aur risk ye hai ki do writers ulte order me land kar jaayein.</li>
 <li><strong>LRU vs LFU.</strong> LRU matlab do pointers, aur traffic ke peeche jaldi bhaagta hai. LFU thandi keys ke ek scan ko behtar jhel leta, par har key pe ek counter maangta hai aur kal ki hot keys ko pakde rehta hai.</li>
-<li><strong>Client-side routing vs proxy.</strong> Client me routing har request pe ek hop bachata hai. Keemat: ring har API server me rehti hai, toh shard ka koi bhi change sab tak pahunchana padta hai.</li>
+<li><strong>Client-side routing vs proxy.</strong> Client me routing har request pe ek hop bachata hai. Cost: ring har API server me rehti hai, toh shard ka koi bhi change sab tak pahunchana padta hai.</li>
 </ul>
 
 <!-- section: interview -->
@@ -270,8 +270,8 @@ PUT /v1/keys/user:8821
 <li><strong>Eviction ko O(1) banao.</strong> Lookup ke liye hash table, order ke liye linked list. Har entry apni key khud rakhti hai, warna eviction sabse thandi entry to dhoondh legi par use table se nikaal nahi paayegi.</li>
 <li><strong>Do servers ek saath ek hi key likh dein to?</strong> Update ki jagah delete karo, taki stale hone ke liye koi value bache hi nahi.</li>
 <li><strong>Sab kuch khoye bina ek shard add karo.</strong> Consistent hashing: lagbhag 1/n keys hilti hain, saari nahi.</li>
-<li><strong>Deploy ke dauraan ise warm rakho.</strong> Ek time pe ek shard restart karo, aur har ek ko pehle refill hone do.</li>
-<li><strong>Value ek node se badi ho to?</strong> Tukdon ko apni-apni keys ke neeche cache karo, aur ek hi batch call me padh lo.</li>
+<li><strong>Deploy ke time ise warm rakho.</strong> Ek time pe ek shard restart karo, aur har ek ko pehle refill hone do.</li>
+<li><strong>Value ek node se badi ho to?</strong> Chunks ko apni-apni keys ke neeche cache karo, aur ek hi batch call me padh lo.</li>
 </ul>
 
 <!-- section: revision -->

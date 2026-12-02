@@ -81,7 +81,7 @@ GET  /v1/trips/t_31a -&gt; 200 { "state": "accepted", "etaSeconds": 240,
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> trips rakhta hai: 70 writes per second, saal ka 730 GB, end me paisa, aur ek state machine jo bilkul sahi honi chahiye. <strong>Redis</strong> live positions rakhta hai, map cell ke hisaab se bucket karke. Wo 125,000 writes per second le leta hai kyunki har write sirf ek field overwrite karti hai, aur restart pe sab kuch udd bhi gaya to kharcha sirf chaar second ki staleness hai.</p>
+<p><strong>PostgreSQL</strong> trips rakhta hai: 70 writes per second, saal ka 730 GB, end me paisa, aur ek state machine jo bilkul sahi honi chahiye. <strong>Redis</strong> live positions rakhta hai, map cell ke hisaab se bucket karke. Wo 125,000 writes per second le leta hai kyunki har write sirf ek field overwrite karti hai, aur restart pe sab kuch udd bhi gaya to cost sirf chaar second ki staleness hai.</p>
 
 <pre><code>CREATE TABLE trips (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -184,7 +184,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <text x="145" y="98" text-anchor="middle" class="sub">har ping ek key hilata</text>
 <text x="145" y="115" text-anchor="middle" class="sub">sorted structure me</text>
 <text x="145" y="172" text-anchor="middle" class="sub">index rebuild hota hi rehta hai</text>
-<text x="145" y="188" text-anchor="middle" class="sub">aur writes to sasta hissa hain</text>
+<text x="145" y="188" text-anchor="middle" class="sub">aur writes to cheap hissa hain</text>
 
 <text x="350" y="20" class="lbl">Cell index, overwrite</text>
 <rect x="350" y="36" width="36" height="36" class="box"/><rect x="390" y="36" width="36" height="36" class="box"/><rect x="430" y="36" width="36" height="36" class="box"/>
@@ -263,7 +263,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <li><strong>In-memory cells vs database me geo index.</strong> Hum 125,000 writes per second le lete hain aur badle me exact geometry aur cars kahan thi iski history chhod dete hain.</li>
 <li><strong>Ek baar me ek offer vs broadcasting.</strong> Koi driver kabhi race nahi haarta, aur har decline hue offer pe matching kuch second aur le leti hai.</li>
 <li><strong>Positions phenk dena vs unhe rakhna.</strong> Saal ke 197 TB bachte hain, aur baad me &ldquo;ye car 4 baje kahan thi&rdquo; ka jawab nahi de paate. Business ko wo chahiye to wo ek alag pipeline hai, ye nahi.</li>
-<li><strong>Sach server ke paas vs phone ke paas.</strong> State server decide karta hai, toh phone na jhooth bol sakta hai na aage kood sakta hai. Keemat ye hai ki phone ko sab kuch queue aur retry karna padta hai.</li>
+<li><strong>Sach server ke paas vs phone ke paas.</strong> State server decide karta hai, toh phone na jhooth bol sakta hai na aage kood sakta hai. Cost ye hai ki phone ko sab kuch queue aur retry karna padta hai.</li>
 <li><strong>Expiry wala lock vs pakda hua lock.</strong> Expiry mare hue phone ke baad khud safai kar deti hai, aur wo kabhi us offer ko bhi release kar deti hai jise driver accept hi karne wala tha.</li>
 </ul>
 
@@ -297,7 +297,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <!-- section: revision -->
 <ul>
 <li>Ride hailing me do write paths hain: 125,000 positions per second jo kho sakti hain, aur 70 trip writes per second jo nahi kho sakti.</li>
-<li>Position history rakhne ka kharcha 540 GB ek din ka hota &mdash; ek din me utna jitna saal bhar ki saari trips ka.</li>
+<li>Position history rakhne ka cost 540 GB ek din ka hota &mdash; ek din me utna jitna saal bhar ki saari trips ka.</li>
 <li>Isliye positions Redis me rehti hain, wahin ki wahin overwrite hoti hain, aur position endpoint bina body ke <code>204</code> deta hai.</li>
 <li>Positions kuch sau meter ke map cells me bucket hoti hain, har cell ke liye ek hash, driver id se position tak.</li>
 <li>Ek search pickup pin ke aas-paas ke nau cells padhta hai, phir un drivers ko road distance se rank karta hai.</li>
@@ -306,5 +306,5 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <li>Offer ek Redis lock hai 8-second expiry ke saath, toh mara hua phone rider ko khud hi chhod deta hai.</li>
 <li><code>driver_id</code> pe ek partial unique index accept ko confirm karta hai, par bina jawab wale offer ko release nahi kar sakta.</li>
 <li>Phones state changes apni event ids ke saath queue karte hain, aur server ki state machine sirf aage badhti hai.</li>
-<li>10&times; pe cell index cell prefix se shard hota hai; 100&times; pe kharcha per ping TLS ka hai, isliye pings batch kiye jaate hain.</li>
+<li>10&times; pe cell index cell prefix se shard hota hai; 100&times; pe cost per ping TLS ka hai, isliye pings batch kiye jaate hain.</li>
 </ul>

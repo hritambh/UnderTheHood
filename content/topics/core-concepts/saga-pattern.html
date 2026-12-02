@@ -19,8 +19,8 @@ related: database-sharding
 <p>Bina kisi plan ke tu services ko ek-ek karke call karta hai aur dua karta hai. Order ban gaya ✔, ₹2,000 charge ho gaye ✔, inventory bolta hai “out of stock” ✘. Ab customer ne us cheez ke paise de diye hain jo tu bhej hi nahi sakta, aur kisi insaan ko ye dhoondh ke theek karna padega.</p>
 <p>Dono approaches isse bachati hain, par waada dono ka alag hai:</p>
 <ul>
-<li><strong>2PC</strong> waada karta hai ki aadha-adhoora state kisi ko dikhega hi nahi. Keemat ye hai ki network calls ke beech locks pakde rehte hain, aur coordinator atak gaya to sab jam jaate hain.</li>
-<li><strong>Saga</strong> waada karta hai ki system <em>aakhir me</em> sahi ho jaayega. Keemat ye hai ki aadha-adhoora state asli hai aur sabko dikhta hai, aur undo tujhe khud likhna padta hai.</li>
+<li><strong>2PC</strong> waada karta hai ki aadha-adhoora state kisi ko dikhega hi nahi. Cost ye hai ki network calls ke beech locks pakde rehte hain, aur coordinator atak gaya to sab jam jaate hain.</li>
+<li><strong>Saga</strong> waada karta hai ki system <em>aakhir me</em> sahi ho jaayega. Cost ye hai ki aadha-adhoora state asli hai aur sabko dikhta hai, aur undo tujhe khud likhna padta hai.</li>
 </ul>
 <p>Toh sawaal ye hai: tujhe har pal all-or-nothing chahiye, ya “aakhir me sahi ho jaaye” kaafi hai? Services ke beech wale business workflows me aam taur pe kaafi hota hai, isiliye microservices me sagas jeet gaye.</p>
 
@@ -55,7 +55,7 @@ for (const step of steps) {
     return { status: 'FAILED' };
   }
 }</code></pre>
-<p>Ye order kyun? Stock release karna sasta undo hai. Paise refund karna nahi. Mehnga undo sabse aakhir me jaata hai, jab saste checks pehle hi pass ho chuke hon.</p>
+<p>Ye order kyun? Stock release karna cheap undo hai. Paise refund karna nahi. Expensive undo sabse aakhir me jaata hai, jab cheap checks pehle hi pass ho chuke hon.</p>
 <p class="note">Is sketch me progress ek chalte hue function ke andar padi hai, toh crash hote hi gayab ho jaati hai. Asli systems saga state database me rakhte hain, ya <strong>Temporal</strong>, <strong>Camunda</strong> ya <strong>AWS Step Functions</strong> jaisa workflow engine use karte hain.</p>
 
 <!-- section: internals -->
@@ -143,7 +143,7 @@ COMMIT;</code></pre>
 
 <h4>Saga ke do style</h4>
 <p><strong>Choreography</strong> me koi controller hota hi nahi: har service events pe react karti hai. <code>OrderCreated</code> → Inventory stock reserve karta hai → <code>StockReserved</code> publish karta hai → Payment charge karta hai. Loosely coupled, do-teen steps tak theek hai, par poora flow kahin likha hua nahi hota, toh “order 42 atka kahan hai?” ka jawab dena mushkil ho jaata hai.</p>
-<p><strong>Orchestration</strong> me ek component commands bhejta hai aur state apne paas rakhta hai. Timeouts, retries aur debugging aasaan ho jaate hain; keemat ek aur service hai, durable state ke saath.</p>
+<p><strong>Orchestration</strong> me ek component commands bhejta hai aur state apne paas rakhta hai. Timeouts, retries aur debugging aasaan ho jaate hain; cost ek aur service hai, durable state ke saath.</p>
 <p class="note">Distributed SQL databases (Spanner, CockroachDB) 2PC hi chalate hain, bas wahan har role ek consensus-replicated group hota hai. Isi se wo practical ban jaata hai &mdash; aur ye tujhe wo database use karne se milta hai, khud banane se nahi.</p>
 
 <!-- section: numbers -->

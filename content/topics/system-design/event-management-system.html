@@ -27,7 +27,7 @@ related: doctor-appointment-booking, cache-service, redis-persistence, caching-a
 <li><strong>On-sale:</strong> saath second me aa rahe 50,000 logon ko jhelo. Kisi ko ek khaali error page na mile.</li>
 <li><strong>Checkout:</strong> buyer ko 3 second ke andar pata chal jaaye ki uske paas tickets hain ya nahi.</li>
 <li><strong>Door:</strong> ek scan 500 ms se kam me jawab de, aur venue ka wifi mar jaaye tab bhi chalta rahe.</li>
-<li><strong>Uptime:</strong> 99.9%. On-sale ke dauraan browsing se zyada important kharidna hai.</li>
+<li><strong>Uptime:</strong> 99.9%. On-sale ke time browsing se zyada important kharidna hai.</li>
 </ul>
 
 <h4>Not doing</h4>
@@ -73,7 +73,7 @@ related: doctor-appointment-booking, cache-service, redis-persistence, caching-a
 409 Conflict -&gt; { "error": "sold_out" }</code></pre>
 
 <ul>
-<li><strong>On-sale ke dauraan <code>202</code> hi normal jawab hai.</strong> Tu queue me hai, ye rahi teri jagah. Ye error nahi hai, aur client ko ise retry bilkul nahi karna chahiye.</li>
+<li><strong>On-sale ke time <code>202</code> hi normal jawab hai.</strong> Tu queue me hai, ye rahi teri jagah. Ye error nahi hai, aur client ko ise retry bilkul nahi karna chahiye.</li>
 <li><strong>Idempotency key</strong> ek naam hai jo client is attempt ke liye khud bana leta hai. Connection toot jaane pe kiya gaya retry wahi order wapas deta hai, doosra order nahi.</li>
 <li><strong>Pehle hold aata hai, ticket nahi.</strong> Pay karne ke liye tere paas das minute hain.</li>
 </ul>
@@ -180,7 +180,7 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 </svg>
 </div>
 
-<p><strong>On-sale ke dauraan kharidna</strong>: order service Redis se ek jagah maangta hai. Queue chhoti ho to wo ticket counter ko atomically decrement karta hai, PostgreSQL me ek <code>held</code> order likhta hai, aur ek hold wapas de deta hai. Queue lambi ho to buyer ko <code>202</code> aur ek position milti hai. Pay karne pe payment provider ko call jaata hai, phir order <code>paid</code> ban jaata hai aur ticket rows likh di jaati hain.</p>
+<p><strong>On-sale ke time kharidna</strong>: order service Redis se ek jagah maangta hai. Queue chhoti ho to wo ticket counter ko atomically decrement karta hai, PostgreSQL me ek <code>held</code> order likhta hai, aur ek hold wapas de deta hai. Queue lambi ho to buyer ko <code>202</code> aur ek position milti hai. Pay karne pe payment provider ko call jaata hai, phir order <code>paid</code> ban jaata hai aur ticket rows likh di jaati hain.</p>
 <p><strong>Darwaze pe</strong>: scanner app ne doors khulne se pehle hi is event ke codes kheench liye the. Wo phone pe hi signature check karta hai, aadmi ko andar bhej deta hai, aur check-in service ko bata deta hai, jo PostgreSQL me <code>used_at</code> stamp kar deti hai. Browsing aur organiser ka sales view event service ke through seedhe reads hain.</p>
 
 <!-- section: deepDives -->
@@ -241,7 +241,7 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <line x1="190" y1="46" x2="228" y2="46" class="arr" marker-end="url(#ah-ems-door)"/>
 <line x1="408" y1="46" x2="446" y2="46" class="arr" marker-end="url(#ah-ems-door)"/>
 <rect x="232" y="110" width="394" height="52" rx="8" class="box warn"/>
-<text x="429" y="132" text-anchor="middle" class="lbl">Khula rakhne ki keemat</text>
+<text x="429" y="132" text-anchor="middle" class="lbl">Khula rakhne ki cost</text>
 <text x="429" y="149" text-anchor="middle" class="sub">copy kiya code se do log andar, pata sync pe hi chalta hai</text>
 </svg>
 </div>
@@ -277,8 +277,8 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Redis counter vs database row.</strong> Humein 500 ki jagah ek key ke against 2,500 buys a second milte hain, aur keemat ye ki count do jagah rakhni padti hai. Database ka <code>CHECK</code> hi humein imaandaar rakhta hai.</li>
-<li><strong>Waiting room vs first come, first served.</strong> Sabko timeout ki jagah line me ek jagah milti hai, par asli keemat ye hai ki kuch log bees minute wait karke sunte hain ki sold out ho gaya.</li>
+<li><strong>Redis counter vs database row.</strong> Humein 500 ki jagah ek key ke against 2,500 buys a second milte hain, aur cost ye ki count do jagah rakhni padti hai. Database ka <code>CHECK</code> hi humein imaandaar rakhta hai.</li>
+<li><strong>Waiting room vs first come, first served.</strong> Sabko timeout ki jagah line me ek jagah milti hai, par asli cost ye hai ki kuch log bees minute wait karke sunte hain ki sold out ho gaya.</li>
 <li><strong>Offline scanning vs server pe check hone wali scanning.</strong> Darwaza kabhi rukta nahi. Copy kiya gaya ticket do logon ko andar bhej sakta hai, aur ye humein sirf sync pe pata chalta hai.</li>
 <li><strong>Holds vs seedha purchase.</strong> Das minute ka hold logon ko payment step pe tickets khone se bachata hai, aur thodi der ke liye wo tickets chhupa deta hai jinhe aakhir me koi kharidta hi nahi.</li>
 <li><strong>Tiers vs seat maps.</strong> Ek count matlab ek number, jo aasaani se scale hota hai. Seat J14 bechna shuru karo to har seat ki apni ek row ban jaati hai &mdash; wo ek alag hi design hai.</li>
@@ -321,6 +321,6 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <li>Kharidne me pehle das minute ka hold lagta hai, phir payment. Ek sweeper expire ho chuke holds chhod deta hai aur count wapas jod deta hai.</li>
 <li>Payment timeout ka matlab &ldquo;pata nahi&rdquo; hai. Andaaza lagane ki jagah provider se idempotency key pe poochho.</li>
 <li>Door scanners offline chalte hain, ek signed list se jo doors khulne se pehle kheench li gayi thi, aur baad me sync kar lete hain.</li>
-<li>Iski keemat ye hai ki copy kiya gaya code do logon ko andar bhej deta hai, jo sync pe pata chalta hai. Ruka hua darwaza isse bura hai.</li>
+<li>Iski cost ye hai ki copy kiya gaya code do logon ko andar bhej deta hai, jo sync pe pata chalta hai. Ruka hua darwaza isse bura hai.</li>
 <li>10&times; pe sabse pehle queue page tootta hai aur CDN pe chala jaata hai; 100&times; pe Redis event id se shard hota hai.</li>
 </ul>

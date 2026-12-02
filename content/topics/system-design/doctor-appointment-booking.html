@@ -71,7 +71,7 @@ related: inverted-indexes, indexing-strategies, load-balancer, pagination, redun
 409 Conflict -&gt; { "error": "slot_taken", "nextFree": "2026-11-20T17:00:00+05:30" }</code></pre>
 
 <ul>
-<li><strong>Slot ID se book karo, time se nahi.</strong> Server pehle hi decide kar chuka hai ki slot kya hai. Agar client time bhejta, to uspe bharosa karna padta ki wo bhi usi tarah round karega.</li>
+<li><strong>Slot ID se book karo, time se nahi.</strong> Server pehle hi decide kar chuka hai ki slot kya hai. Agar client time bhejta, to uspe trust karna padta ki wo bhi usi tarah round karega.</li>
 <li><strong>Idempotency key</strong> ek naam hai jo client is ek booking ke liye khud banata hai. Connection toot ne ke baad retry wahi appointment lauta deta hai, doosri nahi banata.</li>
 <li><strong><code>409</code> ek normal jawab hai</strong>, failure nahi. Koi aur tez nikla. Hum agla free time wapas de dete hain taki app wo offer kar sake.</li>
 </ul>
@@ -195,7 +195,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 <li><strong>Har slot ko apna ek document bana ke index karo.</strong> Bilkul exact, par roz 60 lakh documents badalte hain aur index khud ko dobara likhna band hi nahi karta.</li>
 <li><strong>Har doctor ka ek document index karo</strong>, jisme ek chhoti si summary ho: kin dates pe uske paas kuch bhi free hai, aur agla free time kab hai. 200,000 documents, jo tabhi update hote hain jab kisi din pe doctor ka pehla free slot badalta hai.</li>
 </ul>
-<p>Hum teesra wala lete hain. Phir search ek hi index lookup hai, koi join nahi. Keemat hai staleness: kuch second ke liye listing me wo slot dikh sakta hai jo abhi-abhi chala gaya. Isi ko booking wala <code>409</code> pakadta hai, aur isliye wo ek normal jawab hai, error nahi.</p>
+<p>Hum teesra wala lete hain. Phir search ek hi index lookup hai, koi join nahi. Cost hai staleness: kuch second ke liye listing me wo slot dikh sakta hai jo abhi-abhi chala gaya. Isi ko booking wala <code>409</code> pakadta hai, aur isliye wo ek normal jawab hai, error nahi.</p>
 
 <h4>Patient form bhar raha ho tab slot kisi aur ko jaane se kya rokta hai?</h4>
 <p>Hold ke bina patients aakhri step pe slot haar jaate hain aur ilzaam app pe aata hai. Lambe hold ke saath galat log har slot park kar lete hain. Hum booking screen khulte hi <code>held_until</code> do minute pe set kar dete hain; free slot queries held rows ko chhod deti hain, aur ek sweeper expire ho chuke holds saaf karta rehta hai. Do minute itna chhota hai ki ek atka hua hold ek cycle ke liye bas ek slot ka nuksaan karta hai.</p>
@@ -228,7 +228,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Alag search index vs ek hi database.</strong> Hume fast search mila aur booking database bach gaya. Keemat ek aisi copy hai jo stale ho sakti hai, aur ek feed jo toot sakti hai.</li>
+<li><strong>Alag search index vs ek hi database.</strong> Hume fast search mila aur booking database bach gaya. Cost ek aisi copy hai jo stale ho sakti hai, aur ek feed jo toot sakti hai.</li>
 <li><strong>Unique index vs row lock.</strong> Index simpler hai aur user ke sochte waqt koi lock nahi pakadta, par haarne walon ko try karne ke baad hi pata chalta hai, toh client ko <code>409</code> ko ek normal raasta maan kar chalna padta hai.</li>
 <li><strong>Chhote holds vs turant booking.</strong> Holds aakhri step wali nirasha rok dete hain, aur badle me ek slot thodi der ke liye baaki sabse chhup jaata hai.</li>
 <li><strong>SQL vs NoSQL.</strong> 30 writes per second pe NoSQL ki koi scale wali wajah hai hi nahi, aur uniqueness hume khud banani padti. 100&times; ke baad hum ispe dobara sochenge.</li>

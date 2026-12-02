@@ -9,7 +9,7 @@ related: realtime-communication, notification-service, sql-vs-nosql, pagination,
 <!-- section: problem -->
 <p>Tu &ldquo;on my way&rdquo; type karta hai, send dabata hai, aur ek grey tick do blue ticks ban jaata hai. Saamne wala banda train me hai, signal ki ek hi bar, ya uska phone do din se band pada hai. Dono case me use message milta hai &mdash; ek hi baar, sahi order me &mdash; aur app sab kuch yaad rakhta hai.</p>
 <p>WhatsApp, Slack aur Telegram wale versions sabne dekhe hain. Screen pe bas ek text box aur ek list hai. Andar jo interesting problems hain, wo messages ke baare me hain hi nahi: wo hain pachaas million khule connections pakde rakhna, unme se theek ek ko kuch milliseconds me dhoondhna, aur order pe sabko raazi karna jab har phone ki clock thodi-thodi galat hai.</p>
-<p class="note">One-line version: message store karna sasta hai aur bhejna bhi sasta hai. Sara kharcha uske aage wali connection layer me hai.</p>
+<p class="note">One-line version: message store karna cheap hai aur bhejna bhi cheap hai. Sara cost uske aage wali connection layer me hai.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
@@ -50,7 +50,7 @@ related: realtime-communication, notification-service, sql-vs-nosql, pagination,
 <tr><td>Storage</td><td>4bn a day &times; 300 bytes</td><td><strong>1.2 TB a day</strong>, 438 TB a year</td></tr>
 </table></div>
 
-<p>Isme se do baatein nikalti hain. Pehli, fan-out chhe se ek hai, toh sasta rakhna delivery path ko hai, write path ko nahi. Doosri, ek bhi message process hone se pehle 500 machines sirf khule connections pakadne ke liye khadi hain. Yahi is product ki asli keemat hai, aur yahi wajah hai ki connection layer ko apna alag tier milta hai.</p>
+<p>Isme se do baatein nikalti hain. Pehli, fan-out chhe se ek hai, toh cheap rakhna delivery path ko hai, write path ko nahi. Doosri, ek bhi message process hone se pehle 500 machines sirf khule connections pakadne ke liye khadi hain. Yahi is product ki asli cost hai, aur yahi wajah hai ki connection layer ko apna alag tier milta hai.</p>
 
 <!-- section: api -->
 <p>Zyadatar traffic REST hai hi nahi. Phone ek WebSocket pakde rehta hai aur usi pe frames bhejta hai &mdash; kyun ye yahan polling se behtar hai, wo <em>WebSockets vs Polling vs SSE</em> me hai. REST sirf wo cheezein handle karta hai jo ek baar hoti hain, lagatar nahi.</p>
@@ -161,7 +161,7 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 </div>
 
 <p><strong>Message bhejna.</strong> Phone jo socket pehle se khuli hai usi pe ek frame likh deta hai. Uska gateway wo frame chat service ko de deta hai, jo us conversation ka agla sequence number uthata hai, row Cassandra me likhta hai, aur sender ko ack bhejta hai. Uske baad hi fan-out hota hai: member list PostgreSQL se padhta hai, Redis se poochta hai ki har member kahan connected hai, aur message un gateways ko push karta hai, jo use theek sockets pe likh dete hain.</p>
-<p><strong>Jo connected nahi hai</strong> use push service ko de diya jaata hai &mdash; wahi wali jo <em>Notification Service</em> me hai &mdash; aur uske liye aur kuch nahi hota. Uske naam ki koi queue wait nahi kar rahi hoti. <strong>Receipts</strong> ulta usi raste se chalti hain: ek <code>receipt</code> frame <code>last_read_seq</code> ko aage badhata hai aur sender ko push ho jaata hai. <strong>Presence</strong> usi heartbeat pe chalti hai jo registry ko zinda rakhta hai &mdash; Redis key zinda hai matlab online, key nahi hai aur ek timestamp hai matlab last seen &mdash; aur badlav <code>presence</code> frames ki tarah un logon ko push hote hain jo us chat ko dekh rahe hain.</p>
+<p><strong>Jo connected nahi hai</strong> use push service ko de diya jaata hai &mdash; wahi wali jo <em>Notification Service</em> me hai &mdash; aur uske liye aur kuch nahi hota. Uske naam ki koi queue wait nahi kar rahi hoti. <strong>Receipts</strong> ulta usi raste se chalti hain: ek <code>receipt</code> frame <code>last_read_seq</code> ko aage badhata hai aur sender ko push ho jaata hai. <strong>Presence</strong> usi heartbeat pe chalti hai jo registry ko alive rakhta hai &mdash; Redis key alive hai matlab online, key nahi hai aur ek timestamp hai matlab last seen &mdash; aur badlav <code>presence</code> frames ki tarah un logon ko push hote hain jo us chat ko dekh rahe hain.</p>
 
 <!-- section: deepDives -->
 <h4>Pachaas million me se ek socket dhoondhoge kaise?</h4>
@@ -203,7 +203,7 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 <li><strong>User id ko hash karke gateway pe daal do.</strong> Lookup bilkul nahi, par ek box mara to uske users neighbours pe rehash ho jaate hain, jabki wo abhi reconnect hi kar rahe hote hain.</li>
 <li><strong>Ek registry rakho</strong> Redis me: user id se gateway, connect pe likhi jaati hai, heartbeat se refresh hoti hai, aur 60-second TTL ke saath, taki mare hue box ki entries khud saaf ho jaayein.</li>
 </ul>
-<p>Hum registry lete hain. Wo stale ho sakti hai, aur stale hona sasta hai: push aise gateway pe jaata hai jo kehta hai &ldquo;mera nahi hai&rdquo;, aur message offline path pe gir jaata hai &mdash; jahan wo waise bhi jaana chahiye tha.</p>
+<p>Hum registry lete hain. Wo stale ho sakti hai, aur stale hona cheap hai: push aise gateway pe jaata hai jo kehta hai &ldquo;mera nahi hai&rdquo;, aur message offline path pe gir jaata hai &mdash; jahan wo waise bhi jaana chahiye tha.</p>
 
 <h4>Sabko ek hi order kaise dikhta hai?</h4>
 <div class="diagram">
@@ -251,7 +251,7 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 <tr><th>Growth</th><th>Sabse pehle kya tootega</th><th>Pata kaise chalega</th><th>Fix</th></tr>
 <tr><td>10&times; &mdash; 500m connections</td><td>5,000 gateway boxes, aur unke peeche wali registry</td><td>Redis memory chadh rahi hai; peak pe connect latency badh rahi hai</td><td>Registry ko user id se shard karo. Har lookup ek hi key hai, toh kuch bhi shard paar nahi karta</td></tr>
 <tr><td>10&times; &mdash; 2.8m deliveries/s</td><td>Chat service ka fan-out loop</td><td>Writes flat hain par delivery lag badhta ja raha hai</td><td>Pushes ko gateway ke hisaab se group karo: 200 calls ke bajaye ek internal call jo 200 messages le jaaye</td></tr>
-<tr><td>10&times; &mdash; 4.4 PB a year</td><td>Ye sab fast disks pe rakhna</td><td>Storage cost, koi bhi query slow hone se bahut pehle</td><td>Lagbhag har read last 50 messages hai. Ek saal se purana sab sasta storage pe tier kar do</td></tr>
+<tr><td>10&times; &mdash; 4.4 PB a year</td><td>Ye sab fast disks pe rakhna</td><td>Storage cost, koi bhi query slow hone se bahut pehle</td><td>Lagbhag har read last 50 messages hai. Ek saal se purana sab cheap storage pe tier kar do</td></tr>
 <tr><td>100&times; &mdash; 100,000 member ka channel</td><td>Fan-out on write. Ek message 100,000 pushes ban jaata hai</td><td>Ek send poore chat service worker ko atka deta hai</td><td>Kuch hazaar members ke upar push karna band kar do. Clients open pe khud pull karein &mdash; wahi trade jo news feed celebrities ke liye karta hai</td></tr>
 <tr><td>100&times; &mdash; do continents pe users</td><td>Har delivery ek samundar paar kar rahi hai</td><td>Latency bimodal: local fast, paar 200 ms</td><td>Har conversation ko ek home region do aur uska counter wahin rakho. Baaki jagah ke members paar se padh lenge, aur sirf counter remote rahega</td></tr>
 </table></div>
@@ -271,9 +271,9 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Per-conversation order vs global order.</strong> Ek counter per chat scale karta hai, aur reader ko isse zyada dikh bhi nahi sakta. Hum conversations ke beech ka sachcha global ordering chhod rahe hain, jiski product me zaroorat kisi ko nahi.</li>
-<li><strong>Registry lookup vs users ko gateways pe hash karna.</strong> Per delivery ek Redis read ki keemat pe kahin se bhi free reconnection mil jaati hai. Hashing wo read bacha leta, par ek mara hua box sabki problem bana deta.</li>
-<li><strong>Computed backlog vs per user queue.</strong> Per-user storage bilkul nahi, aur do minute ya do din offline &mdash; dono ke liye ek hi code path. Keemat ye hai ki har reconnect pe drain ke bajaye ek Cassandra read hoti hai.</li>
-<li><strong>Messages ke liye Cassandra vs PostgreSQL.</strong> Lagatar writes aur single-partition reads milte hain, keemat me na joins hain na message rows pe transactions.</li>
+<li><strong>Registry lookup vs users ko gateways pe hash karna.</strong> Per delivery ek Redis read ki cost pe kahin se bhi free reconnection mil jaati hai. Hashing wo read bacha leta, par ek mara hua box sabki problem bana deta.</li>
+<li><strong>Computed backlog vs per user queue.</strong> Per-user storage bilkul nahi, aur do minute ya do din offline &mdash; dono ke liye ek hi code path. Cost ye hai ki har reconnect pe drain ke bajaye ek Cassandra read hoti hai.</li>
+<li><strong>Messages ke liye Cassandra vs PostgreSQL.</strong> Lagatar writes aur single-partition reads milte hain, cost ye hai ki na joins hain na message rows pe transactions.</li>
 <li><strong>Push on write vs pull on open.</strong> Push ki wajah se hi chat instant lagti hai. Kuch hazaar members ke upar ye profit me rehta hi nahi, aur wahin se broadcast channels shuru hote hain.</li>
 <li><strong>Readable messages vs end-to-end encryption.</strong> Hum search kar sakte hain, moderate kar sakte hain, history restore kar sakte hain. Hum sab kuch padh bhi sakte hain &mdash; aur wahi koi bhi padh sakta hai jo database utha le jaaye.</li>
 </ul>
@@ -284,7 +284,7 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 <li><strong>Scope, 3 min.</strong> One-to-one, 200 tak ke groups, offline backlog, receipts. Calls, media aur encryption bahar.</li>
 <li><strong>Numbers, 4 min.</strong> 46,000 sends, har ek pe chhe deliveries, aur 500 boxes jo sirf sockets pakad ke baithe hain. Aakhri wala poori problem ko naye tareeke se dikha deta hai.</li>
 <li><strong>Diagram, 4 min.</strong> Gateways chat service se alag. Ek send ko poora follow karo, doosre phone tak.</li>
-<li><strong>Socket dhoondhna, 6 min.</strong> Broadcast, hashing, registry. Registry chuno aur batao ki stale hona sasta kyun hai.</li>
+<li><strong>Socket dhoondhna, 6 min.</strong> Broadcast, hashing, registry. Registry chuno aur batao ki stale hona cheap kyun hai.</li>
 <li><strong>Ordering, 5 min.</strong> Clocks kyun haar jaati hain, aur counter per conversation kyun hai.</li>
 <li><strong>Offline, 4 min.</strong> Koi queue nahi. <code>last_read_seq</code> plus ek read forward.</li>
 <li><strong>Failure, 4 min.</strong> Ek gateway marta hai, aur reconnect pe jitter sirf ek detail kyun nahi hai.</li>
@@ -308,8 +308,8 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <!-- section: revision -->
 <ul>
-<li>Chat me mehnga hissa messages nahi, 50 million khule sockets pakadna hai: kaam shuru hone se pehle hi 500 machines.</li>
-<li>Ek send lagbhag chhe deliveries ban jaata hai, toh sasta rakhna delivery path ko hai.</li>
+<li>Chat me expensive hissa messages nahi, 50 million khule sockets pakadna hai: kaam shuru hone se pehle hi 500 machines.</li>
+<li>Ek send lagbhag chhe deliveries ban jaata hai, toh cheap rakhna delivery path ko hai.</li>
 <li>Gateways sirf sockets pakadte hain aur kuch nahi; sochne ka kaam chat service karta hai. Dono alag-alag scale hote hain.</li>
 <li>Ek Redis registry user se gateway map karti hai, heartbeat aur 60-second TTL ke saath, toh delivery ek lookup aur ek hop hai.</li>
 <li>Saare 500 gateways se poochna peak pe 415 million internal calls a second hota.</li>

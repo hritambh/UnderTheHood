@@ -8,8 +8,8 @@ related: database-sharding, realtime-communication, authentication-authorisation
 
 <!-- section: problem -->
 <p>Ek server ek limit tak hi requests jhel paata hai, isliye tu uski kai copies chalata hai. Users ko ek hi address pata hai, <code>shop.example.com</code>, par uske peeche 600 servers khade hain. Agli request kis ko jaaye? Aur jab ek mar jaaye tab kya ho?</p>
-<p>Ek <strong>load balancer</strong> dono ka jawab deta hai. Wo users aur servers ke beech baithta hai aur har request ek aise server ko deta hai jo zinda ho aur zyada busy na ho. Uske peeche wale servers <strong>backends</strong> hain; ek hi app chalane wala group ek <strong>pool</strong> hai.</p>
-<p>Nginx, HAProxy aur Envoy tu khud chalata hai; AWS Elastic Load Balancing kiraye pe milta hai. Yahan hum wo box khud design kar rahe hain &mdash; wahi jise baaki har design diagram bana ke aage nikal jaata hai.</p>
+<p>Ek <strong>load balancer</strong> dono ka jawab deta hai. Wo users aur servers ke beech baithta hai aur har request ek aise server ko deta hai jo alive ho aur zyada busy na ho. Uske peeche wale servers <strong>backends</strong> hain; ek hi app chalane wala group ek <strong>pool</strong> hai.</p>
+<p>Nginx, HAProxy aur Envoy tu khud chalata hai; AWS Elastic Load Balancing rent pe milta hai. Yahan hum wo box khud design kar rahe hain &mdash; wahi jise baaki har design diagram bana ke aage nikal jaata hai.</p>
 <p class="note">One-line version: ek address pe traffic leta hai, har request ek healthy server ko deta hai, aur aise bana hai ki koi bhi ek machine marne se &mdash; apni khud ki bhi &mdash; site down na ho.</p>
 
 <!-- section: requirements -->
@@ -233,17 +233,17 @@ CREATE TABLE backends (
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>L4 vs L7.</strong> Hum dono use karte hain. L4 fast hai par HTTP ke liye andha; L7 route aur retry karta hai par har request pe kahin zyada mehnga padta hai. Keemat: do layers samajhni padti hain.</li>
-<li><strong>Banana vs kiraye pe lena.</strong> Zyadatar teams ke liye cloud provider ka load balancer hi sahi hai: control kam milta hai, per hour aur per GB paisa lagta hai, par ye poora page skip ho jaata hai.</li>
+<li><strong>L4 vs L7.</strong> Hum dono use karte hain. L4 fast hai par HTTP ke liye andha; L7 route aur retry karta hai par har request pe kahin zyada expensive hai. Cost: do layers samajhni padti hain.</li>
+<li><strong>Banana vs rent pe lena.</strong> Zyadatar teams ke liye cloud provider ka load balancer hi sahi hai: control kam milta hai, per hour aur per GB paisa lagta hai, par ye poora page skip ho jaata hai.</li>
 <li><strong>HTTPS proxy pe khatam karna.</strong> Isse hum paths padh sakte hain aur backend connections dobara use kar sakte hain; badle me private key proxy ke paas rehti hai, aur backend tak ka traffic plain text rehta hai jab tak dobara encrypt na kiya jaaye.</li>
-<li><strong>Pinning na karna vs sticky sessions.</strong> Koi bhi request kahin bhi ja sakti hai, toh load barabar rehta hai aur ek backend marne se kuch nahi bigadta. Keemat: backends apni memory me sessions nahi rakh sakte.</li>
+<li><strong>Pinning na karna vs sticky sessions.</strong> Koi bhi request kahin bhi ja sakti hai, toh load even rehta hai aur ek backend marne se kuch nahi bigadta. Cost: backends apni memory me sessions nahi rakh sakte.</li>
 <li><strong>PostgreSQL vs etcd.</strong> etcd proxies ko usi pal bata deta jis pal koi key badalti, aur koi push system banana hi nahi padta. Humne checked links aur seedhe-saadhe transactions chune.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope (5 min).</strong> Ek site ya kai? L4, L7 ya dono? Banana hai ya kiraye pe lena?</li>
+<li><strong>Scope (5 min).</strong> Ek site ya kai? L4, L7 ya dono? Banana hai ya rent pe lena?</li>
 <li><strong>Numbers (5 min).</strong> Peak rate, dono taraf ka traffic, machine count. Har change pe 3.4 million reads wali baat bolna mat bhoolna.</li>
 <li><strong>API aur data (6 min).</strong> Data plane aur control plane alag karo, phir pools, backends, rules.</li>
 <li><strong>High level (10 min).</strong> Boxes banao, ek request chala ke dikhao, phir ek removal.</li>
@@ -261,7 +261,7 @@ CREATE TABLE backends (
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Sticky sessions?</strong> Ek cookie jo backend ka naam rakhti hai. Keemat: uneven load, aur backend marne pe sessions ka khona.</li>
+<li><strong>Sticky sessions?</strong> Ek cookie jo backend ka naam rakhti hai. Cost: uneven load, aur backend marne pe sessions ka khona.</li>
 <li><strong>Backend ko client ka IP kaise pata chalta hai?</strong> <code>X-Forwarded-For</code> se, jise sirf proxy se aane pe trust kiya jaata hai.</li>
 <li><strong>Kai addresses wala DNS kyun nahi?</strong> Jawab bahut der tak cache hote hain, aur DNS ko health ya load ka kuch pata hi nahi hota.</li>
 </ul>

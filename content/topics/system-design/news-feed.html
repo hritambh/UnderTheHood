@@ -24,9 +24,9 @@ related: pagination, caching-and-invalidation, database-sharding, chat-service, 
 <h4>Must be</h4>
 <ul>
 <li><strong>Khulne me fast:</strong> pehla page screen pe 200 ms ke andar, 95th percentile pe.</li>
-<li><strong>Itna fresh ki kaam chal jaaye:</strong> naya post apne followers ki feeds me lagbhag 10 second me pahunch jaaye. Instantly nahi &mdash; kisi ko farak dikhta hi nahi, aur instant ka vaada bahut mehnga padta hai.</li>
+<li><strong>Itna fresh ki kaam chal jaaye:</strong> naya post apne followers ki feeds me lagbhag 10 second me pahunch jaaye. Instantly nahi &mdash; kisi ko farak dikhta hi nahi, aur instant ka vaada bahut expensive hai.</li>
 <li><strong>Available hona correct hone se upar:</strong> paanch second purani feed bhi error page se behtar hai.</li>
-<li><strong>Scroll flat rahe:</strong> page 50 ki keemat wahi jo page 1 ki.</li>
+<li><strong>Scroll flat rahe:</strong> page 50 ki cost wahi jo page 1 ki.</li>
 <li><strong>Up:</strong> 99.9%.</li>
 </ul>
 
@@ -52,7 +52,7 @@ related: pagination, caching-and-invalidation, database-sharding, chat-service, 
 <tr><td>100m followers wala ek account</td><td>100m &divide; 174,000 inserts/s</td><td>ek post deliver karne me <strong>575 seconds</strong></td></tr>
 </table></div>
 
-<p>Aakhri do rows hi poora topic hain. Posts ko followers ki feeds me push karne ki keemat hai 174,000 inserts a second, aur usse serve hote hain 58,000 feed opens &mdash; matlab har read pe teen writes &mdash; aur phir bhi ye jeet jaata hai, kyunki write ek sasta append hai aur read matlab ek insaan wait kar raha hai. Par ek bahut bade account ke liye yahi tareeka ek post pahunchane me dus minute le leta hai, toh wo account ise use kar hi nahi sakta.</p>
+<p>Aakhri do rows hi poora topic hain. Posts ko followers ki feeds me push karne ki cost hai 174,000 inserts a second, aur usse serve hote hain 58,000 feed opens &mdash; matlab har read pe teen writes &mdash; aur phir bhi ye jeet jaata hai, kyunki write ek cheap append hai aur read matlab ek insaan wait kar raha hai. Par ek bahut bade account ke liye yahi tareeka ek post pahunchane me dus minute le leta hai, toh wo account ise use kar hi nahi sakta.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
@@ -172,7 +172,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <!-- section: deepDives -->
 <h4>Post push karein, ya pull?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Fan-out on write mein post karte waqt 300 inserts lagte hain aur feed khulne pe ek Redis read. Fan-out on read mein post karte waqt ek insert lagta hai aur feed khulne pe 300 queries plus ek merge. Reads writes se 100 guna zyada hain, isliye kharcha write pe diya jaata hai.">
+<svg viewBox="0 0 640 240" role="img" aria-label="Fan-out on write mein post karte waqt 300 inserts lagte hain aur feed khulne pe ek Redis read. Fan-out on read mein post karte waqt ek insert lagta hai aur feed khulne pe 300 queries plus ek merge. Reads writes se 100 guna zyada hain, isliye cost write pe di jaati hai.">
 <text x="160" y="22" text-anchor="middle" class="lbl">jab post karo</text>
 <text x="446" y="22" text-anchor="middle" class="lbl">jab feed khule</text>
 
@@ -192,7 +192,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <text x="320" y="222" text-anchor="middle" class="sub">58,000 feed opens ke liye 174,000 inserts har second</text>
 </svg>
 </div>
-<p>Fan-out on read posting ko sasta rakhta hai aur saara kaam har feed open pe daal deta hai: 300 queries, ek merge aur ek sort, second me 58,000 baar, aur reader tab tak wait kar raha hai. Fan-out on write posting ko 300 appends bana deta hai, aur feed kholna bas ek list ka read reh jaata hai &mdash; wo list pehle se sahi order me hai.</p>
+<p>Fan-out on read posting ko cheap rakhta hai aur saara kaam har feed open pe daal deta hai: 300 queries, ek merge aur ek sort, second me 58,000 baar, aur reader tab tak wait kar raha hai. Fan-out on write posting ko 300 appends bana deta hai, aur feed kholna bas ek list ka read reh jaata hai &mdash; wo list pehle se sahi order me hai.</p>
 <p>Hum push karte hain. Har read pe teen writes padte hain, jo sunne me galat lagta hai &mdash; jab tak tu ye yaad na kare ki wo writes ek queue pe hote hain jahan koi dekh nahi raha, aur read tab hota hai jab ek insaan khaali screen ghoor raha hai.</p>
 
 <h4>Jiske 100 million followers hain, uska kya?</h4>
@@ -227,7 +227,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 
 <h4>Ids kyun store karte hain, poore posts kyun nahi?</h4>
 <p>Har feed list me poore posts rakhne ka matlab hota 500 entries &times; 500 bytes &times; 500 million users: <strong>125 TB</strong> memory, jabki ids ke liye 4 TB. Aur isme ye bhi hai ki koi post edit kare to 300 million copies theek karni padengi, aur delete kare to 300 million dhoondhni padengi.</p>
-<p>Ids ke saath, delete hua post matlab ek row gayi, aur wo stale ids bas kisi cheez pe resolve nahi hoti aur page se gir jaati hain. Keemat sirf itni hai ki har feed open pe ek doosra round trip lagta hai &mdash; ek batched read, 20 keys, ek cache se jo isi kaam ke liye bana hai.</p>
+<p>Ids ke saath, delete hua post matlab ek row gayi, aur wo stale ids bas kisi cheez pe resolve nahi hoti aur page se gir jaati hain. Cost sirf itni hai ki har feed open pe ek doosra round trip lagta hai &mdash; ek batched read, 20 keys, ek cache se jo isi kaam ke liye bana hai.</p>
 
 <h4>Page 50 ka kya?</h4>
 <p>Redis list 500 ids pe capped hai, matlab 25 pages. Uske aage purane pages ke liye hum fan-out on read pe gir jaate hain: jinhe tu follow karta hai unse cursor se purane posts maango aur merge karo. Ye slow hai, aur wahan lagbhag koi jaata hi nahi, toh slow hi sahi jawab hai.</p>
@@ -250,17 +250,17 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <tr><td>Ek PostgreSQL post shard mar gaya</td><td>Kuch authors ke posts feeds se gayab</td><td>Jo ids posts me badal nahi paatin wo page se gira di jaati hain. Chhoti feed error se behtar hai</td></tr>
 <tr><td>Post cache down</td><td>Feeds 200 ms ke bajaye ek second me load hoti hain</td><td>Seedha PostgreSQL read replicas se hydrate karo</td></tr>
 <tr><td>Koi bahut bada account post karta hai</td><td>Kuch alag nahi</td><td>Write path pe bilkul kuch nahi hota. Threshold ka matlab hi yahi hai</td></tr>
-<tr><td>Kisi ne 50,000 accounts follow kar liye</td><td>Uski apni feed slow khulti hai</td><td>Follows pe cap lagao. Cap na ho to ek hi user read-path merge ko jitna chahe mehnga bana sakta hai</td></tr>
+<tr><td>Kisi ne 50,000 accounts follow kar liye</td><td>Uski apni feed slow khulti hai</td><td>Follows pe cap lagao. Cap na ho to ek hi user read-path merge ko jitna chahe expensive bana sakta hai</td></tr>
 <tr><td>Subah 9 baje sab ek saath app kholte hain</td><td>Kuch nahi</td><td>Feed opens single-key Redis reads hain, jo sabse aasaan spike hoti hai. Fan-out queue ko pata bhi nahi chalta</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Fan-out on write vs on read.</strong> Hum har read pe teen writes bharte hain, wo bhi hot path se hat ke, aur badle me feed open sirf ek list read ban jaata hai. Instant delivery chhodni padti hai aur lagbhag 10 second maanne padte hain.</li>
-<li><strong>Hybrid vs ek hi strategy.</strong> Dono paths zinda hain aur dono roz test hote hain, toh Redis shard marne pe girne ki jagah hai. Keemat ye ki do code paths hain jinhe ordering pe raazi rehna padta hai.</li>
-<li><strong>List me ids vs poore posts.</strong> 125 TB ki jagah 4 TB, aur edit ya delete pe sirf ek row chhedni padti hai. Keemat har open pe ek doosra round trip.</li>
+<li><strong>Hybrid vs ek hi strategy.</strong> Dono paths alive hain aur dono roz test hote hain, toh Redis shard marne pe girne ki jagah hai. Cost ye ki do code paths hain jinhe ordering pe raazi rehna padta hai.</li>
+<li><strong>List me ids vs poore posts.</strong> 125 TB ki jagah 4 TB, aur edit ya delete pe sirf ek row chhedni padti hai. Cost har open pe ek doosra round trip.</li>
 <li><strong>Capped list vs poori history.</strong> 500 ids utna cover kar leti hain jitna koi sach me scroll karta hai. Usse gehre pages slow path pe chale jaate hain.</li>
-<li><strong>Newest first vs ranked.</strong> Newest first samjhaya ja sakta hai aur sasta hai. Ranker ko features chahiye, model chahiye, ek scoring pass chahiye &mdash; aur wo feed service se aage ka poora design badal deta hai.</li>
+<li><strong>Newest first vs ranked.</strong> Newest first samjhaya ja sakta hai aur cheap hai. Ranker ko features chahiye, model chahiye, ek scoring pass chahiye &mdash; aur wo feed service se aage ka poora design badal deta hai.</li>
 <li><strong>10 second me fresh vs instant.</strong> Queue har spike pee jaati hai aur posting fast rakhti hai. Feed thodi der peeche rehti hai, jo kisi reader ko pakad me hi nahi aata.</li>
 </ul>
 
@@ -299,7 +299,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <li>Writes ek queue pe hote hain jahan koi wait nahi kar raha; reads tab hote hain jab ek insaan khaali screen ghoor raha hai.</li>
 <li>100 million followers wale account ke ek post ko fan out hone me 575 seconds lagte.</li>
 <li>Isliye ek follower threshold ke baad account ka push hota hi nahi, aur uske posts live padh kar merge kiye jaate hain.</li>
-<li>Tu 300 accounts follow karta hai aur shayad paanch bade hain, toh merge ki keemat paanch reads hai, 300 nahi.</li>
+<li>Tu 300 accounts follow karta hai aur shayad paanch bade hain, toh merge ki cost paanch reads hai, 300 nahi.</li>
 <li>Feed lists me sirf post ids hoti hain: 125 TB ki jagah 4 TB, aur edit ya delete pe theek karne ko ek hi row.</li>
 <li>Post ids time-ordered hain, toh ek hi id sort key bhi hai, cursor bhi aur Redis score bhi.</li>
 <li><code>follows</code> table ko dono directions pe index chahiye: reads ke liye main kise follow karta hoon, fan-out ke liye mujhe kaun follow karta hai.</li>

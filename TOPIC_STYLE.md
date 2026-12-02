@@ -353,6 +353,7 @@ Write the way a developer actually talks to a friend: Hindi and English mixed, R
 - **Technical terms stay in English.** Database, middleware, race condition, transaction, cache, event loop, shard key, idempotent. Never translate them.
 - Don't translate a clear English sentence into Hindi to make the page look Hinglish.
 - Don't drop random Hindi words into a sentence that already works.
+- **Don't reach for a Hindi word when the English one is what a developer would say.** This is the most common way the style goes wrong. See the list below.
 - No formal Hindi, no awkward translation, no artificial Hinglish.
 - &ldquo;Dekh bhai&rdquo;, &ldquo;maan le&rdquo;, &ldquo;ab scene ye hai&rdquo; are fine where they land naturally. Not in every paragraph.
 - It should read as conversational and approachable, never as formal technical documentation.
@@ -370,6 +371,31 @@ Also good, plain English, because it is already clear. There is no reason to tra
 Bad, forced Hinglish. The same sentence translated for the sake of it:
 
 > Ek race condition tab hoti hai jab multiple operations ek shared data ko concurrently access karte hain aur final result unke execute hone ke order par nirbhar karta hai.
+
+**Keep the English word where a developer would use it.** Hinglish keeps the glue in Hindi
+&mdash; *hai, karta, phir, bas, thoda, jaldi, chhota, bada, sahi, galat, aasaan, mushkil, jagah,
+wajah, tareeka, hissa, der, farak, sawaal, jawab, khaali, bekaar, kharab, gayab, chupchaap, **waqt**
+(“karte waqt”, “deploy ke waqt” — that one is glue, not an idea word)* &mdash;
+and keeps the **idea words in English**, especially anything technical. Translating those makes
+the page harder to read, which is the opposite of why we write in Hinglish.
+
+| Don't write | Write | Because |
+|---|---|---|
+| keemat, kharcha | cost | nobody says "is query ki keemat" |
+| mehnga | expensive, costly | |
+| sasta | cheap | |
+| kiraye pe lena | rent pe lena | "Banana vs rent pe lena" |
+| zinda | alive | a heartbeat asks "alive ho?" |
+| bharosa karna (on a token, an origin, a service) | trust | it is the technical idea of trust |
+| tukda, tukde | chunk, chunks, piece | |
+| ke dauraan | ke time, or rephrase | formal Hindi; no developer says it |
+| barabar (row counts, load, arcs) | equal, evenly | the plain verb "barabar baant do" is fine |
+
+The test is the same one as everywhere else: **say the sentence out loud.** If you would have
+said the English word to a teammate, write the English word.
+
+Careful with idioms. "Mehnga pad sakta hai" does not become "expensive pad sakta hai" &mdash;
+rephrase the clause instead. A swap that breaks the sentence is worse than the word you started with.
 
 ### Tone: one developer explaining to another
 

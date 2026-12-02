@@ -11,24 +11,24 @@ related: load-balancer, database-sharding, notification-service
 <ul>
 <li><strong>Redundancy</strong>: kaam ke liye jitna chahiye usse zyada rakhna, taki ek spare maujood rahe.</li>
 <li><strong>Fault tolerance</strong>: un spares se tu chahta kya hai &mdash; ek part fail ho jaaye aur system chalta rahe. <strong>Fault</strong> matlab ek part ka bigadna; <strong>failure</strong> matlab user ko wo dikh jaana.</li>
-<li><strong>High availability</strong>: wahi baat, par naapi hui &mdash; 99.99% time up, aur spare ke takeover ke dauraan ek chhoti si blip allowed. Strict fault tolerance me blip bhi allowed nahi hai, aur wo kahin zyada mehnga padta hai.</li>
+<li><strong>High availability</strong>: wahi baat, par naapi hui &mdash; 99.99% time up, aur spare ke takeover ke time ek chhoti si blip allowed. Strict fault tolerance me blip bhi allowed nahi hai, aur wo kahin zyada expensive hai.</li>
 <li><strong>Single point of failure</strong>: koi bhi aisa part jiske marne se poora system baith jaata hai, kyunki uska doosra hai hi nahi.</li>
 </ul>
 <p class="note">One-line version: redundancy matlab spares rakhna, fault tolerance matlab ek part marne pe bhi chalte rehna &mdash; aur spare tabhi kaam ka hai jab wahi problem us tak pahunch na sake, aur uspe switch karna sach me kaam kare.</p>
 
 <!-- section: why -->
 <p>Ek server, ek database, sab theek chal raha hai &mdash; jab tak disk mar na jaaye aur tu ghanton kal raat ka backup restore na karta rahe, aaj ka saara data gawa ke. Ya phir har deploy app ko ek minute ke liye neeche le jaata hai. System me jitne zyada parts, utni hi zyada baar koi na koi toota hua milega: sau servers pe ek failure accident nahi hai, ek normal hafta hai.</p>
-<p>Par spares paise khaate hain aur karte kuch nahi, aur unpe switch karne wali machinery khud bhi fail ho sakti hai. Toh sawaal ye hai: <strong>kaun si failures users ko kabhi dikhni hi nahi chahiye, baaki kitni der tak chal sakti hain, aur hum iski keemat kitni denge?</strong></p>
+<p>Par spares paise khaate hain aur karte kuch nahi, aur unpe switch karne wali machinery khud bhi fail ho sakti hai. Toh sawaal ye hai: <strong>kaun si failures users ko kabhi dikhni hi nahi chahiye, baaki kitni der tak chal sakti hain, aur hum iski cost kitni denge?</strong></p>
 
 <!-- section: realWorld -->
 <p>Ek hospital power cut ko kaise sambhalta hai.</p>
 <ul>
 <li><strong>Basement ka generator</strong> kuch nahi karta jab tak mains na jaaye, aur phir start hone me aadha minute leta hai. Ek source chal raha hai, doosra wait kar raha hai: ye <strong>standby</strong> hai.</li>
-<li><strong>Operation theatre ki batteries</strong> hamesha judi rehti hain aur turant takeover kar leti hain. Corridor me aadha minute ka andhera chal jaata hai, operation ke beech me nahi. Yahi high availability aur strict fault tolerance ka farak hai &mdash; aur hospital doosri wali ki keemat sirf wahin deta hai jahan wo matter karti hai.</li>
+<li><strong>Operation theatre ki batteries</strong> hamesha judi rehti hain aur turant takeover kar leti hain. Corridor me aadha minute ka andhera chal jaata hai, operation ke beech me nahi. Yahi high availability aur strict fault tolerance ka farak hai &mdash; aur hospital doosri wali ki cost sirf wahin deta hai jahan wo matter karti hai.</li>
 <li><strong>Nurses.</strong> Ek ward ko chaar chahiye, toh rota pe paanch rakhi jaati hain. Paanchon kaam karti hain. Koi &ldquo;spare&rdquo; nahi hai, bas zaroorat se ek zyada hai.</li>
 <li><strong>Patient notes.</strong> Ek ward carbon-copy pads pe likhta hai aur copy turant file kar deta hai &mdash; slow hai, par folders hamesha match karte hain. Doosre ward me ek clerk har shaam din bhar ke notes copy karta hai &mdash; fast hai, par 4 baje khoya hua folder poora din apne saath le jaata hai.</li>
 </ul>
-<p>Keemat kahani ke andar hi chhupi hai. Generator saal me chand ghante chalta hai aur paise bahut leta hai, aur asli din pe start hi nahi hoga agar koi har mahine use test na kare. Agar wo usi basement me pada hai jisme switchboard hai, to ek flood dono le jaata hai &mdash; do sources, par failure ek hi. Aur kisi ko notice bhi karna hai ki power gayi, aur switch flip bhi karna hai.</p>
+<p>Cost kahani ke andar hi chhupi hai. Generator saal me chand ghante chalta hai aur paise bahut leta hai, aur asli din pe start hi nahi hoga agar koi har mahine use test na kare. Agar wo usi basement me pada hai jisme switchboard hai, to ek flood dono le jaata hai &mdash; do sources, par failure ek hi. Aur kisi ko notice bhi karna hai ki power gayi, aur switch flip bhi karna hai.</p>
 
 <!-- section: software -->
 <p>Ek product page product dikhata hai, jo PostgreSQL se padha jaata hai, aur saath me &ldquo;you may also like&rdquo; ki ek row, jo recommendations service se aati hai. Product ke bina page hai hi nahi. Recommendations ke bina page phir bhi kaam ka hai. Isliye dono ko alag-alag tarah se protect kiya jaata hai.</p>
@@ -54,7 +54,7 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <p>Spare rakh lena aasaan wala aadha hissa hai. Doosra aadha hissa switch hai: ek primary ek zone me, ek standby doosre zone me (<strong>zone</strong> matlab ek alag building, apni power aur apne network ke saath).</p>
 <ol>
 <li><strong>Normal chalna.</strong> Clients ek proxy tak aate hain, jo database ka ek hi fixed address deta hai aur sab kuch primary ko bhejta hai. Primary har write ki copy standby ko bhejta rehta hai.</li>
-<li><strong>Dekhte rehna.</strong> Monitors har 2 second me ek &ldquo;zinda ho?&rdquo; wala <strong>heartbeat</strong> bhejte hain.</li>
+<li><strong>Dekhte rehna.</strong> Monitors har 2 second me ek &ldquo;alive ho?&rdquo; wala <strong>heartbeat</strong> bhejte hain.</li>
 <li><strong>Decide karna.</strong> Ek missed beat sirf ek hichki bhi ho sakti hai, isliye monitors teen ka wait karte hain, phir vote karte hain. Teen monitors me se do ka agree karna zaroori hai &mdash; ek <strong>quorum</strong>, taki ek confuse monitor akela failover shuru na kar de.</li>
 <li><strong>Fencing.</strong> Sabse pehle purane primary ko kaat do. Agar wo mara nahi tha, bas pahunch se bahar tha, aur standby ke writes lete hi wapas aa gaya, to tere paas do primary ho jaayenge, dono ka data alag: <strong>split brain</strong>, jo down hone se bhi bura hai.</li>
 <li><strong>Promote aur redirect.</strong> Standby primary ban jaata hai, proxy usi ki taraf point karta hai, aur clients jo beech me fail hua tha use retry karte hain.</li>
@@ -112,7 +112,7 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <tr><th></th><th>Active-passive</th><th>Active-active</th><th>Synchronous copy</th><th>Asynchronous copy</th></tr>
 <tr><td>Baat kis ki hai</td><td>Kaam kaun karta hai</td><td>Kaam kaun karta hai</td><td>Data ko in step rakhna</td><td>Data ko in step rakhna</td></tr>
 <tr><td>Ek marta hai to</td><td>Ek switch, seconds se minutes</td><td>Baaki chalte rehte hain</td><td>Koi confirmed write nahi jaati</td><td>Aakhri kuch pal ja sakte hain</td></tr>
-<tr><td>Normal kharcha</td><td>Ek khaali pada spare, karib dugna</td><td>N ke upar ek ya do</td><td>Writes slow ho jaati hain</td><td>Lagbhag kuch nahi</td></tr>
+<tr><td>Normal cost</td><td>Ek khaali pada spare, karib dugna</td><td>N ke upar ek ya do</td><td>Writes slow ho jaati hain</td><td>Lagbhag kuch nahi</td></tr>
 <tr><td>Sabse bada risk</td><td>Spare shuru se hi toota pada tha</td><td>Ek marne pe jagah hi na bache</td><td>Bimaar standby writes rok deta hai</td><td>Failover ke baad gayi hui writes</td></tr>
 <tr><td>Kahan fit hota hai</td><td>Database primary aur standby</td><td>API servers, proxies</td><td>Paise, orders</td><td>Read copies, door wali copies</td></tr>
 </table></div>
@@ -136,16 +136,16 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 </ul>
 <p><strong>Asliyat isse buri kyun hai.</strong> Switch karne me time lagta hai: notice karne me 6 s, fence aur promote karne me 20 s, reconnect hone me 5 s &mdash; ek failover me <strong>31 second</strong>. Saal me chaar failover hi us 1.6 minute se aage nikal jaate hain jo formula ne promise kiya tha &mdash; phir bhi ye chaar 2-ghante wale restores se kahin behtar hai.</p>
 <p>Aur failures wajahein share karti hain. Agar har server ke down time ka dasvaan hissa shared hai, to dono ek saath down rehte hain 0.0001 time, formula chahe jo bhi kahe: <strong>99.99%</strong>, saal me 53 minute, 32 second nahi. Usi deploy pe chalne wali teesri copy se lagbhag kuch nahi badalta.</p>
-<p><strong>Kharcha:</strong> chaar servers pe N+1 matlab <strong>25% zyada</strong>; ek active-passive pair utni hi protection ke liye <strong>100% zyada</strong>. 500 writes/s pe 200 ms peeche chal raha standby karib <strong>100 confirmed writes</strong> kho deta hai. <strong>RTO</strong> matlab tu kitni der down reh sakta hai, <strong>RPO</strong> matlab kitna data kho sakta hai.</p>
+<p><strong>Cost:</strong> chaar servers pe N+1 matlab <strong>25% zyada</strong>; ek active-passive pair utni hi protection ke liye <strong>100% zyada</strong>. 500 writes/s pe 200 ms peeche chal raha standby karib <strong>100 confirmed writes</strong> kho deta hai. <strong>RTO</strong> matlab tu kitni der down reh sakta hai, <strong>RPO</strong> matlab kitna data kho sakta hai.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Availability vs kharcha.</strong> Har nine pichhle se mehnga padta hai. Ek copy se do karna zyadatar down time hata deta hai; do zones se do regions karna bill dugna kar sakta hai, us failure ke liye jo saalon me ek baar aati hai.</li>
+<li><strong>Availability vs cost.</strong> Har nine pichhle se zyada expensive hota hai. Ek copy se do karna zyadatar down time hata deta hai; do zones se do regions karna bill dugna kar sakta hai, us failure ke liye jo saalon me ek baar aati hai.</li>
 <li><strong>Availability vs complexity.</strong> Heartbeats, quorums, fencing aur failover &mdash; ye sab machinery hai, aur machinery tootti hai. Ek kharab failover utne outages rokta nahi, jitne khud de deta hai.</li>
 <li><strong>Data na khona vs fast writes.</strong> Synchronous kabhi koi confirmed write nahi khota, par har write wait karti hai aur ek bimaar standby primary ko hi rok sakta hai.</li>
 <li><strong>Fast failover vs jhoothe alarm.</strong> Ek missed heartbeat pe hi react karega to har hichki pe failover hoga. Dus ka wait karega to asli outages lambe ho jaayenge.</li>
 <li><strong>Automatic vs manual.</strong> Automatic fast hai aur raat ke 3 baje bhi kaam karta hai. Ek galat call matlab split brain. Manual slow hai par safe.</li>
-<li><strong>Spare vs kam kaam karna.</strong> Har cheez ko doosri copy nahi chahiye. Jin parts ke bina users kaam chala sakte hain, unke liye graceful degradation sasta padta hai.</li>
+<li><strong>Spare vs kam kaam karna.</strong> Har cheez ko doosri copy nahi chahiye. Jin parts ke bina users kaam chala sakte hain, unke liye graceful degradation cheaper hai.</li>
 </ul>
 
 <!-- section: whenToUse -->
@@ -156,7 +156,7 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <li>Deploys down time dete hon, kyunki server ek hi hai.</li>
 <li>Data kho gaya to business hi khatam ho jaaye.</li>
 </ul>
-<p>Shuru karne ke liye ek request ka poora path banao aur har wo box mark karo jiski sirf ek copy hai. Pehle usko theek karo jiske marne ki keemat sabse zyada hai &mdash; aam taur pe wo database hota hai.</p>
+<p>Shuru karne ke liye ek request ka poora path banao aur har wo box mark karo jiski sirf ek copy hai. Pehle usko theek karo jiske marne ki cost sabse zyada hai &mdash; aam taur pe wo database hota hai.</p>
 <p><strong>Jab zaroorat nahi hai:</strong> ek internal tool jo sirf office hours me chalta hai; ek batch job jo tu dobara chala sakta hai; ek naya product jiske users hi kam hain, jahan backups ke saath ek managed database theek shuruaat hai; aur wo part jiske bina users kaam chala lete hain, jise spare ki jagah degrade karna chahiye. Backups dono haalaton me rakho &mdash; spare ek part ke marne se bachata hai, backup data khone se.</p>
 
 <!-- section: mistakes -->

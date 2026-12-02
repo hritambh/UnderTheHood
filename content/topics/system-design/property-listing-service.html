@@ -211,7 +211,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 </div>
 <p>B-tree index ek hi cheez pe sort karta hai, toh <code>lat</code> pe laga index sirf ek dimension chhota karta hai. City zoom pe wo stripe phir bhi ek lakh rows ki hoti hai &mdash; aur ye ek second me 1,850 baar.</p>
 <ul>
-<li><strong>Geohash prefix.</strong> Har point ko ek chhoti string me badal do jisme paas-paas ki jagahein ek hi prefix share karti hain, phir ek normal index pe prefix match karo. Sasta hai, par ek screen kai cells pe fail jaati hai, aur cell ki border ke dono taraf wale do flats ka koi prefix common nahi hota.</li>
+<li><strong>Geohash prefix.</strong> Har point ko ek chhoti string me badal do jisme paas-paas ki jagahein ek hi prefix share karti hain, phir ek normal index pe prefix match karo. Cheap hai, par ek screen kai cells pe fail jaati hai, aur cell ki border ke dono taraf wale do flats ka koi prefix common nahi hota.</li>
 <li><strong>Asli geo index</strong> &mdash; PostGIS GiST, ya search engine me ek <code>geo_point</code> field. Ye dono dimensions ko saath me split karta hai, toh ek rectangle ek hi lookup ban jaata hai.</li>
 </ul>
 <p>Hum geo index lete hain, aur wo bhi search index me, database me nahi. Har asli query ek box hai <em>aur</em> ek price range <em>aur</em> ek bedroom count <em>aur</em> ek sort. Inhe do systems me baant do, to ek se dus lakh ids nikaal ke doosre ke against filter karni padengi.</p>
@@ -268,7 +268,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <li><strong>Renewal</strong>: owner ko pehle ek hi sawaal jaata hai &mdash; abhi bhi available hai? Ek tap me 60 din aur jud jaate hain.</li>
 <li><strong>Buyer reports</strong>: ek hafte me kuch &ldquo;ye to ja chuka&rdquo; wali reports use moderation queue me upar le aati hain.</li>
 </ul>
-<p>Keemat asli hai: expiry un live flats ko bhi maar deti hai jinke owner ne prompt ignore kar diya. Isiliye renewal ek tap hona chahiye, ek form nahi.</p>
+<p>Cost asli hai: expiry un live flats ko bhi maar deti hai jinke owner ne prompt ignore kar diya. Isiliye renewal ek tap hona chahiye, ek form nahi.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
@@ -296,9 +296,9 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Search index vs PostgreSQL se query karna.</strong> Humein ek map query milti hai jo ek hi pass me filter aur sort bhi kar deti hai, aur keemat ek doosri copy plus ek feed hai jo peeche reh sakti hai.</li>
+<li><strong>Search index vs PostgreSQL se query karna.</strong> Humein ek map query milti hai jo ek hi pass me filter aur sort bhi kar deti hai, aur cost ek doosri copy plus ek feed hai jo peeche reh sakti hai.</li>
 <li><strong>Geo index vs geohash prefix.</strong> Geo index ek rectangle ko theek se handle karta hai, cells se uska andaaza nahi lagata &mdash; par uske liye aisa system chahiye jisme ye ho.</li>
-<li><strong>Pre-signed upload vs API ke through.</strong> Hamare servers image bytes kabhi nahi dhote. Keemat ek do-step upload hai, aur ek row jo thodi der <code>awaiting</code> rehti hai jiske peeche koi file hoti hi nahi.</li>
+<li><strong>Pre-signed upload vs API ke through.</strong> Hamare servers image bytes kabhi nahi dhote. Cost ek do-step upload hai, aur ek row jo thodi der <code>awaiting</code> rehti hai jiske peeche koi file hoti hi nahi.</li>
 <li><strong>Expiry vs owners pe bharosa.</strong> Expiry mare hue flats ko map se hata deti hai aur kabhi-kabhi ek zinda flat ko bhi maar deti hai. Owners pe bharosa karo to poora index sad jaata hai.</li>
 <li><strong>Grid pe snap kiya cache vs exact boxes.</strong> Snapping se alag-alag pans ek hi cache key share karte hain aur hit rate bahut upar jaata hai, aur badle me tujhe screen se thoda bahar ke kuch flats bhi mil jaate hain.</li>
 </ul>

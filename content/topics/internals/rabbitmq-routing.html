@@ -12,7 +12,7 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 <p class="note">One-line version: tu queue ko publish kar hi nahi sakta. Tu ek exchange ko routing key ke saath publish karta hai, aur bindings tay karti hain ki copy kis-kis queue me jaayegi &mdash; shayad kai me, shayad kisi me bhi nahi.</p>
 
 <!-- section: why -->
-<p>Ye raasta samajhte hi teen bugs ka rahasya khatam ho jaata hai.</p>
+<p>Ye raasta samajhte hi teen bugs ka mystery khatam ho jaata hai.</p>
 <ul>
 <li><strong>&ldquo;Message gayab ho gaya.&rdquo;</strong> Wo us exchange pe publish hua tha jiski koi matching binding nahi thi. RabbitMQ ne use gira diya aur kuch bola nahi, kyunki use yahi karna hai.</li>
 <li><strong>&ldquo;Saara kaam ek hi consumer kar raha hai.&rdquo;</strong> Kisi ne prefetch set hi nahi kiya, toh jo consumer pehle connect hua use ek saath hazaaron messages de diye gaye.</li>
@@ -66,7 +66,7 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 </div>
 
 <ul>
-<li><strong>Connection</strong> &mdash; broker tak ek TCP connection. Kholna mehnga hai, isliye use pakde rakhte hain.</li>
+<li><strong>Connection</strong> &mdash; broker tak ek TCP connection. Kholna expensive hai, isliye use pakde rakhte hain.</li>
 <li><strong>Channel</strong> &mdash; usi connection ke andar ek halki si baatcheet. Publishing aur consuming sab channel pe hota hai, aur har thread ko apna milta hai.</li>
 <li><strong>Exchange</strong> &mdash; jahan messages publish hote hain. Wo kuch store nahi karta; wo sirf tay karta hai ki copy kahan jaaye.</li>
 <li><strong>Binding</strong> &mdash; ek rule jo exchange ko queue se jodta hai, aam taur pe ek pattern ke saath jo routing key se match kiya jaata hai.</li>
@@ -143,11 +143,11 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 </ul>
 
 <!-- section: performance -->
-<p>Yahan jo bhi sasta ya mehnga hai, wo seedha unhi saat steps se nikalta hai.</p>
+<p>Yahan jo bhi cheap ya expensive hai, wo seedha unhi saat steps se nikalta hai.</p>
 <ul>
-<li><strong>Sasta:</strong> routing key match karna, kuch queues me copy karna, aur memory se guzarta non-persistent message. Step 2 aur 3 bas pointer ka kaam hain.</li>
-<li><strong>Mehnga:</strong> step 4 jab message persistent ho, kyunki use disk tak pahunchna hai; aur quorum queue, jo replicas ki majority ke maanne ka bhi wait karti hai.</li>
-<li><strong>Chupke se mehnga:</strong> ek connection reuse karne ki jagah har message pe naya connection kholna. Handshake publish se kahin bada pad jaata hai.</li>
+<li><strong>Cheap:</strong> routing key match karna, kuch queues me copy karna, aur memory se guzarta non-persistent message. Step 2 aur 3 bas pointer ka kaam hain.</li>
+<li><strong>Expensive:</strong> step 4 jab message persistent ho, kyunki use disk tak pahunchna hai; aur quorum queue, jo replicas ki majority ke maanne ka bhi wait karti hai.</li>
+<li><strong>Chupke se expensive:</strong> ek connection reuse karne ki jagah har message pe naya connection kholna. Handshake publish se kahin bada pad jaata hai.</li>
 <li><strong>Throughput ka aam katil:</strong> prefetch na hona. Ek consumer ko poora backlog de diya jaata hai, toh baaki khaali baithe rehte hain aur queue ki memory uske saath badhti jaati hai.</li>
 </ul>
 <p><strong>Made-up example</strong> sirf shape dikhane ke liye, benchmark nahi: agar non-persistent publish 1 unit kaam hai, to persistent shayad 10 hai disk write ki wajah se, aur quorum queue shayad 20, disk write plus replicas tak ke round trip ki wajah se. Apne use ke liye sabse kamzor guarantee chuno jo chal jaaye.</p>
@@ -169,7 +169,7 @@ related: notification-service, saga-pattern, realtime-communication, redis-persi
 <tr><td>Queue <code>durable</code></td><td>Queue khud broker restart jheelti hai ya nahi</td><td>Jo bhi matter karta ho uske liye on. Isse messages nahi bachte</td></tr>
 <tr><td>Message persistent</td><td>Message disk pe likha jaata hai ya nahi</td><td>Durable queue ke saath, warna dono me se kisi ka koi asar nahi</td></tr>
 <tr><td><code>confirm.select</code></td><td>Broker har publish ko ack karta hai jab zimmedari le leta hai</td><td>Jab ek publish chupchaap kho jaana manzoor na ho</td></tr>
-<tr><td><code>mandatory</code></td><td>Jo message route na ho use gira dene ki jagah publisher ko lauta diya jaata hai</td><td>Development ke dauraan, jo binding bhool gaye use pakadne ke liye</td></tr>
+<tr><td><code>mandatory</code></td><td>Jo message route na ho use gira dene ki jagah publisher ko lauta diya jaata hai</td><td>Development ke time, jo binding bhool gaye use pakadne ke liye</td></tr>
 <tr><td><code>x-queue-type: quorum</code></td><td>Ek replicated queue jise majority maanti hai. 4.0 me hatai gayi mirrored queues ki jagah</td><td>Jab ek node ke saath queue kho jaana manzoor na ho</td></tr>
 </table></div>
 
@@ -191,7 +191,7 @@ docker exec rabbit rabbitmqctl list_queues name messages messages_unacknowledged
 <li><strong>&ldquo;Unroutable message ek error hai.&rdquo;</strong> Wo bina kuch bole gira diya jaata hai, jab tak tu <code>mandatory</code> ya koi alternate exchange set na kare.</li>
 <li><strong>&ldquo;Channel bas ek connection hai.&rdquo;</strong> Kai channels ek TCP connection share karte hain, par ek pe error aaye to sirf wahi channel band hota hai &mdash; aur ek channel ko threads ke beech share karna error laane ka jaana-pehchana tareeka hai.</li>
 <li><strong>&ldquo;Messages ek hi baar deliver hote hain.&rdquo;</strong> Waada at-least-once ka hai. Maan ke chalo ki wahi message do baar aayega.</li>
-<li><strong>&ldquo;Topic exchange slow hai kyunki wo patterns match karta hai.&rdquo;</strong> Matching sasta hai. Mehnga padta hai ek publish ka kai queues me failna, chahe exchange ka type kuch bhi ho.</li>
+<li><strong>&ldquo;Topic exchange slow hai kyunki wo patterns match karta hai.&rdquo;</strong> Matching cheap hai. Asli cost hai ek publish ka kai queues me failna, chahe exchange ka type kuch bhi ho.</li>
 </ul>
 
 <!-- section: revision -->

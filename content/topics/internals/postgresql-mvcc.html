@@ -56,7 +56,7 @@ related: indexing-strategies, table-partitioning, connection-pooling, sql-vs-nos
 <li><strong>Table page pe row versions.</strong> Tables 8 KB ke <strong>pages</strong> me store hote hain, aur ek row ek page pe kai baar baith sakti hai, har version ka ek. Har ek ke saath teen chhupe hue fields hote hain jinhe tu columns ki tarah select kar sakta hai: <code>xmin</code> (banane wala), <code>xmax</code> (badalne wala, na ho to zero) aur <code>ctid</code> (uska page aur slot, jo badalne ke baad naye version ko point karta hai).</li>
 <li><strong>Snapshot.</strong> Ek parchi jo kehti hai &ldquo;jab maine dekha tab ye transactions khatam ho chuke the&rdquo;, aur wahi tay karti hai ki tu kya dekh sakta hai.</li>
 <li><strong>Commit log.</strong> Har transaction kaise khatam hua: committed, rolled back, ya abhi chal raha hai.</li>
-<li><strong>WAL</strong> (write-ahead log). Har change, bharosa karne se pehle likha gaya. Isi se commit crash jheel paata hai.</li>
+<li><strong>WAL</strong> (write-ahead log). Har change, trust karne se pehle likha gaya. Isi se commit crash jheel paata hai.</li>
 <li><strong>Vacuum.</strong> Safai wala, jo un versions ko hatata hai jinhe koi dekh hi nahi sakta. <strong>Autovacuum</strong> ise tere liye chalata hai.</li>
 </ul>
 <p><strong>Index</strong> isliye matter karta hai kyunki wo row versions ko point karta hai aur use ye pata hi nahi ki unhe dekh kaun sakta hai.</p>
@@ -72,7 +72,7 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <li><strong>Wo ek naya version likhta hai</strong> slot 3 me (balance 400, <code>xmin = 101</code>), slot 1 ke <code>ctid</code> ko uski taraf point karta hai, aur change log kar deta hai. Slot 1 me abhi bhi 500 pada hai.</li>
 <li><strong>Koi index entry add nahi hoti</strong>, kyunki <code>balance</code> kisi index me nahi hai aur naya version usi page pe aa gaya: isi ko <strong>HOT update</strong> kehte hain. Koi indexed column badlo, ya page bhar jaaye, to har index ko ek entry milti hai.</li>
 <li><strong>Reader padhta hai, jab 101 abhi bhi chal raha hai.</strong> Slot 1 mere snapshot se pehle bana tha aur use us transaction ne badla hai jo mere snapshot me khatam hua hi nahi tha, toh mere liye wo badlav hua hi nahi. Wo <strong>500</strong> deta hai aur kabhi wait nahi karta.</li>
-<li><strong>Writer commit karta hai:</strong> ek WAL record, phir commit log me ek nishaan. Koi row chhui nahi jaati, toh commit ek row ke liye utna hi mehnga hai jitna das lakh ke liye. Ab naya transaction 400 padhta hai. Slot 1 ek dead row hai, par vacuum use tabhi le sakta hai jab kisi snapshot ko uski zaroorat na ho &mdash; aur hamare reader ko hai.</li>
+<li><strong>Writer commit karta hai:</strong> ek WAL record, phir commit log me ek nishaan. Koi row chhui nahi jaati, toh commit ek row ke liye utna hi expensive hai jitna das lakh ke liye. Ab naya transaction 400 padhta hai. Slot 1 ek dead row hai, par vacuum use tabhi le sakta hai jab kisi snapshot ko uski zaroorat na ho &mdash; aur hamare reader ko hai.</li>
 </ol>
 <div class="diagram">
 <svg viewBox="0 0 640 200" role="img" aria-label="Ek timeline. Reader apna snapshot transaction 101 ke commit hone se pehle leta hai, isliye wo jo bhi query kare use 500 hi milta hai, commit ke baad bhi. Jo transaction commit ke baad shuru hoti hai use 400 milta hai. Purana version tabhi vacuum ho sakta hai jab reader khatam ho jaaye.">
@@ -101,7 +101,7 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <!-- section: storage -->
 <div class="table-wrap"><table>
 <tr><th>Naam</th><th>Rehta kahan hai</th><th>Usme kya hai</th></tr>
-<tr><td>Table file</td><td>Disk pe, 8 KB pages me, haal ke pages memory me cached</td><td>Har row ka har version, zinda aur dead, har ek ke saath <code>xmin</code>, <code>xmax</code> aur <code>ctid</code></td></tr>
+<tr><td>Table file</td><td>Disk pe, 8 KB pages me, haal ke pages memory me cached</td><td>Har row ka har version, alive aur dead, har ek ke saath <code>xmin</code>, <code>xmax</code> aur <code>ctid</code></td></tr>
 <tr><td>Index files</td><td>Disk</td><td>Value se row versions tak ke pointers. Visibility ka kuch nahi, isliye query ko aksar check karne table tak jaana padta hai</td></tr>
 <tr><td>Commit log</td><td>Disk, <code>pg_xact</code> me</td><td>Har transaction ka anjaam: running, committed, rolled back. Jo reader pehli baar dekhta hai wo jawab row version ke andar <strong>hint bit</strong> ki tarah cache kar deta hai</td></tr>
 <tr><td>WAL</td><td>Disk, <code>pg_wal</code> me</td><td>Har change order me, table file se pehle likha hua. Bagal me free space map (<code>_fsm</code>) baithta hai, jo per page jagah ka hisaab rakhta hai</td></tr>
@@ -109,14 +109,14 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 </table></div>
 
 <!-- section: guarantees -->
-<h4>In pe bharosa kar sakte ho</h4>
+<h4>In pe trust kar sakte ho</h4>
 <ul>
 <li><strong>Saadharan <code>SELECT</code> kabhi kisi writer ka wait nahi karta, aur na hi kisi writer ko rokta hai.</strong></li>
 <li><strong>Tujhe uncommitted changes kabhi nahi dikhte</strong>, kisi bhi level pe. PostgreSQL <code>READ UNCOMMITTED</code> maan leta hai par use Read Committed ki tarah chalata hai.</li>
 <li><strong>Do writers ek hi version ko kabhi dono nahi badalte.</strong> Doosra step 3 pe wait karta hai, phir sabse naya version dobara padhta hai aur apna change us pe lagata hai, toh do <code>balance = balance - 10</code> statements kul 20 ghatate hain.</li>
 </ul>
 
-<h4>Log galti se in pe bharosa karte hain</h4>
+<h4>Log galti se in pe trust karte hain</h4>
 <ul>
 <li><strong>&ldquo;Ek transaction ki do queries ek hi data dekhti hain.&rdquo;</strong> Default me nahi: Read Committed har statement pe snapshot leta hai, toh upar wale reader ko agli baar 400 dikhta. Repeatable Read ek hi snapshot rakhta hai aur 500 hi dikhata rehta hai.</li>
 <li><strong>&ldquo;MVCC lost updates rok deta hai.&rdquo;</strong> Sirf tab jab change ek statement me ho. Balance padho, hisaab apne code me karo, wapas likho &mdash; aur do transactions dono 500 padh ke dono 400 likh denge. Hisaab <code>UPDATE</code> ke andar karo, ya <code>SELECT ... FOR UPDATE</code> se lock karo.</li>
@@ -125,15 +125,15 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 </ul>
 
 <!-- section: performance -->
-<p><strong>Sasta:</strong> doosron ke likhte waqt padhna; commit, jo ek WAL write aur ek nishaan hai; aur rollback, jo bas ek nishaan hai, kyunki kuch overwrite hua hi nahi tha.</p>
+<p><strong>Cheap:</strong> doosron ke likhte waqt padhna; commit, jo ek WAL write aur ek nishaan hai; aur rollback, jo bas ek nishaan hai, kyunki kuch overwrite hua hi nahi tha.</p>
 
-<h4>Mehnga</h4>
+<h4>Expensive</h4>
 <ul>
-<li><strong>Har update poori row dobara likhta hai</strong>, chahe ek chhota column hi badla ho. 200-byte row pe 5 indexes (numbers made up) ke saath, indexed column badalne pe ek naya 200-byte version plus 5 index entries ki keemat lagti hai.</li>
+<li><strong>Har update poori row dobara likhta hai</strong>, chahe ek chhota column hi badla ho. 200-byte row pe 5 indexes (numbers made up) ke saath, indexed column badalne pe ek naya 200-byte version plus 5 index entries ki cost lagti hai.</li>
 <li><strong>Updates table badha dete hain.</strong> Laptop pe 100,000 rows ne 3,544 kB liye; har ek ko ek baar update karne pe wo 7,080 kB ho gaya. Wahi extra jagah <strong>bloat</strong> hai.</li>
 <li><strong>Vacuum jagah free karta hai par file shayad hi chhoti karta hai.</strong> Wo table vacuum ke baad bhi 7,080 kB raha, aur agle poore update ne wahi free hui aadhi jagah dobara use kar li. Sirf <code>VACUUM FULL</code> use wapas 3,544 kB laaya, aur uske liye wo table lock karta hai.</li>
 <li><strong>Rows ginna.</strong> Koi count store hi nahi hota, kyunki har transaction ko alag number dikh sakta hai, toh <code>count(*)</code> row-by-row visibility check karta hai.</li>
-<li><strong>Lambe khule transaction</strong> poore database ke har table me dead versions zinda rakhte hain.</li>
+<li><strong>Lambe khule transaction</strong> poore database ke har table me dead versions alive rakhte hain.</li>
 </ul>
 
 <!-- section: failure -->
@@ -142,7 +142,7 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <li><strong>Crash ke waqt</strong> page pe dono versions hain, purana <code>xmax = 101</code> ke saath aur naya <code>xmin = 101</code> ke saath, shayad disk pe bhi.</li>
 <li><strong>Restart pe</strong> wo WAL replay karta hai, jo uncommitted naya version wapas bhi la sakta hai.</li>
 <li><strong>101 ka koi commit record nahi hai</strong>, toh commit log <code>aborted</code> bataata hai.</li>
-<li><strong>Readers wahi normal rules lagate hain.</strong> Purane version ko us transaction ne badla tha jo kabhi commit hi nahi hua, toh wo badlav hua hi nahi: wo zinda hai, balance <strong>500</strong>. Naye version ka banane wala kabhi commit nahi hua, toh use koi kabhi nahi dekhega.</li>
+<li><strong>Readers wahi normal rules lagate hain.</strong> Purane version ko us transaction ne badla tha jo kabhi commit hi nahi hua, toh wo badlav hua hi nahi: wo alive hai, balance <strong>500</strong>. Naye version ka banane wala kabhi commit nahi hua, toh use koi kabhi nahi dekhega.</li>
 <li><strong>Kuch undo nahi hota.</strong> Dono versions tab tak pade rehte hain jab tak koi vacuum na aaye.</li>
 </ol>
 <p>Uncommitted kaam chala jaata hai, aur yahi sahi hai. Jis transaction ka commit record disk tak pahunch gaya wo nahi jaata: default settings me PostgreSQL &ldquo;committed&rdquo; tabhi bolta hai. Ek gap tere code ke liye bachta hai &mdash; agar crash record pahunchne aur jawab tere app tak aane ke beech pada, to change save hai aur tere app ko pata nahi. Use retry se pehle check karna chahiye.</p>
@@ -207,7 +207,7 @@ DETAIL:  0 dead row versions cannot be removed yet</code></pre>
 <!-- section: myths -->
 <ul>
 <li><strong>&ldquo;Update row ko uski jagah pe badalta hai.&rdquo;</strong> Wo naya version likhta hai aur purane ko badla hua mark kar deta hai, jaisa demo 1 dikhata hai.</li>
-<li><strong>&ldquo;Bada rollback slow hota hai.&rdquo;</strong> Kuch undo nahi hota; transaction rolled back mark ho jaata hai aur uske versions invisible ho jaate hain. Keemat baad me aati hai, vacuum pe.</li>
+<li><strong>&ldquo;Bada rollback slow hota hai.&rdquo;</strong> Kuch undo nahi hota; transaction rolled back mark ho jaata hai aur uske versions invisible ho jaate hain. Cost baad me aati hai, vacuum pe.</li>
 <li><strong>&ldquo;Vacuum disk space wapas de deta hai.&rdquo;</strong> Wo table ke andar jagah dobara use ke liye free karta hai; file sirf poora rewrite chhoti karta hai.</li>
 <li><strong>&ldquo;Har database aise hi karta hai.&rdquo;</strong> MySQL ke InnoDB me bhi MVCC hai, par wo row ko uski jagah badalta hai aur purane versions alag undo log me rakhta hai. Wo table ko bloat nahi karte, aur lambe rollback ke paas asli kaam hota hai.</li>
 </ul>
@@ -218,7 +218,7 @@ DETAIL:  0 dead row versions cannot be removed yet</code></pre>
 <li>Har version ke saath <code>xmin</code> (banane wala), <code>xmax</code> (badalne wala) aur <code>ctid</code> (uska slot, ya naye wale ka) hote hain.</li>
 <li>Snapshot likh leta hai ki kaunse transactions khatam ho chuke the. Version tabhi dikhta hai jab uska banane wala tab tak commit ho chuka ho aur badalne wala nahi.</li>
 <li>Read Committed har statement pe naya snapshot leta hai; Repeatable Read per transaction ek rakhta hai.</li>
-<li>Commit sirf WAL likhta hai aur commit log pe nishaan lagata hai, isliye commit aur rollback dono saste hain. Crash ke baad jis transaction ka commit record nahi, wo rolled back gina jaata hai aur kuch undo nahi hota.</li>
+<li>Commit sirf WAL likhta hai aur commit log pe nishaan lagata hai, isliye commit aur rollback dono cheap hain. Crash ke baad jis transaction ka commit record nahi, wo rolled back gina jaata hai aur kuch undo nahi hota.</li>
 <li>Badle hue versions dead rows ban jaate hain. Vacuum unki jagah dobara use ke liye free karta hai par aam taur pe file chhoti nahi karta.</li>
 <li>Vacuum wo version nahi hata sakta jiski kisi khule snapshot ko zaroorat ho, toh ek bhoola hua transaction poore database me bloat kar deta hai.</li>
 <li>Transaction IDs 32-bit hain aur gol ghoomti hain, isliye vacuum ko purani rows freeze karni padti hain. Isiliye vacuum kabhi optional nahi hai.</li>

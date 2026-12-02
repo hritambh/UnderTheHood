@@ -81,7 +81,7 @@ class OrderController {
 </ol>
 <p>Jo farak tu mehsoos karega wo step 7 hai. Database sochta rehta hai aur thread kahin nahi jaata.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 215" role="img" aria-label="Ek hi 100 millisecond ki request ki do timeline. Spring Boot mein ek worker thread poore time ke liye ruka rehta hai, un 80 millisecond ke sath jo database ka wait karte hue jaate hain. Node mein wait ke dauraan thread wapas de diya jaata hai aur wo dusri requests sambhalta hai.">
+<svg viewBox="0 0 640 215" role="img" aria-label="Ek hi 100 millisecond ki request ki do timeline. Spring Boot mein ek worker thread poore time ke liye ruka rehta hai, un 80 millisecond ke sath jo database ka wait karte hue jaate hain. Node mein wait ke time thread wapas de diya jaata hai aur wo dusri requests sambhalta hai.">
 <text x="18" y="30" class="lbl">Spring Boot: thread request ke saath hi rehta hai</text>
 <rect x="60" y="42" width="70" height="28" rx="5" class="box"/><text x="95" y="61" text-anchor="middle" class="sub">route</text>
 <rect x="130" y="42" width="70" height="28" rx="5" class="box hi"/><text x="165" y="61" text-anchor="middle" class="sub">aapka code</text>
@@ -130,12 +130,12 @@ class OrderController {
 <p>Upar wale steps se, aur <strong>numbers sirf shape dikhane ke liye hain, benchmarks nahi</strong>:</p>
 <ul>
 <li><strong>Steps 3 se 5 lagbhag muft hain.</strong> Routing ek map read hai, kyunki wiring startup pe ho chuki thi.</li>
-<li><strong>Poori keemat step 7 me hai</strong>, aur wo bhi zyadatar wait me, kaam me nahi.</li>
+<li><strong>Poori cost step 7 me hai</strong>, aur wo bhi zyadatar wait me, kaam me nahi.</li>
 <li><strong>Chhat threads hain, CPU nahi.</strong> Maan le request 100 ms leti hai, jisme 80 ms database ka wait hai. 200 threads &divide; 0.1 s = lagbhag <strong>2,000 requests/s</strong>. Request ko 200 ms kar do aur chhat aadhi ho jaati hai, CPU phir bhi khaali.</li>
 <li><strong>Neeche wala pool chhota hai.</strong> 200 threads 10 Hikari connections baantte hain, toh 190 database ke peeche line me lag sakte hain. Asli limit aam taur pe wahi hoti hai &mdash; Connection Pooling dekho.</li>
 <li><strong>Node ka shape ulta hai.</strong> Wait muft hai, toh ek process hazaaron waiting requests pakad leta hai &mdash; par tere apne 50 ms ke CPU kaam se wo sab ruk jaati hain.</li>
 </ul>
-<p><strong>Virtual threads</strong> (<code>spring.threads.virtual.enabled=true</code>, Java 21 ya naya) Spring ko Node wala shape de dete hain, bina tera code badle: wait ke dauraan thread park ho jaata hai, pakda nahi rehta, toh 200-thread limit matter karna band kar deti hai. Database pool phir bhi karta hai.</p>
+<p><strong>Virtual threads</strong> (<code>spring.threads.virtual.enabled=true</code>, Java 21 ya naya) Spring ko Node wala shape de dete hain, bina tera code badle: wait ke time thread park ho jaata hai, pakda nahi rehta, toh 200-thread limit matter karna band kar deti hai. Database pool phir bhi karta hai.</p>
 
 <!-- section: failure -->
 <p>Wahi request, par database ne jawab dena band kar diya hai.</p>
@@ -178,7 +178,7 @@ curl -s localhost:8080/actuator/conditions | head</code></pre>
 <li><strong>&ldquo;Itne saare annotations matlab har request pe slow reflection.&rdquo;</strong> Scanning aur wiring startup pe ek baar hoti hai. Request ek map lookup aur ek method call hai.</li>
 <li><strong>&ldquo;Spring Boot ke liye server pe Tomcat install karna padta hai.&rdquo;</strong> Tomcat tere JAR ke andar ek library hai. Install karne ko kuch hai hi nahi.</li>
 <li><strong>&ldquo;Zyada threads matlab zyada throughput.&rdquo;</strong> Threads memory lete hain, aur wo sab unhi das database connections ke liye line me lagte hain. Us point ke baad number badhane se line bas sarak jaati hai.</li>
-<li><strong>&ldquo;Virtual threads blocking code ko muft bana dete hain.&rdquo;</strong> Wo wait ko sasta banate hain. Baaki har limit &mdash; connection pool, database, tera apna CPU kaam &mdash; wahin ki wahin hai.</li>
+<li><strong>&ldquo;Virtual threads blocking code ko muft bana dete hain.&rdquo;</strong> Wo wait ko cheap banate hain. Baaki har limit &mdash; connection pool, database, tera apna CPU kaam &mdash; wahin ki wahin hai.</li>
 <li><strong>&ldquo;<code>spring-boot-starter-web</code> hi use karna chahiye.&rdquo;</strong> Spring Boot 4 me wo deprecated hai aur uski jagah <code>spring-boot-starter-webmvc</code> hai. Neeche Tomcat wahi hai.</li>
 </ul>
 
@@ -187,7 +187,7 @@ curl -s localhost:8080/actuator/conditions | head</code></pre>
 <li>Spring Boot matlab Spring plus auto-configuration plus embedded Tomcat, toh tu ek saadharan JAR chalaata hai.</li>
 <li>Startup pe wo har bean ka ek instance banata hai aur unhe ApplicationContext me rakhta hai.</li>
 <li>Request matlab ek Tomcat worker thread un pehle se bane objects se guzar ke wapas bahar aata hai.</li>
-<li>DispatcherServlet controller method ko startup pe bani route table me dhoondhta hai, isliye routing khud sasti hai.</li>
+<li>DispatcherServlet controller method ko startup pe bani route table me dhoondhta hai, isliye routing khud cheap hai.</li>
 <li>Tera <code>@Service</code> ek proxy ke zariye milta hai, aur <code>@Transactional</code> aur security asal me wahin hoti hain.</li>
 <li><code>this</code> pe <code>@Transactional</code> method bulana proxy skip kar deta hai, toh koi transaction shuru hi nahi hota.</li>
 <li>Beans har thread ke saath ek hi pal me shared hain, toh request ka data locals me rakho, fields me kabhi nahi.</li>

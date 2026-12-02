@@ -24,7 +24,7 @@ related: redis-job-scheduler, rabbitmq-routing, notification-service
 
 <!-- section: constraints -->
 <ul>
-<li><strong>Writes fast rehni chahiye thi.</strong> Zyadatar events ko rules engine ki keemat bharni hi nahi chahiye.</li>
+<li><strong>Writes fast rehni chahiye thi.</strong> Zyadatar events ko rules engine ki cost bharni hi nahi chahiye.</li>
 <li><strong>Kuch rules ko block karna hi hai.</strong> &ldquo;Ye row likhne mat do&rdquo; transaction commit hone ke baad nahi ho sakta.</li>
 <li><strong>Zyadatar rules ko block nahi karna chahiye.</strong> Ek Teams message fail hone se kisi customer ka save kabhi fail nahi hona chahiye.</li>
 <li><strong>Events pehle se RabbitMQ pe beh rahe the.</strong> Data service entity events publish karti thi, toh async path ke liye pipe already maujood thi.</li>
@@ -148,11 +148,11 @@ CREATE TABLE hook_actions (
 </svg>
 </div>
 
-<p>Blocking path har transaction ke liye ek <em>allow</em> cache bhi karta hai, taki retry ki hui write external approval call ki keemat do baar na bhare. Cache sirf allow hota hai: deny dobara nikalna sasta hai, aur use cache karna ek block ko chipka dene ka bahut ganda tareeka hota.</p>
+<p>Blocking path har transaction ke liye ek <em>allow</em> cache bhi karta hai, taki retry ki hui write external approval call ki cost do baar na bhare. Cache sirf allow hota hai: deny dobara nikalna cheap hai, aur use cache karna ek block ko chipka dene ka bahut ganda tareeka hota.</p>
 
 <h4>Jobs jo apni configuration se zyada jeete hain</h4>
 <p>Aaj register hui job do din baad fire hoti hai, aur tab tak hook edit ya delete ho chuka ho sakta hai. Job apni audit row id saath le ke chalti hai, aur fire hone pe orchestrator hook ko dobara padhta hai. Agar row cancel ho gayi hai, ya schedule ab us cheez se match nahi karta jo register hui thi, to job chalane ki jagah deregister kar di jaati hai.</p>
-<p>Recurring jobs ko do kism ki rows chahiye: ek <strong>template</strong> jo kehti hai ki schedule maujood hai, aur har firing ke liye ek <strong>instance</strong>. Is split ke bina tu &ldquo;schedule zinda hai&rdquo; aur &ldquo;ye run fail hua&rdquo; me farak nahi kar sakta.</p>
+<p>Recurring jobs ko do kism ki rows chahiye: ek <strong>template</strong> jo kehti hai ki schedule maujood hai, aur har firing ke liye ek <strong>instance</strong>. Is split ke bina tu &ldquo;schedule alive hai&rdquo; aur &ldquo;ye run fail hua&rdquo; me farak nahi kar sakta.</p>
 
 <!-- section: results -->
 <div class="note"><strong>To fill in:</strong> the numbers &mdash; how many hooks or tenants ended up using it, and how long a new rule took before and after.</div>

@@ -14,7 +14,7 @@ related: realtime-communication
 <li><strong>Login karna</strong>: ek baar khud ko sabit karna &mdash; password se, one-time code se, ya passkey se.</li>
 <li><strong>Logged in bane rehna</strong>: server ka tujhe yaad rakhna, taki tujhe password dobara na bhejna pade.</li>
 </ol>
-<p>Doosra hissa karne ke chaar tareeke: <strong>sessions</strong> (record server ke paas rehta hai, browser sirf ek random id pakadta hai), <strong>JWTs</strong> (tu ek signed token leke ghoomta hai), <strong>API keys</strong> (ek secret jo ek program ko identify karta hai), aur <strong>OAuth / OpenID Connect</strong> (ek service jis pe tu bharosa karta hai, teri taraf se guarantee deti hai).</p>
+<p>Doosra hissa karne ke chaar tareeke: <strong>sessions</strong> (record server ke paas rehta hai, browser sirf ek random id pakadta hai), <strong>JWTs</strong> (tu ek signed token leke ghoomta hai), <strong>API keys</strong> (ek secret jo ek program ko identify karta hai), aur <strong>OAuth / OpenID Connect</strong> (ek service jis pe tu trust karta hai, teri taraf se guarantee deti hai).</p>
 <p class="note">One-line version: authentication = &ldquo;tu hai kaun?&rdquo;, authorisation = &ldquo;tu kar kya sakta hai?&rdquo;. Session = server tujhe yaad rakhta hai. JWT = tu ek signed parchi leke chalta hai jo batati hai tu kaun hai.</p>
 
 <!-- section: why -->
@@ -28,9 +28,9 @@ related: realtime-communication
 <li><strong>Session</strong>: ek simple badge, number 4417. Number ka khud me koi matlab nahi, toh har guard desk pe phone karta hai: &ldquo;4417 kaun hai?&rdquo; 2 baje teri naukri gayi, desk use kaat deta hai, aur agle check pe badge mar jaata hai.</li>
 <li><strong>JWT</strong>: ek pass jis pe likha hai &ldquo;Asha, engineer, floors 1&ndash;5, 6 baje tak valid&rdquo;, aur ek aisi stamp jo nakli banana mushkil hai. Koi phone call nahi &mdash; guard padhta hai aur stamp check karta hai. Fast hai, desk ka phone kharaab ho tab bhi chalta hai. Par 2 baje naukri jaane ke baad bhi pass 6 baje tak chalta rahega.</li>
 <li><strong>API key</strong>: courier company ko diya hua loading-bay card. Wo kisi insaan ka nahi, company ka hai, aur mahino chalta hai.</li>
-<li><strong>OAuth</strong>: ek visitor aisi company ka letter dikhata hai jis pe building bharosa karti hai &mdash; &ldquo;ye Ravi hai, sirf meeting room 2&rdquo;. Building ne Ravi ka password kabhi dekha hi nahi.</li>
+<li><strong>OAuth</strong>: ek visitor aisi company ka letter dikhata hai jis pe building trust karti hai &mdash; &ldquo;ye Ravi hai, sirf meeting room 2&rdquo;. Building ne Ravi ka password kabhi dekha hi nahi.</li>
 </ul>
-<p>Keemat bhi isi kahani me hai. Badges desk ka phone lagatar bajaate rehte hain, aur desk busy ho jaaye to sabka kaam ruk jaata hai. Stamped pass koi call nahi karte, par unhe jaldi cancel bhi nahi kiya ja sakta &mdash; jab tak guards cancel ho chuke passes ki ek list na rakhein, aur wo to wahi phone call wapas aa gaya.</p>
+<p>Cost bhi isi kahani me hai. Badges desk ka phone lagatar bajaate rehte hain, aur desk busy ho jaaye to sabka kaam ruk jaata hai. Stamped pass koi call nahi karte, par unhe jaldi cancel bhi nahi kiya ja sakta &mdash; jab tak guards cancel ho chuke passes ki ek list na rakhein, aur wo to wahi phone call wapas aa gaya.</p>
 
 <!-- section: software -->
 <p>NestJS pe ek food-delivery app: users apne orders dekhte hain, admins sabke. Login dono case me password ek hi tareeke se check karta hai &mdash; <code>argon2.verify(user.passwordHash, password)</code>, ek slow salted <strong>hash</strong> ke against (ek one-way scramble, jisme har user ke liye ek random value mila di jaati hai taki same passwords bhi alag dikhein).</p>
@@ -63,7 +63,7 @@ async getOrder(@Param('id') id: string, @Req() req) {
 
 <!-- section: internals -->
 <p><strong>Session:</strong> server ek lamba random id banata hai, Redis me <code>id &rarr; user, expiry</code> store karta hai, aur <code>Set-Cookie: sid=&hellip;</code> wapas bhejta hai. Browser wo cookie har request pe khud laga deta hai; server har baar use look up karta hai. Logout record delete kar deta hai, aur cookie ek bekaar number ban jaati hai.</p>
-<p><strong>JWT:</strong> server ek token banata hai jisme user id, role aur expiry hoti hai, aur use ek key se <strong>sign</strong> karta hai. Client use ek header me bhejta hai. Server signature aur expiry check karta hai &mdash; sirf token pe maths, koi lookup nahi &mdash; aur phir jo likha hai us pe bharosa kar leta hai.</p>
+<p><strong>JWT:</strong> server ek token banata hai jisme user id, role aur expiry hoti hai, aur use ek key se <strong>sign</strong> karta hai. Client use ek header me bhejta hai. Server signature aur expiry check karta hai &mdash; sirf token pe maths, koi lookup nahi &mdash; aur phir jo likha hai us pe trust kar leta hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="Session ke saath, server har request pe session ID ko ek store mein dhoondta hai. JWT ke saath, server sirf signature check karta hai aur koi lookup nahi chahiye.">
@@ -157,7 +157,7 @@ async getOrder(@Param('id') id: string, @Req() req) {
 <!-- section: mistakes -->
 <ul>
 <li><strong>Login check karna, par ownership nahi.</strong> <code>GET /orders/124</code> kisi aur ka order de deta hai. Isse IDOR kehte hain, aur ye sabse common real data leaks me se ek hai.</li>
-<li><strong>Frontend pe bharosa karna.</strong> Delete button chhupa dena authorisation nahi hai. API to koi bhi call kar sakta hai.</li>
+<li><strong>Frontend pe trust karna.</strong> Delete button chhupa dena authorisation nahi hai. API to koi bhi call kar sakta hai.</li>
 <li><strong>Passwords galat tareeke se store karna.</strong> Plain text kabhi nahi, MD5 jaisa fast hash kabhi nahi. Argon2, bcrypt ya scrypt, salted.</li>
 <li><strong>JWT me secrets, ya lambe chalne waale JWTs bina refresh token ke.</strong> 30-din ka token jo cancel hi nahi ho sakta, leak hone pe 30-din ki problem ban jaata hai.</li>
 <li><strong>Tokens <code>localStorage</code> me rakhna.</strong> Page ka koi bhi script use padh sakta hai. <code>HttpOnly</code> cookie nahi padh sakta.</li>
@@ -191,7 +191,7 @@ Authorization code flow: redirect, user Google pe login karta hai, ek one-time c
 <li>Authentication fail = 401. Authorisation fail = 403.</li>
 <li>Session login ko server pe rakhti hai, aur browser ke paas sirf ek random id hoti hai.</li>
 <li>JWT login ko ek signed token me rakhta hai, toh server bina kisi lookup ke signature aur expiry check kar leta hai.</li>
-<li>Sessions turant cancel ho jaati hain. JWTs expiry tak zinda rehte hain, isliye unhe chhota rakho aur ek refresh token ke saath chalao.</li>
+<li>Sessions turant cancel ho jaati hain. JWTs expiry tak alive rehte hain, isliye unhe chhota rakho aur ek refresh token ke saath chalao.</li>
 <li>JWT ka payload wo koi bhi padh sakta hai jiske paas token hai.</li>
 <li>API keys programs ko identify karti hain, logon ko nahi.</li>
 <li>OAuth kahin aur ke data tak limited access deta hai; OpenID Connect uske upar identity add karta hai.</li>

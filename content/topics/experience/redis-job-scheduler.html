@@ -36,11 +36,11 @@ related: hook-orchestrator, rabbitmq-routing, redis-persistence
 <div class="table-wrap"><table>
 <tr><th>Option</th><th>Tempting kyun tha</th><th>Haar kyun gaya</th></tr>
 <tr><td>In-process timers hi rakho, har service me ek</td><td>Na infrastructure, na nayi service.</td><td>Upar wali chaaron problems. Chaaron ki chaaron.</td></tr>
-<tr><td>Ek table poll karo: abhi due rows, uthi hui ho to lock karke skip</td><td>Ek durable store, naya kuch seekhna nahi, aur lock ki tension database ki.</td><td>Ek hot table jo hamesha poll hoti rahegi, aur poll interval hi teri accuracy ban jaata hai. Saste timers ko to kuch due na ho tab free hona chahiye.</td></tr>
+<tr><td>Ek table poll karo: abhi due rows, uthi hui ho to lock karke skip</td><td>Ek durable store, naya kuch seekhna nahi, aur lock ki tension database ki.</td><td>Ek hot table jo hamesha poll hoti rahegi, aur poll interval hi teri accuracy ban jaata hai. Cheap timers ko to kuch due na ho tab free hona chahiye.</td></tr>
 <tr><td>Broker me ek delayed message</td><td>Store ki zaroorat hi nahi &mdash; abhi publish karo, baad me pahunch jaayega.</td><td>Publish hone ke baad message na cancel ho sakta hai, na pause, na move &mdash; aur query karne ko kuch bachta hi nahi.</td></tr>
 <tr><td><strong>Chuna gaya:</strong> ghadi ke liye sorted set, record ke liye table, delivery ke liye queue</td><td>Har hissa wahi kaam karta hai jisme wo achha hai, aur teeno pehle se maujood the.</td><td>Do stores ko aapas me milaake rakhna padta hai, aur sabse tedhi logic Lua me chali jaati hai.</td></tr>
 </table></div>
-<p>Shape kuch aisa: <strong>PostgreSQL</strong> rakhta hai ki job hai kya, toh wo kuch bhi ho jaaye bach jaati hai. <strong>Redis</strong> rakhta hai ki wo agli baar kab due hai, kyunki sorted set &ldquo;abhi kya due hai?&rdquo; aur &ldquo;agla kya due hai?&rdquo; dono ek saste call me bata deta hai. <strong>RabbitMQ</strong> use deliver karta hai, toh consumers ko ek aam message jaisa hi dikhta hai.</p>
+<p>Shape kuch aisa: <strong>PostgreSQL</strong> rakhta hai ki job hai kya, toh wo kuch bhi ho jaaye bach jaati hai. <strong>Redis</strong> rakhta hai ki wo agli baar kab due hai, kyunki sorted set &ldquo;abhi kya due hai?&rdquo; aur &ldquo;agla kya due hai?&rdquo; dono ek cheap call me bata deta hai. <strong>RabbitMQ</strong> use deliver karta hai, toh consumers ko ek aam message jaisa hi dikhta hai.</p>
 
 <!-- section: architecture -->
 <div class="diagram">
@@ -157,7 +157,7 @@ return ids</code></pre>
 <ul>
 <li><strong>Move ko ek atomic step me rakho.</strong> &ldquo;Padho kya due hai, phir use taken mark karo&rdquo; do steps hain aur ek race hai. Ek script use ek step bana deti hai, aur race khatam ho jaati hai.</li>
 <li><strong>In-flight kaam ko ek timestamp chahiye.</strong> Ye jaanna ki job pe kaam ho raha hai bekaar hai; <em>kab se</em> ho raha hai &mdash; yahi crash ko recoverable banata hai.</li>
-<li><strong>Timers polling se behtar hain.</strong> Loop me &ldquo;kuch due hai kya?&rdquo; poochne ki keemat utni hi hai, kaam ho ya na ho. Agle known due time tak sona idle me kuch nahi leta.</li>
+<li><strong>Timers polling se behtar hain.</strong> Loop me &ldquo;kuch due hai kya?&rdquo; poochne ki cost utni hi hai, kaam ho ya na ho. Agle known due time tak sona idle me kuch nahi leta.</li>
 <li><strong>Cancel aur pause ek state machine hain.</strong> Baad me thonk do to ye sar dard ban jaate hain, kyunki request aate waqt job mid-claim ho sakti hai.</li>
 </ul>
 
@@ -173,7 +173,7 @@ return ids</code></pre>
 
 <h4>Questions it invites</h4>
 <ul>
-<li><strong>Table poll kyun nahi ki?</strong> Chalti hai, par idle aur busy dono me keemat utni hi hai, aur poll interval hi teri accuracy ban jaata hai.</li>
+<li><strong>Table poll kyun nahi ki?</strong> Chalti hai, par idle aur busy dono me cost utni hi hai, aur poll interval hi teri accuracy ban jaata hai.</li>
 <li><strong>Redis set kho de to?</strong> Wahi kamzor jagah hai. Durable record table hai, aur main set ko boot pe usi se rebuild karta.</li>
 <li><strong>Exactly once?</strong> Nahi. At-least-once, kyunki reap hui job do baar fire ho sakti hai. Consumers idempotent rehte hain.</li>
 <li><strong>Job ko beech me cancel kar sakte ho?</strong> Agar wait kar rahi hai to hata di jaati hai. Agar claim ho chuki hai to pause ek request ki tarah record hota hai aur worker use agle safe point pe park kar deta hai.</li>
@@ -190,7 +190,7 @@ return ids</code></pre>
 <ul>
 <li>In-process timers restart pe apni jobs kho dete hain, replicas me duplicate ho jaate hain, aur na cancel ho sakte hain na inspect.</li>
 <li>Scheduler job ko teen stores me baant deta hai: wo hai kya &mdash; Postgres, kab due hai &mdash; Redis, delivery &mdash; RabbitMQ.</li>
-<li>Due time ke score wala sorted set &ldquo;abhi kya due hai?&rdquo; aur &ldquo;agla kya due hai?&rdquo; dono sasta jawab de deta hai.</li>
+<li>Due time ke score wala sorted set &ldquo;abhi kya due hai?&rdquo; aur &ldquo;agla kya due hai?&rdquo; dono cheap jawab de deta hai.</li>
 <li>Claim karna ek hi Lua script hai, toh due padhna aur use bahar nikaalna atomic hai aur do workers ek hi job nahi le sakte.</li>
 <li>Claimed jobs ek doosre sorted set me jaati hain, jiska score ye hai ki wo kab claim hui thi.</li>
 <li>Ek reaper purani claims wapas ready set me daal deta hai &mdash; mare hue worker ki jobs aise hi wapas milti hain.</li>

@@ -1,6 +1,6 @@
 <!--
 title: CORS (Cross-Origin Resource Sharing)
-summary: Browser ka wo rule jo ek web page ko doosri site ki responses padhne se rokta hai, aur wo headers jo server bhejta hai taki jin sites pe wo bharosa karta hai unhe ijazat mil jaaye.
+summary: Browser ka wo rule jo ek web page ko doosri site ki responses padhne se rokta hai, aur wo headers jo server bhejta hai taki jin sites pe wo trust karta hai unhe ijazat mil jaaye.
 category: Security
 order: 17
 related: authentication-authorisation
@@ -13,7 +13,7 @@ related: authentication-authorisation
 <li><code>http://localhost:3000</code> aur <code>http://localhost:4000</code>: port alag hai.</li>
 </ul>
 <p>Browsers <strong>same-origin policy</strong> follow karte hain: ek origin ka script doosre origin ki response padh nahi sakta. Ye na hota, to tu jo bhi page kholta wo tere browser me pehle se padi cookies use karke tera mail padh leta.</p>
-<p><strong>CORS</strong> wo tareeka hai jisse server un origins ke liye exception banata hai jin pe wo bharosa karta hai. Wo apni response me <code>Access-Control-Allow-Origin</code> jaise headers add karta hai. Browser unhe padhta hai aur tay karta hai ki script ko response milegi ya nahi. Ye check sirf browsers karte hain. curl, Postman, mobile apps aur doosre servers nahi karte.</p>
+<p><strong>CORS</strong> wo tareeka hai jisse server un origins ke liye exception banata hai jin pe wo trust karta hai. Wo apni response me <code>Access-Control-Allow-Origin</code> jaise headers add karta hai. Browser unhe padhta hai aur tay karta hai ki script ko response milegi ya nahi. Ye check sirf browsers karte hain. curl, Postman, mobile apps aur doosre servers nahi karte.</p>
 <p class="note">One-line version: browser default me cross-origin reads block karta hai, aur CORS headers server ka ye kehna hain ki &ldquo;ye origin meri responses padh sakta hai&rdquo;.</p>
 
 <!-- section: why -->
@@ -43,7 +43,7 @@ related: authentication-authorisation
 <li><strong>Risky kaam</strong>, jaise account band karna: assistant pehle bank ko phone karta hai aur poochta hai ki us salesperson se ye request wo lega ya nahi. Wahi call <strong>preflight</strong> hai.</li>
 <li><strong>Tera card use karna</strong>: bank ko salesperson ka naam exactly likhna padega. &ldquo;Koi bhi&rdquo; nahi chalega.</li>
 </ul>
-<p>Keemat bhi dikhti hai. Har phone call me time lagta hai. Aur jo chor seedha bank ke andar ghus jaata hai, wo assistant se milta hi nahi &mdash; toh bank ko apna ID check phir bhi rakhna padta hai.</p>
+<p>Cost bhi dikhti hai. Har phone call me time lagta hai. Aur jo chor seedha bank ke andar ghus jaata hai, wo assistant se milta hi nahi &mdash; toh bank ko apna ID check phir bhi rakhna padta hai.</p>
 
 <!-- section: software -->
 <p><code>https://app.example.com</code> pe chalta ek React app <code>https://api.example.com</code> pe chalti NestJS API call karta hai. Pehli call browser console me fail ho jaati hai:</p>
@@ -138,11 +138,11 @@ await app.listen(3000);</code></pre>
 <tr><td>Kab trigger hota hai</td><td>GET, HEAD, form POST</td><td>Baaki methods, JSON, custom headers</td><td>Cookies cross-origin jaati hon</td></tr>
 <tr><td>Round trips</td><td>1</td><td>2, ya cache chalne tak 1</td><td>Apne base type jitne</td></tr>
 <tr><td><code>Allow-Origin: *</code></td><td>Chalta hai</td><td>Chalta hai</td><td>Browser mana kar deta hai</td></tr>
-<tr><td>Dhyaan kahan rakhna hai</td><td>Block hone pe bhi request chalti hai</td><td>Preflight me token hota hi nahi</td><td>Galat origin pe bharosa kar lena</td></tr>
+<tr><td>Dhyaan kahan rakhna hai</td><td>Block hone pe bhi request chalti hai</td><td>Preflight me token hota hi nahi</td><td>Galat origin pe trust kar lena</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p><strong>Preflights ki keemat kya hai.</strong> Assumptions, example ke liye banaye hue: ek dashboard har 10 s me <code>Authorization</code> header ke saath <code>GET /orders</code> poll karta hai, ek round trip 80 ms leta hai, aur 10,000 dashboards khule hain.</p>
+<p><strong>Preflights ki cost kya hai.</strong> Assumptions, example ke liye banaye hue: ek dashboard har 10 s me <code>Authorization</code> header ke saath <code>GET /orders</code> poll karta hai, ek round trip 80 ms leta hai, aur 10,000 dashboards khule hain.</p>
 <ul>
 <li>Ek dashboard ke ek ghante ke polls: 3,600 &divide; 10 = <strong>360</strong>.</li>
 <li><code>Access-Control-Max-Age</code> na ho, to browsers preflight sirf 5 s cache karte hain. Har poll ko naya chahiye: <strong>360 extra requests</strong>, aur har poll 80 + 80 = <strong>160 ms</strong> leta hai.</li>
@@ -155,7 +155,7 @@ await app.listen(3000);</code></pre>
 <ul>
 <li><strong>Wildcard vs allow list.</strong> <code>*</code> ek saath har caller ke liye chal jaata hai, par cookies ke saath use nahi ho sakta. List safe hai, par use koi na koi update karta rehna padega.</li>
 <li><strong>Lamba cache vs jaldi badalna.</strong> Lamba <code>Max-Age</code> zyadatar preflights hata deta hai. Par jis browser ne purana jawab cache kar liya, wo expiry tak wahi use karta rahega.</li>
-<li><strong>Alag API domain vs ek hi origin.</strong> Do domains alag-alag deploy aur scale hote hain, aur har call pe CORS ki keemat bharte hain. Ek reverse proxy ke peeche ek hi origin ho, to CORS ki zaroorat hi nahi.</li>
+<li><strong>Alag API domain vs ek hi origin.</strong> Do domains alag-alag deploy aur scale hote hain, aur har call pe CORS ki cost bharte hain. Ek reverse proxy ke peeche ek hi origin ho, to CORS ki zaroorat hi nahi.</li>
 <li><strong>Cookies vs tokens.</strong> Cross-origin cookies ko credentials mode aur exact origin chahiye. Header me token wo sab bacha leta hai, par preflight hamesha trigger karta hai.</li>
 </ul>
 

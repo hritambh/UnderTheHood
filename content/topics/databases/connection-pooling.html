@@ -44,7 +44,7 @@ WHERE backend_type = 'client backend' AND datname = 'pool_demo';
 --  43505 | shop_app | idle      &lt;- also a process: postgres: shop_app pool_demo
 --  43506 | shop_app | idle
 --  43507 | shop_app | idle</code></pre>
-<p><strong>Har connection ek poora operating-system process hai</strong> &mdash; zinda, memory pakde hue, chahe idle hi pada ho. Chauthi window ko darwaze pe hi rok diya jaata hai: <code>FATAL: too many connections for role "shop_app"</code>.</p>
+<p><strong>Har connection ek poora operating-system process hai</strong> &mdash; alive, memory pakde hue, chahe idle hi pada ho. Chauthi window ko darwaze pe hi rok diya jaata hai: <code>FATAL: too many connections for role "shop_app"</code>.</p>
 <p>Ab measure karte hain ki reuse se bachta kitna hai. <code>pgbench</code> ek chhoti si query 3 second tak chalata hai; <code>-C</code> har query pe nayi connection kholta hai.</p>
 <pre><code>$ pgbench -n -f one-query.sql -c 1 -T 3 pool_demo      # kept open
 latency average = 0.076 ms     tps = 13123
@@ -107,7 +107,7 @@ latency average = 2.818 ms  (2.333 ms of it connecting)   tps = 355</code></pre>
 </table></div>
 <p><strong>App pool</strong> har server app ka starting point hai: extra kuch chalana nahi padta, aur requests wahin wait karti hain jahan tu unhe log kar sakta hai. Kamzori ye hai ki pools ek doosre ko jaante hi nahi &mdash; das instances, har ek pool of 20, matlab 200 tak maang sakte hain.</p>
 <p><strong>Session mode</strong> bilkul PostgreSQL ki tarah behave karta hai, par jo client connected pada rehta hai wo apni real connection pakde rehta hai &mdash; kaam ho ya na ho. Toh long-lived apps utni hi connections rokte hain jitni pehle.</p>
-<p><strong>Transaction mode</strong> me asli sharing hoti hai: real connection sirf <code>BEGIN</code> aur <code>COMMIT</code> ke beech pakdi jaati hai, toh hazaar mostly-idle clients bees real connections share kar lete hain. Keemat ye hai ki jo bhi cheez transaction ke baad tak connection pe zinda rehti hai, wo toot jaati hai &mdash; session <code>SET</code> (iske liye <code>SET LOCAL</code> use karo), <code>LISTEN</code>, session locks, temp tables, SQL <code>PREPARE</code>.</p>
+<p><strong>Transaction mode</strong> me asli sharing hoti hai: real connection sirf <code>BEGIN</code> aur <code>COMMIT</code> ke beech pakdi jaati hai, toh hazaar mostly-idle clients bees real connections share kar lete hain. Cost ye hai ki jo bhi cheez transaction ke baad tak connection pe alive rehti hai, wo toot jaati hai &mdash; session <code>SET</code> (iske liye <code>SET LOCAL</code> use karo), <code>LISTEN</code>, session locks, temp tables, SQL <code>PREPARE</code>.</p>
 <p>Bade setups me aam taur pe dono hote hain: har instance pe ek chhota pool, aur wo pool ek transaction-mode pooler ki taraf point karta hai.</p>
 
 <!-- section: numbers -->
@@ -157,7 +157,7 @@ finally { client.release(); }                   // always give it back</code></p
 <ul>
 <li><strong>Chhota pool vs bada pool.</strong> Chhota database ko fast rakhta hai aur requests ko tere app ke andar wait karata hai. Bada sabko ek saath andar bhej deta hai, aur phir wo sab database ke andar ek doosre ko slow karte hain.</li>
 <li><strong>Wait karna vs jaldi fail hona.</strong> Lamba wait chhote bursts chhupa leta hai, par requests tab tak jamti rehti hain jab tak sab ek saath timeout na ho jaayein. Chhota wait kuch requests pehle hi chhod deta hai aur baaki ko healthy rakhta hai.</li>
-<li><strong>App pool vs pooler.</strong> App pool free aur simple hai, par sirf khud ko jaanta hai. Pooler ek shared cap deta hai &mdash; keemat ek aur program, ek aur hop, aur ek aur cheez jo fail ho sakti hai.</li>
+<li><strong>App pool vs pooler.</strong> App pool free aur simple hai, par sirf khud ko jaanta hai. Pooler ek shared cap deta hai &mdash; cost ek aur program, ek aur hop, aur ek aur cheez jo fail ho sakti hai.</li>
 <li><strong>Transaction mode vs session mode.</strong> Transaction mode kahin behtar share karta hai aur session features cheen leta hai &mdash; aur wo bugs clear errors ki tarah nahi, ajeeb behaviour ki tarah dikhte hain.</li>
 </ul>
 
@@ -173,7 +173,7 @@ finally { client.release(); }                   // always give it back</code></p
 <li><strong>Instances se multiply karna bhool jaana.</strong> Pool of 20 chhota lagta hai, jab tak uski 12 copies na ho jaayein. Instances &times; pool size nikaalo aur use limit se neeche, thodi jagah chhod ke rakho.</li>
 <li><strong>Slow chal raha hai to pool bada kar dena.</strong> Busy database pe isse sirf aur queries aa jaati hain jo unhi cores ke liye ladti hain.</li>
 <li><strong>Connection wapas na dena.</strong> Ek bhi path jo <code>release()</code> se pehle throw kar de, wo ek connection hamesha ke liye kha jaata hai. <code>finally</code> me release karo.</li>
-<li><strong>Slow non-database kaam ke dauraan connection pakde rehna.</strong> Ek 300 ms ka API call throughput bees guna gira deta hai. Slow kaam pehle nipta lo, phir connection borrow karo.</li>
+<li><strong>Slow non-database kaam ke time connection pakde rehna.</strong> Ek 300 ms ka API call throughput bees guna gira deta hai. Slow kaam pehle nipta lo, phir connection borrow karo.</li>
 <li><strong>Har request pe naya pool banana.</strong> Ye to pool na hone jaisa hi hai. Ek pool, start-up pe.</li>
 <li><strong>Wait timeout na rakhna.</strong> Hamesha wait karti requests ki wajah se bhara hua pool ek atka hua app lagta hai.</li>
 <li><strong>Transactions khuli chhod dena.</strong> <code>BEGIN</code> bina <code>COMMIT</code> ke connection aur uske locks dono pakde rakhta hai. <code>idle_in_transaction_session_timeout</code> set karo.</li>
@@ -183,10 +183,10 @@ finally { client.release(); }                   // always give it back</code></p
 <!-- section: interview -->
 <h4>Common questions</h4>
 <ul>
-<li><strong>Pool hota kya hai?</strong> Khuli connections jo requests udhaar leti hain aur wapas kar deti hain. Connect karna ek chhoti query se kahin mehnga hai, aur database ki ek hard limit hai.</li>
+<li><strong>Pool hota kya hai?</strong> Khuli connections jo requests udhaar leti hain aur wapas kar deti hain. Connect karna ek chhoti query se kahin zyada expensive hai, aur database ki ek hard limit hai.</li>
 <li><strong>Size kaise decide karoge?</strong> Database side se: limit minus reserve, divided by instances. Kaam ki side se: requests/s &times; hold time. Pehla wala chhota nikle to pooler add karo.</li>
 <li><strong>Pool khaali ho jaaye to?</strong> Request queue me lagti hai, phir ya to connection milti hai ya timeout ho jaata hai.</li>
-<li><strong>Session pooling ya transaction pooling?</strong> Session poore client connection ke liye ek real connection pakadta hai; transaction har transaction ke hisaab se, isliye kahin zyada clients share kar lete hain &mdash; keemat connection-level features ki.</li>
+<li><strong>Session pooling ya transaction pooling?</strong> Session poore client connection ke liye ek real connection pakadta hai; transaction har transaction ke hisaab se, isliye kahin zyada clients share kar lete hain &mdash; cost connection-level features ki.</li>
 </ul>
 <h4>Follow-ups to expect</h4>
 <ul>
@@ -206,6 +206,6 @@ finally { client.release(); }                   // always give it back</code></p
 <li>Measured example me connect karna 2.3 ms tha aur query 0.076 ms &mdash; matlab 83% sirf setup.</li>
 <li>Jab instances mil ke limit paar karne lagein, aage PgBouncer transaction mode me laga do.</li>
 <li>Transaction mode session <code>SET</code>, <code>LISTEN</code> aur session locks tod deta hai.</li>
-<li>Release hamesha <code>finally</code> me karo, aur slow non-database kaam ke dauraan connection kabhi pakde mat raho.</li>
+<li>Release hamesha <code>finally</code> me karo, aur slow non-database kaam ke time connection kabhi pakde mat raho.</li>
 <li><code>idle in transaction</code> matlab transaction khula chhod diya gaya; timeout set karo taki database khud khatam kar de.</li>
 </ul>

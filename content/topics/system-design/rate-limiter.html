@@ -25,7 +25,7 @@ related: cache-service, caching-and-invalidation, redis-persistence, load-balanc
 <ul>
 <li><strong>Fast:</strong> 99th percentile pe 2 ms se kam add kare. Ye har ek request se pehle chalta hai.</li>
 <li><strong>Toot jaaye to bhi bina nuksaan ke:</strong> limiter down ho to normal traffic chalta rahe. Ye khud kabhi outage nahi banna chahiye.</li>
-<li><strong>Sasta:</strong> per request ek network round trip, teen nahi.</li>
+<li><strong>Cheap:</strong> per request ek network round trip, teen nahi.</li>
 <li><strong>Itna accurate ki kaam chal jaaye:</strong> 100 ki limit pe 105 nikal gaye to chalega. 1,000 nikal gaye to nahi.</li>
 <li><strong>Bursts ke saath dostana:</strong> shaant pada client apna bachaya hua budget ek saath kharch kar sakta hai. Asli clients bursts me hi aate hain.</li>
 </ul>
@@ -72,11 +72,11 @@ Retry-After: 24</code></pre>
 <ul>
 <li><strong>Headers success pe bhi bhejo</strong>, sirf <code>429</code> pe nahi. Jis client ko dikh raha hai ki uske paas 7 bache hain, wo khud se dheema ho sakta hai. Jise sirf zero pe pata chalta hai, wo nahi.</li>
 <li><strong><code>Retry-After</code> optional nahi hai.</strong> Uske bina har blocked client turant retry karta hai, aur jo limiter retry storm shuru kara de usne cheezein aur bigaad di.</li>
-<li><strong>Cost se ek endpoint das ka gin sakta hai.</strong> 30 second chalne wali report ka kharcha ek key lookup jitna nahi hona chahiye.</li>
+<li><strong>Cost se ek endpoint das ka gin sakta hai.</strong> 30 second chalne wali report ki cost ek key lookup jitni nahi honi chahiye.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>Redis</strong> counters rakhta hai. Usme per-key expiry built in hai, wo atomic maths ek hi round trip me kar leta hai, aur restart pe saare counters kho jaane ka kharcha ek window ki zyada udaarta hai &mdash; data nahi. <strong>PostgreSQL</strong> rules rakhta hai: 20 rows, insaanon ke edit kiye hue, har pod ki memory me padhe jaate hain aur har 10 second me refresh hote hain. Counters ka kuch bhi durable nahi hai, aur ye jaan-bujh ke hai.</p>
+<p><strong>Redis</strong> counters rakhta hai. Usme per-key expiry built in hai, wo atomic maths ek hi round trip me kar leta hai, aur restart pe saare counters kho jaane ki cost ek window ki zyada udaarta hai &mdash; data nahi. <strong>PostgreSQL</strong> rules rakhta hai: 20 rows, insaanon ke edit kiye hue, har pod ki memory me padhe jaate hain aur har 10 second me refresh hote hain. Counters ka kuch bhi durable nahi hai, aur ye jaan-bujh ke hai.</p>
 
 <pre><code>-- rules live in PostgreSQL: tiny, human-edited, versioned
 CREATE TABLE rules (
@@ -238,16 +238,16 @@ return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 <tr><td>Rules database down</td><td>Kuch nahi</td><td>Har pod aakhri dekhe hue rules apne paas rakhta hai, bina kisi time limit ke. Changes karna band ho jaata hai, enforcement nahi</td></tr>
 <tr><td>Ek gateway pod ki clock drift kar jaaye</td><td>Kuch nahi</td><td>Script Redis ki clock padhta hai, toh pod ka apna time maths me aata hi nahi</td></tr>
 <tr><td>Beech check me ek pod crash ho jaaye</td><td>Ek request fail hoti hai</td><td>Token pehle hi kharch ho chuka tha. Budget ka ek token chala gaya aur kisi ko pata bhi nahi chalega</td></tr>
-<tr><td>Client <code>429</code> ignore karta rahe</td><td>Ab bhi <code>429</code></td><td>Lagataar kuch sau denials ke baad us key ko edge pe hi 60 second ke liye drop kar do, taki denials ka kharcha humein na padhe</td></tr>
+<tr><td>Client <code>429</code> ignore karta rahe</td><td>Ab bhi <code>429</code></td><td>Lagataar kuch sau denials ke baad us key ko edge pe hi 60 second ke liye drop kar do, taki denials ki cost humein na uthani pade</td></tr>
 <tr><td>Ek minute me traffic teen guna</td><td>Limit paar karne wale callers blocked, baaki sab theek</td><td>Ye to system ka kaam karna hai. Dekhne wali cheez Redis hai, jise ab teen guna calls mil rahi hain</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Token bucket vs sliding log.</strong> Sau timestamps ki jagah per caller do numbers, toh 20 GB ki jagah 200 MB. Badle me ye jaanna chhod dete hain ki kaunsi request theek kab aayi thi.</li>
-<li><strong>Gateway ke andar vs apni alag service.</strong> Kisi bhi request pe extra network hop nahi. Keemat ye hai ki limiter upgrade karne ka matlab hai har gateway dobara deploy karna.</li>
+<li><strong>Gateway ke andar vs apni alag service.</strong> Kisi bhi request pe extra network hop nahi. Cost ye hai ki limiter upgrade karne ka matlab hai har gateway dobara deploy karna.</li>
 <li><strong>Fail open vs fail closed.</strong> Default open, taki limiter khud kabhi outage na bana sake. Auth rules pe closed, jahan open hona hi outage hai.</li>
-<li><strong>Shared counter vs per-pod counters.</strong> Ek Redis call poore fleet ke across ek sacha budget deti hai. Tokens locally lease karna kahin sasta hai aur caller ko ek lease jitna overshoot karne deta hai.</li>
+<li><strong>Shared counter vs per-pod counters.</strong> Ek Redis call poore fleet ke across ek sacha budget deti hai. Tokens locally lease karna kahin cheaper hai aur caller ko ek lease jitna overshoot karne deta hai.</li>
 <li><strong>Reject vs queue.</strong> Ek <code>429</code> imaandaar aur turant hai. Queueing problem ko slow responses ke peeche chhupa deti aur unhe pakad ke memory bhi rok leti.</li>
 </ul>
 
@@ -267,7 +267,7 @@ return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 <li>Limit kis hisaab se lagani hai: API key, user, IP, ya teeno ek saath?</li>
 <li>Thoda overshoot chalega? Nahi chalega to ye quota problem hai, limiter nahi.</li>
 <li>Bursts allow hone chahiye, ya traffic bilkul smooth rehna chahiye?</li>
-<li>Ek region ya kai? Regions ke across global counters har request pe ek cross-region hop ka kharcha maangte hain.</li>
+<li>Ek region ya kai? Regions ke across global counters har request pe ek cross-region hop ki cost maangte hain.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
@@ -282,14 +282,14 @@ return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 <ul>
 <li>Rate limiter ek counter hai jiske saath ek deadline hai, aur use fleet ka har server share karta hai.</li>
 <li>Ye un giney-chuney systems me se hai jinka read to write ratio 1 to 1 hai: har check usi cheez ko badal deta hai jo usne abhi padhi.</li>
-<li>Counters Redis me rehte hain aur kabhi durable nahi banaye jaate. Unka kho jaana ek window ka kharcha hai, data ka nahi.</li>
+<li>Counters Redis me rehte hain aur kabhi durable nahi banaye jaate. Unka kho jaana ek window ki cost hai, data ki nahi.</li>
 <li>Rules PostgreSQL me rehte hain, 20 rows, aur har 10 second me har pod ki memory me aa jaate hain.</li>
 <li>Fixed window 100 a minute ki limit pe do second me 200 requests nikal jaane deta hai.</li>
-<li>Sliding log exact hai aur per request ek timestamp ka kharcha leta hai: 200 MB ki jagah 20 GB.</li>
+<li>Sliding log exact hai aur per request ek timestamp ki cost leta hai: 200 MB ki jagah 20 GB.</li>
 <li>Token bucket jeet jaata hai: per caller do numbers, aur bursts bug ki jagah ek setting ban jaate hain.</li>
 <li>Pods ke across read-modify-write race karta hai, isliye poora check ek Lua script hai, ek round trip me.</li>
 <li>Script Redis ki apni clock padhta hai, toh tez ghadi wala gateway muft tokens nahi chhaap sakta.</li>
 <li>Default fail open, aur auth rules pe fail closed, jahan sab kuch nikal jaane dena hi asli nuksaan hai.</li>
 <li><code>Retry-After</code> hamesha bhejo, warna har blocked client ek saath retry karega aur haalat aur bigad jaayegi.</li>
-<li>100&times; pe kharcha khud round trip ka hai, toh pods tokens blocks me lease karke locally kharch karte hain.</li>
+<li>100&times; pe cost khud round trip ki hai, toh pods tokens blocks me lease karke locally kharch karte hain.</li>
 </ul>

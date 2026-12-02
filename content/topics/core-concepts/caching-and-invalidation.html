@@ -7,14 +7,14 @@ related: redis-persistence, cqrs, indexing-strategies, doctor-appointment-bookin
 -->
 
 <!-- section: what -->
-<p><strong>Cache</strong> matlab kisi answer ki copy, kahin fast jagah rakhi hui, taki agli baar wahi request poori keemat na bhare. Copy memory me rehti hai; asli data wahin ka wahin rehta hai.</p>
+<p><strong>Cache</strong> matlab kisi answer ki copy, kahin fast jagah rakhi hui, taki agli baar wahi request poori cost na bhare. Copy memory me rehti hai; asli data wahin ka wahin rehta hai.</p>
 <p><strong>Invalidation</strong> matlab asli data badalte hi us copy se peecha chhuda lena. Iske bina cache wahi answer baantta rehta hai jo ab sach hai hi nahi.</p>
 <p>Ye ek hi kaam ke do hisse hain, aur aasaan sirf pehla hai. Examples me cache ke liye <strong>Redis</strong> hai aur truth ke liye <strong>PostgreSQL</strong>, par neeche ki koi baat in dono pe depend nahi karti.</p>
 <p class="note">One-line version: cache ek bet hai ki wahi sawaal dobara poocha jaayega. Invalidation wo tareeka hai jisse tu ye bet puraane pad chuke answer se jeetna band kar deta hai.</p>
 
 <!-- section: why -->
-<p>Kuch answers mehnge hote hain aur baar-baar maange jaate hain. Ek product page chaar tables join karta hai aur 20 ms leta hai. Ghante me das hazaar log usse khol rahe hain, toh database wahi kaam das hazaar baar karta hai &mdash; us row ke liye jo pichle mangalwar ek baar badli thi.</p>
-<p>Cache ke bina tu ek bade database se raasta kharidta hai, aur uski keemat hamesha har request pe bharta hai. Cache ke saath pehli request bharti hai, baaki lagbhag free ho jaati hain.</p>
+<p>Kuch answers expensive hote hain aur baar-baar maange jaate hain. Ek product page chaar tables join karta hai aur 20 ms leta hai. Ghante me das hazaar log usse khol rahe hain, toh database wahi kaam das hazaar baar karta hai &mdash; us row ke liye jo pichle mangalwar ek baar badli thi.</p>
+<p>Cache ke bina tu ek bade database se raasta kharidta hai, aur uski cost hamesha har request pe bharta hai. Cache ke saath pehli request bharti hai, baaki lagbhag free ho jaati hain.</p>
 <p>Par ab wahi ek fact do jagah rehta hai, aur jis pal koi us product ko edit karta hai, un dono me se ek jhooth bol raha hota hai. Toh asli sawaal ye nahi hai ki &ldquo;isse cache karun ya nahi?&rdquo; &mdash; asli sawaal hai <strong>ye kitna galat ho sakta hai, aur kitni der tak?</strong></p>
 
 <!-- section: realWorld -->
@@ -25,7 +25,7 @@ related: redis-persistence, cqrs, indexing-strategies, doctor-appointment-bookin
 <li>Har raat <strong>board ponchhna</strong> eviction hai. Har subah <strong>usse dobara likhna</strong> cache fill hai.</li>
 <li><strong>Office me price badhana</strong> ek write hai. Jab tak koi neeche aake board nahi badalta, board galat hai &mdash; aur yahi gap <strong>staleness window</strong> hai.</li>
 </ul>
-<p>Keemat jaldi dikhne lagti hai. Har baar kisi ko board update karna padta hai, aur bhool jaana chupchaap hota hai &mdash; customers ko bas kal ka price bata diya jaata hai. Aur jis subah board khaali hai, pehle bees customers ek saath upar bhej diye jaate hain: wahi queue, jise rokne ke liye board rakha gaya tha.</p>
+<p>Cost jaldi dikhne lagti hai. Har baar kisi ko board update karna padta hai, aur bhool jaana chupchaap hota hai &mdash; customers ko bas kal ka price bata diya jaata hai. Aur jis subah board khaali hai, pehle bees customers ek saath upar bhej diye jaate hain: wahi queue, jise rokne ke liye board rakha gaya tha.</p>
 
 <!-- section: software -->
 <p>Ek product endpoint, <strong>cache-aside</strong> style: app cache check karta hai aur miss pe usse bhar deta hai.</p>
@@ -139,7 +139,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <tr><td>Kitni der galat</td><td>Poore TTL tak</td><td>Milliseconds</td><td>Kabhi nahi</td></tr>
 <tr><td>Set up ka kaam</td><td>Ek argument</td><td>Har write path</td><td>Key design, aur version bhi</td></tr>
 <tr><td>Memory</td><td>Kam</td><td>Kam</td><td>Purane versions pade rehte hain</td></tr>
-<tr><td>Fail kab hota hai</td><td>Jab staleness matter kare</td><td>Jab koi peeth peeche likh de</td><td>Jab version khud data jitna mehnga pade</td></tr>
+<tr><td>Fail kab hota hai</td><td>Jab staleness matter kare</td><td>Jab koi peeth peeche likh de</td><td>Jab version khud data jitna expensive ho jaaye</td></tr>
 <tr><td>Kiske liye</td><td>Jo thoda purana ho to chalta hai</td><td>Zyadatar app caches</td><td>Jo data kabhi stale nahi hona chahiye</td></tr>
 </table></div>
 
@@ -158,7 +158,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <tr><td>Hot key expire hoti hai</td><td>2,000/s &times; 0.020 s</td><td>ek hi row ke liye <strong>40 requests</strong> database pe</td></tr>
 </table></div>
 
-<p>Do baatein isse nikalti hain. <strong>Hit rate hi poora feature hai</strong>: 90% se 50% pe aane ki keemat chaar guna latency aur paanch guna database load hai. Aur aakhri row <strong>cache stampede</strong> hai &mdash; pehla reader jin 20 ms me hot key dobara bharta hai, utne me 40 aur requests usse missing paati hain aur usi ek row ke liye database chali jaati hain.</p>
+<p>Do baatein isse nikalti hain. <strong>Hit rate hi poora feature hai</strong>: 90% se 50% pe aane ki cost chaar guna latency aur paanch guna database load hai. Aur aakhri row <strong>cache stampede</strong> hai &mdash; pehla reader jin 20 ms me hot key dobara bharta hai, utne me 40 aur requests usse missing paati hain aur usi ek row ke liye database chali jaati hain.</p>
 
 <!-- section: tradeoffs -->
 <ul>
@@ -172,7 +172,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <h4>Iske liye haath badhao jab</h4>
 <ul>
 <li>Wahi answers baar-baar maange jaa rahe hon, aur reads writes se kahin zyada hon &mdash; jaise ek product page jo 10,000 baar padha jaata hai aur hafte me ek baar edit hota hai.</li>
-<li>Answer mehnga ho: ek bada join, ek external API call, ek rendered page.</li>
+<li>Answer expensive ho: ek bada join, ek external API call, ek rendered page.</li>
 <li>Kuch second purana hona kisi ko dikhe hi na, aur kuch bigde bhi na.</li>
 </ul>
 
@@ -180,7 +180,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <ul>
 <li><strong>Query pehle se hi fast hai.</strong> Ek 1 ms ke indexed lookup ke aage 0.5 ms ka cache lagane ka koi matlab nahi.</li>
 <li><strong>Har read exact hona chahiye.</strong> Account balances, checkout pe stock, aur har wo cheez jiske upar koi decision liya jaata hai.</li>
-<li><strong>Writes utne hi hain jitne reads.</strong> Invalidation ki keemat reads ki bachat se zyada pad jaati hai.</li>
+<li><strong>Writes utne hi hain jitne reads.</strong> Invalidation ki cost reads ki bachat se zyada pad jaati hai.</li>
 <li><strong>Koi dobara poochta hi nahi.</strong> Ek per-user feed jise koi reload hi nahi karta, usme hit karne ko kuch hai hi nahi.</li>
 </ul>
 
@@ -189,7 +189,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <li><strong>Delete karne ki jagah nayi value cache me likh dena.</strong> Do writers ek order me khatam ho sakte hain aur <code>set</code> doosre order me kar sakte hain, jisse purani value cache me reh jaati hai. Delete karo aur agle reader ko bharne do.</li>
 <li><strong>Delete ke peeche TTL na rakhna.</strong> Ek chhoota hua invalidation &mdash; kisi job se ya manual <code>UPDATE</code> se &mdash; hamesha ke liye galat reh jaata hai. TTL us &ldquo;hamesha&rdquo; ko &ldquo;paanch minute&rdquo; bana deta hai.</li>
 <li><strong>Sab pe ek hi TTL.</strong> Cache ek batch me bhara, to ek batch me hi khaali hoga. Thoda random spread do, 300 second plus 60 tak, taki sab alag-alag expire hon.</li>
-<li><strong>Stampede ko ignore karna.</strong> Wo 40 queries theek us waqt aati hain jab key sabse hot hai. Ek request ko refill karne do aur baaki ko wait karao, ya tab tak purani value serve karo.</li>
+<li><strong>Stampede ko ignore karna.</strong> Wo 40 queries theek tab aati hain jab key sabse hot hai. Ek request ko refill karne do aur baaki ko wait karao, ya tab tak purani value serve karo.</li>
 <li><strong>Failures ko cache kar dena.</strong> Timeout se aaya ek <code>null</code>, paanch minute ke liye cached, ek chhote blip ko outage bana deta hai.</li>
 <li><strong>Bina shape wali keys.</strong> Prefix aur version ke bina tu ek kism ki entries clear hi nahi kar sakta, aur jo deploy JSON ki shape badal de wo har us reader ko tod dega jiske paas purani shape hai.</li>
 </ul>
@@ -200,7 +200,7 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 <li><strong>Invalidation mushkil kyun hai?</strong> Cache ko pata hi nahi chalta ki data badal gaya. Uske bahar kisi ko har path ke har write ko pakadna padta hai, aur ek bhi chhoot jaaye to chupchaap chhoot jaata hai.</li>
 <li><strong>Key delete karein ya update?</strong> Delete &mdash; do writes galat order me <code>set</code> kar sakti hain, aur delete me aisa koi race hai hi nahi.</li>
 <li><strong>Cache stampede kya hai?</strong> Ek hot key expire hoti hai aur refill window ki saari requests ek saath database pe chadh jaati hain. Ek lock se theek karo taki ek hi request refill kare, ya tab tak stale value serve karo.</li>
-<li><strong>Cache-aside ya write-through?</strong> Cache-aside cache ko write path se bahar rakhta hai aur cache ke outage me bhi zinda rehta hai. Write-through dono ko step me rakhta hai, par ab har write cache pe depend karta hai.</li>
+<li><strong>Cache-aside ya write-through?</strong> Cache-aside cache ko write path se bahar rakhta hai aur cache ke outage me bhi alive rehta hai. Write-through dono ko step me rakhta hai, par ab har write cache pe depend karta hai.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
@@ -214,12 +214,12 @@ async update(id: number, patch: Partial&lt;Product&gt;) {
 
 <!-- section: revision -->
 <ul>
-<li>Cache ek mehnge answer ki copy hai jo kahin fast jagah rakhi hai; invalidation matlab asli data badalne pe us copy ko hata dena. Design sawaal ye nahi ki cache karna hai ya nahi, balki ye ki answer kitna stale ho sakta hai.</li>
+<li>Cache ek expensive answer ki copy hai jo kahin fast jagah rakhi hai; invalidation matlab asli data badalne pe us copy ko hata dena. Design sawaal ye nahi ki cache karna hai ya nahi, balki ye ki answer kitna stale ho sakta hai.</li>
 <li>Cache-aside matlab app cache check karta hai, aur miss pe database se query karke cache bhar deta hai.</li>
 <li>Write pe pehle database update karo, phir key <strong>delete</strong> karo. Usse overwrite karna do race karte writers ko purani value peeche chhodne ka mauka de deta hai.</li>
 <li>Invalidate karne ke teen tareeke: ek TTL, write pe delete, ya key me ek version taki purani entries mil hi na sakein. Zyadatar systems doosra karte hain, pehle wale ko neeche rakh ke.</li>
 <li>Hit rate hi poora feature hai: 90% hits pe 2.5 ms aur 200 queries/s mile, 50% pe 10.5 ms aur 1,000.</li>
-<li>Jab ek hot key expire hoti hai, refill ke dauraan har request database pe jaati hai &mdash; example me 40. Yahi cache stampede hai.</li>
+<li>Jab ek hot key expire hoti hai, refill ke time har request database pe jaati hai &mdash; example me 40. Yahi cache stampede hai.</li>
 <li>Har entry ko thode random spread wala TTL do, timeout ko kabhi lambe waqt ke liye cache mat karo, aur har key me ek prefix aur ek version rakho.</li>
 <li>Chhod do jab query pehle se fast ho, jab reads exact chahiye hon, ya jab writes reads jitne hi hon.</li>
 </ul>

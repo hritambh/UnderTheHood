@@ -15,7 +15,7 @@ related: saga-pattern
 <li><strong>Replication</strong>: usi data ki copies. Ek primary writes leta hai, replicas reads serve karte hain. Har server phir bhi sab kuch rakhta hai.</li>
 <li><strong>Sharding</strong>: har server pe alag data. Machines ke beech partitioning.</li>
 </ul></div>
-<p>One-line version: replication = same data, kai copies. Sharding = alag data, kai tukde. Bade systems dono use karte hain, kyunki har shard ke apne replicas hote hain.</p>
+<p>One-line version: replication = same data, kai copies. Sharding = alag data, kai pieces. Bade systems dono use karte hain, kyunki har shard ke apne replicas hote hain.</p>
 
 <!-- section: why -->
 <p>Ek database server teen deewaron se takraata hai:</p>
@@ -104,7 +104,7 @@ export async function getInvoices(tenantId: string) {
 <tr><td>Shards add karna</td><td>Ek range ko todo</td><td><code>% N</code> ke saath mushkil</td><td>Map update kar do</td><td>Ek region add kar do</td></tr>
 <tr><td>Kiske liye</td><td>Time-series, logs</td><td>Scale pe user data</td><td>Multi-tenant SaaS</td><td>Global apps, data ke kanoon</td></tr>
 </table></div>
-<p>Har ek ka apna pench: range har naye write ko sabse naye shard pe daal deta hai. Hash range queries nahi kar paata. Directory har request pe beech me aata hai, toh usse cached aur hamesha up rehna padta hai. Aur regions kabhi barabar nahi hote.</p>
+<p>Har ek ka apna pench: range har naye write ko sabse naye shard pe daal deta hai. Hash range queries nahi kar paata. Directory har request pe beech me aata hai, toh usse cached aur hamesha up rehna padta hai. Aur regions kabhi equal nahi hote.</p>
 
 <h4><code>% N</code> dard kyun deta hai, aur consistent hashing kya karti hai</h4>
 <p><code>shard = hash(key) % 8</code> me har key ka jawab 8 pe tika hai. 9 pe jao aur zyadatar keys kisi aur jagah ki ho jaati hain, toh zyadatar data live traffic ke beech hilne lagta hai.</p>
@@ -136,7 +136,7 @@ export async function getInvoices(tenantId: string) {
 </svg>
 </div>
 
-<p>Do cheezein isse practical banati hain. <strong>Virtual nodes</strong>: har server ring pe 100+ baar baithta hai, toh arcs barabar ho jaate hain. <strong>Fixed slots</strong>: buckets ka ek bada fixed set, aur ek table jisme likha hai kaunsa bucket kiska hai &mdash; Redis Cluster 16,384 use karta hai.</p>
+<p>Do cheezein isse practical banati hain. <strong>Virtual nodes</strong>: har server ring pe 100+ baar baithta hai, toh arcs equal ho jaate hain. <strong>Fixed slots</strong>: buckets ka ek bada fixed set, aur ek table jisme likha hai kaunsa bucket kiska hai &mdash; Redis Cluster 16,384 use karta hai.</p>
 <p>Ye sirf itna decide karti hai ki <em>kaunsi</em> keys hilengi. Unhe live copy karna phir bhi tera hi sardard hai, aur ek hot key ke liye ye kuch nahi karti.</p>
 
 
@@ -147,12 +147,12 @@ export async function getInvoices(tenantId: string) {
 <li>Aage badhne ki jagah chhod ke: <strong>8 shards</strong>, har ek pe lagbhag 2,500 writes/s aur 250 GB.</li>
 </ul>
 <p><strong>8 se 9 shards pe jaana.</strong> <code>hash(key) % N</code> ke saath har 9 me se lagbhag <strong>8 keys (89%)</strong> hilti hain &mdash; site chalte-chalte lagbhag 2 TB hawa me. Consistent hashing ke saath lagbhag <strong>9 me se 1 (11%)</strong> hilti hai: bas itni jitni se naya shard bhar jaaye.</p>
-<p><strong>Hot shard.</strong> 1,000 tenants 8 shards pe barabar baant do to har ek pe 125. Ab ek bahut bada customer akela 30% writes karta hai, 6,000/s. Uske shard pe 6,000 + baaki ka ~1,750 hissa = <strong>7,750 writes/s</strong>, 5,000 ki limit se kahin aage, jabki baaki shards 1,750 pe baithe hain. Barabar row counts ka matlab barabar load nahi nikla &mdash; isi liye directory sharding hai: us tenant ko ek alag shard de do.</p>
+<p><strong>Hot shard.</strong> 1,000 tenants 8 shards pe barabar baant do to har ek pe 125. Ab ek bahut bada customer akela 30% writes karta hai, 6,000/s. Uske shard pe 6,000 + baaki ka ~1,750 hissa = <strong>7,750 writes/s</strong>, 5,000 ki limit se kahin aage, jabki baaki shards 1,750 pe baithe hain. Equal row counts ka matlab equal load nahi nikla &mdash; isi liye directory sharding hai: us tenant ko ek alag shard de do.</p>
 
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Capacity vs query power.</strong> Servers add karke tujhe write aur storage ki jagah milti hai, aur badle me joins, cross-shard transactions, unique constraints aur shards ke across foreign keys chale jaate hain.</li>
-<li><strong>Chhote tukde vs zyada tukde.</strong> Har shard jaldi backup aur rebuild ho jaata hai, par ab tu N set backups, migrations, failovers aur dashboards chalata hai, aur har schema change N baar chalta hai.</li>
+<li><strong>Chhote pieces vs zyada pieces.</strong> Har shard jaldi backup aur rebuild ho jaata hai, par ab tu N set backups, migrations, failovers aur dashboards chalata hai, aur har schema change N baar chalta hai.</li>
 <li><strong>Isolation vs blast radius.</strong> Ek shard down ho to sabke bajaye kuch users jaate hain &mdash; jab tak directory down na ho, kyunki wo sabko le doobta hai.</li>
 <li><strong>Even spread vs locality.</strong> Hashing load failati hai par paas-paas ki rows bikhhera deti hai. Ranges unhe saath rakhti hain par hot spots bana deti hain.</li>
 <li><strong>Abhi vs baad me.</strong> Live resharding backend ke sabse mushkil kaamon me se ek hai, toh jo key tu aaj chunega, usi ke saath jeena hai.</li>
@@ -172,7 +172,7 @@ export async function getInvoices(tenantId: string) {
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Bahut jaldi shard kar dena.</strong> Saari complexity ki keemat tu bahut pehle bhar deta hai, faayda bahut baad me milta hai.</li>
+<li><strong>Bahut jaldi shard kar dena.</strong> Saari complexity ki cost tu bahut pehle bhar deta hai, faayda bahut baad me milta hai.</li>
 <li><strong>Kharab shard key.</strong> <code>created_at</code> har naye write ko ek hi shard pe bhej deta hai. <code>country</code> ek shard ko zyadatar users de deta hai.</li>
 <li><strong><code>% N</code> use karna, aur growth ka koi plan na rakhna.</strong> Jis din tu ek shard add karega, lagbhag sab kuch hilega.</li>
 <li><strong>Sharding aur replication ko ek samajh lena.</strong> Replicas read capacity aur availability dete hain. Write capacity bilkul nahi dete.</li>
@@ -201,13 +201,13 @@ Replication usi data ki copy banati hai, reads aur availability ke liye. Shardin
 
 <!-- section: revision -->
 <ul>
-<li>Sharding rows ko database servers me baantti hai; har tukda ek shard hai.</li>
+<li>Sharding rows ko database servers me baantti hai; har piece ek shard hai.</li>
 <li>Replication data ki copy banati hai, sharding usse baantti hai. Zyadatar systems dono use karte hain.</li>
 <li>Shard key decide karti hai ki row kahan rahegi, aur isse baad me badalna sabse mushkil cheez hai.</li>
 <li>Range, hash, directory aur geographic &mdash; yahi chaar strategies hain.</li>
 <li>Jis query me shard key hai wo ek shard pe jaati hai; jisme nahi hai wo sab pe jaati hai.</li>
 <li>Cross-shard joins, transactions aur unique constraints kaam karna band kar dete hain.</li>
 <li><code>% N</code> me N badalte hi zyadatar data hilta hai; consistent hashing ya fixed slots sirf utna hilate hain jitna jaayaz hai.</li>
-<li>Barabar row counts ka matlab barabar load nahi. Ek bada tenant akela ek shard ko dubo sakta hai.</li>
+<li>Equal row counts ka matlab equal load nahi. Ek bada tenant akela ek shard ko dubo sakta hai.</li>
 <li>Shard sabse aakhir me: indexes, caching, replicas aur badi machine ke baad.</li>
 </ul>

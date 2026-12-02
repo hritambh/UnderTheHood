@@ -1,6 +1,6 @@
 <!--
 title: Indexing Strategies
-summary: Apni queries ke liye sahi indexes kaise chuno: kaunse columns, kis order me, aur kaunsa kism. Aur har index writes aur disk pe kitna mehnga padta hai.
+summary: Apni queries ke liye sahi indexes kaise chuno: kaunse columns, kis order me, aur kaunsa kism. Aur har index writes aur disk pe kitna expensive hai.
 category: Query performance
 order: 10
 related: table-partitioning, postgresql-mvcc, sql-vs-nosql, pagination, database-sharding
@@ -165,7 +165,7 @@ CREATE INDEX orders_created_brin ON orders USING brin (created_at);</code></pre>
 </table></div>
 
 <p>Table 100 guna bada hua. Scan 100 guna slow ho gaya; lookup sirf ek page lamba hua.</p>
-<p><strong>Iski keemat kya hai.</strong> Hamara table 65 MB ka hai aur uske aath indexes 149 MB ke &mdash; data se 2.3 guna zyada. Matlab 100 million rows pe 6.5 GB table aur lagbhag <strong>15 GB indexes</strong>. Ab ek insert nau jagah badlaav karta hai.</p>
+<p><strong>Iski cost kya hai.</strong> Hamara table 65 MB ka hai aur uske aath indexes 149 MB ke &mdash; data se 2.3 guna zyada. Matlab 100 million rows pe 6.5 GB table aur lagbhag <strong>15 GB indexes</strong>. Ab ek insert nau jagah badlaav karta hai.</p>
 
 <!-- section: commands -->
 <h4>Writes roke bina index banao aur hatao</h4>

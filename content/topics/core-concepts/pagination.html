@@ -1,13 +1,13 @@
 <!--
 title: Pagination in Backend Systems
-summary: Ek API badi list ko chhote tukdon me kaise lautati hai: offset, page-number, keyset (seek), cursor, time-based aur hybrid pagination, aur kyun kuch tareeke slow ho jaate hain ya duplicates dikha dete hain.
+summary: Ek API badi list ko chhote chunks me kaise lautati hai: offset, page-number, keyset (seek), cursor, time-based aur hybrid pagination, aur kyun kuch tareeke slow ho jaate hain ya duplicates dikha dete hain.
 category: APIs and Databases
 order: 5
 related: database-sharding
 -->
 
 <!-- section: what -->
-<p><strong>Pagination</strong> matlab ek badi list ko ek saath dene ki jagah chhote tukdon me lautana &mdash; un tukdon ko <strong>pages</strong> kehte hain.</p>
+<p><strong>Pagination</strong> matlab ek badi list ko ek saath dene ki jagah chhote chunks me lautana &mdash; un chunks ko <strong>pages</strong> kehte hain.</p>
 <p>Instagram khol, wo 20 posts load karta hai, duniya ki saari posts nahi. Neeche scroll kar, to wo agle 20 maang leta hai. Har request kisi na kisi tareeke se yahi keh rahi hai: &ldquo;list ka agla hissa do, <em>yahan</em> se shuru karke&rdquo;.</p>
 <p>Pagination ke jitne types hain, wo bas us &ldquo;yahan&rdquo; ko batane ke alag-alag tareeke hain:</p>
 <ul>
@@ -45,7 +45,7 @@ ORDER BY created_at DESC, id DESC
 LIMIT 21;                            -- one extra tells us if more exist
 
 CREATE INDEX posts_created_id_idx ON posts (created_at DESC, id DESC);</code></pre>
-<p><code>id</code> bhi kyun? Do posts ka timestamp same ho sakta hai. Ek unique <strong>tiebreaker</strong> ke bina, barabar time wali rows page ke kinaaron pe ya to skip ho jaati hain ya repeat.</p>
+<p><code>id</code> bhi kyun? Do posts ka timestamp same ho sakta hai. Ek unique <strong>tiebreaker</strong> ke bina, same timestamp wali rows page ke kinaaron pe ya to skip ho jaati hain ya repeat.</p>
 <p>Clients ko <code>created_at</code> aur <code>id</code> ka pata hona hi nahi chahiye, toh dono ko ek opaque token me pack kar de &mdash; yahi <strong>cursor</strong> hai:</p>
 <pre><code>// posts.service.ts
 limit = Math.min(Math.max(limit, 1), 100);   // never trust client limits
@@ -148,8 +148,8 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Flexibility vs speed.</strong> Offset kahin bhi jump karta hai aur kisi bhi sort ke saath chal jaata hai. Keyset fast aur stable hai, par jahan tu khada hai wahan se bas aage ya peeche hi chal sakta hai.</li>
-<li><strong>Total counts vs cost.</strong> &ldquo;Page 3 of 2,481&rdquo; dekhne me achha lagta hai, par ek bade filtered result ko ginna khud page se zyada mehnga pad sakta hai.</li>
-<li><strong>Opaque vs transparent.</strong> Cursor se tu internals badal sakta hai aur clients apni marzi ki position banana band kar dete hain &mdash; keemat ye ki debug karna mushkil ho jaata hai aur &ldquo;page 7&rdquo; wale links chale jaate hain.</li>
+<li><strong>Total counts vs cost.</strong> &ldquo;Page 3 of 2,481&rdquo; dekhne me achha lagta hai, par ek bade filtered result ko ginna khud page se zyada expensive ho sakta hai.</li>
+<li><strong>Opaque vs transparent.</strong> Cursor se tu internals badal sakta hai aur clients apni marzi ki position banana band kar dete hain &mdash; cost ye ki debug karna mushkil ho jaata hai aur &ldquo;page 7&rdquo; wale links chale jaate hain.</li>
 <li><strong>Stability vs snapshots.</strong> Koi bhi method list ko requests ke beech freeze nahi karta. Offset duplicates aur skips deta hai; keyset us row ko miss kar sakta hai jiski sort value badal gayi. Asli snapshot ke liye database snapshot ya ek temporary table chahiye.</li>
 <li><strong>Speed vs write cost.</strong> Keyset tabhi fast hai jab sort se match karta index ho, aur har extra sort option ka matlab ek aur index maintain karna.</li>
 </ul>
@@ -167,7 +167,7 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Stable sort na hona.</strong> Akela <code>ORDER BY created_at</code> unique nahi hai, toh barabar values wali rows har request me alag order me aa jaati hain. Hamesha ek unique tiebreaker add karo.</li>
+<li><strong>Stable sort na hona.</strong> Akela <code>ORDER BY created_at</code> unique nahi hai, toh equal values wali rows har request me alag order me aa jaati hain. Hamesha ek unique tiebreaker add karo.</li>
 <li><strong>Keyset condition haath se, galat likh dena.</strong> <code>created_at &lt; $1 AND id &lt; $2</code> <em>wo nahi hai</em> jo <code>(created_at, id) &lt; ($1, $2)</code> hai, aur ye chupchaap rows skip kar deta hai. Row comparison use karo, ya lamba form: <code>created_at &lt; $1 OR (created_at = $1 AND id &lt; $2)</code>.</li>
 <li><strong>Row comparison ke saath ulte sort directions.</strong> <code>(a, b) &lt; (x, y)</code> tabhi sahi hai jab dono columns ek hi direction me sort ho rahe hon. <code>ORDER BY a DESC, b ASC</code> ke liye lamba form chahiye.</li>
 <li><strong>Keyset bina matching index ke.</strong> Chalega to sahi, bas scan aur sort karega &mdash; wahi cheez jisse tu bachna chah raha tha.</li>
@@ -180,12 +180,12 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 <p><strong>&ldquo;News feed ko kaise paginate karoge?&rdquo;</strong><br>
 Cursor, jiske andar keyset ho: <code>(created_at, id)</code> pe descending sort, last item se ek <code>nextCursor</code> return karo, aur usse match karta index banao. Offset do jagah haarta hai: gehrai ke saath slow, aur nayi posts aate hi duplicates.</p>
 <p><strong>&ldquo;Offset vs cursor?&rdquo;</strong><br>
-Offset chhodne wali rows ginta hai, toh kaam gehrai ke saath badhta hai aur inserts results ko khiska dete hain. Cursor value se yaad rakhta hai ki tu kahan tha. Keemat ye ki kisi bhi page pe jump nahi kar sakte.</p>
+Offset chhodne wali rows ginta hai, toh kaam gehrai ke saath badhta hai aur inserts results ko khiska dete hain. Cursor value se yaad rakhta hai ki tu kahan tha. Cost ye ki kisi bhi page pe jump nahi kar sakte.</p>
 <p><strong>&ldquo;Ek badi table pe &lsquo;page 5 of 300&rsquo; kaise dikhaoge?&rdquo;</strong><br>
-Shallow pages offset se chal jaate hain; mehnga hissa count hai. Usse cache karo, estimate karo, ya sirf &ldquo;Next&rdquo; dikhao.</p>
+Shallow pages offset se chal jaate hain; expensive hissa count hai. Usse cache karo, estimate karo, ya sirf &ldquo;Next&rdquo; dikhao.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Sort me <code>id</code> kyun add kiya? (Barabar timestamps ke liye tiebreaker.)</li>
+<li>Sort me <code>id</code> kyun add kiya? (Equal timestamps ke liye tiebreaker.)</li>
 <li>Kaunsa index? (Jo <code>ORDER BY</code> ke columns aur directions se match kare, equality filters pehle.)</li>
 <li>Ek page peeche kaise jaoge? (Comparison aur sort dono ulte karo, phir rows ko ulta kar do.)</li>
 <li>Shards ke across? (Har shard cursor ke baad wali rows deta hai; server unhe merge karta hai.)</li>

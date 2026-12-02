@@ -19,14 +19,14 @@ related: longest-subarray-sum-k
 <tr><td><code>[3, 2, 4]</code></td><td>6</td><td><code>[1, 2]</code></td><td>2 + 4 = 6. Lubhaane wala galat jawab 3 + 3 hai, jo position 0 ko do baar use karta.</td></tr>
 <tr><td><code>[3, 3]</code></td><td>6</td><td><code>[0, 1]</code></td><td>Ek hi value do positions pe. Dono asli hain, isliye ye chalta hai.</td></tr>
 </table></div>
-<p>Aakhri do rows me hi poori dikkat hai: ek position khud se pair nahi kar sakti, par do barabar values aapas me pair kar sakti hain.</p>
+<p>Aakhri do rows me hi poori dikkat hai: ek position khud se pair nahi kar sakti, par do equal values aapas me pair kar sakti hain.</p>
 
 <!-- section: think -->
 <h4>Interviewer se poochhne wale sawaal</h4>
 <ul>
 <li><strong>Positions ya values?</strong> Yahan positions. Ye matter karta hai, kyunki array sort karne se original positions chali jaati hain.</li>
 <li><strong>Ek position do baar use ho sakti hai?</strong> Nahi. Ek hi value do baar aa sakti hai? Haan.</li>
-<li><strong>Sorted hai kya?</strong> Nahi. Agar hota to sasta solution hai &mdash; pattern wala section dekho.</li>
+<li><strong>Sorted hai kya?</strong> Nahi. Agar hota to cheaper solution hai &mdash; pattern wala section dekho.</li>
 <li><strong>Hamesha theek ek jawab?</strong> Yahan haan. Phir bhi poochho, kyunki &ldquo;koi nahi&rdquo; aur &ldquo;kai&rdquo; dono return badal dete hain.</li>
 </ul>
 
@@ -50,7 +50,7 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
   }
   return null;
 }</code></pre>
-<p>Inner loop ko <code>i + 1</code> se shuru karna hi wo cheez hai jo position ko khud se pair karne se rokti hai, aur isi se koi pair do baar try nahi hota. Keemat hai <strong>O(n&sup2;) time</strong> &mdash; inner step n &times; (n &minus; 1) &divide; 2 baar chalta hai &mdash; aur <strong>O(1) space</strong>.</p>
+<p>Inner loop ko <code>i + 1</code> se shuru karna hi wo cheez hai jo position ko khud se pair karne se rokti hai, aur isi se koi pair do baar try nahi hota. Cost hai <strong>O(n&sup2;) time</strong> &mdash; inner step n &times; (n &minus; 1) &divide; 2 baar chalta hai &mdash; aur <strong>O(1) space</strong>.</p>
 <p>n = 100,000 pe, jab pair aakhir me ho, ye lagbhag <strong>5 billion</strong> checks hain. Ek second me ek billion steps maan lein (ye ek gol number hai, koi measurement nahi) to ye kai second lagta hai, us jawab ke liye jo 100,000 steps me mil sakta tha.</p>
 
 <!-- section: idea -->
@@ -159,7 +159,7 @@ function twoSum(nums: number[], target: number): [number, number] | null {
 <div class="table-wrap"><table>
 <tr><th>Input</th><th>Return hona chahiye</th><th>Galti kyun aasaan hai</th></tr>
 <tr><td><code>[3, 2, 4]</code>, target 6</td><td><code>[1, 2]</code></td><td>Dekhne se pehle store karo, aur 3 khud ko dhoondh leta hai: <code>[0, 0]</code>.</td></tr>
-<tr><td><code>[3, 3]</code>, target 6</td><td><code>[0, 1]</code></td><td>Barabar values ko phir bhi pair karna hai. &ldquo;Jo value store ho chuki use skip karo&rdquo; wala guard ise tod deta hai.</td></tr>
+<tr><td><code>[3, 3]</code>, target 6</td><td><code>[0, 1]</code></td><td>Equal values ko phir bhi pair karna hai. &ldquo;Jo value store ho chuki use skip karo&rdquo; wala guard ise tod deta hai.</td></tr>
 <tr><td><code>[0, 0]</code>, target 0</td><td><code>[0, 1]</code></td><td>Zero aur target 0: <code>need</code> aur value phir se ek hi number hain.</td></tr>
 <tr><td><code>[4, 4, 4, 4]</code>, target 8</td><td><code>[0, 1]</code></td><td>Sab ek jaise. Jo pair pehle milta hai wo pehli do positions ka hai.</td></tr>
 <tr><td><code>[-4, 1, -6, 10]</code>, target &minus;10</td><td><code>[0, 2]</code></td><td>Negatives. Subtraction inhe sambhal leta hai; jo badhte sums maan le wo nahi.</td></tr>
@@ -180,22 +180,22 @@ function twoSum(nums: number[], target: number): [number, number] | null {
 
 <h4>Jab koi doosra move behtar hai</h4>
 <div class="table-wrap"><table>
-<tr><th>Haalat</th><th>Behtar move</th><th>Keemat</th></tr>
+<tr><th>Haalat</th><th>Behtar move</th><th>Cost</th></tr>
 <tr><td>Array pehle se sorted hai</td><td>Do pointers, ek dono sire pe: bada ho to right wale ko andar lao, chhota ho to left wale ko bahar.</td><td>O(n) time, O(1) space</td></tr>
 <tr><td>Ek hi array, bahut saare targets</td><td>Map ek baar banao, har target ka jawab ek pass me do.</td><td>Ek baar O(n), phir har ek O(n)</td></tr>
 <tr><td>Teen numbers ka target</td><td>Sort karo, ek number fix karo, baaki pe do pointers.</td><td>O(n&sup2;) time</td></tr>
 </table></div>
-<p>Yahi move single numbers ki jagah array ke tukdon pe bhi chalta hai: ek running sum rakho aur <code>sum &minus; k</code> dhoondo. Wahi Longest Subarray With Sum K wala topic hai, aur parivaar wahi hai.</p>
+<p>Yahi move single numbers ki jagah array ke chunks pe bhi chalta hai: ek running sum rakho aur <code>sum &minus; k</code> dhoondo. Wahi Longest Subarray With Sum K wala topic hai, aur parivaar wahi hai.</p>
 <p>Isi pattern ki aur mashhoor problems: Two Sum II &mdash; Input Array Is Sorted, 3Sum, aur Subarray Sum Equals K.</p>
 
 <!-- section: interview -->
 <h4>How to talk through it</h4>
 <ol>
-<li><strong>Dono rules dohra do:</strong> ek position do baar nahi, par alag positions pe barabar values chal jaati hain.</li>
-<li><strong>Slow solution aur uski keemat bolo:</strong> har pair, O(n&sup2;), in limits pe lagbhag 5 billion checks. Jab tak bolein nahi, likho mat.</li>
+<li><strong>Dono rules dohra do:</strong> ek position do baar nahi, par alag positions pe equal values chal jaati hain.</li>
+<li><strong>Slow solution aur uski cost bolo:</strong> har pair, O(n&sup2;), in limits pe lagbhag 5 billion checks. Jab tak bolein nahi, likho mat.</li>
 <li><strong>Idea ek line me bolo:</strong> &ldquo;Ek number chunte hi uska partner tay ho jaata hai, isliye main use dhoondhta nahi, lookup karta hoon.&rdquo;</li>
 <li><strong>Guard zor se bolo:</strong> store se pehle dekho, taki kuch khud se pair na kare.</li>
-<li><strong>Likho, <code>[3, 2, 4]</code> us pe trace karo,</strong> aur keemat batao: O(n) time, O(n) space.</li>
+<li><strong>Likho, <code>[3, 2, 4]</code> us pe trace karo,</strong> aur cost batao: O(n) time, O(n) space.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
@@ -218,7 +218,7 @@ function twoSum(nums: number[], target: number): [number, number] | null {
 <!-- section: revision -->
 <ul>
 <li>Two Sum un do numbers ki positions maangta hai jo target banate hain, ek unsorted array me jisme repeats ho sakte hain.</li>
-<li>Ek position khud se pair nahi kar sakti, par alag positions pe padi do barabar values aapas me pair kar sakti hain.</li>
+<li>Ek position khud se pair nahi kar sakti, par alag positions pe padi do equal values aapas me pair kar sakti hain.</li>
 <li>Har pair check karna sahi hai aur O(n&sup2;) hai, jo 100,000 numbers pe lagbhag 5 billion checks hain.</li>
 <li>Ek number chunte hi uska partner tay ho jaata hai: use <code>target &minus; wo number</code> hona hi padega.</li>
 <li>Value se position wala hash map partner ki talaash ko ek lookup bana deta hai.</li>

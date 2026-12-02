@@ -227,7 +227,7 @@ return { notificationId: id };</code></pre>
 </svg>
 </div>
 
-<p>Yahi batwara processor ke baad bhi hota hai: har channel ki apni queue, taki ek slow SMS provider push ko kabhi na rok paaye. Campaign ko tukdon me kaata jaata hai &mdash; ek <strong>splitter</strong> us list ko 1,000 users ke chunks me todta hai (<strong>fan-out</strong>) jo ek capped rate pe process hote hain, toh ek crash ki keemat sirf ek chunk hai. Users ko quiet hours bhi milte hain aur Redis me gina gaya cap: din ke 3 offers.</p>
+<p>Yahi batwara processor ke baad bhi hota hai: har channel ki apni queue, taki ek slow SMS provider push ko kabhi na rok paaye. Campaign ko pieces me kaata jaata hai &mdash; ek <strong>splitter</strong> us list ko 1,000 users ke chunks me todta hai (<strong>fan-out</strong>) jo ek capped rate pe process hote hain, toh ek crash ki cost sirf ek chunk hai. Users ko quiet hours bhi milte hain aur Redis me gina gaya cap: din ke 3 offers.</p>
 
 <h4>3. Provider slow ya down ho jaaye to kya hota hai?</h4>
 <p>Hamesha retry karte rehna ek pehle se struggle kar rahe provider ko aur peet deta hai; aur turant haar maan lena wo notifications kho deta hai jo kuch second baad chal jaate. Toh retry karo badhte hue waits ke saath, phir message ko side me rakh do. Iske liye do tarah ke failures alag pehchanne padte hain.</p>
@@ -264,10 +264,10 @@ return { notificationId: id };</code></pre>
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Turant jawab dena vs send ka wait karna.</strong> <code>202</code> matlab callers kabhi provider ki wajah se slow nahi hote, par unhe pata bhi nahi chalta ki kaam hua ya nahi, jab tak wo status check na karein.</li>
-<li><strong>At-least-once vs at-most-once.</strong> Humne chuna ki ek bhi na khoye. Keemat ye hai ki har send pe ek duplicate check lagta hai, aur jab wo check down ho to kabhi-kabhaar ek duplicate chala jaata hai.</li>
+<li><strong>At-least-once vs at-most-once.</strong> Humne chuna ki ek bhi na khoye. Cost ye hai ki har send pe ek duplicate check lagta hai, aur jab wo check down ho to kabhi-kabhaar ek duplicate chala jaata hai.</li>
 <li><strong>Badi tables ke liye Cassandra vs PostgreSQL.</strong> Cassandra write load jhel leta hai aur rows khud expire kar deta hai, par sirf un do sawalon ka jawab deta hai jinke liye uski tables bani hain. Is size ke dasve hisse pe PostgreSQL simpler bhi hota aur kaafi bhi.</li>
 <li><strong>Kai queues vs ek.</strong> Har priority aur har channel ki alag queue problems ko alag rakhti hai; iska matlab ye bhi hai ki dekhne ko zyada hai aur worker groups bhi zyada size karne padte hain.</li>
-<li><strong>Final text store karna vs template ka naam.</strong> Inbox wahi dikhata hai jo asal me bheja gaya tha &mdash; keemat har row pe thoda zyada storage.</li>
+<li><strong>Final text store karna vs template ka naam.</strong> Inbox wahi dikhata hai jo asal me bheja gaya tha &mdash; cost har row pe thoda zyada storage.</li>
 </ul>
 
 <!-- section: interview -->

@@ -27,7 +27,7 @@ related: caching-and-invalidation, cache-service, database-sharding, indexing-st
 <li><strong>Hamesha ke liye sahi:</strong> ek code ek URL pe point karta hai aur kabhi khisak ke doosre pe nahi jaata.</li>
 <li><strong>Up:</strong> redirects pe 99.99%. Hum down hue to ab tak share kiya hua har link toot jaata hai.</li>
 <li><strong>Walkable nahi:</strong> tu agla code guess karke sabke links nahi padh sakta.</li>
-<li><strong>Per click sasta:</strong> ek redirect ka kharcha ek database write nahi hona chahiye.</li>
+<li><strong>Per click cheap:</strong> ek redirect ki cost ek database write nahi hona chahiye.</li>
 </ul>
 
 <h4>Not doing</h4>
@@ -110,7 +110,7 @@ CREATE TABLE click_daily (
   PRIMARY KEY (code, day, country)
 );</code></pre>
 
-<p><code>long_url</code> pe koi index nahi hai. Hot path pe hum kabhi nahi poochte ki &ldquo;yahan kaunsa code point karta hai&rdquo;, aur 1.2 billion rows gehre ek text column ko sirf iske liye index karna khud table se zyada mehnga pad jaata.</p>
+<p><code>long_url</code> pe koi index nahi hai. Hot path pe hum kabhi nahi poochte ki &ldquo;yahan kaunsa code point karta hai&rdquo;, aur 1.2 billion rows gehre ek text column ko sirf iske liye index karna khud table se zyada expensive ho jaata hai.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
@@ -232,7 +232,7 @@ CREATE TABLE click_daily (
 <text x="482" y="192" text-anchor="middle" class="sub">har click humara, count aur stop dono</text>
 </svg>
 </div>
-<p><code>301</code> humare liye sasta hai aur user ke liye fast: browser use yaad rakh leta hai aur agli baar humein skip kar deta hai. Lekin wo humse expiry, click counts aur us link ko maar dene ki power chheen leta hai jo baad me malware nikla. Browsers 301 ko kaafi lambe time tak cache karte hain aur use wapas bulaane ka koi tareeka nahi hai. Hum traffic le lete hain aur <code>302</code> bhejte hain.</p>
+<p><code>301</code> humare liye cheap hai aur user ke liye fast: browser use yaad rakh leta hai aur agli baar humein skip kar deta hai. Lekin wo humse expiry, click counts aur us link ko maar dene ki power chheen leta hai jo baad me malware nikla. Browsers 301 ko kaafi lambe time tak cache karte hain aur use wapas bulaane ka koi tareeka nahi hai. Hum traffic le lete hain aur <code>302</code> bhejte hain.</p>
 
 <h4>Database me likhe bina clicks kaise ginoge?</h4>
 <p>3,900 clicks per second pe har click ke liye ek <code>UPDATE links SET clicks = clicks + 1</code> matlab per second 3,900 row locks, usi rows pe jinhe baaki sab padh rahe hain. Isliye redirect kabhi likhta hi nahi. Wo <code>(code, day, country)</code> ko ek queue pe push karta hai aur jawab de deta hai. Har service apni memory me bhi ginti rakhti hai aur second me ek baar flush karti hai, jisse ek viral link pe hazaar clicks ek message ban jaate hain. Worker unhe <code>click_daily</code> me jod deta hai. Counts lagbhag ek minute peeche chalte hain, aur aaj tak kisi ko isse jaldi ki zaroorat padi nahi.</p>
@@ -243,7 +243,7 @@ CREATE TABLE click_daily (
 <tr><td>10&times; &mdash; 39,000 redirects/s</td><td>Redirect tier, data nahi</td><td>Per pod CPU chadh raha hai; Redis ab bhi bore ho raha hai</td><td>Aur redirect pods add kar do. Unke paas koi state hai hi nahi, toh ye bas ginti ka kaam hai</td></tr>
 <tr><td>10&times; &mdash; 30 GB hot set</td><td>Ek Redis node ki memory</td><td>Eviction rate badh rahi hai, hit rate 95% se neeche gir rahi hai</td><td>Redis ko code se shard kar do. Har lookup ek single key hai, toh sharding muft hai &mdash; dekh <em>Database Sharding</em></td></tr>
 <tr><td>10&times; &mdash; 6 TB links ka</td><td>Abhi kuch nahi. Lookups primary key se hote hain</td><td>&mdash;</td><td>Table size nahi, index size pe nazar rakho</td></tr>
-<tr><td>100&times; &mdash; 390,000 redirects/s</td><td>Edge pe bandwidth aur TLS</td><td>Per redirect cost pe connection setup haavi ho jaata hai</td><td>Redirect ka jawab CDN edge pe hi do, 60-second TTL ke saath. Expiry ek minute tak late ho jaati hai, jo chukane layak keemat hai</td></tr>
+<tr><td>100&times; &mdash; 390,000 redirects/s</td><td>Edge pe bandwidth aur TLS</td><td>Per redirect cost pe connection setup haavi ho jaata hai</td><td>Redirect ka jawab CDN edge pe hi do, 60-second TTL ke saath. Expiry ek minute tak late ho jaati hai, jo chukane layak cost hai</td></tr>
 <tr><td>100&times; &mdash; 60 TB, 3,900 writes/s</td><td>Writes ke liye ek hi PostgreSQL primary</td><td>Write latency aur replication lag, dono chadh rahe hain</td><td><code>links</code> ko code ke pehle character se shard karo. Id blocks pehle se hi servers ko ladne se rokte hain</td></tr>
 </table></div>
 
@@ -261,9 +261,9 @@ CREATE TABLE click_daily (
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>302 vs 301.</strong> Hum har click lete hain, toh counts, expiry aur kill switch humare paas rehte hain. Badle me traffic ka kharcha uthate hain aur har visit me ek hop add karte hain.</li>
+<li><strong>302 vs 301.</strong> Hum har click lete hain, toh counts, expiry aur kill switch humare paas rehte hain. Badle me traffic ki cost uthate hain aur har visit me ek hop add karte hain.</li>
 <li><strong>Id blocks vs random codes.</strong> Kisi bhi write pe collision check nahi, aur jo server restart hota hai wo apne block ki bachi hui ids phenk deta hai. 3.5 trillion ke code space me gaps se kuch farak nahi padta.</li>
-<li><strong>Cache pehle vs database pehle.</strong> Lagbhag har redirect database se bach jaata hai. Keemat ye hai ki delete kiya hua link apni cache key hatne tak zinda rehta hai, toh deletes ko dono jagah delete karna padta hai.</li>
+<li><strong>Cache pehle vs database pehle.</strong> Lagbhag har redirect database se bach jaata hai. Cost ye hai ki delete kiya hua link apni cache key hatne tak alive rehta hai, toh deletes ko dono jagah delete karna padta hai.</li>
 <li><strong>Approximate counts vs exact.</strong> Hot path se hata ke ginti karna redirects ko ek millisecond pe rakhta hai, aur crash hua pod ek second tak ke clicks kho deta hai.</li>
 <li><strong>Ek code space vs per-user namespaces.</strong> Short codes short hi rehte hain. Custom aliases pehle aao pehle pao hain, aur achhe wale khatam ho jaate hain.</li>
 </ul>
@@ -281,7 +281,7 @@ CREATE TABLE click_daily (
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Link kitna lamba zinda rehna chahiye? &ldquo;Hamesha&rdquo; storage ka jawab badal deta hai aur codes ka reuse khatam kar deta hai.</li>
+<li>Link kitna lamba alive rehna chahiye? &ldquo;Hamesha&rdquo; storage ka jawab badal deta hai aur codes ka reuse khatam kar deta hai.</li>
 <li>Custom aliases chahiye? Wo sirf ek generator nahi, ek asli unique constraint maangte hain.</li>
 <li>Counts exact chahiye ya lagbhag sahi chalega?</li>
 <li>Ye ek region ke liye hai ya global? Global hone pe redirect ek edge problem ban jaata hai.</li>

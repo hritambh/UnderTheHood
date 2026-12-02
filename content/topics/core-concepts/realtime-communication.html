@@ -1,6 +1,6 @@
 <!--
 title: WebSockets vs Polling vs SSE
-summary: Server browser tak fresh data pahunchane ke chaar tareeke: short polling, long polling, Server-Sent Events, aur WebSockets. Kaunsa kab fit baithta hai, aur har ek ki keemat kya hai.
+summary: Server browser tak fresh data pahunchane ke chaar tareeke: short polling, long polling, Server-Sent Events, aur WebSockets. Kaunsa kab fit baithta hai, aur har ek ki cost kya hai.
 category: Communication
 order: 10
 related:
@@ -35,7 +35,7 @@ related:
 <li><strong>SSE</strong>: ek screen hai jo ready hote hi order numbers dikha deti hai. Wo tujhse baat karti hai; tu uspe wapas kuch nahi bol sakta. Dobara order karna hai to counter tak jaana padega (ek normal HTTP request).</li>
 <li><strong>WebSocket</strong>: tere paas kitchen ka walkie-talkie hai. Jo bhi side chahe, jab chahe bol de.</li>
 </ul>
-<p>Keemat bhi isi kahani me dikhti hai. Har customer ko ek walkie-talkie dena chatting ke liye badhiya hai, par kitchen ko har ek ko on rakhna padta hai. Screen sasti isliye hai kyunki information sirf ek taraf jaati hai.</p>
+<p>Cost bhi isi kahani me dikhti hai. Har customer ko ek walkie-talkie dena chatting ke liye badhiya hai, par kitchen ko har ek ko on rakhna padta hai. Screen cheap isliye hai kyunki information sirf ek taraf jaati hai.</p>
 
 <!-- section: software -->
 <p>NestJS pe chalne waale ek food-delivery app me do live features hain, aur dono ko alag tool chahiye:</p>
@@ -137,10 +137,10 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 </div>
 
 <ul>
-<li><strong>Short polling</strong>: ek timer normal API call karta rehta hai. Har jagah chalta hai, stateless hai, cache karna aasaan hai. Keemat: khaali requests, aur N second tak ki delay.</li>
+<li><strong>Short polling</strong>: ek timer normal API call karta rehta hai. Har jagah chalta hai, stateless hai, cache karna aasaan hai. Cost: khaali requests, aur N second tak ki delay.</li>
 <li><strong>Long polling</strong>: zyadatar ek fallback hai, jab purane proxies baaki options ko block kar dein. Delay kam, plain HTTP, par ek reply aur agli request ke beech jo bhi aaye, server ko wo buffer karna padta hai.</li>
 <li><strong>SSE</strong>: plain HTTP hai, toh normal auth aur HTTP/2 bina kuch kiye kaam karte hain, aur reconnect built in hai. Ek hi direction, sirf text. <code>EventSource</code> <code>Authorization</code> header set nahi kar sakta, isliye log ya to cookies use karte hain ya fetch-based SSE library.</li>
-<li><strong>WebSocket</strong>: do-tarfa, per message sasta, binary bhi sambhal leta hai. Reconnect, heartbeats aur &ldquo;jo miss hua wo dobara bhejo&rdquo; tujhe khud banana padta hai, aur kuch corporate proxies beech me tang karte hain.</li>
+<li><strong>WebSocket</strong>: do-tarfa, per message cheap, binary bhi sambhal leta hai. Reconnect, heartbeats aur &ldquo;jo miss hua wo dobara bhejo&rdquo; tujhe khud banana padta hai, aur kuch corporate proxies beech me tang karte hain.</li>
 </ul>
 
 <div class="table-wrap"><table>
@@ -160,13 +160,13 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 <ul>
 <li>10,000 users &divide; 5 s = <strong>2,000 requests/s</strong>.</li>
 <li>Kaam ke updates = 10,000 &divide; 60 &asymp; <strong>167/s</strong>.</li>
-<li>Matlab <strong>90% se zyada khaali wapas aati hain</strong>, aur phir bhi har ek pe auth, routing aur shayad ek query ka kharcha lagta hai.</li>
+<li>Matlab <strong>90% se zyada khaali wapas aati hain</strong>, aur phir bhi har ek pe auth, routing aur shayad ek query ki cost lagti hai.</li>
 <li>Average delay 2.5 s, worst case 5 s. Har second poll karo to ye 10,000 requests/s ban jaata hai.</li>
 </ul>
 <h4>SSE ya WebSocket</h4>
 <ul>
 <li>10,000 khuli connections, <strong>167 messages/s</strong>, sab kaam ke, delay ek second se kam.</li>
-<li>Nayi keemat hai per connection memory. Ek Node.js server kitni pakad lega, ye memory, message rate aur per-connection state pe depend karta hai &mdash; load test karo, kisi blog ka number mat maano.</li>
+<li>Nayi cost hai per connection memory. Ek Node.js server kitni pakad lega, ye memory, message rate aur per-connection state pe depend karta hai &mdash; load test karo, kisi blog ka number mat maano.</li>
 </ul>
 <p>Ab 4 servers chalao, har ek pe 2,500 connections, aur ek nayi problem khadi ho jaati hai: server 1 pe baitha user A, server 3 pe baithe user B ko message bhejta hai. Server 1 ke paas B ki connection hai hi nahi, toh servers ko ek shared channel chahiye jaise <strong>Redis pub/sub</strong>, jo message aage pahuncha de.</p>
 
@@ -175,7 +175,7 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 <li><strong>Simplicity vs freshness.</strong> Polling sabse simple aur stateless hai, par wo ya to requests waste karti hai ya slow feel hoti hai.</li>
 <li><strong>Ek-tarfa vs do-tarfa.</strong> SSE isliye simpler hai kyunki wo plain HTTP hi rehta hai. Agar browser zyadatar sun hi raha hai, to SSE plus normal POSTs aam taur pe kaafi hai.</li>
 <li><strong>Stateless vs stateful servers.</strong> Polling me koi bhi server jawab de sakta hai. SSE aur sockets me user ek hi server se bandh jaata hai, toh har deploy uski connection gira deta hai.</li>
-<li><strong>Speed vs delivery.</strong> Inme se koi bhi delivery guarantee nahi karta. User away tha us waqt bheje gaye messages gayab ho jaate hain, jab tak tu unhe store karke event id se replay na kare.</li>
+<li><strong>Speed vs delivery.</strong> Inme se koi bhi delivery guarantee nahi karta. User away tha tab bheje gaye messages gayab ho jaate hain, jab tak tu unhe store karke event id se replay na kare.</li>
 <li><strong>Tera code vs teri infrastructure.</strong> Load balancers aur gateways idle connections band kar dete hain aur kabhi-kabhi streams buffer kar lete hain, toh lambi connections ko heartbeats aur sahi settings chahiye.</li>
 </ul>
 
