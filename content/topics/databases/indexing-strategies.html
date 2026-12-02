@@ -1,24 +1,24 @@
 <!--
 title: Indexing Strategies
-summary: How to pick the right indexes for your queries: which columns, in which order, and which kind. And what every index costs you on writes and disk.
+summary: Apni queries ke liye sahi indexes kaise chuno: kaunse columns, kis order me, aur kaunsa kism. Aur har index writes aur disk pe kitna mehnga padta hai.
 category: Query performance
 order: 10
 related: table-partitioning, postgresql-mvcc, sql-vs-nosql, pagination, database-sharding
 -->
 
 <!-- section: what -->
-<p>An <strong>index</strong> is a separate, sorted copy of one or more columns, where each entry points back to the full row. Like the index at the back of a book: look up a word, get a page number, go straight there.</p>
-<p>Without one, &ldquo;find this customer's orders&rdquo; means reading every row in the table &mdash; a <strong>sequential scan</strong>. With the right index, it reads a handful of pages.</p>
-<p>An <strong>indexing strategy</strong> is how you decide which to create: which columns, in what order, covering which queries. It matters because indexes aren't free. Each one takes disk and slows every write to the table. All examples are <strong>PostgreSQL 14</strong>.</p>
-<p class="note">One-line version: an index trades slower writes and more disk for faster reads. A good strategy means a few indexes shaped around your real queries, not one index per column.</p>
+<p>Ek <strong>index</strong> matlab ek alag, sorted copy of one or more columns, jisme har entry poori row ki taraf point karti hai. Bilkul kitaab ke peeche wale index jaisa: word dhoondo, page number milta hai, seedha wahan pahunch jao.</p>
+<p>Index na ho to &ldquo;is customer ke orders nikaalo&rdquo; matlab table ki har row padhna &mdash; ek <strong>sequential scan</strong>. Sahi index ke saath, bas mutthi bhar pages padhe jaate hain.</p>
+<p>Ek <strong>indexing strategy</strong> matlab tu kaise decide karta hai ki banana kya hai: kaunse columns, kis order me, kaunsi queries ke liye. Ye matter isliye karta hai kyunki indexes free nahi hote. Har ek disk leta hai aur table ki har write ko slow karta hai. Saare examples <strong>PostgreSQL 14</strong> ke hain.</p>
+<p class="note">One-line version: index slow writes aur zyada disk deke fast reads kharidta hai. Achhi strategy matlab kuch gine-chune indexes jo teri asli queries ke shape me bane hon, na ki har column pe ek index.</p>
 
 <!-- section: why -->
-<p>Get it wrong in one direction and reads are slow. A page listing a customer's orders is instant at 10,000 rows. At 100 million the same query takes half a minute, because it reads the whole table every time. Nothing in the code changed; the table just grew.</p>
-<p>Get it wrong the other way and writes are slow. A team adds an index for every slow query they ever saw; two years later the table has 15, each insert writes to 16 places, the indexes take more disk than the data, and nobody knows which are still used.</p>
-<p>The strategy sits between those: enough for the queries that matter, and no more.</p>
+<p>Ek taraf galti karo to reads slow ho jaate hain. Customer ke orders ka page 10,000 rows pe turant khulta hai. 100 million pe wahi query aadha minute leti hai, kyunki har baar poora table padha jaata hai. Code me kuch nahi badla; table bas bada ho gaya.</p>
+<p>Doosri taraf galti karo to writes slow ho jaate hain. Team har slow query ke liye ek index add karti gayi; do saal baad table pe 15 indexes hain, har insert 16 jagah likhta hai, indexes data se zyada disk khaate hain, aur kisi ko pata nahi ki inme se use kaunse ho rahe hain.</p>
+<p>Strategy inhi dono ke beech baithti hai: jitni queries matter karti hain utne indexes, usse ek bhi zyada nahi.</p>
 
 <!-- section: example -->
-<p>One million orders, the same query three ways. Plans are trimmed to fit; times are from one laptop.</p>
+<p>Ek million orders, aur wahi ek query teen tareeke se. Plans fit karne ke liye chhote kiye gaye hain; times ek laptop ke hain.</p>
 <pre><code>CREATE TABLE orders (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   customer_id  INT NOT NULL, status TEXT NOT NULL,
@@ -30,7 +30,7 @@ ANALYZE orders;   -- refresh the planner's statistics
 SELECT id, total, created_at FROM orders
 WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 
-<h4>Step 1: no index</h4>
+<h4>Step 1: koi index nahi</h4>
 <pre><code> Limit
    -&gt;  Gather Merge  (Workers Launched: 2)
          -&gt;  Sort  (Sort Key: created_at DESC)
@@ -38,9 +38,9 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
                      Filter: (customer_id = 4242)
                      Rows Removed by Filter: 333327
  Execution Time: 11.705 ms</code></pre>
-<p><code>Seq Scan</code> means it read the whole table: three processes each threw away about 333,000 rows, a million read to find 20.</p>
+<p><code>Seq Scan</code> matlab usne poora table padha: teen processes ne lagbhag 333,000 rows har ek phenki, aur 20 rows dhoondhne ke liye poore das lakh padhe gaye.</p>
 
-<h4>Step 2: an index on the filter column</h4>
+<h4>Step 2: filter column pe ek index</h4>
 <pre><code>CREATE INDEX orders_cust_idx ON orders (customer_id);
 
  Limit
@@ -48,20 +48,19 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
          -&gt;  Bitmap Heap Scan on orders  (actual rows=20)
                -&gt;  Bitmap Index Scan on orders_cust_idx
  Execution Time: 0.047 ms</code></pre>
-<p>It finds the 20 rows through the index, fetches them from 20 table pages and sorts. About 250 times faster &mdash; but there is still a <code>Sort</code>, and it read 20 rows to return 5.</p>
+<p>Ab wo 20 rows index ke through dhoondhta hai, 20 table pages se utha laata hai aur sort karta hai. Lagbhag 250 guna fast &mdash; par <code>Sort</code> abhi bhi hai, aur 5 return karne ke liye 20 rows padhi gayi.</p>
 
-<h4>Step 3: an index shaped like the query</h4>
+<h4>Step 3: query ke shape me bana index</h4>
 <pre><code>CREATE INDEX orders_cust_created_idx ON orders (customer_id, created_at DESC);
 
  Limit
    -&gt;  Index Scan using orders_cust_created_idx on orders  (actual rows=5)
          Index Cond: (customer_id = 4242)
  Execution Time: 0.016 ms</code></pre>
-<p>No sort, five rows read. Inside this index one customer's orders sit together, already newest first, so the database walks to the first and reads five entries. The step-2 index was fine; the step-3 one was <em>shaped like the query</em>. That is the whole idea.</p>
+<p>Na sort, sirf paanch rows padhi gayi. Is index ke andar ek customer ke orders ek saath, pehle se newest-first baithe hain &mdash; toh database pehli entry tak chal ke jaata hai aur paanch entries padh leta hai. Step 2 ka index theek tha; step 3 ka index <em>query ke shape me</em> tha. Bas yahi poora idea hai.</p>
 
 <!-- section: internals -->
-<p>PostgreSQL's default index is a <strong>B-tree</strong>: a tree of 8 KB pages. The top page points at pages below, down to the <strong>leaf pages</strong>, which hold the sorted values and the address of each row.</p>
-
+<p>PostgreSQL ka default index ek <strong>B-tree</strong> hai: 8 KB pages ka ek tree. Sabse upar wala page neeche ke pages ko point karta hai, aur ye chalta rehta hai <strong>leaf pages</strong> tak, jinme sorted values aur har row ka address hota hai.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 320" role="img" aria-label="A B-tree index with a root page at the top, three branch pages below it, and leaf pages at the bottom. A lookup for customer 4242 goes from the root to one branch page, to one leaf page, and from there to the table pages that hold the rows.">
 <defs><marker id="ah-indexing-strategies" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -89,28 +88,26 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 <line x1="240" y1="222" x2="240" y2="262" class="arr" marker-end="url(#ah-indexing-strategies)"/>
 </svg>
 </div>
-
-<p>Ranges in the picture are made up. For our step-3 query the database reads the root, follows the pointer for 4242, reads one branch page and does the same, then reads one leaf page where that customer's entries sit side by side, newest first. It follows five of them to the table and stops: the <code>LIMIT</code> is met, and no sort was needed.</p>
-<p>A million rows needed three levels, and a B-tree grows very slowly &mdash; one more level holds a few hundred times more rows. Two things follow: <strong>leaf pages are linked</strong> (the grey arrows), so a date range is one walk down then sideways; and <strong>every write touches the tree</strong>, because an insert adds an entry to every index on the table.</p>
-<p class="note">MySQL differs. In InnoDB the table itself lives inside the primary key index, and foreign key columns are indexed automatically. Neither is true in PostgreSQL.</p>
+<p>Picture me jo ranges hain wo made up hain. Hamari step-3 query ke liye database root padhta hai, 4242 wala pointer follow karta hai, ek branch page padhta hai aur wahi kaam dobara karta hai, phir ek leaf page padhta hai jahan us customer ki entries newest-first side by side padi hain. Wahan se paanch entries table tak follow karta hai aur ruk jaata hai: <code>LIMIT</code> poora ho gaya, aur sort ki zaroorat hi nahi padi.</p>
+<p>Ek million rows ko teen levels lage, aur B-tree bahut dheere badhta hai &mdash; ek aur level kuch sau guna zyada rows rakh leta hai. Isse do baatein nikalti hain: <strong>leaf pages aapas me linked hote hain</strong> (grey arrows), toh ek date range matlab ek baar neeche jaao aur phir bagal-bagal chalo; aur <strong>har write tree ko chhoti hai</strong>, kyunki ek insert table ke har index me ek entry daalta hai.</p>
+<p class="note">MySQL alag hai. InnoDB me table khud primary key index ke andar rehta hai, aur foreign key columns apne aap index ho jaate hain. PostgreSQL me dono me se kuch nahi hota.</p>
 
 <!-- section: types -->
-<p>Seven shapes. The first two cover most real work.</p>
+<p>Saat shapes. Pehle do hi zyadatar asli kaam cover kar lete hain.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Strategy</th><th>Best for</th><th>Size</th><th>Main catch</th></tr>
-<tr><td>Single column</td><td>A filter on one column</td><td>Small</td><td>Doesn't help the rest of the query &mdash; step 2 still sorted</td></tr>
-<tr><td>Composite</td><td>Filter plus sort, or two filters</td><td>Medium</td><td>Column order decides which queries can use it</td></tr>
-<tr><td>Covering</td><td>Hot queries reading one or two small columns</td><td>Larger</td><td>Needs a recent <code>VACUUM</code> to skip the table</td></tr>
-<tr><td>Partial</td><td>A small, fixed slice of rows</td><td>Tiny</td><td>Only for queries with the same condition</td></tr>
-<tr><td>Expression</td><td>Filters on a function of a column</td><td>Medium</td><td>Query must use the same expression</td></tr>
-<tr><td>GIN</td><td>JSON, arrays, text search</td><td>Large</td><td>Slower writes</td></tr>
-<tr><td>BRIN</td><td>Huge tables in insert order</td><td>Tiny</td><td>Rough &mdash; narrows to a block, no good for one row</td></tr>
+<tr><th>Strategy</th><th>Kiske liye best</th><th>Size</th><th>Asli catch</th></tr>
+<tr><td>Single column</td><td>Ek column pe filter</td><td>Chhota</td><td>Baaki query me madad nahi karta &mdash; step 2 me sort phir bhi hua</td></tr>
+<tr><td>Composite</td><td>Filter plus sort, ya do filters</td><td>Medium</td><td>Column order decide karta hai ki kaunsi queries ise use kar paayengi</td></tr>
+<tr><td>Covering</td><td>Hot queries jo ek-do chhote columns padhti hain</td><td>Bada</td><td>Table skip karne ke liye recent <code>VACUUM</code> chahiye</td></tr>
+<tr><td>Partial</td><td>Rows ka ek chhota, fixed hissa</td><td>Bahut chhota</td><td>Sirf unhi queries ke liye jinki condition wahi ho</td></tr>
+<tr><td>Expression</td><td>Column ke function pe filter</td><td>Medium</td><td>Query me wahi expression hona chahiye</td></tr>
+<tr><td>GIN</td><td>JSON, arrays, text search</td><td>Bada</td><td>Writes slow</td></tr>
+<tr><td>BRIN</td><td>Insert order me pade huge tables</td><td>Bahut chhota</td><td>Mota-moti &mdash; block tak le jaata hai, ek row ke liye bekaar</td></tr>
 </table></div>
 
-<h4>The composite order rule</h4>
-<p>A composite index is sorted by its first column, then by the second inside each value of the first &mdash; a phone book: surname, then first name. So <strong>equality columns go first, then the range or sort column</strong>.</p>
-
+<h4>Composite order ka rule</h4>
+<p>Composite index pehle apne pehle column se sort hota hai, phir us pehle column ki har value ke andar doosre se &mdash; phone book jaisa: surname, phir first name. Isliye <strong>equality columns pehle, uske baad range ya sort wala column</strong>.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="Two leaf layouts compared. With customer_id first, all of customer 4242's orders sit together and sorted newest first, so the database reads five entries in a row and stops. With created_at first, the same customer's orders are scattered across the whole index and most entries have to be skipped.">
 <defs><marker id="ah2-indexing-strategies" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -142,7 +139,7 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 </svg>
 </div>
 
-<h4>The other five, in one line each</h4>
+<h4>Baaki paanch, ek-ek line me</h4>
 <pre><code>-- covering: carries total, so the table is never read (Index Only Scan)
 CREATE INDEX orders_cust_cover_idx ON orders (customer_id) INCLUDE (total);
 
@@ -154,42 +151,42 @@ CREATE INDEX customers_email_lower_idx ON customers (lower(email));
 
 -- BRIN: min and max per block only. 24 kB, against 21 MB for the B-tree
 CREATE INDEX orders_created_brin ON orders USING brin (created_at);</code></pre>
-<p>A covering index skips the table visits, usually the slowest part, but only on pages a recent <code>VACUUM</code> marked fully visible &mdash; watch <code>Heap Fetches</code>. A partial one is tiny and writes to other rows never touch it, but <code>status = 'cancelled'</code> can't use it.</p>
+<p>Covering index table visits bacha leta hai, jo aam taur pe sabse slow hissa hota hai &mdash; par sirf un pages pe jinhe recent <code>VACUUM</code> ne fully visible mark kiya ho. <code>Heap Fetches</code> pe nazar rakho. Partial index bahut chhota rehta hai aur baaki rows ki writes use chhoti bhi nahi, par <code>status = 'cancelled'</code> ise use nahi kar sakta.</p>
 
 <!-- section: numbers -->
-<p>Our million rows fit in memory, so even the full scan took 12 ms. The same query at <strong>100 million rows</strong>, with made-up assumptions: 65 bytes a row, nothing cached, 200 MB/s in a straight line, 0.1 ms for a random page, 250 entries per index page.</p>
+<p>Hamare das lakh rows memory me fit ho gaye, isliye poore scan ne bhi sirf 12 ms liye. Wahi query <strong>100 million rows</strong> pe, in made-up assumptions ke saath: 65 bytes per row, kuch bhi cached nahi, 200 MB/s seedhi line me, 0.1 ms ek random page ke liye, 250 entries per index page.</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Working</th><th>Result</th></tr>
-<tr><td>Table size</td><td>100,000,000 &times; 65 bytes</td><td><strong>6.5 GB</strong>, about 800,000 pages</td></tr>
-<tr><td>Full scan</td><td>6,500 MB &divide; 200 MB/s</td><td><strong>~32 seconds</strong>, every request</td></tr>
-<tr><td>Tree depth</td><td>250&sup3; = 15.6m is too few; 250&#8308; = 3.9bn</td><td><strong>4 levels</strong></td></tr>
+<tr><th></th><th>Hisaab</th><th>Result</th></tr>
+<tr><td>Table size</td><td>100,000,000 &times; 65 bytes</td><td><strong>6.5 GB</strong>, lagbhag 800,000 pages</td></tr>
+<tr><td>Poora scan</td><td>6,500 MB &divide; 200 MB/s</td><td><strong>~32 seconds</strong>, har request pe</td></tr>
+<tr><td>Tree depth</td><td>250&sup3; = 15.6m kam pad gaya; 250&#8308; = 3.9bn</td><td><strong>4 levels</strong></td></tr>
 <tr><td>Index lookup</td><td>4 index pages + 5 table pages, &times; 0.1 ms</td><td><strong>~1 ms</strong></td></tr>
 </table></div>
 
-<p>The table grew 100 times. The scan got 100 times slower; the lookup got one page longer.</p>
-<p><strong>What that costs.</strong> Our table is 65 MB and its eight indexes are 149 MB &mdash; 2.3 times the data, so at 100 million rows, 6.5 GB of table and about <strong>15 GB of indexes</strong>. One insert now changes nine places.</p>
+<p>Table 100 guna bada hua. Scan 100 guna slow ho gaya; lookup sirf ek page lamba hua.</p>
+<p><strong>Iski keemat kya hai.</strong> Hamara table 65 MB ka hai aur uske aath indexes 149 MB ke &mdash; data se 2.3 guna zyada. Matlab 100 million rows pe 6.5 GB table aur lagbhag <strong>15 GB indexes</strong>. Ab ek insert nau jagah badlaav karta hai.</p>
 
 <!-- section: commands -->
-<h4>Build and drop without blocking writes</h4>
+<h4>Writes roke bina index banao aur hatao</h4>
 <pre><code>CREATE INDEX CONCURRENTLY orders_total_idx ON orders (total);
 DROP INDEX CONCURRENTLY orders_total_idx;
 REINDEX INDEX CONCURRENTLY orders_cust_idx;   -- rebuild a bloated one
 
 -- a failed CONCURRENTLY build leaves a broken index. Find it, then rebuild:
 SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid;</code></pre>
-<p>A plain <code>CREATE INDEX</code> blocks every write until it finishes &mdash; minutes of downtime on a big table. <code>CONCURRENTLY</code> is slower, lets writes through, and can't run inside a transaction.</p>
+<p>Seedha <code>CREATE INDEX</code> khatam hone tak har write rok deta hai &mdash; bade table pe minutes ka downtime. <code>CONCURRENTLY</code> slow hai, writes ko jaane deta hai, aur transaction ke andar nahi chal sakta.</p>
 
-<h4>Read a plan</h4>
-<p><code>EXPLAIN (ANALYZE, BUFFERS)</code> runs the query and shows what it did. Read it inside out: the most indented step runs first and feeds the one above.</p>
+<h4>Plan kaise padhein</h4>
+<p><code>EXPLAIN (ANALYZE, BUFFERS)</code> query chala ke dikhata hai ki usne kiya kya. Ise andar se bahar padho: sabse zyada indent wala step pehle chalta hai aur apne upar wale ko feed karta hai.</p>
 <ul>
-<li><strong>The step name</strong> says how rows were found: <code>Seq Scan</code> the whole table, <code>Index Scan</code> the index then the table, <code>Index Only Scan</code> the index alone.</li>
-<li><strong><code>cost=</code></strong> is the planner's guess in its own units, not milliseconds. <code>rows=</code> is a guess in the cost part and the truth in the actual part &mdash; far apart for no reason like a <code>LIMIT</code> means stale statistics.</li>
-<li><strong><code>Buffers: shared hit=8</code></strong> is 8 pages found in memory: 3 index levels plus 5 table pages. <code>read</code> means fetched from disk.</li>
+<li><strong>Step ka naam</strong> batata hai ki rows kaise mili: <code>Seq Scan</code> matlab poora table, <code>Index Scan</code> matlab index phir table, <code>Index Only Scan</code> matlab sirf index.</li>
+<li><strong><code>cost=</code></strong> planner ka apni units me andaaza hai, milliseconds nahi. <code>rows=</code> cost wale hisse me andaaza hai aur actual wale hisse me sach &mdash; dono bina kisi wajah (jaise <code>LIMIT</code>) ke door hon to statistics purane hain.</li>
+<li><strong><code>Buffers: shared hit=8</code></strong> matlab 8 pages memory me mil gaye: 3 index levels plus 5 table pages. <code>read</code> matlab disk se aaye.</li>
 </ul>
-<p>Warning signs: a <code>Seq Scan</code> with a large <code>Rows Removed by Filter</code>, a <code>Sort</code> an index could have avoided, a high <code>Heap Fetches</code>.</p>
+<p>Warning signs: bada <code>Rows Removed by Filter</code> wala <code>Seq Scan</code>, aisa <code>Sort</code> jise koi index bacha sakta tha, aur zyada <code>Heap Fetches</code>.</p>
 
-<h4>Find indexes nobody uses</h4>
+<h4>Wo indexes dhoondo jo koi use hi nahi karta</h4>
 <pre><code>SELECT indexrelname, pg_size_pretty(pg_relation_size(indexrelid)), idx_scan
 FROM pg_stat_user_indexes WHERE relname = 'orders'
 ORDER BY pg_relation_size(indexrelid) DESC;
@@ -197,69 +194,69 @@ ORDER BY pg_relation_size(indexrelid) DESC;
  orders_status_idx       | 39 MB  | 0    &lt;- biggest, never used
  orders_cust_created_idx | 30 MB  | 1
  orders_created_brin     | 24 kB  | 0</code></pre>
-<p>An index at 0 scans for weeks is one to drop &mdash; but a primary key does its job at 0, and a read replica keeps its own counts. For the other direction, order <code>pg_stat_user_tables</code> by <code>seq_tup_read</code>: a big table at the top with few index scans is probably missing one.</p>
+<p>Jo index hafton se 0 scans pe hai, use drop karne layak samjho &mdash; par primary key 0 pe bhi apna kaam karti hai, aur read replica apna alag count rakhta hai. Doosri taraf ke liye <code>pg_stat_user_tables</code> ko <code>seq_tup_read</code> se order karo: upar baitha bada table jiske index scans kam hain, usme shayad koi index missing hai.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Faster reads vs slower writes.</strong> In PostgreSQL an update that changes any indexed column adds an entry to <em>every</em> index on the table, not just that column's.</li>
-<li><strong>One wide index vs several narrow ones.</strong> A composite serves one query shape very well; separate single-column indexes serve more shapes, each less well.</li>
-<li><strong>Covering vs small.</strong> Extra columns save table visits and make the index bigger, so less of it stays in memory.</li>
+<li><strong>Fast reads vs slow writes.</strong> PostgreSQL me jo update kisi bhi indexed column ko badalta hai, wo table ke <em>har</em> index me entry add karta hai, sirf us column ke index me nahi.</li>
+<li><strong>Ek chaudha index vs kai patle.</strong> Composite ek query shape ko bahut achhe se serve karta hai; alag-alag single-column indexes zyada shapes serve karte hain, par har ek ko thoda kam achhe se.</li>
+<li><strong>Covering vs chhota.</strong> Extra columns table visits bachate hain aur index ko bada kar dete hain, toh uska kam hissa memory me rehta hai.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<h4>Add an index when</h4>
+<h4>Index tab add karo jab</h4>
 <ul>
-<li>A frequent query filters or joins on a column and matches a small share of the table.</li>
-<li>A query sorts by a column and takes only the first few rows.</li>
-<li>A column is a foreign key &mdash; PostgreSQL does not index these for you, and joins and parent deletes need it.</li>
-<li><code>EXPLAIN</code> shows a <code>Seq Scan</code> throwing away most of a big table.</li>
+<li>Koi frequent query kisi column pe filter ya join karti ho aur table ka chhota hissa hi match karti ho.</li>
+<li>Koi query kisi column se sort karti ho aur sirf pehli kuch rows leti ho.</li>
+<li>Column ek foreign key ho &mdash; PostgreSQL inhe apne aap index nahi karta, aur joins aur parent deletes ko iski zaroorat padti hai.</li>
+<li><code>EXPLAIN</code> dikhaye ki <code>Seq Scan</code> bade table ka zyadatar hissa phenk raha hai.</li>
 </ul>
 
-<h4>You don't need one when</h4>
+<h4>Zaroorat nahi hai jab</h4>
 <ul>
-<li><strong>The table is small.</strong> A few thousand rows fit in a handful of pages, and the planner will ignore your index anyway.</li>
-<li><strong>The query matches most of the table.</strong> Counting <code>delivered</code> orders, 96% of our rows, still chose a <code>Seq Scan</code> with an index on <code>status</code>.</li>
-<li><strong>The column has few distinct values</strong> and you ask for the common ones. A partial index on the rare value may still help.</li>
-<li><strong>Another index already starts with the same columns</strong> &mdash; <code>(customer_id, created_at)</code> makes <code>(customer_id)</code> redundant.</li>
+<li><strong>Table chhota hai.</strong> Kuch hazaar rows mutthi bhar pages me aa jaati hain, aur planner waise bhi tera index ignore kar dega.</li>
+<li><strong>Query table ka zyadatar hissa match karti hai.</strong> <code>delivered</code> orders ginna, matlab hamari 96% rows &mdash; <code>status</code> pe index hone ke bawajood <code>Seq Scan</code> hi chuna gaya.</li>
+<li><strong>Column me distinct values kam hain</strong> aur tu common wali maang raha hai. Rare value pe partial index phir bhi kaam aa sakta hai.</li>
+<li><strong>Koi doosra index pehle se unhi columns se shuru hota hai</strong> &mdash; <code>(customer_id, created_at)</code> hone ke baad <code>(customer_id)</code> bekaar hai.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>One index per column.</strong> Five single-column indexes are not one shaped for the query: you pay five write costs and still sort.</li>
-<li><strong>Wrong column order.</strong> <code>(created_at, customer_id)</code> is nearly useless for &ldquo;this customer's orders&rdquo;, as the diagram above shows.</li>
-<li><strong>Wrapping the column in a function.</strong> <code>WHERE created_at::date = '2026-03-01'</code> fell back to a <code>Seq Scan</code>; write it as a range instead.</li>
-<li><strong>A wildcard at the front.</strong> <code>LIKE '%4242@Example.com'</code> also gave a <code>Seq Scan</code>: a sorted list can't help when you don't know how the value starts.</li>
-<li><strong>Building without <code>CONCURRENTLY</code> in production</strong>, which stops writes until it finishes.</li>
-<li><strong>Never removing indexes.</strong> Queries change, old indexes stay and slow writes. Check <code>pg_stat_user_indexes</code> a few times a year.</li>
+<li><strong>Har column pe ek index.</strong> Paanch single-column indexes ek query-shaped index ke barabar nahi hote: paanch write costs bhi bhari aur sort phir bhi hua.</li>
+<li><strong>Galat column order.</strong> &ldquo;Is customer ke orders&rdquo; ke liye <code>(created_at, customer_id)</code> lagbhag bekaar hai, jaisa upar wale diagram me dikh raha hai.</li>
+<li><strong>Column ko function me lapet dena.</strong> <code>WHERE created_at::date = '2026-03-01'</code> wapas <code>Seq Scan</code> pe gir gaya; isse range ki tarah likho.</li>
+<li><strong>Shuru me wildcard.</strong> <code>LIKE '%4242@Example.com'</code> ne bhi <code>Seq Scan</code> diya: jab pata hi nahi ki value shuru kaise hoti hai, to sorted list kya hi kare.</li>
+<li><strong>Production me bina <code>CONCURRENTLY</code> ke index banana</strong>, jo khatam hone tak writes rok deta hai.</li>
+<li><strong>Indexes kabhi na hatana.</strong> Queries badalti rehti hain, purane indexes pade rehte hain aur writes slow karte hain. Saal me do-teen baar <code>pg_stat_user_indexes</code> check karo.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 <ul>
-<li><strong>How do you choose column order in a composite index?</strong> Equality columns first, then the range or sort column. It serves any query using its first columns, never one that skips them.</li>
-<li><strong>Why would the database ignore an index?</strong> Too many matching rows, a small table, a column wrapped in a function, mismatched types, or stale statistics.</li>
-<li><strong>What is a covering index?</strong> One holding every column the query needs, so the table is never read. The plan says <code>Index Only Scan</code>.</li>
-<li><strong>How do you find a missing index?</strong> <code>EXPLAIN (ANALYZE, BUFFERS)</code> the slow query and look for a scan throwing away most of what it reads.</li>
+<li><strong>Composite index me column order kaise chunoge?</strong> Equality columns pehle, phir range ya sort wala column. Wo har us query ko serve karta hai jo uske pehle columns use karti ho, par us query ko kabhi nahi jo unhe skip kar de.</li>
+<li><strong>Database index ignore kyun kar dega?</strong> Matching rows bahut zyada hon, table chhota ho, column function me lipta ho, types match na karte hon, ya statistics purane hon.</li>
+<li><strong>Covering index kya hai?</strong> Wo index jisme query ke saare zaroori columns hain, toh table padha hi nahi jaata. Plan me <code>Index Only Scan</code> dikhta hai.</li>
+<li><strong>Missing index kaise dhoondhoge?</strong> Slow query pe <code>EXPLAIN (ANALYZE, BUFFERS)</code> chalao aur aisa scan dhoondo jo jitna padh raha hai uska zyadatar hissa phenk de.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>How does a B-tree stay fast as the table grows?</li>
-<li>How would you add an index to a billion-row table with live traffic?</li>
+<li>Table badhne ke baad bhi B-tree fast kaise rehta hai?</li>
+<li>Live traffic wale billion-row table me index kaise add karoge?</li>
 </ul>
 
 <h4>How it fits a bigger design</h4>
-<p>Indexes come right after the data model: for each main query, name the index that serves it. &ldquo;The inbox reads the newest 20 by user, so the index is user then time, newest first.&rdquo; Cursor pagination needs an index on the cursor columns, and a sharded table still needs the same indexes on every shard.</p>
+<p>Indexes data model ke turant baad aate hain: har main query ke liye wo index bolo jo use serve karega. &ldquo;Inbox user ke hisaab se newest 20 padhta hai, toh index hai user phir time, newest first.&rdquo; Cursor pagination ko cursor columns pe index chahiye, aur sharded table ko wahi indexes har shard pe chahiye.</p>
 
 <!-- section: revision -->
 <ul>
-<li>An index is a sorted copy of some columns pointing back at the rows. Without one the database reads the whole table.</li>
-<li>The default is a B-tree: one page per level, and a million rows needed three levels.</li>
-<li>Shape the index like the query: filter column then sort column removed both the scan and the sort.</li>
-<li>In a composite index, equality columns go first. It can't help a query that skips its first column.</li>
-<li>A covering index holds every column the query needs, so the table isn't read. A partial index holds only the rows you ask for, so it stays tiny.</li>
-<li>An expression index is needed when the query wraps the column in a function. GIN fits JSON and text search; BRIN fits huge insert-ordered tables.</li>
-<li>Every index costs disk and slows writes: our eight took 2.3 times the table.</li>
-<li>Use <code>EXPLAIN (ANALYZE, BUFFERS)</code> to see what a query does, and <code>pg_stat_user_indexes</code> to find indexes nobody uses.</li>
-<li>Build in production with <code>CONCURRENTLY</code>. Skip the index on small tables and queries matching most rows.</li>
+<li>Index kuch columns ki sorted copy hai jo wapas rows ko point karti hai. Iske bina database poora table padhta hai.</li>
+<li>Default B-tree hai: ek page per level, aur das lakh rows ko teen levels lage.</li>
+<li>Index ko query ke shape me banao: filter column phir sort column ne scan aur sort dono hata diye.</li>
+<li>Composite index me equality columns pehle aate hain. Jo query uska pehla column skip kar de, usme wo kaam nahi aata.</li>
+<li>Covering index me query ke saare columns hote hain, toh table padha hi nahi jaata. Partial index sirf maangi gayi rows rakhta hai, isliye bahut chhota rehta hai.</li>
+<li>Expression index tab chahiye jab query column ko function me lapet de. GIN JSON aur text search ke liye; BRIN insert-order wale huge tables ke liye.</li>
+<li>Har index disk leta hai aur writes slow karta hai: hamare aath indexes table se 2.3 guna nikle.</li>
+<li>Query kya kar rahi hai dekhne ke liye <code>EXPLAIN (ANALYZE, BUFFERS)</code>, aur bekaar pade indexes dhoondhne ke liye <code>pg_stat_user_indexes</code>.</li>
+<li>Production me <code>CONCURRENTLY</code> se banao. Chhote tables pe aur zyadatar rows match karne wali queries pe index chhod do.</li>
 </ul>
