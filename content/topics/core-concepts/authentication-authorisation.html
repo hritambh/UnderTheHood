@@ -1,55 +1,55 @@
 <!--
 title: Authentication and Authorisation
-summary: How a server knows who is calling and what they are allowed to do. Covers sessions, JWTs, API keys, and OAuth (“Login with Google”), plus roles and permission checks.
+summary: Server ko kaise pata chalta hai ki call kaun kar raha hai, aur usse karne kya diya jaaye. Sessions, JWTs, API keys aur OAuth (“Login with Google”), saath me roles aur permission checks.
 category: Security
 order: 15
 related: realtime-communication
 -->
 
 <!-- section: what -->
-<p><strong>Authentication</strong> is proving who you are. <strong>Authorisation</strong> is deciding what you’re allowed to do. Always in that order: first who is calling, then whether they may do this.</p>
-<p>The status codes follow the split. <code>401 Unauthorized</code> means “I don’t know who you are” (the name is misleading — it means not authenticated). <code>403 Forbidden</code> means “I know who you are, and the answer is no”.</p>
-<p>Authentication has two halves, and the design choices all sit in the second one:</p>
+<p><strong>Authentication</strong> matlab ye sabit karna ki tu hai kaun. <strong>Authorisation</strong> matlab ye decide karna ki tujhe karne kya diya jaaye. Hamesha isi order me: pehle kaun call kar raha hai, phir ye ki wo ye kaam kar sakta hai ya nahi.</p>
+<p>Status codes bhi isi batwaare pe chalte hain. <code>401 Unauthorized</code> matlab &ldquo;mujhe pata hi nahi tu hai kaun&rdquo; (naam confusing hai &mdash; matlab authenticated nahi ho). <code>403 Forbidden</code> matlab &ldquo;pata hai tu kaun hai, aur jawab na hai&rdquo;.</p>
+<p>Authentication ke do hisse hain, aur saare design choices doosre hisse me hi baithte hain:</p>
 <ol>
-<li><strong>Logging in</strong>: proving yourself once, with a password, a one-time code or a passkey.</li>
-<li><strong>Staying logged in</strong>: the server remembering you, so you don’t send the password again.</li>
+<li><strong>Login karna</strong>: ek baar khud ko sabit karna &mdash; password se, one-time code se, ya passkey se.</li>
+<li><strong>Logged in bane rehna</strong>: server ka tujhe yaad rakhna, taki tujhe password dobara na bhejna pade.</li>
 </ol>
-<p>Four ways to do the second half: <strong>sessions</strong> (the server keeps the record, the browser holds a random id), <strong>JWTs</strong> (you carry a signed token), <strong>API keys</strong> (a secret that identifies a program), and <strong>OAuth / OpenID Connect</strong> (a service you trust vouches for you).</p>
-<p class="note">One-line version: authentication = “who are you?”, authorisation = “what can you do?”. Session = the server remembers you. JWT = you carry a signed note that says who you are.</p>
+<p>Doosra hissa karne ke chaar tareeke: <strong>sessions</strong> (record server ke paas rehta hai, browser sirf ek random id pakadta hai), <strong>JWTs</strong> (tu ek signed token leke ghoomta hai), <strong>API keys</strong> (ek secret jo ek program ko identify karta hai), aur <strong>OAuth / OpenID Connect</strong> (ek service jis pe tu bharosa karta hai, teri taraf se guarantee deti hai).</p>
+<p class="note">One-line version: authentication = &ldquo;tu hai kaun?&rdquo;, authorisation = &ldquo;tu kar kya sakta hai?&rdquo;. Session = server tujhe yaad rakhta hai. JWT = tu ek signed parchi leke chalta hai jo batati hai tu kaun hai.</p>
 
 <!-- section: why -->
-<p>HTTP has no memory. Every request arrives alone, so the server can’t tell two requests came from the same person. After login, <em>every</em> request must carry proof.</p>
-<p>Why not send the password each time? Checking one is slow on purpose (see the numbers), the app would have to keep it around, and a password is all-or-nothing — no limited or short-lived access.</p>
-<p>So you log in once and get something weaker back. Which weak thing you pick comes down to: <strong>where do you keep the proof, and how fast can you take it away?</strong></p>
+<p>HTTP ki koi memory nahi hai. Har request akeli aati hai, toh server bata hi nahi sakta ki do requests ek hi insaan ki hain. Login ke baad <em>har</em> request ko proof saath le ke chalna padta hai.</p>
+<p>Har baar password kyun na bhej dein? Password check karna jaan-boojh ke slow hai (numbers me dekh lena), app ko use sambhal ke rakhna padta, aur password all-or-nothing hai &mdash; na limited access, na short-lived.</p>
+<p>Toh tu ek baar login karta hai aur badle me kuch kamzor cheez le aata hai. Kaunsi kamzor cheez chuni jaaye, ye do baaton pe tikta hai: <strong>proof rakhega kahan, aur use wapas kitni jaldi cheen sakta hai?</strong></p>
 
 <!-- section: realWorld -->
-<p>An office building with a front desk and a guard on every floor. The desk checking your ID is authentication; the floor-5 guard checking you may enter is authorisation. How do the guards know you passed the desk?</p>
+<p>Ek office building, neeche front desk aur har floor pe ek guard. Desk ka tera ID check karna authentication hai; floor-5 ka guard ye dekhe ki tu andar aa sakta hai ya nahi &mdash; wo authorisation hai. Par guards ko kaise pata chale ki tu desk se pass hoke aaya hai?</p>
 <ul>
-<li><strong>Session</strong>: a plain badge numbered 4417. The number means nothing, so every guard phones the desk: “who is 4417?” Get fired at 2 pm, the desk crosses it out, and the badge dies on the next check.</li>
-<li><strong>JWT</strong>: a pass saying “Asha, engineer, floors 1–5, valid until 6 pm”, with a stamp that’s hard to fake. No phone calls — guards read it and check the stamp. Fast, works even when the desk phone is down. Get fired at 2 pm and the pass still works until 6.</li>
-<li><strong>API key</strong>: a loading-bay card given to the courier company. It belongs to a company, not a person, and it works for months.</li>
-<li><strong>OAuth</strong>: a visitor shows a letter from a company the building trusts — “this is Ravi, meeting room 2 only”. The building never sees Ravi’s password.</li>
+<li><strong>Session</strong>: ek simple badge, number 4417. Number ka khud me koi matlab nahi, toh har guard desk pe phone karta hai: &ldquo;4417 kaun hai?&rdquo; 2 baje teri naukri gayi, desk use kaat deta hai, aur agle check pe badge mar jaata hai.</li>
+<li><strong>JWT</strong>: ek pass jis pe likha hai &ldquo;Asha, engineer, floors 1&ndash;5, 6 baje tak valid&rdquo;, aur ek aisi stamp jo nakli banana mushkil hai. Koi phone call nahi &mdash; guard padhta hai aur stamp check karta hai. Fast hai, desk ka phone kharaab ho tab bhi chalta hai. Par 2 baje naukri jaane ke baad bhi pass 6 baje tak chalta rahega.</li>
+<li><strong>API key</strong>: courier company ko diya hua loading-bay card. Wo kisi insaan ka nahi, company ka hai, aur mahino chalta hai.</li>
+<li><strong>OAuth</strong>: ek visitor aisi company ka letter dikhata hai jis pe building bharosa karti hai &mdash; &ldquo;ye Ravi hai, sirf meeting room 2&rdquo;. Building ne Ravi ka password kabhi dekha hi nahi.</li>
 </ul>
-<p>The costs are in the story too. Badges ring the desk phone constantly, and a busy desk blocks everyone. Stamped passes make no calls but can’t be cancelled early — unless guards carry a list of cancelled passes, which is the phone call again.</p>
+<p>Keemat bhi isi kahani me hai. Badges desk ka phone lagatar bajaate rehte hain, aur desk busy ho jaaye to sabka kaam ruk jaata hai. Stamped pass koi call nahi karte, par unhe jaldi cancel bhi nahi kiya ja sakta &mdash; jab tak guards cancel ho chuke passes ki ek list na rakhein, aur wo to wahi phone call wapas aa gaya.</p>
 
 <!-- section: software -->
-<p>A food-delivery app on NestJS: users see their own orders, admins see all. Login checks the password the same way either way — <code>argon2.verify(user.passwordHash, password)</code>, against a slow salted <strong>hash</strong> (a one-way scramble, with a random value mixed in per user so identical passwords differ).</p>
-<p><strong>Session version:</strong> the login lives in Redis, the browser gets a cookie holding only an id.</p>
+<p>NestJS pe ek food-delivery app: users apne orders dekhte hain, admins sabke. Login dono case me password ek hi tareeke se check karta hai &mdash; <code>argon2.verify(user.passwordHash, password)</code>, ek slow salted <strong>hash</strong> ke against (ek one-way scramble, jisme har user ke liye ek random value mila di jaati hai taki same passwords bhi alag dikhein).</p>
+<p><strong>Session waala version:</strong> login Redis me rehta hai, browser ko ek cookie milti hai jisme sirf ek id hai.</p>
 <pre><code>// main.ts — cookie holds only the id; the data sits in Redis
 app.use(session({ store: new RedisStore({ client: redis }),
   cookie: { httpOnly: true, secure: true, sameSite: 'lax' } }));
 
 req.session.userId = user.id;
 req.session.destroy(() =&gt; {});   // logout: gone from Redis, so gone now</code></pre>
-<p><strong>JWT version:</strong> the server signs a token and stores nothing.</p>
+<p><strong>JWT waala version:</strong> server ek token sign karta hai aur store kuch bhi nahi karta.</p>
 <pre><code>// auth.service.ts
 return { accessToken: await this.jwt.signAsync(
   { sub: user.id, role: user.role }, { expiresIn: '15m' }) };
 
 // jwt.guard.ts — signature and expiry only, no lookup
 req.user = await this.jwt.verifyAsync(token);</code></pre>
-<p>The client sends <code>Authorization: Bearer &lt;token&gt;</code>. “Bearer” means whoever carries it gets in.</p>
-<p>Neither of those is authorisation. That is the check people forget:</p>
+<p>Client <code>Authorization: Bearer &lt;token&gt;</code> bhejta hai. &ldquo;Bearer&rdquo; matlab jo bhi ise leke aaya, wo andar.</p>
+<p>In dono me se koi bhi authorisation nahi hai. Wo check to log bhool hi jaate hain:</p>
 <pre><code>// orders.controller.ts
 @UseGuards(JwtGuard)                       // 401 if we don't know who you are
 @Get(':id')
@@ -59,11 +59,11 @@ async getOrder(@Param('id') id: string, @Req() req) {
     throw new ForbiddenException();        // 403: known, but not allowed
   return order;
 }</code></pre>
-<p>A valid login does not make the order yours. Every endpoint that takes an id needs its own check, and no library writes that for you.</p>
+<p>Valid login se wo order tera nahi ho jaata. Jo bhi endpoint ek id leta hai, usme apna check chahiye &mdash; aur ye koi library tere liye nahi likhti.</p>
 
 <!-- section: internals -->
-<p><strong>Session:</strong> the server makes a long random id, stores <code>id → user, expiry</code> in Redis, and returns <code>Set-Cookie: sid=…</code>. The browser attaches that cookie to every request by itself; the server looks it up each time. Logout deletes the record, and the cookie becomes a useless number.</p>
-<p><strong>JWT:</strong> the server builds a token holding the user id, role and expiry, and <strong>signs</strong> it with a key. The client sends it in a header. The server checks the signature and the expiry — pure maths on the token, no lookup — and then trusts what it says.</p>
+<p><strong>Session:</strong> server ek lamba random id banata hai, Redis me <code>id &rarr; user, expiry</code> store karta hai, aur <code>Set-Cookie: sid=&hellip;</code> wapas bhejta hai. Browser wo cookie har request pe khud laga deta hai; server har baar use look up karta hai. Logout record delete kar deta hai, aur cookie ek bekaar number ban jaati hai.</p>
+<p><strong>JWT:</strong> server ek token banata hai jisme user id, role aur expiry hoti hai, aur use ek key se <strong>sign</strong> karta hai. Client use ek header me bhejta hai. Server signature aur expiry check karta hai &mdash; sirf token pe maths, koi lookup nahi &mdash; aur phir jo likha hai us pe bharosa kar leta hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="With a session, the server looks the session ID up in a store on every request. With a JWT, the server checks the signature and needs no lookup.">
@@ -85,22 +85,22 @@ async getOrder(@Param('id') id: string, @Req() req) {
 </svg>
 </div>
 
-<p>A JWT is <code>header.payload.signature</code>: the signing method, the facts (<strong>claims</strong>) like <code>{"sub":"user_42","role":"admin"}</code>, and a signature over both. Change one character and the signature stops matching, and nobody can forge a new one without the key.</p>
-<p class="note">Header and payload are <strong>encoded, not encrypted</strong>. Anyone holding the token can read them. Never put private data in a JWT.</p>
-<p>Because a JWT can’t be cancelled, keep it short — 15 minutes — and pair it with a <strong>refresh token</strong>: a long-lived random string in your database, sent only to <code>POST /refresh</code>. Logout deletes that row, so the access token dies within 15 minutes.</p>
+<p>Ek JWT hota hai <code>header.payload.signature</code>: signing method, facts (<strong>claims</strong>) jaise <code>{"sub":"user_42","role":"admin"}</code>, aur dono ke upar ek signature. Ek character badla aur signature match karna band kar dega, aur key ke bina naya banana kisi ke bas ka nahi.</p>
+<p class="note">Header aur payload <strong>encoded hain, encrypted nahi</strong>. Jiske paas token hai wo unhe padh sakta hai. JWT me private data kabhi mat daal.</p>
+<p>JWT cancel nahi ho sakta, isliye use chhota rakho &mdash; 15 minute &mdash; aur uske saath ek <strong>refresh token</strong> rakho: tere database me ek lamba chalne waala random string, jo sirf <code>POST /refresh</code> pe jaata hai. Logout wo row delete kar deta hai, toh access token 15 minute ke andar mar jaata hai.</p>
 
 <!-- section: types -->
 <div class="table-wrap"><table>
 <tr><th></th><th>Session</th><th>JWT</th><th>API key</th><th>OAuth / OIDC</th></tr>
-<tr><td>Identifies</td><td>A user</td><td>A user or service</td><td>An app</td><td>A user, via another service</td></tr>
-<tr><td>Login lives</td><td>Server store</td><td>In the token</td><td>Server database</td><td>Elsewhere, then your own session</td></tr>
-<tr><td>Lookup per request</td><td>Yes</td><td>No</td><td>Yes</td><td>Whatever you use after login</td></tr>
-<tr><td>Cancel now</td><td>Yes</td><td>No, wait for expiry</td><td>Yes</td><td>Same</td></tr>
-<tr><td>Typical life</td><td>Days to weeks</td><td>Minutes</td><td>Months</td><td>Minutes to hours</td></tr>
-<tr><td>Fits</td><td>One backend + browser</td><td>Many services, mobile</td><td>Server to server</td><td>Login with Google, SSO</td></tr>
+<tr><td>Kise identify karta hai</td><td>Ek user</td><td>Ek user ya service</td><td>Ek app</td><td>Ek user, kisi doosri service ke zariye</td></tr>
+<tr><td>Login rehta kahan hai</td><td>Server store</td><td>Token ke andar</td><td>Server database</td><td>Kahin aur, phir teri apni session</td></tr>
+<tr><td>Har request pe lookup</td><td>Haan</td><td>Nahi</td><td>Haan</td><td>Login ke baad jo bhi use karo</td></tr>
+<tr><td>Abhi cancel</td><td>Haan</td><td>Nahi, expiry ka wait karo</td><td>Haan</td><td>Wahi</td></tr>
+<tr><td>Aam umar</td><td>Din se hafte</td><td>Minute</td><td>Mahine</td><td>Minute se ghante</td></tr>
+<tr><td>Kahan fit hai</td><td>Ek backend + browser</td><td>Kai services, mobile</td><td>Server se server</td><td>Login with Google, SSO</td></tr>
 </table></div>
 <h4>OAuth 2.0 and OpenID Connect</h4>
-<p>OAuth is about <em>access</em>: an app reads your calendar and nothing else, never seeing your password. Those limits are <strong>scopes</strong>. OpenID Connect adds <em>identity</em>: an <strong>ID token</strong> saying who you are. That is “Login with Google”.</p>
+<p>OAuth <em>access</em> ke baare me hai: ek app tera calendar padh le aur iske alawa kuch nahi, aur tera password usne kabhi dekha hi nahi. Un limits ko <strong>scopes</strong> kehte hain. OpenID Connect uske upar <em>identity</em> add karta hai: ek <strong>ID token</strong> jo batata hai tu kaun hai. Yahi &ldquo;Login with Google&rdquo; hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 210" role="img" aria-label="Authorization code flow: browser to Google, code back to the app, app swaps code for tokens, app starts its own session">
@@ -117,84 +117,84 @@ async getOrder(@Param('id') id: string, @Req() req) {
 </svg>
 </div>
 
-<p>Step 5 is the one people miss: Google only handles the login. Your app still needs its own session or JWT afterwards. Apps that can’t keep a secret — mobile, single-page — add <strong>PKCE</strong>, proving at step 4 that they made the request, so a stolen code is useless.</p>
+<p>Step 5 wahi hai jo log miss kar dete hain: Google sirf login sambhalta hai. Uske baad bhi teri app ko apni session ya JWT khud banani padti hai. Jo apps secret sambhal nahi sakte &mdash; mobile, single-page &mdash; wo <strong>PKCE</strong> add karte hain, jo step 4 pe sabit karta hai ki request unhone hi bheji thi, taki chura hua code bekaar ho jaaye.</p>
 
-<h4>Deciding what they can do</h4>
+<h4>Kya karne diya jaaye, ye tay karna</h4>
 <ul>
-<li><strong>Ownership checks</strong>: “is this order yours?” Every app needs these.</li>
-<li><strong>RBAC</strong>: roles like <code>admin</code> or <code>support</code>, each with allowed actions. Enough for most apps.</li>
-<li><strong>ABAC</strong>: rules over attributes — “a manager approves expenses under ₹50,000 in their own department”. Flexible, hard to test.</li>
+<li><strong>Ownership checks</strong>: &ldquo;ye order tera hai kya?&rdquo; Ye har app me chahiye.</li>
+<li><strong>RBAC</strong>: roles jaise <code>admin</code> ya <code>support</code>, har ek ke allowed actions. Zyadatar apps ke liye itna kaafi hai.</li>
+<li><strong>ABAC</strong>: attributes ke upar rules &mdash; &ldquo;manager apne hi department me ₹50,000 se kam ke expenses approve kar sakta hai&rdquo;. Flexible hai, test karna mushkil.</li>
 </ul>
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, made up: 2,000 requests/s, 1 million logged-in users, every request authenticated.</p>
+<p><strong>Assumptions</strong>, sab made up: 2,000 requests/s, 1 million logged-in users, har request authenticated.</p>
 <ul>
-<li><strong>Sessions</strong>: 2,000 Redis lookups/s, about <strong>1 ms</strong> per request. At 200 bytes each, 1,000,000 sessions = <strong>200 MB</strong>, one small Redis.</li>
-<li><strong>JWTs</strong>: <strong>0</strong> lookups, but a 300-byte token on every request is <strong>600 KB/s</strong> of headers, three times the cookie.</li>
-<li><strong>Refreshes</strong>: 15-minute tokens, 100,000 active users → 100,000 ÷ 900 s ≈ <strong>111 refresh calls/s</strong>, which <em>do</em> hit the database. So JWTs cut lookups from 2,000/s to 111/s, not to zero.</li>
+<li><strong>Sessions</strong>: 2,000 Redis lookups/s, har request pe lagbhag <strong>1 ms</strong>. Har ek 200 bytes ka, toh 1,000,000 sessions = <strong>200 MB</strong>, ek chhota sa Redis.</li>
+<li><strong>JWTs</strong>: <strong>0</strong> lookups, par har request pe 300-byte ka token matlab <strong>600 KB/s</strong> ke headers &mdash; cookie se teen guna.</li>
+<li><strong>Refreshes</strong>: 15-minute tokens, 100,000 active users &rarr; 100,000 &divide; 900 s &asymp; <strong>111 refresh calls/s</strong>, aur ye database pe <em>jaate</em> hain. Toh JWTs lookups 2,000/s se 111/s pe laate hain, zero pe nahi.</li>
 </ul>
-<p><strong>Why you don’t re-check the password.</strong> Hashes are slow on purpose, say 100 ms of CPU. 50 logins/s keeps <strong>5 cores</strong> busy. If all 2,000 requests/s carried a password: 200 seconds of CPU every second, <strong>200 cores</strong>. That number is the reason for the whole design.</p>
+<p><strong>Password dobara check kyun nahi karte.</strong> Hashes jaan-boojh ke slow hain, maan le 100 ms CPU. 50 logins/s <strong>5 cores</strong> busy rakh deti hain. Agar saari 2,000 requests/s password leke chalti: har second me 200 second ka CPU, matlab <strong>200 cores</strong>. Yahi number poore design ki wajah hai.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Lookups vs cancellation.</strong> A session dies the moment you delete it, but every service must reach the store. A JWT is checked anywhere, and can’t be killed early.</li>
-<li><strong>Short life vs fewer refreshes.</strong> A 5-minute token limits theft damage. A 24-hour one is easy on the servers and a gift to a thief — a cancelled login keeps working that long.</li>
-<li><strong>Cookies vs the Authorization header.</strong> Browsers send cookies by themselves, which is handy and exactly why <strong>CSRF</strong> works. <code>SameSite</code> and CSRF tokens stop it. A header token has no CSRF, but JavaScript must hold it, and <strong>XSS</strong> can read it.</li>
-<li><strong>Shared secret vs key pair.</strong> With HS256 anything that verifies can also mint. With RS256 only the auth service signs; everyone else gets the public key.</li>
-<li><strong>Roles vs rules.</strong> Roles are easy to test. Attribute rules express anything, and make “who can see this?” hard to answer.</li>
+<li><strong>Lookups vs cancellation.</strong> Session us hi pal mar jaati hai jab tu use delete karta hai, par har service ko store tak pahunchna padta hai. JWT kahin bhi check ho jaata hai, aur jaldi maara nahi ja sakta.</li>
+<li><strong>Chhoti umar vs kam refreshes.</strong> 5-minute ka token chori ka nuksaan kam rakhta hai. 24-ghante waala servers pe halka hai aur chor ke liye tohfa &mdash; cancel kiya hua login utni der chalta rehta hai.</li>
+<li><strong>Cookies vs Authorization header.</strong> Browser cookies khud bhej deta hai, jo aasaan hai aur theek isi wajah se <strong>CSRF</strong> kaam karta hai. <code>SameSite</code> aur CSRF tokens use rokte hain. Header waale token me CSRF nahi hai, par use JavaScript ko pakadna padta hai, aur <strong>XSS</strong> use padh sakta hai.</li>
+<li><strong>Shared secret vs key pair.</strong> HS256 me jo verify kar sakta hai wo naya bana bhi sakta hai. RS256 me sign sirf auth service karti hai; baaki sabko public key milti hai.</li>
+<li><strong>Roles vs rules.</strong> Roles test karne me aasaan hain. Attribute rules kuch bhi express kar lete hain, aur &ldquo;ye kaun dekh sakta hai?&rdquo; ka jawab dena mushkil bana dete hain.</li>
 </ul>
 
 <!-- section: whenToUse -->
 <ul>
-<li><strong>Sessions</strong>: a web app with one backend, or a few sharing one Redis, where logout and bans must work at once. The safe default.</li>
-<li><strong>JWT</strong>: several services need to know the user, or the clients are mobile apps where cookies are awkward. Short access token plus refresh token.</li>
-<li><strong>API keys</strong>: the caller is a script or a server. One key per customer, cancellable on its own.</li>
-<li><strong>OAuth / OIDC</strong>: “Login with Google”, single sign-on, or letting other apps act for your users.</li>
+<li><strong>Sessions</strong>: ek backend waala web app, ya kuch services jo ek hi Redis share karti hon, jahan logout aur bans turant lagne chahiye. Safe default yahi hai.</li>
+<li><strong>JWT</strong>: kai services ko user ka pata hona chahiye, ya clients mobile apps hain jahan cookies ajeeb padti hain. Chhota access token plus refresh token.</li>
+<li><strong>API keys</strong>: call karne waala ek script ya server ho. Har customer ke liye ek key, jo alag se cancel ho sake.</li>
+<li><strong>OAuth / OIDC</strong>: &ldquo;Login with Google&rdquo;, single sign-on, ya doosre apps ko tere users ki taraf se kaam karne dena.</li>
 </ul>
-<p><strong>You don’t need JWTs</strong> for one backend and a browser. The common mistake is picking them because they sound modern, then adding a database check per request so logout works — that is sessions, rebuilt with extra code.</p>
-<p><strong>For authorisation</strong>, start with ownership checks and a few roles. Add attribute rules only when roles turn into <code>admin-but-only-for-billing-in-europe</code>.</p>
+<p><strong>Ek backend aur ek browser</strong> ke liye JWTs ki zaroorat nahi hai. Aam galti ye hai ki log unhe isliye chun lete hain kyunki wo modern lagte hain, aur phir logout chalane ke liye har request pe ek database check add kar dete hain &mdash; wo to sessions hi hain, bas extra code ke saath dobara bana di gayi.</p>
+<p><strong>Authorisation ke liye</strong> shuruaat ownership checks aur kuch roles se karo. Attribute rules tab add karo jab roles <code>admin-but-only-for-billing-in-europe</code> jaise ban jaayein.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Checking login but not ownership.</strong> <code>GET /orders/124</code> returns someone else’s order. Called IDOR, and one of the most common real data leaks.</li>
-<li><strong>Trusting the frontend.</strong> Hiding the Delete button is not authorisation. Anyone can call the API.</li>
-<li><strong>Storing passwords badly.</strong> Never plain text, never a fast hash like MD5. Argon2, bcrypt or scrypt, salted.</li>
-<li><strong>Secrets in a JWT, or long-lived JWTs with no refresh token.</strong> A 30-day token that can’t be cancelled is a 30-day problem when it leaks.</li>
-<li><strong>Tokens in <code>localStorage</code>.</strong> Any script on the page can read one. An <code>HttpOnly</code> cookie can’t.</li>
-<li><strong>Not fixing the signing method.</strong> Old JWT bugs accepted <code>"alg":"none"</code>. Name the algorithm you accept.</li>
-<li><strong>Keeping the session id after login.</strong> An attacker who planted it now shares your session. Issue a new one.</li>
-<li><strong>Login errors that say too much.</strong> “No account with this email” tells an attacker which emails exist.</li>
-<li><strong>No limit on login attempts.</strong> Rate limit per account and per IP.</li>
+<li><strong>Login check karna, par ownership nahi.</strong> <code>GET /orders/124</code> kisi aur ka order de deta hai. Isse IDOR kehte hain, aur ye sabse common real data leaks me se ek hai.</li>
+<li><strong>Frontend pe bharosa karna.</strong> Delete button chhupa dena authorisation nahi hai. API to koi bhi call kar sakta hai.</li>
+<li><strong>Passwords galat tareeke se store karna.</strong> Plain text kabhi nahi, MD5 jaisa fast hash kabhi nahi. Argon2, bcrypt ya scrypt, salted.</li>
+<li><strong>JWT me secrets, ya lambe chalne waale JWTs bina refresh token ke.</strong> 30-din ka token jo cancel hi nahi ho sakta, leak hone pe 30-din ki problem ban jaata hai.</li>
+<li><strong>Tokens <code>localStorage</code> me rakhna.</strong> Page ka koi bhi script use padh sakta hai. <code>HttpOnly</code> cookie nahi padh sakta.</li>
+<li><strong>Signing method fix na karna.</strong> Purane JWT bugs <code>"alg":"none"</code> maan lete the. Jo algorithm tu accept karta hai, use naam se likho.</li>
+<li><strong>Login ke baad wahi session id rakhna.</strong> Jisne wo id pehle se plant kar rakhi thi, ab wo teri session me saath baitha hai. Nayi id issue karo.</li>
+<li><strong>Login errors jo zyada bol dete hain.</strong> &ldquo;Is email ka koi account nahi&rdquo; attacker ko bata deta hai ki kaunse emails exist karte hain.</li>
+<li><strong>Login attempts pe koi limit na hona.</strong> Per account aur per IP rate limit lagao.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>“Sessions or JWTs?”</strong><br>
-Depends who checks the login. One backend with a browser: sessions in Redis, since logout is instant. Many services: a short JWT each can verify alone, plus a refresh token in the database so logins can still be cancelled.</p>
-<p><strong>“How do you log out with JWTs?”</strong><br>
-Short access tokens, and delete the refresh token. If logout must be instant, keep a blocklist in Redis keyed by <code>jti</code> — and admit that is a lookup per request, the thing JWTs were avoiding.</p>
-<p><strong>“How does Login with Google work?”</strong><br>
-Authorization code flow: redirect, user logs in at Google, one-time code comes back, your backend swaps it for tokens, you read the ID token and start your own session.</p>
+<p><strong>&ldquo;Sessions ya JWTs?&rdquo;</strong><br>
+Ye is pe depend karta hai ki login check kaun kar raha hai. Ek backend aur ek browser: Redis me sessions, kyunki logout turant lagta hai. Kai services: ek chhota JWT jise har koi akele verify kar le, plus database me ek refresh token taki logins phir bhi cancel ho sakein.</p>
+<p><strong>&ldquo;JWTs ke saath logout kaise karoge?&rdquo;</strong><br>
+Chhote access tokens, aur refresh token delete kar do. Agar logout turant chahiye, to Redis me <code>jti</code> ke hisaab se ek blocklist rakho &mdash; aur ye maan lo ki ye har request pe ek lookup hai, wahi cheez jisse JWTs bachna chah rahe the.</p>
+<p><strong>&ldquo;Login with Google kaam kaise karta hai?&rdquo;</strong><br>
+Authorization code flow: redirect, user Google pe login karta hai, ek one-time code wapas aata hai, tera backend use tokens se exchange karta hai, tu ID token padhta hai aur apni session shuru kar deta hai.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Where do you store a token in a browser? (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie. Not <code>localStorage</code>.)</li>
-<li>How do other services verify a JWT? (The auth service’s public key, checked locally.)</li>
-<li>What is refresh token rotation? (Each refresh kills the old one; an old one reappearing means it was copied.)</li>
-<li>Where do authorisation checks live across services? (The gateway says <em>who</em>; each service decides <em>what</em>.)</li>
+<li>Browser me token kahan store karoge? (<code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie. <code>localStorage</code> me nahi.)</li>
+<li>Doosri services JWT verify kaise karti hain? (Auth service ki public key se, locally check karke.)</li>
+<li>Refresh token rotation kya hai? (Har refresh purane ko maar deta hai; purana dobara dikhe matlab wo copy hua tha.)</li>
+<li>Services ke beech authorisation checks kahan rehte hain? (Gateway batata hai <em>kaun</em>; har service tay karti hai <em>kya</em>.)</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>An API gateway is the front door: it checks the session or token and passes the user id back. An auth service owns users, hashes and refresh tokens. Each service still does its own ownership checks.</p>
+<p>API gateway hi front door hai: wo session ya token check karta hai aur user id aage pass kar deta hai. Ek auth service users, hashes aur refresh tokens ki maalik hoti hai. Har service phir bhi apne ownership checks khud karti hai.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Authentication proves who you are; authorisation decides what you may do.</li>
-<li>Failed authentication is 401. Failed authorisation is 403.</li>
-<li>A session keeps the login on the server, and the browser holds only a random id.</li>
-<li>A JWT keeps the login in a signed token, so the server checks signature and expiry with no lookup.</li>
-<li>Sessions can be cancelled instantly. JWTs live until they expire, so keep them short and pair them with a refresh token.</li>
-<li>JWT payloads are readable by anyone holding the token.</li>
-<li>API keys identify programs, not people.</li>
-<li>OAuth gives limited access to data elsewhere; OpenID Connect adds identity on top.</li>
-<li>Cookies need CSRF protection; tokens JavaScript can read are exposed to XSS.</li>
-<li>Check ownership on every request, not just that someone is logged in.</li>
+<li>Authentication sabit karta hai ki tu kaun hai; authorisation tay karta hai ki tu kar kya sakta hai.</li>
+<li>Authentication fail = 401. Authorisation fail = 403.</li>
+<li>Session login ko server pe rakhti hai, aur browser ke paas sirf ek random id hoti hai.</li>
+<li>JWT login ko ek signed token me rakhta hai, toh server bina kisi lookup ke signature aur expiry check kar leta hai.</li>
+<li>Sessions turant cancel ho jaati hain. JWTs expiry tak zinda rehte hain, isliye unhe chhota rakho aur ek refresh token ke saath chalao.</li>
+<li>JWT ka payload wo koi bhi padh sakta hai jiske paas token hai.</li>
+<li>API keys programs ko identify karti hain, logon ko nahi.</li>
+<li>OAuth kahin aur ke data tak limited access deta hai; OpenID Connect uske upar identity add karta hai.</li>
+<li>Cookies ko CSRF protection chahiye; jo tokens JavaScript padh sakta hai, wo XSS ke saamne khule hain.</li>
+<li>Har request pe ownership check karo, sirf ye nahi ki koi logged in hai.</li>
 </ul>

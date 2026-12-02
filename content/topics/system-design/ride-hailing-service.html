@@ -1,66 +1,66 @@
 <!--
 title: Ride Hailing Service
-summary: A rider taps a pin, a nearby car accepts, and both watch each other move. Half a million cars send their position every four seconds, and none of those writes may touch the database that holds the trips.
+summary: Rider ek pin tap karta hai, paas ki ek car accept karti hai, aur dono ek doosre ko move hote dekhte hain. Paanch lakh cars har chaar second me apni position bhejti hain, aur un writes me se ek bhi us database ko chhuni nahi chahiye jisme trips rakhi hain.
 category: Matching
 order: 70
 related: property-listing-service, doctor-appointment-booking, realtime-communication, redis-persistence, database-sharding
 -->
 
 <!-- section: problem -->
-<p>You open the app, it shows cars crawling around a map, you set a pickup pin and tap. Fifteen seconds later a name, a number plate and a car are coming towards you. You watch it approach, get in, and at the end a receipt appears.</p>
-<p>Uber, Lyft and Ola are the well-known versions. The product looks like a map with a button. Underneath it there are two completely different write paths wearing one coat, and most of the design is about keeping them apart.</p>
-<p class="note">One-line version: trips are 70 writes a second that must never be lost. Car positions are 125,000 writes a second that are worthless four seconds later. Mixing them is the mistake.</p>
+<p>Tu app kholta hai, map pe cars reng rahi dikhti hain, tu pickup pin set karta hai aur tap kar deta hai. Pandrah second baad ek naam, ek number plate aur ek car teri taraf aa rahi hoti hai. Tu use aate hue dekhta hai, baith jaata hai, aur end me ek receipt aa jaati hai.</p>
+<p>Uber, Lyft aur Ola iske jaane-pehchaane versions hain. Product bahar se ek map aur ek button lagta hai. Andar do bilkul alag write paths ek hi coat pehne baithe hain, aur design ka zyada hissa unhe alag rakhne ke baare me hi hai.</p>
+<p class="note">One-line version: trips matlab 70 writes per second jo kabhi lost nahi honi chahiye. Car positions matlab 125,000 writes per second jo chaar second baad bekaar hain. Dono ko mila dena hi galti hai.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>A driver goes online and streams their position while they work.</li>
-<li>A rider asks for a ride from A to B and gets a fare estimate first.</li>
-<li>Match that rider with one nearby driver who agrees to come.</li>
-<li>Follow the trip through its states, with each side watching the other move.</li>
-<li>End the trip, charge the rider, and keep the receipt.</li>
+<li>Driver online aata hai aur jab tak kaam kar raha hai, apni position stream karta rehta hai.</li>
+<li>Rider A se B tak ride maangta hai, aur pehle use ek fare estimate milta hai.</li>
+<li>Us rider ko paas ke ek driver se match karao jo aane ke liye haan bole.</li>
+<li>Trip ko uske states ke through follow karo, jisme dono side ek doosre ko move hote dekhte rahein.</li>
+<li>Trip khatam karo, rider se paise lo, aur receipt sambhal ke rakho.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast to match:</strong> a driver assigned within 15 seconds at the 95th percentile.</li>
-<li><strong>Exclusive:</strong> one driver, one trip. Never two riders sent to one car.</li>
-<li><strong>Fresh on the map:</strong> a rider sees the car within 5 seconds of it moving.</li>
-<li><strong>Durable where it counts:</strong> a started trip survives anything. Positions do not.</li>
-<li><strong>Uptime:</strong> 99.95% for matching. A frozen map is bad; a lost trip is unacceptable.</li>
+<li><strong>Match fast ho:</strong> 95th percentile pe 15 second ke andar driver assign ho jaaye.</li>
+<li><strong>Exclusive ho:</strong> ek driver, ek trip. Do riders kabhi ek hi car ko na bheje jaayein.</li>
+<li><strong>Map pe fresh ho:</strong> car move kare to rider ko 5 second ke andar dikhe.</li>
+<li><strong>Jahan matter karta hai wahan durable ho:</strong> start ho chuki trip kuch bhi ho jaaye bachni chahiye. Positions nahi.</li>
+<li><strong>Uptime:</strong> matching ke liye 99.95%. Map freeze ho jaana bura hai; trip kho jaana chalega hi nahi.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Taking the money.</strong> We call a payment provider and keep a reference.</li>
-<li><strong>Routing and ETAs.</strong> A map provider gives us road distance and travel time.</li>
-<li><strong>Surge pricing.</strong> That is a pricing model, not a service.</li>
-<li><strong>Shared rides.</strong> Matching two riders to one car on one route is a different problem.</li>
+<li><strong>Paisa khud lena.</strong> Hum ek payment provider ko call karte hain aur uska reference rakh lete hain.</li>
+<li><strong>Routing aur ETAs.</strong> Ek map provider humein road distance aur travel time deta hai.</li>
+<li><strong>Surge pricing.</strong> Wo ek pricing model hai, service nahi.</li>
+<li><strong>Shared rides.</strong> Do riders ko ek car aur ek route pe match karna alag hi problem hai.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, made up: 500,000 drivers online at peak, one position every 4 seconds, 2 million trips a day, peak 3&times; average, 1 KB per trip row, 50 bytes per position.</p>
+<p><strong>Assumptions</strong>, sab made up: peak pe 500,000 drivers online, har 4 second me ek position, din ke 2 million trips, peak 3&times; average, per trip row 1 KB, per position 50 bytes.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
 <tr><td>Position writes</td><td>500,000 &divide; 4 s</td><td><strong>125,000/s</strong></td></tr>
-<tr><td>Trip writes</td><td>2,000,000 &divide; 86,400</td><td><strong>23/s</strong>, 70/s at peak</td></tr>
-<tr><td>Positions per trip write</td><td>125,000 &divide; 70</td><td><strong>1,800 : 1</strong></td></tr>
-<tr><td>Trip rows a year</td><td>2m &times; 365 &times; 1 KB</td><td><strong>730 GB</strong></td></tr>
-<tr><td>Positions, if we kept them</td><td>125,000 &times; 86,400 &times; 50 bytes</td><td><strong>540 GB a day</strong>, 197 TB a year</td></tr>
+<tr><td>Trip writes</td><td>2,000,000 &divide; 86,400</td><td><strong>23/s</strong>, peak pe 70/s</td></tr>
+<tr><td>Per trip write kitni positions</td><td>125,000 &divide; 70</td><td><strong>1,800 : 1</strong></td></tr>
+<tr><td>Saal bhar ki trip rows</td><td>2m &times; 365 &times; 1 KB</td><td><strong>730 GB</strong></td></tr>
+<tr><td>Positions, agar rakh lein to</td><td>125,000 &times; 86,400 &times; 50 bytes</td><td><strong>540 GB ek din ka</strong>, 197 TB saal ka</td></tr>
 </table></div>
 
-<p>That last row is the decision. Keeping every position would cost more storage a day than every trip costs in a year, to hold numbers that are stale before anyone reads them. So positions live in memory, are overwritten in place, and are allowed to vanish. Trips are 70 small writes a second, which one PostgreSQL machine barely notices.</p>
+<p>Wo aakhri row hi asli decision hai. Har position rakhne ka matlab hai ek din ka storage saal bhar ki saari trips se zyada &mdash; aur wo bhi aise numbers ke liye jo koi padhe usse pehle hi baasi ho chuke hote hain. Isliye positions memory me rehti hain, wahin ki wahin overwrite hoti hain, aur unka gayab ho jaana allowed hai. Trips sirf 70 chhoti writes per second hain, jo ek PostgreSQL machine ko mehsoos tak nahi hoti.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
-<tr><td><code>POST /v1/drivers/location</code></td><td>Position, heading, time</td><td><code>204</code>, nothing else</td></tr>
-<tr><td><code>POST /v1/quotes</code></td><td>Pickup, drop-off</td><td>A fare range and an ETA</td></tr>
+<tr><th>Method and path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
+<tr><td><code>POST /v1/drivers/location</code></td><td>Position, heading, time</td><td><code>204</code>, aur kuch nahi</td></tr>
+<tr><td><code>POST /v1/quotes</code></td><td>Pickup, drop-off</td><td>Ek fare range aur ek ETA</td></tr>
 <tr><td><code>POST /v1/trips</code></td><td>Quote id, idempotency key</td><td><code>202</code>, state <code>matching</code></td></tr>
-<tr><td><code>GET /v1/trips/{id}</code></td><td>&mdash;</td><td>State, driver, the car&rsquo;s position</td></tr>
-<tr><td><code>POST /v1/offers/{id}</code></td><td><code>accept</code> or <code>decline</code></td><td><code>200</code>, or <code>409</code> if it expired</td></tr>
-<tr><td><code>POST /v1/trips/{id}/state</code></td><td>New state, client event id</td><td>The trip at its new state</td></tr>
+<tr><td><code>GET /v1/trips/{id}</code></td><td>&mdash;</td><td>State, driver, car ki position</td></tr>
+<tr><td><code>POST /v1/offers/{id}</code></td><td><code>accept</code> ya <code>decline</code></td><td><code>200</code>, ya <code>409</code> agar expire ho gaya</td></tr>
+<tr><td><code>POST /v1/trips/{id}/state</code></td><td>Naya state, client event id</td><td>Trip, apne naye state pe</td></tr>
 </table></div>
 
 <pre><code># 125,000 of these a second. Fire and forget.
@@ -75,13 +75,13 @@ GET  /v1/trips/t_31a -&gt; 200 { "state": "accepted", "etaSeconds": 240,
                               "car": { "lat": 12.9361, "lng": 77.6230 } }</code></pre>
 
 <ul>
-<li><strong>The position call returns nothing.</strong> No body to parse, no read, no confirmation. A dropped ping is replaced four seconds later.</li>
-<li><strong>Asking for a ride returns <code>202</code>, not a driver.</strong> Matching takes seconds, so the rider gets a trip id and watches it change state. See <em>WebSockets vs Polling vs SSE</em>.</li>
-<li><strong>Every state change carries a client event id</strong>, so a phone that retries after a tunnel does not start the trip twice.</li>
+<li><strong>Position call kuch return hi nahi karta.</strong> Na parse karne ko body, na koi read, na koi confirmation. Ek ping drop ho bhi gaya to chaar second baad uski jagah agla aa jaata hai.</li>
+<li><strong>Ride maangne pe <code>202</code> milta hai, driver nahi.</strong> Matching me seconds lagte hain, isliye rider ko ek trip id milti hai aur wo use state badalte hue dekhta hai. Dekh <em>WebSockets vs Polling vs SSE</em>.</li>
+<li><strong>Har state change ke saath ek client event id jaati hai</strong>, taki tunnel se nikal ke retry karne wala phone trip do baar start na kar de.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> holds trips: 70 writes a second, 730 GB a year, money at the end, and a state machine that has to be exactly right. <strong>Redis</strong> holds live positions, bucketed by map cell. It takes 125,000 writes a second because each one overwrites a single field, and losing the lot on a restart costs four seconds of staleness.</p>
+<p><strong>PostgreSQL</strong> trips rakhta hai: 70 writes per second, saal ka 730 GB, end me paisa, aur ek state machine jo bilkul sahi honi chahiye. <strong>Redis</strong> live positions rakhta hai, map cell ke hisaab se bucket karke. Wo 125,000 writes per second le leta hai kyunki har write sirf ek field overwrite karti hai, aur restart pe sab kuch udd bhi gaya to kharcha sirf chaar second ki staleness hai.</p>
 
 <pre><code>CREATE TABLE trips (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -114,7 +114,7 @@ CREATE TABLE trip_events (
 
 CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre>
 
-<p><code>trips_one_per_driver</code> is the same partial unique index that stops two patients booking one slot in <em>Doctor Appointment Booking</em>. It is the last guard, not the plan &mdash; the next section is about the part it cannot do.</p>
+<p><code>trips_one_per_driver</code> wahi partial unique index hai jo <em>Doctor Appointment Booking</em> me do patients ko ek slot book karne se rokta hai. Ye aakhri guard hai, plan nahi &mdash; agla section usi baare me hai jo ye nahi kar sakta.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
@@ -171,11 +171,11 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 </svg>
 </div>
 
-<p><strong>A position ping</strong> goes to the location service, which writes it into one Redis cell and answers <code>204</code>. It never reads, never calls PostgreSQL, and never blocks on anything.</p>
-<p><strong>A ride request</strong> reaches the trip service, which writes a <code>matching</code> trip and hands it to the matching service. That reads candidate drivers out of the cell index, asks the map provider for road distance, and offers the trip to one driver at a time. On an accept, the trip service moves the state and both phones start watching each other. <strong>Ending it</strong> is one more state change: the trip service writes <code>ended_at</code> and the fare, calls the payment provider, and the receipt is a plain read of the same row.</p>
+<p><strong>Ek position ping</strong> location service ke paas jaati hai, jo use ek Redis cell me likh ke <code>204</code> bhej deta hai. Wo kabhi read nahi karta, PostgreSQL ko kabhi call nahi karta, aur kisi cheez pe block nahi hota.</p>
+<p><strong>Ek ride request</strong> trip service tak pahunchti hai, jo ek <code>matching</code> trip likhta hai aur use matching service ko de deta hai. Wo cell index se candidate drivers padhta hai, map provider se road distance maangta hai, aur ek-ek karke drivers ko trip offer karta hai. Accept hote hi trip service state aage badha deta hai aur dono phones ek doosre ko dekhna shuru kar dete hain. <strong>Trip khatam karna</strong> bas ek aur state change hai: trip service <code>ended_at</code> aur fare likhta hai, payment provider ko call karta hai, aur receipt usi row ka ek simple read hai.</p>
 
 <!-- section: deepDives -->
-<h4>How do you index half a million moving cars?</h4>
+<h4>Paanch lakh chalti hui cars ko index kaise karoge?</h4>
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="Two ways to hold moving positions. A tree index must be rebalanced on every one of 125,000 writes a second. A cell index overwrites one field in a hash per car, and a search reads the nine cells around the pickup point.">
 <text x="20" y="20" class="lbl">Tree index, rewritten</text>
@@ -199,14 +199,14 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <text x="408" y="188" text-anchor="middle" class="sub">around the pickup pin</text>
 </svg>
 </div>
-<p><em>Property Listing Service</em> solved a geo problem with a geo index, and it was the right answer there: ten million pins that almost never move, read constantly. Here the pins move every four seconds and are read a few hundred times a second. An index that sorts positions would spend its whole life being rebuilt.</p>
+<p><em>Property Listing Service</em> me ek geo problem ko geo index se solve kiya tha, aur wahan wahi sahi jawab tha: ek crore pins jo kabhi hilte hi nahi aur padhe lagatar jaate hain. Yahan pins har chaar second me hilte hain aur read sirf kuch sau baar per second hote hain. Jo index positions ko sort karke rakhta hai, uski poori zindagi rebuild hone me hi nikal jaayegi.</p>
 <ul>
-<li><strong>Geo index in the database.</strong> Exact, and the write rate destroys it.</li>
-<li><strong>Cells</strong>: chop the city into squares of a few hundred metres and keep one hash per square, driver id to position. A ping is a single overwrite; a search reads the nine squares around the pin.</li>
+<li><strong>Database me geo index.</strong> Exact hai, aur write rate use tabah kar deta hai.</li>
+<li><strong>Cells</strong>: city ko kuch sau meter ke squares me kaat do aur har square ke liye ek hash rakho, driver id se position tak. Ek ping matlab ek single overwrite; ek search pin ke aas-paas ke nau squares padh leta hai.</li>
 </ul>
-<p>We take cells. A car crossing a boundary is two writes, one to remove and one to add, which is why the driver id is the field and not the key. Nine cells at city density is a few hundred drivers, small enough to then rank properly by road distance.</p>
+<p>Hum cells lenge. Boundary cross karti car do writes hai, ek remove karne ki aur ek add karne ki &mdash; isiliye driver id field hai, key nahi. City density pe nau cells matlab kuch sau drivers, itne kam ki unhe road distance se theek se rank kiya ja sake.</p>
 
-<h4>How do two riders not get the same driver?</h4>
+<h4>Do riders ko ek hi driver kaise nahi milta?</h4>
 <div class="diagram">
 <svg viewBox="0 0 640 170" role="img" aria-label="Offer timeline. The trip is offered to the first driver who has eight seconds to answer. The driver does not reply, the hold is released, and the offer passes to the second driver, who accepts after four seconds.">
 <defs><marker id="ah-rh-offer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -228,83 +228,83 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <text x="370" y="126" class="sub">confirms it, and nobody else was offered</text>
 </svg>
 </div>
-<p>Broadcasting to every nearby driver gets a fast answer and five drivers racing for one rider; four of them lose and learn to ignore offers. So we offer to one driver at a time.</p>
-<p>The lock lives in Redis with an 8-second expiry, which matters more than it looks: a driver whose phone has died must not hold a rider hostage, and an expiry is the only kind of lock that cleans up after a process that never comes back. The unique index in PostgreSQL confirms the accept, but it cannot release an offer nobody answered.</p>
+<p>Aas-paas ke har driver ko broadcast karne se jawab jaldi milta hai aur paanch drivers ek rider ke liye race karne lagte hain; chaar haar jaate hain aur dheere-dheere offers ignore karna seekh lete hain. Isliye hum ek baar me ek hi driver ko offer karte hain.</p>
+<p>Lock Redis me rehta hai, 8-second ki expiry ke saath, aur ye dikhne se zyada matter karta hai: jis driver ka phone mar gaya wo rider ko bandhak nahi bana sakta, aur expiry hi ek aisa lock hai jo us process ke baad khud safai kar deta hai jo kabhi wapas hi nahi aaya. PostgreSQL ka unique index accept ko confirm karta hai, par wo us offer ko release nahi kar sakta jiska kisi ne jawab hi nahi diya.</p>
 
-<h4>What happens in a tunnel?</h4>
-<p>Both phones lose signal mid-trip, and the trip is the thing we promised never to lose. So the phone records state changes locally with its own event id and sends them when it can, and the server treats a repeat of an event id as the same event rather than a second one. The server&rsquo;s state machine only moves forward: an <code>arrived</code> arriving after <code>started</code> is recorded in <code>trip_events</code> and ignored for the state.</p>
+<h4>Tunnel me kya hota hai?</h4>
+<p>Beech trip me dono phones ka signal chala jaata hai, aur trip hi wo cheez hai jise humne kabhi na khone ka vaada kiya tha. Toh phone state changes ko apni hi event id ke saath locally record karta hai aur jab network milta hai tab bhej deta hai, aur server ek hi event id dobara aane pe use wahi event maanta hai, doosra nahi. Server ki state machine sirf aage badhti hai: <code>started</code> ke baad aaya hua <code>arrived</code> <code>trip_events</code> me record ho jaata hai aur state ke liye ignore kar diya jaata hai.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 1.25m pings/s</td><td>One Redis node cannot take the writes</td><td>Redis CPU pinned; ping latency climbing</td><td>Shard the cell index by cell prefix. Cities are independent, so no search crosses shards</td></tr>
-<tr><td>10&times; &mdash; 700 trips/s</td><td>Still not PostgreSQL</td><td>&mdash;</td><td>Watch connection count, not throughput</td></tr>
-<tr><td>10&times; &mdash; 7.3 TB of trips</td><td>The trips table outgrows memory</td><td>Rider history queries start reading disk</td><td>Partition <code>trips</code> by month; archive past months</td></tr>
-<tr><td>100&times; &mdash; 12.5m pings/s</td><td>The ingest tier itself: TLS and HTTP overhead per ping</td><td>Cost per ping dominated by connection work, not the write</td><td>Batch 5 positions per request over a persistent connection. Same freshness, a fifth of the requests</td></tr>
-<tr><td>100&times; &mdash; matching load</td><td>One matching cluster across all cities</td><td>Offer latency rising while traffic is spread out</td><td>Shard matching by city; a rider at a city edge queries two shards and merges</td></tr>
+<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalta hai</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 1.25m pings/s</td><td>Ek Redis node itni writes nahi le paata</td><td>Redis CPU pinned; ping latency chadhti hui</td><td>Cell index ko cell prefix se shard karo. Cities independent hain, toh koi search shards ke paar nahi jaati</td></tr>
+<tr><td>10&times; &mdash; 700 trips/s</td><td>Ab bhi PostgreSQL nahi</td><td>&mdash;</td><td>Throughput nahi, connection count pe nazar rakho</td></tr>
+<tr><td>10&times; &mdash; 7.3 TB trips ka</td><td>Trips table memory se bahar nikal jaati hai</td><td>Rider history queries disk padhne lagti hain</td><td><code>trips</code> ko month se partition karo; puraane months archive kar do</td></tr>
+<tr><td>100&times; &mdash; 12.5m pings/s</td><td>Khud ingest tier: per ping TLS aur HTTP ka overhead</td><td>Per ping cost pe write nahi, connection ka kaam haavi ho jaata hai</td><td>Ek persistent connection pe 5 positions ek request me batch karo. Freshness wahi, requests paanchva hissa</td></tr>
+<tr><td>100&times; &mdash; matching load</td><td>Saari cities ke liye ek hi matching cluster</td><td>Traffic faila hua hai phir bhi offer latency chadh rahi hai</td><td>Matching ko city se shard karo; city ke edge pe baitha rider do shards query karke merge karta hai</td></tr>
 </table></div>
 
-<p>The shape is the same every time: the durable path stays small and boring, and everything that breaks is on the firehose in front of it.</p>
+<p>Shape har baar wahi hai: durable path chhota aur boring bana rehta hai, aur jo bhi tootta hai wo uske aage wali firehose pe tootta hai.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
-<tr><td>Redis cell index down</td><td>&ldquo;No cars nearby&rdquo;; trips already running are fine</td><td>Refuse new matches. Trip state is in PostgreSQL and does not depend on it</td></tr>
-<tr><td>PostgreSQL primary down</td><td>No new rides; a running trip keeps going on both phones</td><td>Promote a replica. Phones buffer their events and replay them after</td></tr>
-<tr><td>Location service down</td><td>Cars freeze on the map</td><td>Match on last known position, capped at 30 seconds old, then stop offering that driver</td></tr>
-<tr><td>Matching service down</td><td>&ldquo;Finding a driver&rdquo; then a clear timeout</td><td>Trips stay <code>matching</code> and are retried; no money has moved</td></tr>
-<tr><td>Map provider down</td><td>No ETA shown; matching is slightly worse</td><td>Fall back to straight-line distance for ranking</td></tr>
-<tr><td>A driver&rsquo;s phone dies holding an offer</td><td>The rider waits 8 seconds longer</td><td>The Redis lock expires and the offer passes on. Nothing has to be cleaned up by hand</td></tr>
-<tr><td>Rain at 6 pm</td><td>Longer waits, honest ones</td><td>Widen the search radius, queue requests, and tell riders the wait instead of failing</td></tr>
+<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
+<tr><td>Redis cell index down</td><td>&ldquo;Aas-paas koi car nahi&rdquo;; jo trips chal rahi hain wo theek hain</td><td>Naye matches mana kar do. Trip state PostgreSQL me hai aur ispe depend nahi karta</td></tr>
+<tr><td>PostgreSQL primary down</td><td>Nayi rides nahi; chalti hui trip dono phones pe chalti rehti hai</td><td>Ek replica promote karo. Phones apne events buffer karke baad me replay kar dete hain</td></tr>
+<tr><td>Location service down</td><td>Cars map pe freeze ho jaati hain</td><td>Last known position pe match karo, zyada se zyada 30 second puraani, uske baad us driver ko offer karna band</td></tr>
+<tr><td>Matching service down</td><td>&ldquo;Driver dhoondh rahe hain&rdquo; aur phir ek saaf timeout</td><td>Trips <code>matching</code> me padi rehti hain aur retry hoti hain; abhi tak koi paisa hila hi nahi</td></tr>
+<tr><td>Map provider down</td><td>ETA nahi dikhta; matching thodi kharab ho jaati hai</td><td>Ranking ke liye straight-line distance pe fallback karo</td></tr>
+<tr><td>Driver ka phone offer pakde hue mar jaaye</td><td>Rider 8 second aur wait karta hai</td><td>Redis lock expire hota hai aur offer aage chala jaata hai. Haath se kuch bhi clean nahi karna padta</td></tr>
+<tr><td>Shaam 6 baje baarish</td><td>Lamba wait, par imaandaar wait</td><td>Search radius bada karo, requests queue karo, aur fail karne ki jagah riders ko wait bata do</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>In-memory cells vs a geo index in the database.</strong> We take 125,000 writes a second and give up exact geometry and any history of where cars were.</li>
-<li><strong>One offer at a time vs broadcasting.</strong> No driver ever loses a race, and matching takes a few seconds longer per declined offer.</li>
-<li><strong>Dropping positions vs keeping them.</strong> We save 197 TB a year, and cannot answer &ldquo;where was this car at 4 pm&rdquo; afterwards. If the business needs that, it is a separate pipeline, not this one.</li>
-<li><strong>Server as the truth vs the phone.</strong> The server decides the state, so a phone cannot lie or skip ahead. The cost is that the phone has to queue and retry everything.</li>
-<li><strong>Lock with an expiry vs a held lock.</strong> An expiry cleans up after a dead phone by itself, and it can release an offer the driver was about to accept.</li>
+<li><strong>In-memory cells vs database me geo index.</strong> Hum 125,000 writes per second le lete hain aur badle me exact geometry aur cars kahan thi iski history chhod dete hain.</li>
+<li><strong>Ek baar me ek offer vs broadcasting.</strong> Koi driver kabhi race nahi haarta, aur har decline hue offer pe matching kuch second aur le leti hai.</li>
+<li><strong>Positions phenk dena vs unhe rakhna.</strong> Saal ke 197 TB bachte hain, aur baad me &ldquo;ye car 4 baje kahan thi&rdquo; ka jawab nahi de paate. Business ko wo chahiye to wo ek alag pipeline hai, ye nahi.</li>
+<li><strong>Sach server ke paas vs phone ke paas.</strong> State server decide karta hai, toh phone na jhooth bol sakta hai na aage kood sakta hai. Keemat ye hai ki phone ko sab kuch queue aur retry karna padta hai.</li>
+<li><strong>Expiry wala lock vs pakda hua lock.</strong> Expiry mare hue phone ke baad khud safai kar deti hai, aur wo kabhi us offer ko bhi release kar deti hai jise driver accept hi karne wala tha.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> The five things it does, and that pricing, routing and pooling are out.</li>
-<li><strong>Numbers, 5 min.</strong> 125,000 pings a second against 70 trip writes. Say the 1,800 to 1 out loud.</li>
-<li><strong>Two stores, 4 min.</strong> Why positions and trips cannot share one. This is the answer they want early.</li>
-<li><strong>Diagram, 4 min.</strong> Draw it, then follow a ping and a ride request through it.</li>
-<li><strong>Deep dive, 12 min.</strong> The cell index, then the offer protocol.</li>
-<li><strong>Scaling and failure, 5 min.</strong> 10&times; and 100&times;, then what the rider sees when Redis dies.</li>
+<li><strong>Scope, 3 min.</strong> Paanch cheezein jo ye karta hai, aur ye ki pricing, routing aur pooling bahar hain.</li>
+<li><strong>Numbers, 5 min.</strong> 125,000 pings per second versus 70 trip writes. 1,800 to 1 wali baat zubaan se bolo.</li>
+<li><strong>Do stores, 4 min.</strong> Positions aur trips ek store share kyun nahi kar sakte. Yahi jawab wo jaldi sunna chahte hain.</li>
+<li><strong>Diagram, 4 min.</strong> Bana do, phir ek ping aur ek ride request ko usme se chala ke dikhao.</li>
+<li><strong>Deep dive, 12 min.</strong> Cell index, phir offer protocol.</li>
+<li><strong>Scaling aur failure, 5 min.</strong> 10&times; aur 100&times;, phir Redis marne pe rider ko kya dikhta hai.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>One city or many? It decides whether anything has to be global.</li>
-<li>Do we need position history for support and disputes, or only live positions?</li>
-<li>Who sets the price &mdash; us, or a pricing service we call?</li>
-<li>How precise does matching have to be: nearest car, or best car?</li>
+<li>Ek city ya kai? Isse tay hota hai ki kuch global rakhna bhi padega ya nahi.</li>
+<li>Support aur disputes ke liye position history chahiye, ya sirf live positions?</li>
+<li>Price kaun set karta hai &mdash; hum, ya koi pricing service jise hum call karte hain?</li>
+<li>Matching kitni precise honi chahiye: sabse paas wali car, ya sabse behtar car?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>How does the rider see the car move?</strong> A push channel over a WebSocket while the app is open, with polling as the fallback.</li>
-<li><strong>Driver cancels after accepting?</strong> Back to <code>matching</code>, offer to the next driver, and count it against the driver.</li>
-<li><strong>Why not match the closest car?</strong> Closest by straight line can be across a river. Rank by road time from the map provider.</li>
-<li><strong>Airport queues?</strong> A cell with an ordered list instead of a hash, so the car that waited longest is offered first.</li>
+<li><strong>Rider car ko move hote kaise dekhta hai?</strong> App khuli ho to WebSocket pe ek push channel, aur fallback me polling.</li>
+<li><strong>Driver accept karke cancel kar de?</strong> Wapas <code>matching</code> pe, agle driver ko offer, aur driver ke khaate me ek cancel.</li>
+<li><strong>Sabse paas wali car match kyun nahi karte?</strong> Straight line me sabse paas wali car nadi ke us paar ho sakti hai. Map provider ke road time se rank karo.</li>
+<li><strong>Airport queues?</strong> Us cell me hash ki jagah ek ordered list, taki jo car sabse lamba wait kar chuki hai usey pehle offer mile.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Ride hailing has two write paths: 125,000 positions a second that can be lost, and 70 trip writes a second that cannot.</li>
-<li>Keeping position history would cost 540 GB a day, more in one day than every trip costs in a year.</li>
-<li>So positions live in Redis, overwritten in place, and the position endpoint returns <code>204</code> with no body.</li>
-<li>Positions are bucketed into map cells of a few hundred metres, one hash per cell, driver id to position.</li>
-<li>A search reads the nine cells around the pickup pin, then ranks those drivers by road distance.</li>
-<li>A sorted geo index is right for listings that never move and wrong for cars that move every four seconds.</li>
-<li>Matching offers the trip to one driver at a time, not to everyone nearby, so no driver loses a race.</li>
-<li>The offer is a Redis lock with an 8-second expiry, so a dead phone releases the rider by itself.</li>
-<li>A partial unique index on <code>driver_id</code> confirms the accept, but it cannot release an unanswered offer.</li>
-<li>Phones queue state changes with their own event ids, and the server&rsquo;s state machine only moves forward.</li>
-<li>At 10&times; the cell index shards by cell prefix; at 100&times; the cost is TLS per ping, so pings are batched.</li>
+<li>Ride hailing me do write paths hain: 125,000 positions per second jo kho sakti hain, aur 70 trip writes per second jo nahi kho sakti.</li>
+<li>Position history rakhne ka kharcha 540 GB ek din ka hota &mdash; ek din me utna jitna saal bhar ki saari trips ka.</li>
+<li>Isliye positions Redis me rehti hain, wahin ki wahin overwrite hoti hain, aur position endpoint bina body ke <code>204</code> deta hai.</li>
+<li>Positions kuch sau meter ke map cells me bucket hoti hain, har cell ke liye ek hash, driver id se position tak.</li>
+<li>Ek search pickup pin ke aas-paas ke nau cells padhta hai, phir un drivers ko road distance se rank karta hai.</li>
+<li>Sorted geo index un listings ke liye sahi hai jo kabhi hilti nahi, aur un cars ke liye galat jo har chaar second me hilti hain.</li>
+<li>Matching trip ek baar me ek driver ko offer karti hai, aas-paas ke sabko nahi, taki koi driver race na haare.</li>
+<li>Offer ek Redis lock hai 8-second expiry ke saath, toh mara hua phone rider ko khud hi chhod deta hai.</li>
+<li><code>driver_id</code> pe ek partial unique index accept ko confirm karta hai, par bina jawab wale offer ko release nahi kar sakta.</li>
+<li>Phones state changes apni event ids ke saath queue karte hain, aur server ki state machine sirf aage badhti hai.</li>
+<li>10&times; pe cell index cell prefix se shard hota hai; 100&times; pe kharcha per ping TLS ka hai, isliye pings batch kiye jaate hain.</li>
 </ul>

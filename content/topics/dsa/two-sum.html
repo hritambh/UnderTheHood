@@ -1,6 +1,6 @@
 <!--
 title: Two Sum
-summary: Array me wo do numbers dhoondo jo target banate hain, aur unki positions wapas karo. Ek pass, ek hash map, aur wo &ldquo;partner dhoondo&rdquo; wala move jis pe problems ka poora parivaar khada hai.
+summary: Array me wo do numbers dhoondo jo target banate hain, aur unki positions wapas karo. Ek pass, ek hash map, aur wo “partner dhoondo” wala move jis pe problems ka poora parivaar khada hai.
 category: Hash Map
 order: 20
 related: longest-subarray-sum-k
@@ -189,7 +189,7 @@ function twoSum(nums: number[], target: number): [number, number] | null {
 <p>Isi pattern ki aur mashhoor problems: Two Sum II &mdash; Input Array Is Sorted, 3Sum, aur Subarray Sum Equals K.</p>
 
 <!-- section: interview -->
-<h4>Ise bolte kaise hain</h4>
+<h4>How to talk through it</h4>
 <ol>
 <li><strong>Dono rules dohra do:</strong> ek position do baar nahi, par alag positions pe barabar values chal jaati hain.</li>
 <li><strong>Slow solution aur uski keemat bolo:</strong> har pair, O(n&sup2;), in limits pe lagbhag 5 billion checks. Jab tak bolein nahi, likho mat.</li>
@@ -207,7 +207,7 @@ function twoSum(nums: number[], target: number): [number, number] | null {
 <li><strong>Memory me fit hi na ho?</strong> Disk pe sort karo, phir do pointers, aur values ke saath original positions bhi saath le chalo.</li>
 </ul>
 
-<h4>Jo galtiyan log karte hain</h4>
+<h4>Mistakes people make</h4>
 <ul>
 <li>Lookup se pehle store kar dena, jisse number khud se pair kar jaata hai.</li>
 <li>Jo value map me pehle se hai use skip karna, jo <code>[3, 3]</code> tod deta hai.</li>

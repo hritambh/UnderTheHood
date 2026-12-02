@@ -1,67 +1,67 @@
 <!--
 title: Event Management System
-summary: Organisers publish events, thousands of people try to buy in the first minute, and staff scan everyone in at the door. The average is under one ticket a second. The peak is three thousand times that, all for one row.
+summary: Organisers events publish karte hain, pehle minute me hazaaron log kharidne ki koshish karte hain, aur staff darwaze pe sabko scan karke andar bhejta hai. Average ek second me ek ticket se bhi kam. Peak uska teen hazaar guna, aur wo bhi sab ek hi row ke liye.
 category: Ticketing
 order: 60
 related: doctor-appointment-booking, cache-service, redis-persistence, caching-and-invalidation, pagination
 -->
 
 <!-- section: problem -->
-<p>An organiser sets up a concert, adds two ticket tiers, and puts it on sale at 10:00 on Friday. At 09:59 fifty thousand people have the page open. Twenty minutes later it is sold out. Three weeks after that, five thousand of them walk through a gate while someone scans their phone.</p>
-<p>Eventbrite, BookMyShow and Ticketmaster are the well-known versions. Most of the time this system is nearly idle. For about sixty seconds per popular event it is one of the busiest things you will ever run, and every request wants the same number.</p>
-<p class="note">One-line version: a quiet system with a brutal spike. The design is about absorbing a crowd that all wants one row, then getting them through a door on bad wifi.</p>
+<p>Ek organiser ek concert set up karta hai, do ticket tiers add karta hai, aur Friday 10:00 baje sale pe daal deta hai. 09:59 pe pachaas hazaar logon ke paas page khula pada hai. Bees minute baad sab sold out. Uske teen hafte baad, un me se paanch hazaar log ek gate se andar jaate hain jabki koi unka phone scan kar raha hota hai.</p>
+<p>Eventbrite, BookMyShow aur Ticketmaster iske jaane-pehchaane version hain. Zyadatar waqt ye system lagbhag khaali baitha rehta hai. Har popular event pe lagbhag saath second ke liye ye un sabse busy cheezon me se ek ban jaata hai jo tu kabhi chalayega &mdash; aur har request ko wahi ek number chahiye.</p>
+<p class="note">One-line version: ek shaant system jisme ek bahut hi kaatil spike hai. Design do cheezon ke baare me hai: us bheed ko absorb karna jo sab ek hi row maang rahi hai, aur phir unhe kharab wifi pe ek darwaze se nikaalna.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>An organiser creates an event with ticket tiers, prices and quantities, then publishes it.</li>
-<li>Anyone can browse published events by city and date.</li>
-<li>Buy tickets: hold them, pay, get a ticket with a scannable code.</li>
-<li>Scan a ticket at the door. Each one works exactly once.</li>
-<li>The organiser sees sales and attendance as they happen.</li>
+<li>Organiser ek event banata hai &mdash; ticket tiers, prices aur quantities ke saath &mdash; aur phir use publish karta hai.</li>
+<li>Koi bhi published events ko city aur date se browse kar sakta hai.</li>
+<li>Tickets kharido: unhe hold karo, pay karo, aur ek scannable code wala ticket lo.</li>
+<li>Darwaze pe ticket scan karo. Har ek theek ek baar hi chalta hai.</li>
+<li>Organiser ko sales aur attendance live dikhti rahe.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Correct:</strong> never sell more tickets than exist. Not once, not by one.</li>
-<li><strong>On-sale:</strong> survive 50,000 people arriving in sixty seconds. Nobody gets a blank error page.</li>
-<li><strong>Checkout:</strong> the buyer knows within 3 seconds whether they have tickets.</li>
-<li><strong>Door:</strong> a scan answers in under 500 ms, and keeps working when the venue wifi dies.</li>
-<li><strong>Uptime:</strong> 99.9%. During an on-sale, buying matters more than browsing.</li>
+<li><strong>Correct:</strong> jitne tickets hain usse zyada kabhi mat becho. Ek baar bhi nahi, ek se bhi zyada nahi.</li>
+<li><strong>On-sale:</strong> saath second me aa rahe 50,000 logon ko jhelo. Kisi ko ek khaali error page na mile.</li>
+<li><strong>Checkout:</strong> buyer ko 3 second ke andar pata chal jaaye ki uske paas tickets hain ya nahi.</li>
+<li><strong>Door:</strong> ek scan 500 ms se kam me jawab de, aur venue ka wifi mar jaaye tab bhi chalta rahe.</li>
+<li><strong>Uptime:</strong> 99.9%. On-sale ke dauraan browsing se zyada important kharidna hai.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Taking the money.</strong> We call a payment provider and keep a reference.</li>
-<li><strong>Reserved seating.</strong> Tiers are a count, not a seat map. Picking seat J14 is the one-slot-one-buyer problem from <em>Doctor Appointment Booking</em>.</li>
-<li><strong>Refunds and resale.</strong> Both change who owns a ticket, and both deserve their own design.</li>
-<li><strong>Sending the emails.</strong> We hand a job to the notification service.</li>
+<li><strong>Paise lena.</strong> Hum ek payment provider ko call karte hain aur ek reference rakh lete hain.</li>
+<li><strong>Reserved seating.</strong> Tiers ek count hain, seat map nahi. Seat J14 chunna wahi one-slot-one-buyer wali problem hai jo <em>Doctor Appointment Booking</em> me hai.</li>
+<li><strong>Refunds aur resale.</strong> Dono badalte hain ki ticket ka maalik kaun hai, aur dono apne alag design ke haqdaar hain.</li>
+<li><strong>Emails bhejna.</strong> Hum notification service ko ek job de dete hain.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, made up: 2 million tickets sold a month, 50,000 people hitting one big on-sale in the first minute, 3 requests each while they retry, 5,000 attendees through a gate in 20 minutes, 300 bytes per ticket row.</p>
+<p><strong>Assumptions</strong>, sab made up: mahine me 2 million tickets bikte hain, ek bade on-sale ke pehle minute me 50,000 log aate hain, retry karte-karte har ek 3 requests bhejta hai, 20 minute me 5,000 log ek gate se andar jaate hain, aur har ticket row 300 bytes ki hai.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
 <tr><td>Average sales</td><td>2,000,000 &divide; 30 &divide; 86,400</td><td><strong>0.77/s</strong></td></tr>
 <tr><td>On-sale peak</td><td>150,000 requests &divide; 60 s</td><td><strong>2,500/s</strong></td></tr>
-<tr><td>Peak over average</td><td>2,500 &divide; 0.77</td><td><strong>3,250&times;</strong></td></tr>
-<tr><td>One row&rsquo;s share</td><td>all 2,500/s hit one tier row</td><td><strong>100%</strong></td></tr>
-<tr><td>Door scans</td><td>5,000 &divide; 20 min</td><td><strong>4.2/s</strong> per event</td></tr>
-<tr><td>Ticket rows a year</td><td>2m &times; 12 &times; 300 bytes</td><td><strong>24m rows</strong>, 7.2 GB</td></tr>
+<tr><td>Peak average se kitna upar</td><td>2,500 &divide; 0.77</td><td><strong>3,250&times;</strong></td></tr>
+<tr><td>Ek row ka hissa</td><td>poore 2,500/s ek hi tier row pe</td><td><strong>100%</strong></td></tr>
+<tr><td>Door scans</td><td>5,000 &divide; 20 min</td><td>per event <strong>4.2/s</strong></td></tr>
+<tr><td>Saal bhar ki ticket rows</td><td>2m &times; 12 &times; 300 bytes</td><td><strong>24m rows</strong>, 7.2 GB</td></tr>
 </table></div>
 
-<p>That third row is the whole topic. A system averaging <strong>0.77 writes a second</strong> needs no cleverness at all. But the peak is <strong>3,250 times</strong> the average, it lands in one minute, and every request wants the same counter. Capacity is not the problem. <strong>Contention on one row</strong> is.</p>
+<p>Wo teesri row hi poora topic hai. Jo system average me <strong>0.77 writes a second</strong> kar raha ho, use kisi hoshiyari ki zaroorat hi nahi. Par peak average ka <strong>3,250 guna</strong> hai, wo ek hi minute me aata hai, aur har request ko wahi ek counter chahiye. Problem capacity nahi hai. Problem <strong>ek row pe contention</strong> hai.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
+<tr><th>Method and path</th><th>Kya leta hai</th><th>Kya deta hai</th></tr>
 <tr><td><code>POST /v1/events</code></td><td>Title, venue, start time, tiers</td><td><code>201</code>, status <code>draft</code></td></tr>
 <tr><td><code>POST /v1/events/{id}/publish</code></td><td>On-sale time</td><td><code>200</code>, status <code>published</code></td></tr>
-<tr><td><code>GET /v1/events</code></td><td>City, date range, cursor</td><td>A page of events</td></tr>
-<tr><td><code>POST /v1/orders</code></td><td>Tier, quantity, idempotency key</td><td>A 10-minute hold, a queue place, or <code>409</code></td></tr>
-<tr><td><code>POST /v1/orders/{id}/pay</code></td><td>Payment reference</td><td>The tickets and their codes</td></tr>
-<tr><td><code>POST /v1/checkins</code></td><td>Ticket code, device id, scan time</td><td><code>200</code> admitted, or <code>409</code> used</td></tr>
+<tr><td><code>GET /v1/events</code></td><td>City, date range, cursor</td><td>Events ka ek page</td></tr>
+<tr><td><code>POST /v1/orders</code></td><td>Tier, quantity, idempotency key</td><td>10 minute ka ek hold, queue me ek jagah, ya <code>409</code></td></tr>
+<tr><td><code>POST /v1/orders/{id}/pay</code></td><td>Payment reference</td><td>Tickets aur unke codes</td></tr>
+<tr><td><code>POST /v1/checkins</code></td><td>Ticket code, device id, scan time</td><td><code>200</code> admitted, ya <code>409</code> used</td></tr>
 </table></div>
 
 <pre><code>POST /v1/orders
@@ -73,13 +73,13 @@ related: doctor-appointment-booking, cache-service, redis-persistence, caching-a
 409 Conflict -&gt; { "error": "sold_out" }</code></pre>
 
 <ul>
-<li><strong><code>202</code> is the normal answer during an on-sale.</strong> You are in the queue, here is your place. Not an error, and the client must not retry it.</li>
-<li><strong>The idempotency key</strong> is a name the client invents for this attempt. A retry on a dropped connection returns the same order, not a second one.</li>
-<li><strong>The hold, not the ticket, comes first.</strong> You have ten minutes to pay.</li>
+<li><strong>On-sale ke dauraan <code>202</code> hi normal jawab hai.</strong> Tu queue me hai, ye rahi teri jagah. Ye error nahi hai, aur client ko ise retry bilkul nahi karna chahiye.</li>
+<li><strong>Idempotency key</strong> ek naam hai jo client is attempt ke liye khud bana leta hai. Connection toot jaane pe kiya gaya retry wahi order wapas deta hai, doosra order nahi.</li>
+<li><strong>Pehle hold aata hai, ticket nahi.</strong> Pay karne ke liye tere paas das minute hain.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> holds the truth: 7.2 GB a year, and an order is a small transaction across three tables. <strong>Redis</strong> holds the live ticket count and the waiting room, because one row in a relational database cannot take 2,500 writes a second and a Redis key can.</p>
+<p><strong>PostgreSQL</strong> truth rakhta hai: saal ka 7.2 GB, aur ek order teen tables pe fail hua ek chhota sa transaction hai. <strong>Redis</strong> live ticket count aur waiting room rakhta hai &mdash; kyunki relational database ki ek row ek second me 2,500 writes nahi jhel sakti, aur ek Redis key jhel sakti hai.</p>
 
 <pre><code>CREATE TABLE events (
   id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -122,7 +122,7 @@ CREATE INDEX events_browse_idx ON events (city_id, starts_at)
   WHERE status = 'published';
 CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</code></pre>
 
-<p>Redis is fast but it can lose its last few writes (see <em>How Redis Saves Data to Disk</em>). So <code>CHECK (sold &lt;= quantity)</code> stays in the schema. If the counter is ever wrong, the database refuses the sale rather than printing a ticket nobody can use.</p>
+<p>Redis fast hai par apni last kuch writes kho sakta hai (dekh <em>How Redis Saves Data to Disk</em>). Isiliye <code>CHECK (sold &lt;= quantity)</code> schema me pada rehta hai. Counter kabhi galat ho jaaye, to database sale mana kar dega &mdash; aisa ticket print karne se behtar hai jo kisi kaam ka hi na ho.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
@@ -180,11 +180,11 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 </svg>
 </div>
 
-<p><strong>Buying during an on-sale</strong>: the order service asks Redis for a place. If the queue is short it decrements the ticket counter atomically, writes a <code>held</code> order to PostgreSQL, and returns a hold. If the queue is long the buyer gets a <code>202</code> and a position. Paying calls the payment provider, then flips the order to <code>paid</code> and writes the ticket rows.</p>
-<p><strong>At the door</strong>: the scanner app pulled this event&rsquo;s codes before doors opened. It checks the signature on the phone, lets the person in, and tells the check-in service, which stamps <code>used_at</code> in PostgreSQL. Browsing and the organiser&rsquo;s sales view are plain reads through the event service.</p>
+<p><strong>On-sale ke dauraan kharidna</strong>: order service Redis se ek jagah maangta hai. Queue chhoti ho to wo ticket counter ko atomically decrement karta hai, PostgreSQL me ek <code>held</code> order likhta hai, aur ek hold wapas de deta hai. Queue lambi ho to buyer ko <code>202</code> aur ek position milti hai. Pay karne pe payment provider ko call jaata hai, phir order <code>paid</code> ban jaata hai aur ticket rows likh di jaati hain.</p>
+<p><strong>Darwaze pe</strong>: scanner app ne doors khulne se pehle hi is event ke codes kheench liye the. Wo phone pe hi signature check karta hai, aadmi ko andar bhej deta hai, aur check-in service ko bata deta hai, jo PostgreSQL me <code>used_at</code> stamp kar deti hai. Browsing aur organiser ka sales view event service ke through seedhe reads hain.</p>
 
 <!-- section: deepDives -->
-<h4>How do 50,000 people buy 5,000 tickets at once?</h4>
+<h4>50,000 log ek saath 5,000 tickets kaise kharidte hain?</h4>
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="Two ways to handle an on-sale. Sending every buyer straight at one database row means they queue on a single lock. A waiting room plus a Redis counter lets a fixed rate through and gives everyone else a place in line.">
 <defs><marker id="ah-ems-sale" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -217,15 +217,15 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <text x="484" y="212" text-anchor="middle" class="sub">then one small write to PostgreSQL</text>
 </svg>
 </div>
-<p>A transaction that locks the tier row takes about 2 ms, so one row can serve roughly 500 buyers a second however many servers you add. At 2,500 a second the wait grows until everything times out.</p>
+<p>Jo transaction tier row ko lock karta hai wo lagbhag 2 ms leta hai, toh ek row roughly 500 buyers a second hi serve kar sakti hai &mdash; chahe tu kitne hi servers add kar le. Ek second me 2,500 pe wait tab tak badhta hai jab tak sab kuch timeout na ho jaaye.</p>
 <ul>
-<li><strong>Lock the row</strong> (<code>SELECT ... FOR UPDATE</code>): correct, and capped at that 500/s.</li>
-<li><strong>Update without a lock</strong> (<code>UPDATE ... WHERE sold + 2 &lt;= quantity</code>): no waiting, but it is still one hot row, and losers retry and make it worse.</li>
-<li><strong>Count in Redis</strong>: one <code>DECRBY</code> per buy, atomic, and a single key handles tens of thousands a second.</li>
+<li><strong>Row ko lock karo</strong> (<code>SELECT ... FOR UPDATE</code>): correct hai, aur wahi 500/s pe capped hai.</li>
+<li><strong>Bina lock ke update karo</strong> (<code>UPDATE ... WHERE sold + 2 &lt;= quantity</code>): wait to nahi hai, par row phir bhi wahi ek hot row hai, aur jo haarte hain wo retry karke cheez aur bigaad dete hain.</li>
+<li><strong>Redis me count rakho</strong>: har buy pe ek <code>DECRBY</code>, atomic, aur ek hi key ek second me dasiyon hazaar sambhal leti hai.</li>
 </ul>
-<p>We take Redis, with a <strong>waiting room</strong> in front: a token queue that lets about 500 buyers a second through and tells everyone else their position. Postgres then sees a calm 500 writes a second instead of 2,500, and its <code>CHECK</code> is the last word if the counter ever drifts.</p>
+<p>Hum Redis lete hain, aur uske aage ek <strong>waiting room</strong>: ek token queue jo lagbhag 500 buyers a second andar jaane deti hai aur baaki sabko unki position bata deti hai. Phir Postgres ko 2,500 ki jagah ek shaant 500 writes a second dikhti hain, aur counter kabhi behak jaaye to uska <code>CHECK</code> aakhri faisla hai.</p>
 
-<h4>How does the door keep moving when the wifi dies?</h4>
+<h4>Wifi marne pe darwaza chalta kaise rehta hai?</h4>
 <div class="diagram">
 <svg viewBox="0 0 640 190" role="img" aria-label="Offline check-in. Before doors open the scanner downloads the event's ticket codes. When the wifi dies, scans still work from the local copy. When it comes back, scans sync. A cloned code can admit two people, which is only found at sync time.">
 <defs><marker id="ah-ems-door" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -245,82 +245,82 @@ CREATE INDEX orders_sweep_idx ON orders (held_until) WHERE status = 'held';</cod
 <text x="429" y="149" text-anchor="middle" class="sub">a copied code can get two people in, and we only learn at sync</text>
 </svg>
 </div>
-<p>Sending every scan to the server sounds right until the uplink drops and a queue of two thousand people stops moving. So the scanner is offline-first. The code is signed, so a forged one fails on the phone, and a code used twice on the <em>same</em> device is caught instantly.</p>
-<p>Two people with the same code at two gates both get in, and the clash only shows up at sync. We accept that: a door that stops is a worse failure than a handful of duplicates an organiser can investigate afterwards.</p>
+<p>Har scan server pe bhejna tab tak theek lagta hai jab tak uplink gir na jaaye aur do hazaar logon ki line ruk na jaaye. Isliye scanner offline-first hai. Code signed hai, toh nakli code phone pe hi fail ho jaata hai, aur <em>usi</em> device pe do baar use hua code turant pakda jaata hai.</p>
+<p>Do alag gates pe ek hi code wale do log, dono andar chale jaate hain, aur ye clash sirf sync ke waqt dikhta hai. Hum ye maan ke chalte hain: ruka hua darwaza un gine-chune duplicates se kahin badi failure hai, jinhe organiser baad me check kar sakta hai.</p>
 
-<h4>What if payment hangs?</h4>
-<p>The hold is what makes this safe. The ticket is already counted out of Redis and the order is <code>held</code> for ten minutes. If the provider times out, we neither sell nor cancel &mdash; we ask it about our order by its idempotency key, because a timeout means &ldquo;unknown&rdquo;, not &ldquo;failed&rdquo;. A sweeper over <code>orders_sweep_idx</code> releases holds that expire and puts the count back.</p>
+<h4>Payment atak jaaye to?</h4>
+<p>Hold hi ise safe banata hai. Ticket Redis me se pehle hi ginke nikal chuka hai aur order das minute ke liye <code>held</code> hai. Provider timeout kar de, to hum na bechte hain na cancel karte hain &mdash; hum usse apne order ke baare me idempotency key se poochhte hain, kyunki timeout ka matlab &ldquo;pata nahi&rdquo; hai, &ldquo;fail&rdquo; nahi. <code>orders_sweep_idx</code> pe chalne wala ek sweeper expire ho chuke holds chhod deta hai aur count wapas jod deta hai.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 25,000/s at on-sale</td><td>The waiting-room page itself</td><td>Load balancer saturated before anyone reaches Redis</td><td>Serve the queue page from a CDN; the client polls its token, so the origin sees one small call every few seconds</td></tr>
-<tr><td>10&times; &mdash; 500 writes/s to Postgres</td><td>Still nothing. It is a one-row insert</td><td>&mdash;</td><td>Watch connection count, not throughput</td></tr>
-<tr><td>10&times; &mdash; 240m ticket rows</td><td>The tickets table stops fitting in memory</td><td>Check-in lookups start reading disk</td><td>Partition <code>tickets</code> by event month and archive past events</td></tr>
-<tr><td>100&times; &mdash; many big on-sales at once</td><td>One Redis node is hot across events</td><td>Redis CPU at 100% while traffic is spread over events</td><td>Shard Redis by event id. A counter never spans events, so nothing crosses shards</td></tr>
-<tr><td>100&times; &mdash; 420 scans/s</td><td>Not the servers &mdash; the sync bursts</td><td>Spikes of writes when a venue reconnects</td><td>Scanners sync in batches with jitter, so devices do not land together</td></tr>
+<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalega</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; on-sale pe 25,000/s</td><td>Khud waiting-room page</td><td>Koi Redis tak pahunche usse pehle hi load balancer saturated</td><td>Queue page CDN se serve karo; client apna token poll karta hai, toh origin ko kuch second me ek chhoti si call dikhti hai</td></tr>
+<tr><td>10&times; &mdash; Postgres pe 500 writes/s</td><td>Ab bhi kuch nahi. Ye ek row ka insert hai</td><td>&mdash;</td><td>Throughput nahi, connection count pe nazar rakho</td></tr>
+<tr><td>10&times; &mdash; 240m ticket rows</td><td>Tickets table memory me aana band ho jaati hai</td><td>Check-in lookups disk padhne lagti hain</td><td><code>tickets</code> ko event month se partition karo aur purane events archive karo</td></tr>
+<tr><td>100&times; &mdash; kai bade on-sales ek saath</td><td>Ek Redis node kai events ke chalte hot ho jaata hai</td><td>Traffic events pe faila hua hai phir bhi Redis CPU 100% pe</td><td>Redis ko event id se shard karo. Ek counter kabhi do events pe nahi failta, toh kuch bhi shards ke aar-paar nahi jaata</td></tr>
+<tr><td>100&times; &mdash; 420 scans/s</td><td>Servers nahi &mdash; sync ke bursts</td><td>Jab koi venue wapas connect hota hai to writes ke spikes</td><td>Scanners jitter ke saath batches me sync karein, taki devices ek saath na aa girein</td></tr>
 </table></div>
 
-<p>The pattern repeats: the write path is tiny, the queue in front of it is not. The real limit is how many people can be told &ldquo;you are number 14,820&rdquo; at once.</p>
+<p>Pattern wahi dohrata hai: write path bahut chhota hai, uske aage ki queue nahi. Asli limit ye hai ki ek saath kitne logon ko ye bataya ja sakta hai ki &ldquo;tu number 14,820 pe hai&rdquo;.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
-<tr><td>Redis down during an on-sale</td><td>Buying pauses with a clear message</td><td>Rebuild the counter from <code>tiers.sold</code> and sell from PostgreSQL at 500/s. Slower, never oversold</td></tr>
-<tr><td>PostgreSQL primary down</td><td>Browsing works; buying and check-in return a clear error</td><td>Promote a replica. Scanners carry on offline from their local copy</td></tr>
-<tr><td>Payment provider slow or down</td><td>&ldquo;We could not take payment, your tickets are held&rdquo;</td><td>The order stays <code>held</code>. We query the provider by idempotency key before deciding</td></tr>
-<tr><td>Order service crashes mid-order</td><td>No confirmation; a retry works</td><td>The idempotency key returns the same order. If nothing committed, the hold expires</td></tr>
-<tr><td>Venue wifi dies</td><td>Nothing. The queue keeps moving</td><td>Scanners validate signatures locally and sync later</td></tr>
-<tr><td>Event service down</td><td>No browsing or organiser dashboard; buying still works</td><td>Serve cached event pages from the CDN; the order path does not need it</td></tr>
-<tr><td>Surprise traffic spike</td><td>A queue position instead of an error</td><td>The waiting room absorbs it. That is the only job it has</td></tr>
+<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
+<tr><td>On-sale ke beech Redis down</td><td>Kharidna ek saaf message ke saath ruk jaata hai</td><td>Counter ko <code>tiers.sold</code> se dobara banao aur PostgreSQL se 500/s pe becho. Slow hai, par oversold kabhi nahi</td></tr>
+<tr><td>PostgreSQL primary down</td><td>Browsing chalti hai; kharidna aur check-in ek saaf error dete hain</td><td>Ek replica promote karo. Scanners apni local copy se offline chalte rehte hain</td></tr>
+<tr><td>Payment provider slow ya down</td><td>&ldquo;Hum payment nahi le paaye, tere tickets hold pe hain&rdquo;</td><td>Order <code>held</code> hi rehta hai. Faisla lene se pehle hum provider se idempotency key pe poochhte hain</td></tr>
+<tr><td>Order service order ke beech crash</td><td>Koi confirmation nahi; retry kaam kar jaata hai</td><td>Idempotency key wahi order wapas deti hai. Kuch commit hi na hua ho, to hold expire ho jaata hai</td></tr>
+<tr><td>Venue ka wifi mar jaata hai</td><td>Kuch nahi. Line chalti rehti hai</td><td>Scanners signatures locally verify karte hain aur baad me sync kar lete hain</td></tr>
+<tr><td>Event service down</td><td>Na browsing na organiser dashboard; kharidna phir bhi chalta hai</td><td>Cached event pages CDN se serve karo; order path ko iski zaroorat hi nahi</td></tr>
+<tr><td>Achanak traffic spike</td><td>Error ki jagah ek queue position</td><td>Waiting room use absorb kar leta hai. Uska kaam hi bas yahi hai</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Redis counter vs database row.</strong> We get 2,500 buys a second against one key instead of 500, and pay by keeping the count in two places. The database <code>CHECK</code> keeps us honest.</li>
-<li><strong>Waiting room vs first come, first served.</strong> Everyone gets a place in line instead of a timeout, but the honest cost is that some people wait twenty minutes to be told it is sold out.</li>
-<li><strong>Offline scanning vs server-checked scanning.</strong> The door never stops. A cloned ticket can admit two people, and we only find out at sync.</li>
-<li><strong>Holds vs instant purchase.</strong> A ten-minute hold stops people losing tickets at the payment step, and briefly hides tickets nobody ends up buying.</li>
-<li><strong>Tiers vs seat maps.</strong> A count is one number and scales easily. Sell seat J14 and it becomes one row per seat, a different design.</li>
+<li><strong>Redis counter vs database row.</strong> Humein 500 ki jagah ek key ke against 2,500 buys a second milte hain, aur keemat ye ki count do jagah rakhni padti hai. Database ka <code>CHECK</code> hi humein imaandaar rakhta hai.</li>
+<li><strong>Waiting room vs first come, first served.</strong> Sabko timeout ki jagah line me ek jagah milti hai, par asli keemat ye hai ki kuch log bees minute wait karke sunte hain ki sold out ho gaya.</li>
+<li><strong>Offline scanning vs server pe check hone wali scanning.</strong> Darwaza kabhi rukta nahi. Copy kiya gaya ticket do logon ko andar bhej sakta hai, aur ye humein sirf sync pe pata chalta hai.</li>
+<li><strong>Holds vs seedha purchase.</strong> Das minute ka hold logon ko payment step pe tickets khone se bachata hai, aur thodi der ke liye wo tickets chhupa deta hai jinhe aakhir me koi kharidta hi nahi.</li>
+<li><strong>Tiers vs seat maps.</strong> Ek count matlab ek number, jo aasaani se scale hota hai. Seat J14 bechna shuru karo to har seat ki apni ek row ban jaati hai &mdash; wo ek alag hi design hai.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> The five things it does, and that seating, refunds and payments are out.</li>
-<li><strong>Numbers, 5 min.</strong> 0.77/s average against 2,500/s peak on one row. Say the ratio out loud.</li>
-<li><strong>API and schema, 6 min.</strong> Show the hold, the idempotency key and <code>CHECK (sold &lt;= quantity)</code>.</li>
-<li><strong>Diagram, 4 min.</strong> Draw it, then walk a purchase and a scan through it.</li>
-<li><strong>Deep dive, 12 min.</strong> The on-sale spike first. That is what they want.</li>
-<li><strong>Scaling and failure, 5 min.</strong> 10&times; and 100&times;, then what breaks when Redis dies mid-sale.</li>
+<li><strong>Scope, 3 min.</strong> Wo paanch cheezein jo ye karta hai, aur ye ki seating, refunds aur payments bahar hain.</li>
+<li><strong>Numbers, 5 min.</strong> Ek row pe 0.77/s average ke saamne 2,500/s peak. Ratio zor se bolo.</li>
+<li><strong>API aur schema, 6 min.</strong> Hold, idempotency key aur <code>CHECK (sold &lt;= quantity)</code> dikhao.</li>
+<li><strong>Diagram, 4 min.</strong> Bana ke dikhao, phir ek purchase aur ek scan usme se chala ke dikhao.</li>
+<li><strong>Deep dive, 12 min.</strong> Pehle on-sale spike. Wahi wo sunna chahte hain.</li>
+<li><strong>Scaling aur failure, 5 min.</strong> 10&times; aur 100&times;, phir ye ki sale ke beech Redis mar jaaye to kya tootta hai.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>General admission or numbered seats? They are different systems.</li>
-<li>Is a waiting room acceptable, or must it be pure first come, first served?</li>
-<li>Do we take the money, or hand off to a provider?</li>
-<li>How bad is overselling &mdash; refund and apologise, or never?</li>
+<li>General admission ya numbered seats? Ye do alag systems hain.</li>
+<li>Waiting room chalega, ya ise pakka first come, first served hona hi chahiye?</li>
+<li>Paise hum lete hain, ya kisi provider ko hand off kar dete hain?</li>
+<li>Overselling kitni buri baat hai &mdash; refund karke maafi maang lein, ya kabhi nahi?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Stopping bots?</strong> Queue tokens tied to an account, a cap per buyer in the same Redis step, and rate limits per IP.</li>
-<li><strong>Live sales dashboard?</strong> Read the Redis counter, not the database. It is the number that changes.</li>
-<li><strong>What if Redis says 0 but Postgres says 4,998 sold?</strong> Postgres wins &mdash; it is the only copy that cannot oversell. Rebuild from it.</li>
-<li><strong>Multiple tiers selling together?</strong> One key per tier, so they never contend with each other.</li>
+<li><strong>Bots kaise rokoge?</strong> Queue tokens ek account se bandhe hue, usi Redis step me per buyer ek cap, aur per IP rate limits.</li>
+<li><strong>Live sales dashboard?</strong> Database nahi, Redis counter padho. Badalta wahi number hai.</li>
+<li><strong>Redis kahe 0 aur Postgres kahe 4,998 sold, to?</strong> Postgres jeetega &mdash; wahi ek copy hai jo oversell kar hi nahi sakti. Usi se dobara bana lo.</li>
+<li><strong>Kai tiers ek saath bik rahe hon?</strong> Har tier ki apni ek key, taki wo kabhi ek doosre se ladein hi nahi.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Ticketing is a quiet system with a brutal spike: 0.77 sales a second on average, 2,500 a second for one minute.</li>
-<li>That peak is 3,250 times the average and every request wants the same tier row. Contention, not capacity, is the problem.</li>
-<li>A locked row serves about 500 buyers a second however many servers you add, so the live count lives in Redis as one key changed with an atomic <code>DECRBY</code>.</li>
-<li>A waiting room in front lets about 500 a second through and gives everyone else a position, so nobody gets an error.</li>
-<li><code>CHECK (sold &lt;= quantity)</code> stays in PostgreSQL, because Redis can lose its last writes and must never be the only guard.</li>
-<li>Buying takes a ten-minute hold first, then payment. A sweeper releases expired holds and puts the count back.</li>
-<li>A payment timeout means &ldquo;unknown&rdquo;. Ask the provider by idempotency key instead of guessing.</li>
-<li>Door scanners work offline from a signed list pulled before doors open, and sync later.</li>
-<li>The cost of that is a cloned code admitting two people, found at sync. A door that stops is worse.</li>
-<li>At 10&times; the queue page breaks first and moves to a CDN; at 100&times; Redis is sharded by event id.</li>
+<li>Ticketing ek shaant system hai jisme ek kaatil spike hai: average me 0.77 sales a second, aur ek minute ke liye 2,500 a second.</li>
+<li>Wo peak average ka 3,250 guna hai aur har request ko wahi ek tier row chahiye. Problem capacity nahi, contention hai.</li>
+<li>Lock ki gayi row lagbhag 500 buyers a second hi serve karti hai, chahe kitne hi servers add kar lo &mdash; isliye live count Redis me ek key ke roop me rehta hai, jise atomic <code>DECRBY</code> se badla jaata hai.</li>
+<li>Aage laga waiting room lagbhag 500 a second andar bhejta hai aur baaki sabko ek position de deta hai, toh kisi ko error nahi milta.</li>
+<li><code>CHECK (sold &lt;= quantity)</code> PostgreSQL me pada rehta hai, kyunki Redis apni last writes kho sakta hai aur use kabhi akela guard nahi hona chahiye.</li>
+<li>Kharidne me pehle das minute ka hold lagta hai, phir payment. Ek sweeper expire ho chuke holds chhod deta hai aur count wapas jod deta hai.</li>
+<li>Payment timeout ka matlab &ldquo;pata nahi&rdquo; hai. Andaaza lagane ki jagah provider se idempotency key pe poochho.</li>
+<li>Door scanners offline chalte hain, ek signed list se jo doors khulne se pehle kheench li gayi thi, aur baad me sync kar lete hain.</li>
+<li>Iski keemat ye hai ki copy kiya gaya code do logon ko andar bhej deta hai, jo sync pe pata chalta hai. Ruka hua darwaza isse bura hai.</li>
+<li>10&times; pe sabse pehle queue page tootta hai aur CDN pe chala jaata hai; 100&times; pe Redis event id se shard hota hai.</li>
 </ul>

@@ -1,68 +1,68 @@
 <!--
 title: Load Balancer
-summary: One address in front of many servers. It spreads requests across them, stops sending to the ones that are down, and must never become the single thing that takes the whole site offline.
+summary: Bahut saare servers ke aage ek address. Wo requests unme baant deta hai, jo down hain unhe bhejna band kar deta hai, aur use khud kabhi wo ek cheez nahi banna chahiye jo poori site le dube.
 category: Networking
 order: 20
 related: database-sharding, realtime-communication, authentication-authorisation
 -->
 
 <!-- section: problem -->
-<p>One server handles only so many requests, so you run many copies. Users know one address, <code>shop.example.com</code>, but 600 servers sit behind it. Which one gets the next request? And what happens when one dies?</p>
-<p>A <strong>load balancer</strong> answers both. It sits between users and servers and hands each request to one that is alive and not too busy. The servers behind it are <strong>backends</strong>; a group running the same app is a <strong>pool</strong>.</p>
-<p>Nginx, HAProxy and Envoy you run yourself; AWS Elastic Load Balancing you rent. Here we design the box itself &mdash; the thing every other design diagram draws and then skips over.</p>
-<p class="note">One-line version: it takes traffic on one address, hands each request to a healthy server, and is built so no single machine dying, including its own, takes the site down.</p>
+<p>Ek server ek limit tak hi requests jhel paata hai, isliye tu uski kai copies chalata hai. Users ko ek hi address pata hai, <code>shop.example.com</code>, par uske peeche 600 servers khade hain. Agli request kis ko jaaye? Aur jab ek mar jaaye tab kya ho?</p>
+<p>Ek <strong>load balancer</strong> dono ka jawab deta hai. Wo users aur servers ke beech baithta hai aur har request ek aise server ko deta hai jo zinda ho aur zyada busy na ho. Uske peeche wale servers <strong>backends</strong> hain; ek hi app chalane wala group ek <strong>pool</strong> hai.</p>
+<p>Nginx, HAProxy aur Envoy tu khud chalata hai; AWS Elastic Load Balancing kiraye pe milta hai. Yahan hum wo box khud design kar rahe hain &mdash; wahi jise baaki har design diagram bana ke aage nikal jaata hai.</p>
+<p class="note">One-line version: ek address pe traffic leta hai, har request ek healthy server ko deta hai, aur aise bana hai ki koi bhi ek machine marne se &mdash; apni khud ki bhi &mdash; site down na ho.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Take requests on one public address, forward each to a backend.</li>
-<li>Spread load across a pool by a chosen method.</li>
-<li>Drop a dead backend, bring it back when it recovers.</li>
-<li>Add and remove backends without dropping requests in flight.</li>
-<li>End HTTPS, and route by host and path.</li>
+<li>Ek public address pe requests lena, har ek ko ek backend tak forward karna.</li>
+<li>Ek chune hue tareeke se pool me load baantna.</li>
+<li>Mara hua backend hata dena, aur theek hone pe wapas le aana.</li>
+<li>Backends add aur remove karna, bina chalti hui requests giraye.</li>
+<li>HTTPS khatam karna, aur host aur path ke hisaab se route karna.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Nearly invisible:</strong> under 1 ms added per request.</li>
-<li><strong>More available than anything behind it:</strong> 99.99%. If it is down, everything is down.</li>
-<li><strong>Fast to react:</strong> a dead backend out within 6 seconds, most failures hidden before that.</li>
-<li><strong>Safe to change:</strong> no config change or deploy cuts a connection.</li>
+<li><strong>Lagbhag invisible:</strong> har request pe 1 ms se kam ka izaafa.</li>
+<li><strong>Apne peeche ki har cheez se zyada available:</strong> 99.99%. Ye down hai to sab down hai.</li>
+<li><strong>Jaldi react kare:</strong> mara hua backend 6 second ke andar bahar, aur zyadatar failures usse pehle hi chhup jaayein.</li>
+<li><strong>Badalna safe ho:</strong> koi config change ya deploy ek bhi connection na kaate.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Choosing a region.</strong> A layer above, usually DNS.</li>
-<li><strong>Starting and stopping backends.</strong> We are given the list.</li>
-<li><strong>Attacks, caching, login checks.</strong> A firewall, a CDN, an API gateway.</li>
+<li><strong>Region chunna.</strong> Wo upar ki ek layer ka kaam hai, aam taur pe DNS.</li>
+<li><strong>Backends start aur stop karna.</strong> List hume mil jaati hai.</li>
+<li><strong>Attacks, caching, login checks.</strong> Wo firewall, CDN aur API gateway ka kaam hai.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, made up: 1.7 billion requests a day, peak 5&times; average, 2 KB in and 10 KB out, 600 backends, 20,000/s per L7 machine, 500 config changes a day.</p>
+<p><strong>Assumptions</strong>, sab made up: din ke 1.7 billion requests, peak average ka 5&times;, 2 KB andar aur 10 KB bahar, 600 backends, har L7 machine 20,000/s, din ke 500 config changes.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
 <tr><td>Average rate</td><td>1,700,000,000 &divide; 86,400</td><td><strong>20,000/s</strong></td></tr>
 <tr><td>Peak rate</td><td>20,000 &times; 5</td><td><strong>100,000/s</strong></td></tr>
-<tr><td>Per backend at peak</td><td>100,000 &divide; 600</td><td><strong>167/s</strong></td></tr>
+<tr><td>Peak pe har backend</td><td>100,000 &divide; 600</td><td><strong>167/s</strong></td></tr>
 <tr><td>Health checks</td><td>7 &times; 600 &divide; 2 s</td><td><strong>2,100/s</strong></td></tr>
-<tr><td>Traffic in / out</td><td>100,000 &times; 2 KB / 10 KB, &times; 8</td><td><strong>1.6 / 8 Gbit/s</strong></td></tr>
-<tr><td>Machines</td><td>100,000 &divide; 20,000, plus 2 spare</td><td><strong>5 needed, 7 run</strong></td></tr>
-<tr><td>Logs</td><td>1.7bn &times; 300 bytes, kept 30 days</td><td><strong>510 GB/day, 15.3 TB</strong></td></tr>
-<tr><td>Config reads per change</td><td>1,700,000,000 &divide; 500</td><td><strong>3.4 million to 1</strong></td></tr>
+<tr><td>Traffic andar / bahar</td><td>100,000 &times; 2 KB / 10 KB, &times; 8</td><td><strong>1.6 / 8 Gbit/s</strong></td></tr>
+<tr><td>Machines</td><td>100,000 &divide; 20,000, plus 2 spare</td><td><strong>5 chahiye, 7 chalate hain</strong></td></tr>
+<tr><td>Logs</td><td>1.7bn &times; 300 bytes, 30 din rakhe</td><td><strong>510 GB/day, 15.3 TB</strong></td></tr>
+<tr><td>Har change pe config reads</td><td>1,700,000,000 &divide; 500</td><td><strong>3.4 million to 1</strong></td></tr>
 </table></div>
 
-<p>Two of these shape everything. Five sixths of the bytes are responses, so the way out matters more than the way in. And config is read 3.4 million times per change, so it lives in memory on every machine, not in a database.</p>
+<p>Inme se do poora design tay kar dete hain. Bytes ka paanch-chhathai hissa responses ka hai, toh bahar ka raasta andar ke raaste se zyada maayne rakhta hai. Aur config har ek change pe 3.4 million baar padhi jaati hai, isliye wo har machine ki memory me rehti hai, database me nahi.</p>
 
 <!-- section: api -->
-<p>The <strong>data plane</strong> carries user traffic and has no API. The <strong>control plane</strong> holds the settings and tells the data plane what to do.</p>
+<p><strong>Data plane</strong> user traffic dhota hai aur uska koi API nahi hota. <strong>Control plane</strong> settings rakhta hai aur data plane ko batata hai ki karna kya hai.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
-<tr><td><code>PUT /v1/lbs/{id}/rules</code></td><td>Ordered host, path prefix, pool</td><td><code>200</code>, config version</td></tr>
+<tr><th>Method aur path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
+<tr><td><code>PUT /v1/lbs/{id}/rules</code></td><td>Order me host, path prefix, pool</td><td><code>200</code>, config version</td></tr>
 <tr><td><code>POST /v1/pools</code></td><td>Method, health check, drain time</td><td><code>201</code>, pool ID</td></tr>
 <tr><td><code>PUT /v1/pools/{id}/backends/{bid}</code></td><td>Address, port, weight</td><td><code>200</code>, config version</td></tr>
-<tr><td><code>DELETE /v1/pools/{id}/backends/{bid}</code></td><td>Nothing</td><td><code>202</code>, draining starts</td></tr>
+<tr><td><code>DELETE /v1/pools/{id}/backends/{bid}</code></td><td>Kuch nahi</td><td><code>202</code>, draining shuru</td></tr>
 </table></div>
 
 <pre><code>POST /v1/pools
@@ -71,10 +71,10 @@ related: database-sharding, realtime-communication, authentication-authorisation
 
 201 Created  -&gt;  { "poolId": "orders-api", "configVersion": 4182 }</code></pre>
 
-<p>Every change returns a <strong>config version</strong>, so a deploy tool can wait until all 7 machines report 4182. And <code>DELETE</code> answers <code>202</code>: the backend stops taking new requests while in-flight ones finish. That is <strong>draining</strong>.</p>
+<p>Har change ek <strong>config version</strong> lautata hai, toh koi deploy tool wait kar sakta hai jab tak saaton machines 4182 report na kar dein. Aur <code>DELETE</code> ka jawab <code>202</code> hai: backend nayi requests lena band kar deta hai, par jo chal rahi hain wo poori hoti hain. Isi ko <strong>draining</strong> kehte hain.</p>
 
 <!-- section: data -->
-<p>Three kinds of data, in three places, for three reasons.</p>
+<p>Teen tarah ka data, teen jagah, teen alag wajah se.</p>
 
 <h4>Config: PostgreSQL</h4>
 <pre><code>CREATE TABLE pools (
@@ -96,16 +96,16 @@ CREATE TABLE backends (
 
 -- rules: (lb_id, priority) -> host, path_prefix, pool_id
 -- config_versions: version BIGINT PRIMARY KEY, snapshot JSONB</code></pre>
-<p>120 KB changing 500 times a day, so pick for safety, not speed. PostgreSQL refuses a rule aimed at a pool that doesn't exist, and saves each change with its <code>config_versions</code> row in one transaction. That is how a bad change is undone in one step: push the previous snapshot again.</p>
+<p>120 KB ka data jo din me 500 baar badalta hai &mdash; yahan speed nahi, safety dekh ke chuno. PostgreSQL aise rule ko mana kar deta hai jo kisi aise pool ki taraf ishara kare jo hai hi nahi, aur har change ko uski <code>config_versions</code> row ke saath ek hi transaction me save karta hai. Kharab change ek step me isi tarah undo hota hai: pichhla snapshot dobara push kar do.</p>
 
-<h4>Live state: memory, per machine</h4>
-<p>Each machine also holds what moves every second: per backend, healthy or not, requests open now, recent failures. None of it is stored &mdash; it is one machine's own view, and a restart just counts again from zero.</p>
+<h4>Live state: memory, har machine pe apni</h4>
+<p>Har machine wo cheezein bhi rakhti hai jo har second badalti hain: har backend ke liye &mdash; healthy hai ya nahi, abhi kitni requests khuli hain, haal ke failures. Inme se kuch bhi store nahi hota &mdash; ye ek machine ka apna view hai, aur restart ke baad wo zero se dobara ginna shuru kar deti hai.</p>
 
-<h4>Logs: a pipeline, then object storage</h4>
-<p>510 GB a day goes to a log pipeline, which writes files to object storage, deleted after 30 days.</p>
+<h4>Logs: ek pipeline, phir object storage</h4>
+<p>Din ke 510 GB ek log pipeline me jaate hain, jo files object storage me likhti hai, aur 30 din baad wo delete ho jaati hain.</p>
 
 <!-- section: highLevel -->
-<p>The data plane is two layers, named after the network level they work at. <strong>Layer 4 (L4)</strong> sees only addresses and ports, moving packets without reading them: simple and very fast. <strong>Layer 7 (L7)</strong> reads the HTTP request, so it can end HTTPS, route by path and retry. We call these the <strong>proxies</strong> &mdash; the 7 machines from the estimates, with three L4 machines in front.</p>
+<p>Data plane do layers ka hai, aur dono ka naam us network level pe hai jahan wo kaam karte hain. <strong>Layer 4 (L4)</strong> sirf addresses aur ports dekhta hai, packets bina padhe aage sarka deta hai: simple aur bahut fast. <strong>Layer 7 (L7)</strong> HTTP request padhta hai, isliye wo HTTPS khatam kar sakta hai, path se route kar sakta hai aur retry kar sakta hai. Inhi ko hum <strong>proxies</strong> kehte hain &mdash; estimates wali wahi 7 machines, aur unke aage teen L4 machines.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 280" role="img" aria-label="Traffic goes from clients to a router, then to layer 4 balancers, then to layer 7 proxies, then to backends. The proxies also send health checks to the backends, and logs to a log pipeline. A control plane, backed by PostgreSQL, pushes config to the layer 4 balancers and the layer 7 proxies.">
@@ -136,27 +136,27 @@ CREATE TABLE backends (
 </svg>
 </div>
 
-<h4>Request 1: a user opens <code>shop.example.com/orders/8812</code></h4>
+<h4>Request 1: user <code>shop.example.com/orders/8812</code> kholta hai</h4>
 <ol>
-<li>The <strong>router</strong> picks one of three L4 machines from the connection's addresses and ports, so every packet of a connection lands on the same one.</li>
-<li>The <strong>L4 balancer</strong> picks one of the 7 proxies, remembers the choice, forwards packets unread.</li>
-<li>The <strong>L7 proxy</strong> ends HTTPS and reads the request. Rules are checked in order; host plus <code>/orders</code> matches pool <code>orders-api</code>.</li>
-<li>It picks a healthy <strong>backend</strong>, reuses an open connection, and adds <code>X-Forwarded-For</code> so the backend sees the client's IP, not the proxy's.</li>
-<li>The backend answers, the proxy passes it back, then logs one line and updates counters.</li>
+<li><strong>Router</strong> connection ke addresses aur ports se teen L4 machines me se ek chunta hai, taki us connection ka har packet usi ek pe gire.</li>
+<li><strong>L4 balancer</strong> 7 proxies me se ek chunta hai, apni choice yaad rakhta hai, aur packets bina padhe forward karta rehta hai.</li>
+<li><strong>L7 proxy</strong> HTTPS khatam karta hai aur request padhta hai. Rules order me check hote hain; host plus <code>/orders</code> pool <code>orders-api</code> se match karta hai.</li>
+<li>Wo ek healthy <strong>backend</strong> chunta hai, ek khuli connection dobara use karta hai, aur <code>X-Forwarded-For</code> jod deta hai taki backend ko client ka IP dikhe, proxy ka nahi.</li>
+<li>Backend jawab deta hai, proxy use wapas pahuncha deta hai, phir ek line log karta hai aur counters update kar deta hai.</li>
 </ol>
 
-<h4>Request 2: a deploy removes backend <code>orders-7</code></h4>
+<h4>Request 2: ek deploy backend <code>orders-7</code> hata raha hai</h4>
 <ol>
-<li>The control plane marks it <code>draining</code>, saves version 4184, answers <code>202</code>.</li>
-<li>It pushes 4184 to every proxy, over a connection each keeps open for this.</li>
-<li>Each proxy swaps config in memory: no new request goes there, running ones carry on.</li>
-<li>After 30 seconds the proxies close what is left.</li>
+<li>Control plane use <code>draining</code> mark karta hai, version 4184 save karta hai, aur <code>202</code> bol deta hai.</li>
+<li>Wo 4184 har proxy ko push karta hai, us connection pe jo har proxy isi kaam ke liye khuli rakhta hai.</li>
+<li>Har proxy memory me config badal leta hai: ab koi nayi request wahan nahi jaati, jo chal rahi hain wo chalti rehti hain.</li>
+<li>30 second baad proxies jo bacha hai use band kar dete hain.</li>
 </ol>
 
 <!-- section: deepDives -->
-<h4>1. Which backend gets the next request?</h4>
-<p>Round robin counts a slow report the same as a quick lookup. Plain least connections is better, but each proxy sees only its own connections, and all 7 flood a new backend sitting at zero.</p>
-<p><strong>The pick:</strong> least connections with <strong>power of two choices</strong> &mdash; take two backends at random, send to the less busy one. Random stops every proxy jumping on the same server; the compare still steers away from busy ones.</p>
+<h4>1. Agli request kis backend ko jaaye?</h4>
+<p>Round robin ek slow report ko ek fatafat lookup ke barabar hi ginta hai. Seedha least connections behtar hai, par har proxy sirf apne hi connections dekhta hai, aur saaton ek naye backend pe toot padte hain jo abhi zero pe khada hai.</p>
+<p><strong>Humne kya chuna:</strong> least connections ke saath <strong>power of two choices</strong> &mdash; do backends randomly uthao, jo kam busy ho use bhej do. Random har proxy ko ek hi server pe kood ne se rokta hai; compare phir bhi busy walon se door le jaata hai.</p>
 <pre><code>function pickBackend(healthy: Backend[]): Backend {
   const i = rand(healthy.length);
   let j = rand(healthy.length - 1);
@@ -164,19 +164,19 @@ CREATE TABLE backends (
   const a = healthy[i], b = healthy[j];
   return a.active / a.weight &lt;= b.active / b.weight ? a : b;
 }</code></pre>
-<p>A new backend also gets <strong>slow start</strong>, its weight climbing to normal over 30 seconds.</p>
+<p>Naye backend ko <strong>slow start</strong> bhi milta hai, jisme uska weight 30 second me dheere-dheere normal tak chadhta hai.</p>
 
-<h4>2. How do we know a backend is dead?</h4>
-<p>Use both kinds of check, because each covers the other's gap.</p>
+<h4>2. Kaise pata chale ki backend mar gaya?</h4>
+<p>Dono tarah ke checks use karo, kyunki har ek doosre ka gap bharta hai.</p>
 <ul>
-<li><strong>Active:</strong> <code>GET /healthz</code> every 2 s, out after 3 failures. Slow alone &mdash; a backend dying just after a pass fails at 2, 4 and 6 seconds: 6 &times; 167 &asymp; <strong>1,000 failed requests</strong>.</li>
-<li><strong>Passive:</strong> watch real traffic, set it aside after 5 failures in a row. Catches it in about <strong>35 requests</strong>, but never notices recovery, because nothing is sent to it.</li>
+<li><strong>Active:</strong> har 2 s pe <code>GET /healthz</code>, 3 failures ke baad bahar. Akela ye slow hai &mdash; ek backend jo abhi-abhi pass hone ke theek baad mara, wo 2, 4 aur 6 second pe fail hoga: 6 &times; 167 &asymp; <strong>1,000 failed requests</strong>.</li>
+<li><strong>Passive:</strong> asli traffic dekho, lagataar 5 failures ke baad use side me rakh do. Ye lagbhag <strong>35 requests</strong> me pakad leta hai, par recovery kabhi nahi dekh paata, kyunki usko kuch bheja hi nahi jaata.</li>
 </ul>
-<p>Retry elsewhere only when a repeat is safe: a <code>POST</code> that may have arrived could charge a card twice. Cap retries at 10% of traffic, and keep <code>/healthz</code> shallow &mdash; a deep one turns a database blip into every backend failing at once.</p>
+<p>Kahin aur retry sirf tab karo jab dobara karna safe ho: ek <code>POST</code> jo shayad pahunch chuka ho, wo card ko do baar charge kar sakta hai. Retries ko traffic ke 10% pe cap karo, aur <code>/healthz</code> ko halka rakho &mdash; gehra health check ek database blip ko ek saath har backend ke fail hone me badal deta hai.</p>
 
-<h4>3. What stops the load balancer itself taking us down?</h4>
-<p>Seven proxies, one address. DNS with seven addresses fails: clients cache answers for minutes. An active-standby pair fails: one machine works, capping us at 20,000/s.</p>
-<p><strong>The pick:</strong> a thin L4 layer. Each L4 machine tells the router &ldquo;send this IP to me&rdquo;, so the router spreads connections across equally good paths. That is <strong>ECMP</strong> &mdash; how Maglev and Katran work.</p>
+<h4>3. Load balancer khud hi hume down na kar de, iske liye kya hai?</h4>
+<p>Saat proxies, ek address. Saat addresses wala DNS kaam nahi karta: clients jawab minutes tak cache karte hain. Active-standby ki ek jodi bhi kaam nahi karti: ek hi machine kaam karti hai, aur hum 20,000/s pe atak jaate hain.</p>
+<p><strong>Humne kya chuna:</strong> ek patli si L4 layer. Har L4 machine router se kehti hai &ldquo;ye IP mujhe bhej&rdquo;, toh router connections ko barabar ke achhe raston me baant deta hai. Isi ko <strong>ECMP</strong> kehte hain &mdash; Maglev aur Katran aise hi chalte hain.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="Requests at 1.6 gigabits per second flow from the router through three layer 4 balancers to seven layer 7 proxies and on to the backends. Responses at 8 gigabits per second flow from the proxies straight back to the router, skipping the layer 4 balancers.">
@@ -205,76 +205,76 @@ CREATE TABLE backends (
 </svg>
 </div>
 
-<p>Every L4 machine must pick the same proxy for a given connection, because the router hands a dead machine's connections to ones that never saw them. So they share one <strong>consistent hash</strong>, where removing a proxy moves only its share. And responses skip L4, answering through the router &mdash; <strong>direct server return</strong> &mdash; so L4 carries only the 1.6 Gbit/s coming in.</p>
-<p class="note">At a tenth of this size, one machine carries the peak and the simple active-standby pair is right.</p>
+<p>Har L4 machine ko ek hi connection ke liye wahi proxy chunna padega, kyunki router ek mari hui machine ke connections un machines ko de deta hai jinhone unhe kabhi dekha hi nahi. Isliye wo sab ek hi <strong>consistent hash</strong> share karti hain, jisme ek proxy hatane se sirf usi ka hissa shift hota hai. Aur responses L4 ko chhod ke, seedhe router se wapas jaate hain &mdash; <strong>direct server return</strong> &mdash; toh L4 sirf andar aane wala 1.6 Gbit/s dhota hai.</p>
+<p class="note">Is size ke dasve hisse pe ek hi machine poora peak utha leti hai, aur wahan simple active-standby pair hi sahi choice hai.</p>
 
 <!-- section: scaling -->
-<p>The request path is not what breaks first &mdash; proxies share nothing, so you add more. At <strong>10&times;</strong>: 1,000,000/s &divide; 20,000 = 50, plus 2 spare = <strong>52 proxies</strong>. The things around the path break instead.</p>
+<p>Sabse pehle request path nahi tootta &mdash; proxies aapas me kuch share karte hi nahi, toh aur add kar do. <strong>10&times;</strong> pe: 1,000,000/s &divide; 20,000 = 50, plus 2 spare = <strong>52 proxies</strong>. Tootti wo cheezein hain jo path ke aas-paas hain.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Breaks at 10&times;</th><th>How you notice</th><th>Fix</th></tr>
-<tr><td>Health checks: 52 &times; 6,000 &divide; 2 = 156,000/s, so 26 per backend, up from 3.5</td><td>Backends burn CPU with no real traffic; their logs are mostly <code>/healthz</code></td><td>A few checker machines do the active checks and tell the proxies</td></tr>
-<tr><td>Logs: 510 GB a day becomes 5.1 TB</td><td>The pipeline falls behind; the storage bill</td><td>Keep every failure, and 1 in 10 that worked</td></tr>
-<tr><td>L4 layer: 16 Gbit/s coming in</td><td>Machines near their 10 Gbit/s limit, dropping packets</td><td>2 needed, run 4. The other 80 Gbit/s still skips this layer</td></tr>
+<tr><th>10&times; pe kya tootta hai</th><th>Pata kaise chalega</th><th>Fix</th></tr>
+<tr><td>Health checks: 52 &times; 6,000 &divide; 2 = 156,000/s, yaani har backend pe 26, pehle ke 3.5 se</td><td>Backends bina kisi asli traffic ke CPU jalate hain; unke logs me zyadatar <code>/healthz</code> hi hai</td><td>Kuch checker machines active checks karein aur proxies ko bata dein</td></tr>
+<tr><td>Logs: din ke 510 GB badh ke 5.1 TB</td><td>Pipeline peeche chhootne lagti hai; aur storage ka bill</td><td>Har failure rakho, aur jo chal gayi unme se 1 in 10</td></tr>
+<tr><td>L4 layer: andar aata hua 16 Gbit/s</td><td>Machines apni 10 Gbit/s limit ke paas, packets drop karne lagti hain</td><td>2 chahiye, 4 chalao. Baaki 80 Gbit/s to waise bhi is layer ko chhod ke jaata hai</td></tr>
 </table></div>
 
-<p>At <strong>100&times;</strong>, checker machines stop being optional, config pushes send only the difference (50,000 changes a day against a 12 MB config), and one site is not enough: each region runs a full copy. Watch three numbers at any size &mdash; time the proxy adds, proxy CPU, and &ldquo;no healthy backend&rdquo; answers, which should be zero.</p>
+<p><strong>100&times;</strong> pe checker machines optional nahi rehti, config pushes sirf difference bhejte hain (12 MB ki config ke against din ke 50,000 changes), aur ek site kaafi nahi hoti: har region apni poori copy chalata hai. Kisi bhi size pe teen numbers dekho &mdash; proxy kitna time jodta hai, proxy ka CPU, aur &ldquo;no healthy backend&rdquo; wale jawab, jo zero hone chahiye.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>What fails</th><th>User sees</th><th>How it is handled</th></tr>
-<tr><td>A backend crashes</td><td>Usually nothing; a few in-flight <code>POST</code>s fail</td><td>Passive checks set it aside after 5 failures, safe requests retry elsewhere, the active check removes it by 6 s</td></tr>
-<tr><td>An L7 proxy crashes</td><td>One failed request for its users</td><td>L4 health-checks the proxies and stops within seconds; a spare is already running</td></tr>
-<tr><td>An L4 balancer crashes</td><td>Nothing, usually</td><td>The router moves its connections to the other two, which pick the same proxy from the shared hash</td></tr>
-<tr><td>Control plane or PostgreSQL down</td><td>Nothing</td><td>Proxies run on the config they hold; nobody can deploy until it returns</td></tr>
-<tr><td>A bad config is pushed</td><td>A minute of errors for one user in seven</td><td>Pushed to one proxy and watched; if errors jump, the previous snapshot goes back out</td></tr>
-<tr><td>A spike past what backends take</td><td>A quick error for some, normal speed for the rest</td><td>A cap on open requests, then an instant <code>503</code></td></tr>
+<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>Kaise handle hota hai</th></tr>
+<tr><td>Ek backend crash ho gaya</td><td>Aam taur pe kuch nahi; chalti hui kuch <code>POST</code>s fail hoti hain</td><td>Passive checks 5 failures ke baad use side me rakh dete hain, safe requests kahin aur retry hoti hain, aur active check 6 s tak use hata deta hai</td></tr>
+<tr><td>Ek L7 proxy crash ho gaya</td><td>Uske users ke liye ek failed request</td><td>L4 proxies ka health check karta hai aur kuch second me rok deta hai; ek spare pehle se chal raha hai</td></tr>
+<tr><td>Ek L4 balancer crash ho gaya</td><td>Aam taur pe kuch nahi</td><td>Router uske connections baaki do ko de deta hai, jo shared hash se wahi proxy chunte hain</td></tr>
+<tr><td>Control plane ya PostgreSQL down</td><td>Kuch nahi</td><td>Proxies apne paas padi config pe chalte rehte hain; wapas aane tak koi deploy nahi kar sakta</td></tr>
+<tr><td>Ek kharab config push ho gayi</td><td>Saat me se ek user ke liye ek minute ke errors</td><td>Pehle ek hi proxy pe push hoti hai aur dekha jaata hai; errors chadhein to pichhla snapshot wapas chala jaata hai</td></tr>
+<tr><td>Backends ki capacity se zyada ka spike</td><td>Kuch ke liye ek fatafat error, baaki ke liye normal speed</td><td>Khuli requests pe ek cap, aur uske baad turant <code>503</code></td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>L4 vs L7.</strong> We use both. L4 is fast but blind to HTTP; L7 routes and retries but costs far more per request. The price is two layers to understand.</li>
-<li><strong>Building vs renting.</strong> For most teams the cloud provider's load balancer is right: less control, pay per hour and per GB, skip this whole page.</li>
-<li><strong>Ending HTTPS at the proxy.</strong> We can read paths and reuse backend connections; in return the proxy holds the private key, and backend traffic is plain text unless encrypted again.</li>
-<li><strong>No pinning vs sticky sessions.</strong> Any request can go anywhere, so load stays even and a dead backend is harmless. The cost: backends can't keep sessions in their own memory.</li>
-<li><strong>PostgreSQL vs etcd.</strong> etcd would tell proxies the moment a key changed, with no push system to build. We chose checked links and plain transactions.</li>
+<li><strong>L4 vs L7.</strong> Hum dono use karte hain. L4 fast hai par HTTP ke liye andha; L7 route aur retry karta hai par har request pe kahin zyada mehnga padta hai. Keemat: do layers samajhni padti hain.</li>
+<li><strong>Banana vs kiraye pe lena.</strong> Zyadatar teams ke liye cloud provider ka load balancer hi sahi hai: control kam milta hai, per hour aur per GB paisa lagta hai, par ye poora page skip ho jaata hai.</li>
+<li><strong>HTTPS proxy pe khatam karna.</strong> Isse hum paths padh sakte hain aur backend connections dobara use kar sakte hain; badle me private key proxy ke paas rehti hai, aur backend tak ka traffic plain text rehta hai jab tak dobara encrypt na kiya jaaye.</li>
+<li><strong>Pinning na karna vs sticky sessions.</strong> Koi bhi request kahin bhi ja sakti hai, toh load barabar rehta hai aur ek backend marne se kuch nahi bigadta. Keemat: backends apni memory me sessions nahi rakh sakte.</li>
+<li><strong>PostgreSQL vs etcd.</strong> etcd proxies ko usi pal bata deta jis pal koi key badalti, aur koi push system banana hi nahi padta. Humne checked links aur seedhe-saadhe transactions chune.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope (5 min).</strong> One site or many? L4, L7 or both? Build or rent?</li>
-<li><strong>Numbers (5 min).</strong> Peak rate, traffic each way, machine count. Call out the 3.4 million reads per change.</li>
-<li><strong>API and data (6 min).</strong> Split data plane from control plane, then pools, backends, rules.</li>
-<li><strong>High level (10 min).</strong> Draw the boxes, walk a request, then a removal.</li>
-<li><strong>Deep dives (14 min).</strong> Open with &ldquo;what if the load balancer dies?&rdquo; &mdash; it is what the interviewer is waiting for.</li>
-<li><strong>Wrap up (5 min).</strong> What breaks first, what you'd watch.</li>
+<li><strong>Scope (5 min).</strong> Ek site ya kai? L4, L7 ya dono? Banana hai ya kiraye pe lena?</li>
+<li><strong>Numbers (5 min).</strong> Peak rate, dono taraf ka traffic, machine count. Har change pe 3.4 million reads wali baat bolna mat bhoolna.</li>
+<li><strong>API aur data (6 min).</strong> Data plane aur control plane alag karo, phir pools, backends, rules.</li>
+<li><strong>High level (10 min).</strong> Boxes banao, ek request chala ke dikhao, phir ek removal.</li>
+<li><strong>Deep dives (14 min).</strong> Shuru karo &ldquo;load balancer hi mar gaya to?&rdquo; se &mdash; interviewer isi ka wait kar raha hota hai.</li>
+<li><strong>Wrap up (5 min).</strong> Sabse pehle kya tootega, aur tu kya watch karega.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>How much traffic, how spiky?</li>
-<li>HTTP only, or any TCP?</li>
-<li>Do backends keep per-user state in memory?</li>
-<li>One data centre, or several regions?</li>
+<li>Kitna traffic hai, aur kitna spiky hai?</li>
+<li>Sirf HTTP, ya koi bhi TCP?</li>
+<li>Kya backends har user ka state apni memory me rakhte hain?</li>
+<li>Ek data centre, ya kai regions?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Sticky sessions?</strong> A cookie naming the backend. Cost: uneven load, lost sessions when it dies.</li>
-<li><strong>How does the backend learn the client IP?</strong> <code>X-Forwarded-For</code>, trusted only from the proxy.</li>
-<li><strong>Why not DNS with several addresses?</strong> Answers are cached for a long time, and DNS knows nothing about health or load.</li>
+<li><strong>Sticky sessions?</strong> Ek cookie jo backend ka naam rakhti hai. Keemat: uneven load, aur backend marne pe sessions ka khona.</li>
+<li><strong>Backend ko client ka IP kaise pata chalta hai?</strong> <code>X-Forwarded-For</code> se, jise sirf proxy se aane pe trust kiya jaata hai.</li>
+<li><strong>Kai addresses wala DNS kyun nahi?</strong> Jawab bahut der tak cache hote hain, aur DNS ko health ya load ka kuch pata hi nahi hota.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>A load balancer gives many backends one address, and must be more reliable than anything behind it.</li>
-<li>The data plane carries traffic; the control plane holds settings and pushes them. Traffic survives the control plane being down.</li>
-<li>Config is read millions of times per change, so every machine keeps a full copy in memory.</li>
-<li>L4 forwards packets by address and port. L7 reads HTTP, so it ends HTTPS, routes by path and retries.</li>
-<li>To pick a backend, look at two at random and take the less busy one. Add slow start for new servers.</li>
-<li>Active checks remove a dead backend in about 6 seconds; passive checks react after a few real failures. Use both.</li>
-<li>L4 machines share one IP through ECMP and the same consistent hash, so connections survive one dying.</li>
-<li>Responses skip the L4 layer, so it carries only the small half of the traffic.</li>
-<li>Backends are drained, not cut off. Config goes to one proxy first and rolls back if errors jump.</li>
+<li>Load balancer bahut saare backends ko ek address deta hai, aur use apne peeche ki har cheez se zyada reliable hona padta hai.</li>
+<li>Data plane traffic dhota hai; control plane settings rakhta hai aur push karta hai. Control plane down ho to bhi traffic chalta rehta hai.</li>
+<li>Config har change pe millions baar padhi jaati hai, isliye har machine poori copy memory me rakhti hai.</li>
+<li>L4 address aur port se packets forward karta hai. L7 HTTP padhta hai, isliye wo HTTPS khatam karta hai, path se route karta hai aur retry karta hai.</li>
+<li>Backend chunne ke liye do randomly dekho aur jo kam busy ho use lo. Naye servers ke liye slow start jodo.</li>
+<li>Active checks mara hua backend lagbhag 6 second me hata dete hain; passive checks kuch asli failures ke baad react karte hain. Dono use karo.</li>
+<li>L4 machines ECMP se ek hi IP share karti hain aur ek hi consistent hash, toh ek ke marne pe connections bach jaate hain.</li>
+<li>Responses L4 layer ko skip karte hain, toh wo layer traffic ka sirf chhota hissa dhoti hai.</li>
+<li>Backends ko kaata nahi jaata, drain kiya jaata hai. Config pehle ek proxy pe jaati hai aur errors chadhein to roll back ho jaati hai.</li>
 </ul>

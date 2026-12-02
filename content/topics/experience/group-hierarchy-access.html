@@ -1,6 +1,6 @@
 <!--
 title: Flattening a Group Hierarchy for Row-Level Access
-summary: Who can see which lead, across a five-level geography and 10,000-plus users. A cron expands each person’s posting down into every group beneath it, records carry their lineage upward, and access is one indexed overlap check.
+summary: Kaun sa lead kis ko dikhega, ek paanch-level geography aur 10,000 se zyada users ke saath. Ek cron har insaan ki posting ko neeche ke har group tak expand karta hai, records apni lineage upar ki taraf carry karte hain, aur access sirf ek indexed overlap check reh jaata hai.
 category: Vymo
 order: 10
 related: authentication-authorisation, indexing-strategies, caching-and-invalidation
@@ -8,42 +8,42 @@ related: authentication-authorisation, indexing-strategies, caching-and-invalida
 
 <!-- section: context -->
 <div class="note"><strong>To fill in before this is final:</strong> the dates, the team size, and which parts were mine against the team’s. Also worth confirming the 10,000-user figure is one you’re free to quote.</div>
-<p>This was at <strong>Vymo</strong>, a sales engagement platform used by banks, insurers and lenders. Their field teams are organised by geography, and so is everything they are allowed to see.</p>
-<p>A typical client hierarchy runs five levels deep:</p>
-<p><code>Zone → Region / Cluster → State → City → Branch</code>, for example <code>WEST → MP 2 → MP → BHOPAL → HOSHANGABAD</code>.</p>
-<p class="note">One-line version: I replaced walking the org tree on every read with flat arrays of group ids on both sides &mdash; expanded downward for people, upward for records &mdash; so authorisation became a single indexed overlap check.</p>
+<p>Ye <strong>Vymo</strong> me tha, ek sales engagement platform jo banks, insurers aur lenders use karte hain. Unki field teams geography ke hisaab se organise hoti hain, aur wo kya dekh sakte hain wo bhi usi hisaab se chalta hai.</p>
+<p>Ek typical client hierarchy paanch level gehri hoti hai:</p>
+<p><code>Zone → Region / Cluster → State → City → Branch</code>, jaise <code>WEST → MP 2 → MP → BHOPAL → HOSHANGABAD</code>.</p>
+<p class="note">One-line version: har read pe org tree walk karne ki jagah maine dono side flat arrays of group ids rakh diye &mdash; logon ke liye neeche ki taraf expand kiya, records ke liye upar ki taraf &mdash; taki authorisation sirf ek indexed overlap check ban jaaye.</p>
 
 <!-- section: problem -->
-<p>Every list, search and report has the same question behind it: <em>which rows is this person allowed to see?</em> And the answer depends on where they sit:</p>
+<p>Har list, search aur report ke peeche ek hi sawaal hota hai: <em>is insaan ko kaun si rows dekhne ki ijazat hai?</em> Aur jawab is pe depend karta hai ki wo baitha kahan hai:</p>
 <ul>
-<li>A <strong>field officer</strong> sees their own branch.</li>
-<li>A <strong>state manager</strong> sees every city and branch in their state.</li>
-<li>A <strong>zonal head</strong> sees everything under their zone, which is hundreds of branches.</li>
+<li>Ek <strong>field officer</strong> ko apni branch dikhti hai.</li>
+<li>Ek <strong>state manager</strong> ko apne state ki har city aur har branch dikhti hai.</li>
+<li>Ek <strong>zonal head</strong> ko apne zone ke neeche sab kuch dikhta hai &mdash; matlab sainkdon branches.</li>
 </ul>
-<p>Done the obvious way, that is a tree walk on every request: find the user’s node, collect every node beneath it, then filter the records by that set. With 10,000-plus users and millions of leads, loans and collection accounts, the authorisation check costs more than the query it is protecting. It also has to work the same way across more than one datastore, which rules out anything clever that only one of them can do.</p>
+<p>Seedha-sada tareeke se karo to ye har request pe ek tree walk ban jaata hai: user ka node dhoondo, uske neeche ka har node collect karo, phir records ko us set se filter karo. 10,000 se zyada users aur millions of leads, loans aur collection accounts ke saath, authorisation check us query se zyada mehnga pad jaata hai jise wo protect kar raha hai. Aur ye ek se zyada datastores me ek hi tarah kaam karna chahiye tha, toh koi bhi aisi chalaki jo sirf ek store kar sakta hai, wo out ho gayi.</p>
 
 <!-- section: constraints -->
 <ul>
-<li><strong>Five levels, and the shape differs per client.</strong> One client’s “cluster” is another’s “region”.</li>
-<li><strong>Reads dominate heavily.</strong> People scroll lists all day; postings and hierarchies change rarely.</li>
-<li><strong>It had to hold in every store.</strong> The same rule applies to the document store and to the search index behind list and search APIs.</li>
-<li><strong>Exceptions are normal, not rare.</strong> A manager covering two branches during a handover isn’t a special case, it’s Tuesday.</li>
-<li><strong>Nothing may leak.</strong> A visibility bug here shows one bank’s branch the wrong customers.</li>
+<li><strong>Paanch levels, aur shape har client ki alag.</strong> Ek client ka &ldquo;cluster&rdquo; doosre ka &ldquo;region&rdquo; hota hai.</li>
+<li><strong>Reads bahut zyada haavi hain.</strong> Log din bhar lists scroll karte hain; postings aur hierarchies kabhi-kabhi hi badalti hain.</li>
+<li><strong>Har store me chalna tha.</strong> Wahi rule document store pe bhi lagta hai, aur list aur search APIs ke peeche wale search index pe bhi.</li>
+<li><strong>Exceptions normal hain, rare nahi.</strong> Ek manager handover ke dauraan do branches dekh raha hai &mdash; ye special case nahi hai, ye mangalwar hai.</li>
+<li><strong>Kuch bhi leak nahi hona chahiye.</strong> Yahan ek visibility bug matlab ek bank ki branch ko doosre customers dikh jaana.</li>
 </ul>
 
 <!-- section: approach -->
-<p>The tree walk is the same every time until something is re-organised. So do it off the request path and store the answer.</p>
+<p>Tree walk har baar wahi ka wahi hai, jab tak kuch re-organise na ho. Toh use request path se hata ke pehle hi kar lo aur jawab store kar do.</p>
 <div class="table-wrap"><table>
-<tr><th>Option</th><th>Why it was tempting</th><th>Why it lost</th></tr>
-<tr><td>Walk the tree per request (recursive query or graph hop)</td><td>Always correct, nothing to keep in sync, the hierarchy is the only source of truth.</td><td>Paid on every read, by every user, forever. A zonal head’s walk is the biggest one and they are the busiest users.</td></tr>
-<tr><td>Store the ancestor path as a string and match on prefix</td><td>One column, and a prefix match uses an index.</td><td>Breaks on exceptions &mdash; a manager covering two unrelated branches has no single prefix &mdash; and re-parenting rewrites every descendant’s string anyway.</td></tr>
-<tr><td><strong>Chosen:</strong> flat arrays of group ids on both sides, matched by overlap</td><td>One indexed check, the same rule in every store, and exceptions are just more array elements.</td><td>Two derived arrays to keep right, so real work moves to write time and to a background job.</td></tr>
+<tr><th>Option</th><th>Tempting kyun tha</th><th>Haar kyun gaya</th></tr>
+<tr><td>Har request pe tree walk karo (recursive query ya graph hop)</td><td>Hamesha correct, sync me rakhne ko kuch nahi, aur hierarchy hi ek source of truth rehti hai.</td><td>Har read pe, har user ke liye, hamesha ke liye keemat. Zonal head ka walk sabse bada hai, aur wahi sabse busy users hain.</td></tr>
+<tr><td>Ancestor path ko ek string me store karo aur prefix pe match karo</td><td>Ek hi column, aur prefix match index use kar leta hai.</td><td>Exceptions pe toot jaata hai &mdash; jo manager do bilkul alag branches dekh raha hai uska koi ek prefix hota hi nahi &mdash; aur re-parenting pe har descendant ki string waise bhi dobara likhni padti hai.</td></tr>
+<tr><td><strong>Chuna gaya:</strong> dono side flat arrays of group ids, overlap se match</td><td>Ek indexed check, har store me wahi rule, aur exceptions bas array ke do-chaar extra elements.</td><td>Do derived arrays sahi rakhne padte hain, toh asli kaam write time pe aur ek background job pe shift ho jaata hai.</td></tr>
 </table></div>
-<p>Three fields carry it, and it is worth keeping them straight:</p>
+<p>Teen fields ye sab carry karte hain, aur inhe seedha rakhna zaroori hai:</p>
 <ul>
-<li><code>user.granted_regions</code> &mdash; <strong>what the person was assigned.</strong> A state manager gets a zone, a region and a state, so their profile holds <code>ga_west, ga_MP_2, ga_MP</code>. Nothing below that.</li>
-<li><code>user.authorised_regions</code> &mdash; <strong>what that expands to.</strong> A cron walks down from the deepest assigned node and writes back every group under it.</li>
-<li><code>record.accessible_regions</code> &mdash; <strong>the record’s lineage.</strong> A lead in Hoshangabad carries its whole path upward, plus any explicit grants.</li>
+<li><code>user.granted_regions</code> &mdash; <strong>insaan ko assign kya hua hai.</strong> Ek state manager ko ek zone, ek region aur ek state milti hai, toh uske profile me <code>ga_west, ga_MP_2, ga_MP</code> hota hai. Uske neeche kuch nahi.</li>
+<li><code>user.authorised_regions</code> &mdash; <strong>wo expand ho ke kya banta hai.</strong> Ek cron sabse gehre assigned node se neeche walk karta hai aur uske neeche ka har group wapas likh deta hai.</li>
+<li><code>record.accessible_regions</code> &mdash; <strong>record ki apni lineage.</strong> Hoshangabad ka ek lead apna poora path upar ki taraf carry karta hai, plus koi bhi explicit grants.</li>
 </ul>
 
 <!-- section: architecture -->
@@ -78,10 +78,10 @@ related: authentication-authorisation, indexing-strategies, caching-and-invalida
 <text x="318" y="243" text-anchor="middle" class="sub">a lead in that branch stores its lineage upward: WEST · MP_2 · MP · BHOPAL · HOSHANGABAD</text>
 </svg>
 </div>
-<p>Groups are created up front, one per node, per client. The cron is what makes a posting mean something: without it a state manager holds three ids that match no record, because a record never stores an assignment id.</p>
+<p>Groups pehle hi bana diye jaate hain, har node ke liye ek, har client ke liye alag. Cron hi wo cheez hai jo posting ko matlab deti hai: uske bina ek state manager ke paas teen aise ids reh jaate hain jo kisi record se match hi nahi karte, kyunki record kabhi assignment id store karta hi nahi.</p>
 
 <!-- section: build -->
-<p>At read time the whole rule is “do these two arrays share anything?”, which every store we used can answer from an index:</p>
+<p>Read time pe poora rule bas itna hai &mdash; &ldquo;in do arrays me kuch common hai kya?&rdquo; &mdash; aur ye sawaal humare har store ka index se jawab de deta hai:</p>
 <pre><code>-- PostgreSQL: overlap operator, backed by a GIN index on the array
 CREATE INDEX leads_accessible_regions ON leads USING gin (accessible_regions);
 
@@ -93,8 +93,8 @@ db.leads.find({
   accessible_regions: { $in: user.authorised_regions },
   status: 'open',
 });</code></pre>
-<p>In the search index it is a <code>terms</code> filter on the same field. Three stores, one rule, no join and no recursion in any of them.</p>
-<p>Both sides being flattened means a match can land at any level. It also means an exception works from either end: give a person an extra branch id, or give one record an extra region id, and the same query honours it with no new branch in the code.</p>
+<p>Search index me ye usi field pe ek <code>terms</code> filter hai. Teen stores, ek rule, aur kisi me na join na recursion.</p>
+<p>Dono side flat hone ka matlab ye hai ki match kisi bhi level pe lag sakta hai. Aur iska ek aur matlab ye hai ki exception dono taraf se kaam karta hai: ya to insaan ko ek extra branch id de do, ya ek record ko ek extra region id &mdash; wahi query bina kisi naye branch ke use maan legi.</p>
 
 <!-- section: hardParts -->
 <div class="diagram">
@@ -121,78 +121,78 @@ db.leads.find({
 <text x="522" y="151" text-anchor="middle" class="sub">arrays overlap</text>
 </svg>
 </div>
-<p>The check is the easy half. Keeping both arrays true as the business moves underneath them is the rest of it.</p>
+<p>Check to aasaan wala aadha hissa hai. Business neeche se khiskta rehta hai, aur us dauraan dono arrays ko sach rakhna &mdash; asli kaam wo hai.</p>
 
-<h4>The fifteen-minute window</h4>
-<p>A new joiner, a promotion or a transfer changes <code>granted_regions</code> immediately, but they can see nothing new until the cron expands it. Fifteen minutes of “I’ve been moved and the app disagrees” is a support ticket, so the expansion also has to be triggerable on demand for the cases people actually notice.</p>
+<h4>Pandrah minute ki window</h4>
+<p>Naya joiner, promotion ya transfer <code>granted_regions</code> turant badal deta hai, par jab tak cron use expand nahi karta tab tak unhe kuch naya dikhta hi nahi. Pandrah minute ka &ldquo;mujhe move kar diya gaya hai par app maan hi nahi raha&rdquo; ek support ticket hai, toh expansion ko on demand bhi trigger kar paana padta hai &mdash; un cases ke liye jo logon ko sach me dikhte hain.</p>
 
-<h4>Re-mapping a branch moves work at both ends</h4>
-<p>Move a branch under a different cluster and two things are now stale: every record beneath it is carrying the old lineage, and every user whose expansion included it has the wrong set. Records need an asynchronous backfill in batches; users get fixed by the next cron run. The backfill has to be restartable and idempotent, because it will be interrupted.</p>
+<h4>Ek branch ka re-mapping dono taraf kaam badha deta hai</h4>
+<p>Ek branch ko kisi doosre cluster ke neeche dalo aur do cheezein stale ho jaati hain: uske neeche ka har record purani lineage carry kar raha hai, aur har wo user jiski expansion me wo branch thi, uska set galat ho gaya. Records ke liye ek asynchronous backfill chahiye, batches me; users agle cron run me theek ho jaate hain. Backfill restartable aur idempotent hona chahiye, kyunki wo beech me rukega zaroor.</p>
 
-<h4>Senior users carry enormous arrays</h4>
-<p>A zonal head’s expansion is every group in the zone. That array is big in the user record, big in the cache, and big as the right-hand side of the query. It is the cost of making depth free at read time, and it lands hardest on exactly the users who read the most.</p>
+<h4>Senior users ke arrays bahut bade hote hain</h4>
+<p>Ek zonal head ki expansion matlab zone ka har group. Wo array user record me bada hai, cache me bada hai, aur query ke right-hand side pe bhi bada hai. Ye keemat hai read time pe depth ko free banane ki, aur ye theek un hi users pe sabse zyada padti hai jo sabse zyada padhte hain.</p>
 
 <!-- section: results -->
 <div class="note"><strong>To fill in:</strong> the numbers &mdash; query times before and after, how many clients or users it rolled out to, and anything measured on the cron or the backfill.</div>
 <ul>
-<li><strong>Authorisation stopped scaling with depth.</strong> A zonal head’s query is the same shape as a field officer’s.</li>
-<li><strong>One rule, three stores.</strong> The document store, the relational store and the search index all express the same check natively.</li>
-<li><strong>Exceptions stopped being code.</strong> A manager covering two branches is two ids in an array, not a branch in the query builder.</li>
-<li><strong>The hierarchy left the request path.</strong> Reads no longer touch the group tree at all; only the cron and the backfill do.</li>
+<li><strong>Authorisation ka depth ke saath scale karna band ho gaya.</strong> Zonal head ki query ab field officer ki query jaisi hi shape rakhti hai.</li>
+<li><strong>Ek rule, teen stores.</strong> Document store, relational store aur search index &mdash; teeno wahi check apne natural tareeke se bol lete hain.</li>
+<li><strong>Exceptions code hona band ho gaye.</strong> Do branches dekhne wala manager ab array me do ids hai, query builder me ek naya branch nahi.</li>
+<li><strong>Hierarchy request path se nikal gayi.</strong> Reads ab group tree ko chhoote hi nahi; sirf cron aur backfill chhoote hain.</li>
 </ul>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Access is eventually consistent.</strong> Up to fifteen minutes between a posting change and the view that matches it. Fine for a transfer, awkward for a new joiner on day one.</li>
-<li><strong>Two derived arrays, not one.</strong> Strictly, the overlap only needs one side flattened. Doing both buys exceptions from either end, and costs a second thing that can drift.</li>
-<li><strong>Write amplification.</strong> One branch re-map can touch an enormous number of records. The cost didn’t go away; it moved to where it is paid rarely instead of constantly.</li>
-<li><strong>Grants only, no denies.</strong> The model can say “you may see this”. It cannot say “everything in the zone except this one branch”, which needs a second, opposite check.</li>
+<li><strong>Access eventually consistent hai.</strong> Posting change aur usse match karne wale view ke beech pandrah minute tak ka gap. Transfer ke liye theek hai, par naye joiner ke pehle din ye ajeeb lagta hai.</li>
+<li><strong>Do derived arrays, ek nahi.</strong> Sach kahein to overlap ke liye ek hi side flatten karna kaafi tha. Dono karne se exceptions dono taraf se mil jaate hain, aur keemat ye hai ki ek aur cheez hai jo drift kar sakti hai.</li>
+<li><strong>Write amplification.</strong> Ek branch ka re-map bahut bade number of records ko chhoo sakta hai. Cost gayi nahi; wo bas wahan shift ho gayi jahan wo kabhi-kabhi bharni padti hai, hamesha nahi.</li>
+<li><strong>Sirf grants, denies nahi.</strong> Model ye keh sakta hai ki &ldquo;ye tum dekh sakte ho&rdquo;. Ye nahi keh sakta ki &ldquo;zone me sab kuch, bas ye ek branch chhod ke&rdquo; &mdash; uske liye ek doosra, ulta check chahiye.</li>
 </ul>
-<p>What I’d do differently: build the verifier before the backfill. A job that walks the tree and reports every user and record whose array disagrees with it is what makes the design trustworthy, and it is the thing that gets written last.</p>
+<p>Aaj karta to kya alag karta: backfill se pehle verifier banata. Ek job jo tree walk kare aur har wo user aur record report kare jiska array us tree se disagree karta hai &mdash; wahi design ko bharosemand banata hai, aur wahi sabse aakhir me likha jaata hai.</p>
 
 <!-- section: learnings -->
 <ul>
-<li><strong>Put the cost where the traffic isn’t.</strong> When reads outnumber writes by orders of magnitude, almost any amount of background work is a good trade.</li>
-<li><strong>A tree you only ask one question of is a set.</strong> “Is this record under that node?” doesn’t need a tree at read time, it needs the membership written down.</li>
-<li><strong>A periodic job needs a manual trigger.</strong> Fifteen minutes is fine on average and unacceptable in the one case a person is watching.</li>
-<li><strong>Derived data needs a verifier, not just a writer.</strong> Anything you compute and store will drift, and you want to find out before a customer does.</li>
+<li><strong>Cost wahan daalo jahan traffic nahi hai.</strong> Jab reads writes se orders of magnitude zyada hon, to lagbhag kitna bhi background work ek achha trade hai.</li>
+<li><strong>Jis tree se tu sirf ek sawaal poochta hai, wo asal me ek set hai.</strong> &ldquo;Kya ye record us node ke neeche hai?&rdquo; ke liye read time pe tree nahi chahiye, membership likhi hui chahiye.</li>
+<li><strong>Periodic job ke saath ek manual trigger chahiye.</strong> Pandrah minute average me theek hai, aur us ek case me bilkul theek nahi jahan koi insaan dekh raha ho.</li>
+<li><strong>Derived data ko sirf writer nahi, verifier bhi chahiye.</strong> Jo bhi tu compute karke store karega wo drift karega, aur tu chahega ki customer se pehle tujhe pata chale.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The two-minute version</h4>
 <ol>
-<li>“Field teams are organised five levels deep, and what you can see depends on where you sit in that tree.”</li>
-<li>“The naive version walks the tree on every read, and the heaviest users are the ones highest up.”</li>
-<li>“So we flattened it both ways. A person is assigned a path; a cron expands the deepest node into every group beneath it. A record stores its lineage upward.”</li>
-<li>“Visibility is then one indexed array overlap, which Postgres, Mongo and Elasticsearch all do natively.”</li>
-<li>“The cost moves off the request path: a posting change waits for the cron, and a branch re-map means backfilling records.”</li>
+<li>&ldquo;Field teams paanch level gehri structure me baithi hain, aur tu kya dekh sakta hai ye is pe depend karta hai ki tu us tree me kahan hai.&rdquo;</li>
+<li>&ldquo;Naive version har read pe tree walk karta hai, aur sabse bhaari users wahi hote hain jo sabse upar baithe hain.&rdquo;</li>
+<li>&ldquo;Toh humne use dono taraf flatten kar diya. Insaan ko ek path assign hota hai; ek cron sabse gehre node ko uske neeche ke har group me expand kar deta hai. Record apni lineage upar ki taraf store karta hai.&rdquo;</li>
+<li>&ldquo;Visibility phir ek indexed array overlap hai, jo Postgres, Mongo aur Elasticsearch teeno natively kar lete hain.&rdquo;</li>
+<li>&ldquo;Cost request path se hat jaati hai: posting change cron ka wait karta hai, aur branch re-map matlab records ka backfill.&rdquo;</li>
 </ol>
 
 <h4>Questions it invites</h4>
 <ul>
-<li><strong>Why a cron and not compute it on assignment?</strong> Because the tree moves too, not just the person. A periodic re-derive catches both; on-demand is the optimisation on top.</li>
-<li><strong>Why flatten both sides?</strong> One would do for the basic rule. Both lets an exception be added from either end.</li>
-<li><strong>Can you express a deny?</strong> No. It is a grant model, and that is a real limit.</li>
-<li><strong>How do you know the arrays are right?</strong> A reconcile job that re-derives from the tree and reports disagreements.</li>
+<li><strong>Cron kyun, assignment pe hi compute kyun nahi?</strong> Kyunki tree bhi hilta hai, sirf insaan nahi. Periodic re-derive dono pakad leta hai; on-demand uske upar ka optimisation hai.</li>
+<li><strong>Dono side flatten kyun kiya?</strong> Basic rule ke liye ek hi kaafi tha. Dono karne se exception dono taraf se add ho jaata hai.</li>
+<li><strong>Deny express kar sakte ho?</strong> Nahi. Ye grant model hai, aur ye ek asli limit hai.</li>
+<li><strong>Pata kaise chalega ki arrays sahi hain?</strong> Ek reconcile job jo tree se dobara derive karke disagreements report kare.</li>
 </ul>
 
 <h4>Traps</h4>
 <ul>
-<li>Saying “union”. It is an overlap: the two arrays must share an id. A union would match everything.</li>
-<li>Selling it as free. The write-time half is the interesting half.</li>
-<li>Claiming the whole platform. Be clear which parts were mine.</li>
+<li>&ldquo;Union&rdquo; keh dena. Ye overlap hai: dono arrays me kam se kam ek id common honi chahiye. Union to sab kuch match kar deta.</li>
+<li>Ise free bata ke bechna. Write-time wala aadha hissa hi interesting hissa hai.</li>
+<li>Poore platform ka credit le lena. Saaf rakho ki kaun se hisse mere the.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Field teams sit in a five-level geography, and row visibility follows that tree.</li>
-<li>Walking the tree per request makes authorisation cost more than the query it protects, and hurts senior users most.</li>
-<li>A user’s <code>granted_regions</code> is only what they were assigned &mdash; a state manager gets zone, region and state, nothing below.</li>
-<li>A cron every fifteen minutes walks down from the deepest assigned node and writes every group beneath it into <code>authorised_regions</code>.</li>
-<li>A record’s <code>accessible_regions</code> holds its lineage upward, plus explicit grants.</li>
-<li>Access is granted when the user’s expanded array and the record’s array overlap &mdash; share at least one id.</li>
-<li>That overlap is one indexed operation in Postgres, Mongo and Elasticsearch alike.</li>
-<li>Exceptions work from either end, because both sides are flat arrays.</li>
-<li>The price is eventual consistency: up to fifteen minutes between a posting change and the matching view.</li>
-<li>Re-mapping a branch leaves records stale until a backfill, and users stale until the next cron run.</li>
+<li>Field teams ek paanch-level geography me baithi hain, aur row visibility usi tree ko follow karti hai.</li>
+<li>Har request pe tree walk karne se authorisation us query se zyada mehnga pad jaata hai jise wo protect kar raha hai, aur sabse zyada chot senior users pe padti hai.</li>
+<li>User ka <code>granted_regions</code> sirf wo hai jo use assign hua &mdash; state manager ko zone, region aur state milti hai, uske neeche kuch nahi.</li>
+<li>Har pandrah minute pe ek cron sabse gehre assigned node se neeche walk karta hai aur uske neeche ka har group <code>authorised_regions</code> me likh deta hai.</li>
+<li>Record ka <code>accessible_regions</code> uski lineage upar ki taraf rakhta hai, plus explicit grants.</li>
+<li>Access tab milta hai jab user ka expanded array aur record ka array overlap karein &mdash; kam se kam ek id common ho.</li>
+<li>Wo overlap Postgres, Mongo aur Elasticsearch teeno me ek indexed operation hai.</li>
+<li>Exceptions dono taraf se kaam karte hain, kyunki dono side flat arrays hain.</li>
+<li>Keemat eventual consistency hai: posting change aur matching view ke beech pandrah minute tak ka gap.</li>
+<li>Branch re-map karne pe records backfill hone tak stale rehte hain, aur users agle cron run tak.</li>
 </ul>

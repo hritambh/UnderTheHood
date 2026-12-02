@@ -1,45 +1,45 @@
 <!--
 title: Database Sharding
-summary: Splitting one big database into several smaller databases on different servers, so no single server has to store all the data or take all the writes.
+summary: Ek bade database ko kai chhote databases me, alag-alag servers pe baant dena, taki na koi ek server saara data rakhe aur na saare writes jhele.
 category: Databases
 order: 20
 related: saga-pattern
 -->
 
 <!-- section: what -->
-<p><strong>Sharding</strong> means splitting the rows of a table across several database servers. Each server holds only part of the data, and each part is a <strong>shard</strong>.</p>
-<p>Every shard has the <em>same tables and columns</em>. They just hold different rows: users 1 to 1 million on shard A, 1 to 2 million on shard B. The column that decides where a row goes is the <strong>shard key</strong>, usually something like <code>user_id</code> or <code>tenant_id</code>.</p>
-<div class="note">Three words that get mixed up:
+<p><strong>Sharding</strong> matlab ek table ki rows ko kai database servers me baant dena. Har server data ka sirf ek hissa rakhta hai, aur har hissa ek <strong>shard</strong> hai.</p>
+<p>Har shard me <em>tables aur columns bilkul same</em> hote hain. Bas rows alag hoti hain: users 1 se 1 million shard A pe, 1 se 2 million shard B pe. Jo column decide karta hai ki row kahan jaayegi, wo <strong>shard key</strong> hai &mdash; aam taur pe <code>user_id</code> ya <code>tenant_id</code> jaisa kuch.</p>
+<div class="note">Teen shabd jo aksar gad-mad ho jaate hain:
 <ul style="margin:6px 0 0">
-<li><strong>Vertical scaling</strong>: one bigger server. Simple, with a ceiling.</li>
-<li><strong>Replication</strong>: copies of the same data. One primary takes writes, replicas serve reads. Every server still holds everything.</li>
-<li><strong>Sharding</strong>: different data on each server. Partitioning across machines.</li>
+<li><strong>Vertical scaling</strong>: ek bada server. Simple hai, par chhat hai.</li>
+<li><strong>Replication</strong>: usi data ki copies. Ek primary writes leta hai, replicas reads serve karte hain. Har server phir bhi sab kuch rakhta hai.</li>
+<li><strong>Sharding</strong>: har server pe alag data. Machines ke beech partitioning.</li>
 </ul></div>
-<p>One-line version: replication = same data, many copies. Sharding = different data, many pieces. Big systems use both, since each shard gets its own replicas.</p>
+<p>One-line version: replication = same data, kai copies. Sharding = alag data, kai tukde. Bade systems dono use karte hain, kyunki har shard ke apne replicas hote hain.</p>
 
 <!-- section: why -->
-<p>One database server runs into three walls:</p>
+<p>Ek database server teen deewaron se takraata hai:</p>
 <ul>
-<li><strong>Writes.</strong> Read replicas don’t help. Every write still lands on the single primary.</li>
-<li><strong>Storage.</strong> Huge tables make backups, restores, index builds and schema changes painfully slow.</li>
-<li><strong>Working set.</strong> Databases are fast while the hot data and indexes fit in memory. Once they don’t, queries start hitting disk.</li>
+<li><strong>Writes.</strong> Read replicas yahan kuch nahi karte. Har write phir bhi usi akele primary pe girta hai.</li>
+<li><strong>Storage.</strong> Bahut badi tables backups, restores, index builds aur schema changes &mdash; sabko dard ki had tak slow kar deti hain.</li>
+<li><strong>Working set.</strong> Database tab tak fast hai jab tak hot data aur indexes memory me fit hain. Jaise hi fit nahi hote, queries disk pe jaane lagti hain.</li>
 </ul>
-<p>Sharding divides all three. With 4 shards each server holds about a quarter of the data and takes about a quarter of the writes — <em>if</em> the shard key spreads load evenly, which is the whole difficulty.</p>
-<p>So the real question is: which column can you put nearly every query behind?</p>
+<p>Sharding teeno ko baant deti hai. 4 shards ke saath har server lagbhag chauthayi data rakhta hai aur lagbhag chauthayi writes leta hai &mdash; <em>agar</em> shard key load ko barabar failati hai, aur poori mushkil yahi hai.</p>
+<p>Toh asli sawaal ye hai: kaunsa column aisa hai jiske peeche tu apni lagbhag har query laga sake?</p>
 
 <!-- section: realWorld -->
-<p>A city library that outgrew its building.</p>
+<p>Ek city library, jo apni building se bahar ho gayi hai.</p>
 <ul>
-<li><strong>Replication</strong> is three identical libraries. More people can read at once, but every new book goes into all three, and each building still needs room for everything.</li>
-<li><strong>Sharding</strong> is splitting the collection: authors A–H north, I–P central, Q–Z south. Each branch holds less, and a new book goes to one branch.</li>
-<li>To find a book you must know the rule (“M is central”). That rule is the <strong>shard key</strong>.</li>
-<li>“List every book published in 2020” means visiting all three branches: a <strong>cross-shard query</strong>.</li>
-<li>If S authors are wildly popular, the south branch is packed while the others are quiet: a <strong>hot shard</strong>.</li>
-<li>Opening a fourth branch means moving books around: <strong>resharding</strong>, the operation everyone dreads.</li>
+<li><strong>Replication</strong> matlab teen bilkul ek jaisi libraries. Ek saath zyada log padh sakte hain, par har nayi kitaab teeno me jaati hai, aur har building me phir bhi sab kuch rakhne ki jagah chahiye.</li>
+<li><strong>Sharding</strong> matlab collection ko baant dena: authors A&ndash;H north me, I&ndash;P central me, Q&ndash;Z south me. Har branch kam rakhti hai, aur nayi kitaab ek hi branch me jaati hai.</li>
+<li>Kitaab dhoondhne ke liye tujhe rule pata hona chahiye (&ldquo;M central me hai&rdquo;). Wahi rule <strong>shard key</strong> hai.</li>
+<li>&ldquo;2020 me chhapi har kitaab batao&rdquo; matlab teeno branches jaana: ek <strong>cross-shard query</strong>.</li>
+<li>Agar S wale authors bahut popular hain, to south branch bhari rehti hai aur baaki khaali: ye <strong>hot shard</strong> hai.</li>
+<li>Chauthi branch kholne ka matlab kitaabein idhar-udhar karna: <strong>resharding</strong>, wo kaam jisse sab darte hain.</li>
 </ul>
 
 <!-- section: software -->
-<p>A multi-tenant SaaS on PostgreSQL. Each customer company is a <strong>tenant</strong>, and almost every query is about one tenant, so <code>tenant_id</code> is the natural shard key.</p>
+<p>PostgreSQL pe ek multi-tenant SaaS. Har customer company ek <strong>tenant</strong> hai, aur lagbhag har query ek hi tenant ke baare me hai, toh <code>tenant_id</code> natural shard key hai.</p>
 <pre><code>// shard-router.ts
 const shards: Record&lt;string, Pool&gt; = {
   shard_1: new Pool({ connectionString: process.env.SHARD_1_URL }),
@@ -59,22 +59,22 @@ export async function getInvoices(tenantId: string) {
     [tenantId]);
   return res.rows;
 }</code></pre>
-<p>What just got harder:</p>
+<p>Ab kya mushkil ho gaya:</p>
 <ul>
-<li>“Total revenue across all tenants” has to query every shard and add up in your app.</li>
-<li><code>SERIAL</code> ids break, because each shard counts on its own. Use UUIDs (UUIDv7 sorts by time) or another global scheme.</li>
-<li>A transaction touching two shards is no longer one database transaction. That is what sagas and two-phase commit are for.</li>
+<li>&ldquo;Saare tenants ka total revenue&rdquo; ke liye har shard se query karni padegi aur jod tere app me karna padega.</li>
+<li><code>SERIAL</code> ids toot jaati hain, kyunki har shard apni ginti karta hai. UUIDs use karo (UUIDv7 time ke hisaab se sort hota hai) ya koi aur global scheme.</li>
+<li>Do shards ko chhune wala transaction ab ek database transaction nahi raha. Sagas aur two-phase commit isi ke liye hain.</li>
 </ul>
-<p class="note">You don’t always write the routing yourself. <strong>Citus</strong> shards PostgreSQL, <strong>Vitess</strong> shards MySQL, and MongoDB and Cassandra shard built-in. Plenty of teams still route in the app, for control.</p>
+<p class="note">Routing hamesha khud nahi likhni padti. <strong>Citus</strong> PostgreSQL ko shard karta hai, <strong>Vitess</strong> MySQL ko, aur MongoDB aur Cassandra me sharding built-in hai. Phir bhi kaafi teams app me hi route karti hain, control ke liye.</p>
 
 <!-- section: internals -->
 <ol>
-<li>The request arrives with the shard key in it — here <code>tenant_id</code>, read from the auth token.</li>
-<li>The <strong>router</strong> works out which shard owns that key, by formula (hash or range) or by looking it up in a directory.</li>
-<li>The query goes to that one shard, which runs it against its smaller dataset.</li>
-<li>The server returns the rows.</li>
+<li>Request aati hai aur usme shard key hoti hai &mdash; yahan <code>tenant_id</code>, jo auth token se padha gaya.</li>
+<li><strong>Router</strong> nikaalta hai ki us key ka maalik kaunsa shard hai &mdash; ya to formula se (hash ya range), ya ek directory me dekh ke.</li>
+<li>Query us ek shard pe jaati hai, jo usse apne chhote dataset pe chala deta hai.</li>
+<li>Server rows wapas de deta hai.</li>
 </ol>
-<p>A query <em>without</em> the shard key — “find invoice 8812” when you don’t know the tenant — has to go to every shard and merge the answers. That is <strong>scatter-gather</strong>, and it gets worse with every shard you add.</p>
+<p>Jis query me shard key <em>hai hi nahi</em> &mdash; jaise &ldquo;invoice 8812 dhoondho&rdquo; jab tenant pata hi na ho &mdash; usse har shard pe jaana padta hai aur jawabon ko merge karna padta hai. Ye <strong>scatter-gather</strong> hai, aur har naye shard ke saath aur bura hota jaata hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 290" role="img" aria-label="Request routed through a shard router to one of three shards">
@@ -93,22 +93,22 @@ export async function getInvoices(tenantId: string) {
 <text x="330" y="132" class="sub">tenant B → shard 2</text>
 </svg>
 </div>
-<p>Each shard is a full database setup of its own: a primary, replicas, backups, monitoring.</p>
+<p>Har shard apne aap me ek poora database setup hai: ek primary, replicas, backups, monitoring.</p>
 
 <!-- section: types -->
 <div class="table-wrap"><table>
 <tr><th></th><th>Range</th><th>Hash</th><th>Directory</th><th>Geographic</th></tr>
-<tr><td>How</td><td>A value range each</td><td><code>hash(key)</code> picks</td><td>Lookup table</td><td>One per region</td></tr>
-<tr><td>Spread</td><td>Often uneven</td><td>Usually even</td><td>You control it</td><td>Depends on users</td></tr>
-<tr><td>Range queries</td><td>Efficient</td><td>Hit all shards</td><td>Depends</td><td>Fine inside a region</td></tr>
-<tr><td>Adding shards</td><td>Split a range</td><td>Hard with <code>% N</code></td><td>Update the map</td><td>Add a region</td></tr>
-<tr><td>Fits</td><td>Time-series, logs</td><td>User data at scale</td><td>Multi-tenant SaaS</td><td>Global apps, data laws</td></tr>
+<tr><td>Kaise</td><td>Har ek ko ek value range</td><td><code>hash(key)</code> chunta hai</td><td>Lookup table</td><td>Har region ka ek</td></tr>
+<tr><td>Spread</td><td>Aksar uneven</td><td>Aam taur pe even</td><td>Tere haath me</td><td>Users pe depend karta hai</td></tr>
+<tr><td>Range queries</td><td>Efficient</td><td>Saare shards pe jaati hain</td><td>Depends</td><td>Ek region ke andar theek</td></tr>
+<tr><td>Shards add karna</td><td>Ek range ko todo</td><td><code>% N</code> ke saath mushkil</td><td>Map update kar do</td><td>Ek region add kar do</td></tr>
+<tr><td>Kiske liye</td><td>Time-series, logs</td><td>Scale pe user data</td><td>Multi-tenant SaaS</td><td>Global apps, data ke kanoon</td></tr>
 </table></div>
-<p>The trap in each: range puts every new write on the newest shard. Hash can’t do range queries. A directory sits on every request, so it must be cached and always up. Regions are never equal.</p>
+<p>Har ek ka apna pench: range har naye write ko sabse naye shard pe daal deta hai. Hash range queries nahi kar paata. Directory har request pe beech me aata hai, toh usse cached aur hamesha up rehna padta hai. Aur regions kabhi barabar nahi hote.</p>
 
-<h4>Why <code>% N</code> hurts, and what consistent hashing does</h4>
-<p>With <code>shard = hash(key) % 8</code>, every key’s answer depends on 8. Move to 9 and most keys belong somewhere else, so most of your data moves while traffic is live.</p>
-<p><strong>Consistent hashing</strong> fixes that. Put all hash values on a circle, and hash each <em>server name</em> onto the same circle. A key belongs to the first server clockwise from it, so a new server only takes the arc just before it.</p>
+<h4><code>% N</code> dard kyun deta hai, aur consistent hashing kya karti hai</h4>
+<p><code>shard = hash(key) % 8</code> me har key ka jawab 8 pe tika hai. 9 pe jao aur zyadatar keys kisi aur jagah ki ho jaati hain, toh zyadatar data live traffic ke beech hilne lagta hai.</p>
+<p><strong>Consistent hashing</strong> isse theek karti hai. Saari hash values ko ek circle pe rakh do, aur har <em>server ke naam</em> ko bhi usi circle pe hash kar do. Har key usse clockwise aane wale pehle server ki hoti hai, toh naya server sirf apne thik pehle wala arc leta hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 300" role="img" aria-label="Hash ring before and after adding server D. Only key k1 moves.">
@@ -136,78 +136,78 @@ export async function getInvoices(tenantId: string) {
 </svg>
 </div>
 
-<p>Two things make it practical. <strong>Virtual nodes</strong>: each server sits on the ring 100+ times, so arcs even out. <strong>Fixed slots</strong>: a large fixed set of buckets with a table of who owns each — Redis Cluster uses 16,384.</p>
-<p>It only decides <em>which</em> keys move. Copying them live is still your problem, and it does nothing for one hot key.</p>
+<p>Do cheezein isse practical banati hain. <strong>Virtual nodes</strong>: har server ring pe 100+ baar baithta hai, toh arcs barabar ho jaate hain. <strong>Fixed slots</strong>: buckets ka ek bada fixed set, aur ek table jisme likha hai kaunsa bucket kiska hai &mdash; Redis Cluster 16,384 use karta hai.</p>
+<p>Ye sirf itna decide karti hai ki <em>kaunsi</em> keys hilengi. Unhe live copy karna phir bhi tera hi sardard hai, aur ek hot key ke liye ye kuch nahi karti.</p>
 
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, illustrative, not benchmarks: 2 TB of data, 20,000 writes/s at peak, and load tests showing one primary handles about 5,000 writes/s for this workload.</p>
+<p><strong>Assumptions</strong>, sirf samajhne ke liye, benchmarks nahi: 2 TB data, peak pe 20,000 writes/s, aur load tests batate hain ki is workload pe ek primary lagbhag 5,000 writes/s sambhaal leta hai.</p>
 <ul>
-<li>Minimum shards for writes: 20,000 ÷ 5,000 = <strong>4</strong>.</li>
-<li>With headroom for growth: <strong>8 shards</strong>, about 2,500 writes/s and 250 GB each.</li>
+<li>Writes ke liye minimum shards: 20,000 &divide; 5,000 = <strong>4</strong>.</li>
+<li>Aage badhne ki jagah chhod ke: <strong>8 shards</strong>, har ek pe lagbhag 2,500 writes/s aur 250 GB.</li>
 </ul>
-<p><strong>Growing from 8 to 9 shards.</strong> With <code>hash(key) % N</code>, about <strong>8 of every 9 keys (89%)</strong> move — nearly 2 TB in flight while the site is up. With consistent hashing, about <strong>1 in 9 (11%)</strong> moves: just enough to fill the new shard.</p>
-<p><strong>The hot shard.</strong> 1,000 tenants spread evenly over 8 shards is 125 each. Now one huge customer makes 30% of all writes, 6,000/s on its own. Its shard gets 6,000 + its ~1,750 share of the rest = <strong>7,750 writes/s</strong>, far past the 5,000 limit, while the other shards sit at 1,750. Even counts did not give even load, which is why directory sharding exists: give that tenant a shard to itself.</p>
+<p><strong>8 se 9 shards pe jaana.</strong> <code>hash(key) % N</code> ke saath har 9 me se lagbhag <strong>8 keys (89%)</strong> hilti hain &mdash; site chalte-chalte lagbhag 2 TB hawa me. Consistent hashing ke saath lagbhag <strong>9 me se 1 (11%)</strong> hilti hai: bas itni jitni se naya shard bhar jaaye.</p>
+<p><strong>Hot shard.</strong> 1,000 tenants 8 shards pe barabar baant do to har ek pe 125. Ab ek bahut bada customer akela 30% writes karta hai, 6,000/s. Uske shard pe 6,000 + baaki ka ~1,750 hissa = <strong>7,750 writes/s</strong>, 5,000 ki limit se kahin aage, jabki baaki shards 1,750 pe baithe hain. Barabar row counts ka matlab barabar load nahi nikla &mdash; isi liye directory sharding hai: us tenant ko ek alag shard de do.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Capacity vs query power.</strong> You get write and storage headroom by adding servers, and you lose joins, cross-shard transactions, unique constraints and foreign keys across shards.</li>
-<li><strong>Smaller pieces vs more pieces.</strong> Each shard backs up and rebuilds fast, but now you run N sets of backups, migrations, failovers and dashboards, and every schema change runs N times.</li>
-<li><strong>Isolation vs blast radius.</strong> One shard down takes out some users instead of all of them — unless the directory is down, which takes out everyone.</li>
-<li><strong>Even spread vs locality.</strong> Hashing spreads load but scatters neighbouring rows. Ranges keep them together but create hot spots.</li>
-<li><strong>Now vs later.</strong> Resharding live is one of the hardest operations in backend work, so the key you pick today is the key you live with.</li>
+<li><strong>Capacity vs query power.</strong> Servers add karke tujhe write aur storage ki jagah milti hai, aur badle me joins, cross-shard transactions, unique constraints aur shards ke across foreign keys chale jaate hain.</li>
+<li><strong>Chhote tukde vs zyada tukde.</strong> Har shard jaldi backup aur rebuild ho jaata hai, par ab tu N set backups, migrations, failovers aur dashboards chalata hai, aur har schema change N baar chalta hai.</li>
+<li><strong>Isolation vs blast radius.</strong> Ek shard down ho to sabke bajaye kuch users jaate hain &mdash; jab tak directory down na ho, kyunki wo sabko le doobta hai.</li>
+<li><strong>Even spread vs locality.</strong> Hashing load failati hai par paas-paas ki rows bikhhera deti hai. Ranges unhe saath rakhti hain par hot spots bana deti hain.</li>
+<li><strong>Abhi vs baad me.</strong> Live resharding backend ke sabse mushkil kaamon me se ek hai, toh jo key tu aaj chunega, usi ke saath jeena hai.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<p><strong>Picking the key</strong> is the part that is hard to undo. A good one is in most queries, has many distinct values, and keeps data used together on one shard.</p>
-<p><strong>Signals you actually need it:</strong></p>
+<p><strong>Key chunna</strong> wahi hissa hai jo baad me badalna mushkil hai. Achhi key wo hai jo zyadatar queries me ho, jiski bahut saari alag values hon, aur jo saath use hone wale data ko ek hi shard pe rakhe.</p>
+<p><strong>Ye signals matlab sach me zaroorat hai:</strong></p>
 <ul>
-<li>Write load is near the limit of the biggest reasonable primary, after tuning.</li>
-<li>Data size makes backups, restores or migrations unacceptably slow.</li>
-<li>Growth clearly passes one machine within your planning horizon.</li>
-<li>Law requires data to sit in a particular region.</li>
+<li>Tuning ke baad bhi write load sabse bade sensible primary ki limit ke paas hai.</li>
+<li>Data ka size backups, restores ya migrations ko itna slow kar deta hai ki chal hi nahi sakta.</li>
+<li>Growth saaf dikh rahi hai ki tere planning ke andar hi ek machine se aage nikal jaayegi.</li>
+<li>Kanoon kehta hai ki data kisi khaas region me hi rehna chahiye.</li>
 </ul>
-<p><strong>Try these first, in this order:</strong> fix slow queries and indexes → cache hot reads → add read replicas → scale the server up → archive old data or partition on one server → move a separate domain like analytics to its own database.</p>
-<p>Plenty of large products run for years on one well-tuned primary plus replicas. Shard when you have numbers, not a feeling.</p>
+<p><strong>Pehle ye try karo, isi order me:</strong> slow queries aur indexes theek karo &rarr; hot reads cache karo &rarr; read replicas add karo &rarr; server bada karo &rarr; purana data archive karo ya ek hi server pe partition karo &rarr; analytics jaise alag domain ko apne database me le jao.</p>
+<p>Bahut saare bade products saalon tak ek achhe tuned primary plus replicas pe chalte hain. Shard tab karo jab numbers hon, feeling nahi.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Sharding too early.</strong> You pay all the complexity long before you get any benefit.</li>
-<li><strong>A bad shard key.</strong> <code>created_at</code> sends every new write to one shard. <code>country</code> gives one shard most of the users.</li>
-<li><strong>Using <code>% N</code> with no plan for growth.</strong> The day you add a shard, almost everything moves.</li>
-<li><strong>Confusing sharding with replication.</strong> Replicas add read capacity and availability. They add no write capacity at all.</li>
-<li><strong>Ignoring queries without the shard key.</strong> Admin search and reporting usually need a separate search index or warehouse fed by change events.</li>
-<li><strong>Auto-increment ids.</strong> Two shards both happily create order #1001.</li>
-<li><strong>Forgetting replicas per shard.</strong> Lose one shard’s server and that slice of your data is gone until a restore finishes.</li>
+<li><strong>Bahut jaldi shard kar dena.</strong> Saari complexity ki keemat tu bahut pehle bhar deta hai, faayda bahut baad me milta hai.</li>
+<li><strong>Kharab shard key.</strong> <code>created_at</code> har naye write ko ek hi shard pe bhej deta hai. <code>country</code> ek shard ko zyadatar users de deta hai.</li>
+<li><strong><code>% N</code> use karna, aur growth ka koi plan na rakhna.</strong> Jis din tu ek shard add karega, lagbhag sab kuch hilega.</li>
+<li><strong>Sharding aur replication ko ek samajh lena.</strong> Replicas read capacity aur availability dete hain. Write capacity bilkul nahi dete.</li>
+<li><strong>Bina shard key wali queries ko ignore karna.</strong> Admin search aur reporting ko aam taur pe ek alag search index ya warehouse chahiye, jo change events se bharta ho.</li>
+<li><strong>Auto-increment ids.</strong> Do shards dono khushi-khushi order #1001 bana dete hain.</li>
+<li><strong>Har shard ke replicas bhool jaana.</strong> Ek shard ka server gaya, to tere data ka wo hissa tab tak gaya jab tak restore khatam na ho.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>“The database can’t keep up. What do you do?”</strong><br>
-Find out whether it’s reads or writes first. Queries and indexes, then caching, then replicas for reads, then a bigger machine. Shard when writes or size pass one machine. Interviewers want that order, not the word “shard” in sentence one.</p>
-<p><strong>“How would you shard the users table?”</strong><br>
-Hash on <code>user_id</code>, since it is in most queries and spreads evenly. Handle login by email with a small email → user_id lookup table, and plan growth with buckets or consistent hashing rather than <code>% N</code>.</p>
-<p><strong>“Sharding vs replication?”</strong><br>
-Replication copies the same data for reads and availability. Sharding splits data for writes and storage. Real systems do both.</p>
+<p><strong>&ldquo;Database sambhal nahi pa raha. Kya karoge?&rdquo;</strong><br>
+Pehle ye pata karo ki maamla reads ka hai ya writes ka. Queries aur indexes, phir caching, phir reads ke liye replicas, phir badi machine. Shard tab jab writes ya size ek machine se aage nikal jaayein. Interviewer yahi order sunna chahta hai, pehle hi vaakya me &ldquo;shard&rdquo; shabd nahi.</p>
+<p><strong>&ldquo;Users table ko kaise shard karoge?&rdquo;</strong><br>
+<code>user_id</code> pe hash, kyunki wo zyadatar queries me hai aur barabar failta hai. Email se login ke liye ek chhoti email &rarr; user_id lookup table rakho, aur growth ka plan <code>% N</code> ki jagah buckets ya consistent hashing se banao.</p>
+<p><strong>&ldquo;Sharding vs replication?&rdquo;</strong><br>
+Replication usi data ki copy banati hai, reads aur availability ke liye. Sharding data ko baantti hai, writes aur storage ke liye. Asli systems dono karte hain.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>What about a celebrity user or a giant tenant? (Directory sharding, or a finer key for them.)</li>
-<li>A transaction across two shards? (Saga, or two-phase commit. Better: design so it isn’t needed.)</li>
-<li>Adding a shard with no downtime? (Copy in the background, keep in sync with change capture, then switch routing.)</li>
-<li>A report across all users? (Scatter-gather for small cases, a separate analytics store for real reporting.)</li>
+<li>Koi celebrity user ya bahut bada tenant ho to? (Directory sharding, ya unke liye ek baareek key.)</li>
+<li>Do shards ke across transaction? (Saga, ya two-phase commit. Isse behtar: aise design karo ki zaroorat hi na pade.)</li>
+<li>Bina downtime ek shard add karna? (Background me copy karo, change capture se sync rakho, phir routing switch kar do.)</li>
+<li>Saare users ka report? (Chhote cases ke liye scatter-gather, asli reporting ke liye alag analytics store.)</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>In a “design Twitter” style question, sharding shows up the moment you estimate storage and write rate. Show the numbers that justify it, name the key, and say which trade-off you are accepting.</p>
+<p>&ldquo;Design Twitter&rdquo; type sawaal me sharding usi pal aa jaati hai jab tu storage aur write rate ka estimate lagata hai. Wo numbers dikha jo isse justify karte hain, key ka naam lo, aur bolo ki tu kaunsa trade-off accept kar raha hai.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Sharding splits rows across database servers; each piece is a shard.</li>
-<li>Replication copies data, sharding divides it. Most systems use both.</li>
-<li>The shard key decides where a row lives, and it is the hardest thing to change later.</li>
-<li>Range, hash, directory and geographic are the four strategies.</li>
-<li>Queries with the shard key hit one shard; queries without it hit all of them.</li>
-<li>Cross-shard joins, transactions and unique constraints stop working.</li>
-<li><code>% N</code> moves most data when N changes; consistent hashing or fixed slots move a fair share.</li>
-<li>Even row counts don’t mean even load. One big tenant can swamp a shard.</li>
-<li>Shard last: after indexes, caching, replicas and a bigger machine.</li>
+<li>Sharding rows ko database servers me baantti hai; har tukda ek shard hai.</li>
+<li>Replication data ki copy banati hai, sharding usse baantti hai. Zyadatar systems dono use karte hain.</li>
+<li>Shard key decide karti hai ki row kahan rahegi, aur isse baad me badalna sabse mushkil cheez hai.</li>
+<li>Range, hash, directory aur geographic &mdash; yahi chaar strategies hain.</li>
+<li>Jis query me shard key hai wo ek shard pe jaati hai; jisme nahi hai wo sab pe jaati hai.</li>
+<li>Cross-shard joins, transactions aur unique constraints kaam karna band kar dete hain.</li>
+<li><code>% N</code> me N badalte hi zyadatar data hilta hai; consistent hashing ya fixed slots sirf utna hilate hain jitna jaayaz hai.</li>
+<li>Barabar row counts ka matlab barabar load nahi. Ek bada tenant akela ek shard ko dubo sakta hai.</li>
+<li>Shard sabse aakhir me: indexes, caching, replicas aur badi machine ke baad.</li>
 </ul>

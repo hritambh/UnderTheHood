@@ -1,6 +1,6 @@
 <!--
 title: Building a Hook Orchestrator
-summary: A service that turned “this customer needs a different rule” from a code change into a row in a table. One blocking path that can refuse a write, one background path that cannot, and a scheduler for the rules that fire days later.
+summary: Ek aisi service jisne “is customer ko alag rule chahiye” ko code change se ek table ki row bana diya. Ek blocking path jo write ko mana kar sakta hai, ek background path jo nahi kar sakta, aur un rules ke liye ek scheduler jo kai din baad chalte hain.
 category: Neutrinos
 order: 30
 related: redis-job-scheduler, rabbitmq-routing, notification-service
@@ -8,39 +8,39 @@ related: redis-job-scheduler, rabbitmq-routing, notification-service
 
 <!-- section: context -->
 <div class="note"><strong>To fill in before this is final:</strong> the dates, the team size, and which parts were mine against the team’s. Everything else here comes from the design itself.</div>
-<p>This was at <strong>Neutrinos</strong>, on a low-code platform. Customers model their own entities &mdash; a lead, a claim, a policy &mdash; and a shared <strong>data service</strong> handles create, update and delete for all of them. One codebase, many tenants, each with their own schemas.</p>
-<p>That shared service is the problem and the opportunity. Every customer wants slightly different behaviour on the same entity, and none of them want to wait for a release to get it.</p>
-<p class="note">One-line version: I built a hook orchestrator that lets each tenant attach rules and side effects to entity events as configuration &mdash; some of them able to block the write, most of them running after it, and some firing days later.</p>
+<p>Ye <strong>Neutrinos</strong> me tha, ek low-code platform pe. Customers apni khud ki entities model karte hain &mdash; ek lead, ek claim, ek policy &mdash; aur ek shared <strong>data service</strong> un sab ke create, update aur delete sambhaalti hai. Ek codebase, bahut saare tenants, har ek ke apne schemas.</p>
+<p>Wahi shared service problem bhi hai aur opportunity bhi. Har customer ko usi entity pe thoda alag behaviour chahiye, aur koi bhi uske liye ek release ka wait nahi karna chahta.</p>
+<p class="note">One-line version: maine ek hook orchestrator banaya jisse har tenant entity events pe apne rules aur side effects configuration ki tarah laga sakta hai &mdash; kuch hooks write ko rok sakte hain, zyadatar uske baad chalte hain, aur kuch kai din baad fire hote hain.</p>
 
 <!-- section: problem -->
-<p>Business rules were ending up inside the data service. “Reject a lead over a certain value unless an external system approves it.” “Message the team channel when a claim is approved.” “Chase the customer two days after the quote goes out.”</p>
-<p>Each one is small. Together they are a mess:</p>
+<p>Business rules data service ke andar ghus rahe the. &ldquo;Ek value se upar ke lead ko reject karo, jab tak koi external system approve na kar de.&rdquo; &ldquo;Claim approve ho to team channel pe message bhejo.&rdquo; &ldquo;Quote jaane ke do din baad customer ko yaad dilao.&rdquo;</p>
+<p>Ek-ek karke dekho to har rule chhota hai. Saath milke wo ek gadbad ban jaate hain:</p>
 <ul>
-<li><strong>A rule meant a deploy.</strong> One tenant’s policy change went through code review, a release and a regression pass.</li>
-<li><strong>The data service collected everyone’s logic.</strong> The service that should only know how to write a row knew about approvals, channels and reminders.</li>
-<li><strong>Tenants bled into each other.</strong> A rule written for one customer sat in code shared with all of them.</li>
+<li><strong>Ek rule matlab ek deploy.</strong> Ek tenant ka policy change code review, release aur regression pass se guzarta tha.</li>
+<li><strong>Data service sabki logic collect kar rahi thi.</strong> Jis service ko sirf row likhna aana chahiye, usko approvals, channels aur reminders ka pata tha.</li>
+<li><strong>Tenants ek doosre me ghul rahe the.</strong> Ek customer ke liye likha rule us code me baitha tha jo sab ke saath shared hai.</li>
 </ul>
-<p>If nobody fixed it, the data service would keep growing a branch per customer, and the release that broke one tenant would break all of them.</p>
+<p>Koi ise theek na karta, to data service me har customer ke liye ek branch badhti jaati, aur jo release ek tenant ko todti wo sabko tod deti.</p>
 
 <!-- section: constraints -->
 <ul>
-<li><strong>Writes had to stay fast.</strong> Most events must not pay for the rules engine at all.</li>
-<li><strong>Some rules must block.</strong> “Don’t let this row be written” can’t be done after the transaction commits.</li>
-<li><strong>Most rules must not block.</strong> A Teams message failing must never fail a customer’s save.</li>
-<li><strong>Events already flowed over RabbitMQ.</strong> The data service published entity events, so the async path had a pipe to use.</li>
-<li><strong>The broker delivers at least once</strong>, and sends events in bulk batches. Duplicates were a given, not an edge case.</li>
-<li><strong>Multi-tenant.</strong> A tenant must never see, or be affected by, another tenant’s hooks.</li>
+<li><strong>Writes fast rehni chahiye thi.</strong> Zyadatar events ko rules engine ki keemat bharni hi nahi chahiye.</li>
+<li><strong>Kuch rules ko block karna hi hai.</strong> &ldquo;Ye row likhne mat do&rdquo; transaction commit hone ke baad nahi ho sakta.</li>
+<li><strong>Zyadatar rules ko block nahi karna chahiye.</strong> Ek Teams message fail hone se kisi customer ka save kabhi fail nahi hona chahiye.</li>
+<li><strong>Events pehle se RabbitMQ pe beh rahe the.</strong> Data service entity events publish karti thi, toh async path ke liye pipe already maujood thi.</li>
+<li><strong>Broker at least once deliver karta hai</strong>, aur events bulk batches me bhejta hai. Duplicates ek di hui baat thi, koi edge case nahi.</li>
+<li><strong>Multi-tenant.</strong> Ek tenant ko doosre tenant ke hooks na dikhne chahiye, na unka asar padna chahiye.</li>
 </ul>
 
 <!-- section: approach -->
-<p>A <strong>hook</strong> is a row that ties a trigger to a list of actions. The trigger is an entity, an operation (create, update, delete) and a timing (before, on success, on failure). The actions are things to do: call an API, evaluate an expression, send a message, create a calendar item.</p>
+<p>Ek <strong>hook</strong> ek row hai jo ek trigger ko actions ki list se baandhti hai. Trigger matlab ek entity, ek operation (create, update, delete) aur ek timing (before, on success, on failure). Actions matlab karne wali cheezein: ek API call karo, ek expression evaluate karo, ek message bhejo, ek calendar item banao.</p>
 <div class="table-wrap"><table>
-<tr><th>Option</th><th>Why it was tempting</th><th>Why it lost</th></tr>
-<tr><td>Keep the rules in the data service, behind per-tenant config</td><td>No new service, no new database, no new failure mode.</td><td>Every new <em>kind</em> of rule is still a deploy, and the data service keeps owning logic that isn’t its job.</td></tr>
-<tr><td>An off-the-shelf workflow engine</td><td>Scheduling, retries and a designer already solved.</td><td>Heavy to run, and awkward at the one thing we most needed: refusing a write, synchronously, in the middle of a request.</td></tr>
-<tr><td>A separate event-driven hook service <strong>(chosen)</strong></td><td>Rules become data. The data service goes back to writing rows.</td><td>Two paths to build and keep honest, and a new service in the write path.</td></tr>
+<tr><th>Option</th><th>Tempting kyun tha</th><th>Haar kyun gaya</th></tr>
+<tr><td>Rules data service me hi rakho, per-tenant config ke peeche</td><td>Na nayi service, na naya database, na koi naya failure mode.</td><td>Har naye <em>kism</em> ke rule ke liye deploy phir bhi chahiye, aur data service aisi logic ki maalik bani rehti hai jo uska kaam hai hi nahi.</td></tr>
+<tr><td>Koi ready-made workflow engine</td><td>Scheduling, retries aur ek designer &mdash; sab pehle se solved.</td><td>Chalane me bhaari, aur theek us ek cheez pe ajeeb jiski humein sabse zyada zaroorat thi: request ke beech me, synchronously, ek write ko mana kar dena.</td></tr>
+<tr><td>Ek alag event-driven hook service <strong>(chuni gayi)</strong></td><td>Rules data ban jaate hain. Data service wapas rows likhne pe aa jaati hai.</td><td>Do paths banane aur dono ko imaandaar rakhne padte hain, aur write path me ek nayi service aa jaati hai.</td></tr>
 </table></div>
-<p>The decision that shaped everything else: <strong>one flag, <code>awaits_response</code>, decides which path a hook takes.</strong> True means the data service blocks on an HTTP call and honours the answer. False means the hook rides the queue and can never hurt the write.</p>
+<p>Jis decision ne baaki sab shape kiya: <strong>ek flag, <code>awaits_response</code>, decide karta hai ki hook kaun sa path lega.</strong> True matlab data service ek HTTP call pe block karti hai aur jawab maanti hai. False matlab hook queue pe chadh jaata hai aur write ko kabhi nuksaan nahi pahucha sakta.</p>
 
 <!-- section: architecture -->
 <div class="diagram">
@@ -88,10 +88,10 @@ related: redis-job-scheduler, rabbitmq-routing, notification-service
 <text x="268" y="228" text-anchor="middle" class="sub">4. fires days later, back through the queue</text>
 </svg>
 </div>
-<p>NestJS and TypeScript, PostgreSQL for the hook configuration and the audit trail, RabbitMQ for events, Redis for locks and short-lived caching. The data service and the broker already existed; the orchestrator and its database did not.</p>
+<p>NestJS aur TypeScript, hook configuration aur audit trail ke liye PostgreSQL, events ke liye RabbitMQ, locks aur short-lived caching ke liye Redis. Data service aur broker pehle se the; orchestrator aur uska database nahi the.</p>
 
 <!-- section: build -->
-<p>Three tables carry the whole thing. A hook, its actions, and a row for every execution.</p>
+<p>Teen tables poori cheez sambhaalti hain. Ek hook, uske actions, aur har execution ke liye ek row.</p>
 <pre><code>-- re-created here as a small example of the shape, not the real schema
 CREATE TABLE hooks (
   id              uuid PRIMARY KEY,
@@ -111,15 +111,15 @@ CREATE TABLE hook_actions (
   configuration   jsonb NOT NULL,
   execution_order int NOT NULL DEFAULT 0
 );</code></pre>
-<p>The lookup on every event is <code>tenant + entity + operation + timing + awaits_response</code>, so that is the index. Tenant comes first, which also keeps one customer’s hooks out of another’s results.</p>
-<p>Each action type gets a class behind one small interface, and the processor holds a map from action type to class. Adding “send a Slack message” is a new class and a map entry, not a change to the engine. Conditions are a list of <code>path, operator, value</code> rows joined by AND or OR, so a rule like “amount is over 700 and status is not rejected” is config, not code.</p>
+<p>Har event pe lookup <code>tenant + entity + operation + timing + awaits_response</code> pe hota hai, toh index bhi wahi hai. Tenant sabse pehle aata hai, jisse ek customer ke hooks doosre ke results me aate hi nahi.</p>
+<p>Har action type ke liye ek class hai, ek chhote se interface ke peeche, aur processor ke paas action type se class ka ek map rehta hai. &ldquo;Slack message bhejo&rdquo; add karna matlab ek nayi class aur ek map entry &mdash; engine me koi change nahi. Conditions <code>path, operator, value</code> rows ki ek list hain jo AND ya OR se judi hoti hain, toh &ldquo;amount 700 se upar ho aur status rejected na ho&rdquo; jaisa rule config hai, code nahi.</p>
 
 <!-- section: hardParts -->
-<h4>Fail closed, not open</h4>
-<p>On the blocking path, anything unexpected means <em>deny</em>. A hook naming an action type with no executor behind it refuses the write rather than waving it through. A rules engine that allows when it is confused is worse than none.</p>
+<h4>Fail closed, fail open nahi</h4>
+<p>Blocking path pe, kuch bhi unexpected matlab <em>deny</em>. Agar koi hook aisa action type naam leta hai jiske peeche koi executor hi nahi hai, to wo write ko haath hilaake jaane dene ki jagah mana kar deta hai. Jo rules engine confuse hone pe allow kar deta hai, wo rules engine na hone se bhi bura hai.</p>
 
-<h4>The same event arriving twice</h4>
-<p>At-least-once delivery means a redelivered event would send the email twice. Every event takes a Redis lock keyed on the transaction, record, phase and operation. No lock, no work.</p>
+<h4>Wahi event do baar aa jaana</h4>
+<p>At-least-once delivery ka matlab hai ki ek redelivered event email do baar bhej dega. Har event ek Redis lock leta hai, jiski key transaction, record, phase aur operation se banti hai. Lock nahi, to kaam nahi.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 150" role="img" aria-label="Two deliveries of the same entity event both try to take one Redis lock keyed on transaction, record, phase and operation. The first delivery gets the lock and runs the actions. The redelivery finds the lock taken and is dropped without doing anything.">
@@ -148,73 +148,73 @@ CREATE TABLE hook_actions (
 </svg>
 </div>
 
-<p>The blocking path also caches an <em>allow</em> per transaction, so a retried write doesn’t pay for the external approval call twice. Only an allow is cached: a deny is cheap to recompute, and caching one would be a nasty way to make a block stick.</p>
+<p>Blocking path har transaction ke liye ek <em>allow</em> cache bhi karta hai, taki retry ki hui write external approval call ki keemat do baar na bhare. Cache sirf allow hota hai: deny dobara nikalna sasta hai, aur use cache karna ek block ko chipka dene ka bahut ganda tareeka hota.</p>
 
-<h4>Jobs that outlive their configuration</h4>
-<p>A job registered today fires in two days, by which time the hook may have been edited or deleted. The job carries its audit row id, and on firing the orchestrator re-reads the hook. If the row is cancelled, or the schedule no longer matches what was registered, the job is deregistered instead of run.</p>
-<p>Recurring jobs need two kinds of row: a <strong>template</strong> saying the schedule exists, and an <strong>instance</strong> per firing. Without the split you can’t tell “the schedule is live” from “this run failed”.</p>
+<h4>Jobs jo apni configuration se zyada jeete hain</h4>
+<p>Aaj register hui job do din baad fire hoti hai, aur tab tak hook edit ya delete ho chuka ho sakta hai. Job apni audit row id saath le ke chalti hai, aur fire hone pe orchestrator hook ko dobara padhta hai. Agar row cancel ho gayi hai, ya schedule ab us cheez se match nahi karta jo register hui thi, to job chalane ki jagah deregister kar di jaati hai.</p>
+<p>Recurring jobs ko do kism ki rows chahiye: ek <strong>template</strong> jo kehti hai ki schedule maujood hai, aur har firing ke liye ek <strong>instance</strong>. Is split ke bina tu &ldquo;schedule zinda hai&rdquo; aur &ldquo;ye run fail hua&rdquo; me farak nahi kar sakta.</p>
 
 <!-- section: results -->
 <div class="note"><strong>To fill in:</strong> the numbers &mdash; how many hooks or tenants ended up using it, and how long a new rule took before and after.</div>
 <ul>
-<li><strong>A rule became a row.</strong> Changing one tenant’s behaviour stopped needing a release of the shared data service.</li>
-<li><strong>A new action type became one class.</strong> The engine stopped changing every time the list of things a hook could do grew.</li>
-<li><strong>Every run got a record.</strong> Each execution writes its status and response, so “did the reminder go out?” is a query, with a timeline covering past runs and the ones still scheduled.</li>
-<li><strong>The data service shrank back</strong> to writing rows and publishing events.</li>
+<li><strong>Ek rule ek row ban gaya.</strong> Ek tenant ka behaviour badalne ke liye shared data service ka release lagna band ho gaya.</li>
+<li><strong>Naya action type ek class ban gaya.</strong> Hook jo cheezein kar sakta hai unki list badhne pe engine ka badalna band ho gaya.</li>
+<li><strong>Har run ka record bana.</strong> Har execution apna status aur response likhti hai, toh &ldquo;reminder gaya tha kya?&rdquo; ab ek query hai &mdash; ek timeline ke saath jisme purane runs bhi hain aur abhi scheduled runs bhi.</li>
+<li><strong>Data service wapas chhoti ho gayi</strong> &mdash; rows likhna aur events publish karna, bas.</li>
 </ul>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>A blocking hook puts a network call in the write path.</strong> It is opt-in per hook, but every tenant that opts in makes the orchestrator a hard dependency of their writes.</li>
-<li><strong>Config in JSONB means we own the validation.</strong> The database won’t catch a malformed action, so the API has to, and the rules for what a synchronous hook may contain live in code.</li>
-<li><strong>The audit table grows with traffic</strong>, not with the number of hooks. It needs a retention plan from day one.</li>
-<li><strong>Power to misconfigure.</strong> A wrong condition in a blocking hook can refuse perfectly good writes, and the person who wrote it is not an engineer.</li>
+<li><strong>Blocking hook write path me ek network call daal deta hai.</strong> Ye har hook pe opt-in hai, par jo tenant opt in karta hai uske writes ke liye orchestrator ek hard dependency ban jaata hai.</li>
+<li><strong>Config JSONB me hai, matlab validation humari zimmedaari hai.</strong> Database kharab action nahi pakdega, toh API ko pakadna padta hai, aur synchronous hook me kya aa sakta hai uske rules code me rehte hain.</li>
+<li><strong>Audit table traffic ke saath badhta hai</strong>, hooks ki ginti ke saath nahi. Ise pehle din se ek retention plan chahiye.</li>
+<li><strong>Galat config karne ki taaqat.</strong> Blocking hook me ek galat condition bilkul sahi writes ko mana kar sakti hai, aur jisne wo likhi wo engineer nahi hai.</li>
 </ul>
-<p>What I’d do differently: make the blocking path degrade on its own. Today a configured sync hook is a dependency; a per-hook “on timeout, allow” setting with a circuit breaker would let a tenant choose availability over strictness instead of the choice being made for them.</p>
+<p>Aaj karta to kya alag karta: blocking path ko khud se degrade karna sikhaata. Aaj ek configured sync hook ek dependency hai; per-hook &ldquo;timeout pe allow&rdquo; setting aur ek circuit breaker hota, to tenant khud strictness ki jagah availability chun sakta &mdash; ye choice uske liye koi aur na karta.</p>
 
 <!-- section: learnings -->
 <ul>
-<li><strong>Fail closed on anything that can say no.</strong> The default answer of a validation path has to be the safe one, including on bugs it doesn’t understand.</li>
-<li><strong>At-least-once delivery makes idempotency the feature.</strong> It isn’t a hardening pass at the end; the key you dedupe on is part of the design.</li>
-<li><strong>Separate the schedule from the firing.</strong> A template row plus instance rows answered questions that one row per job could not.</li>
-<li><strong>Configuration is a product.</strong> Once rules are data, they need validation, export and import, and a history, or you have moved the problem rather than solved it.</li>
+<li><strong>Jo cheez &ldquo;na&rdquo; keh sakti hai, wo fail closed honi chahiye.</strong> Validation path ka default jawab safe wala hona chahiye &mdash; un bugs pe bhi jo use samajh hi nahi aate.</li>
+<li><strong>At-least-once delivery me idempotency hi feature hai.</strong> Ye aakhir me kiya jaane wala hardening pass nahi hai; jis key pe tu dedupe karega wo design ka hissa hai.</li>
+<li><strong>Schedule aur firing ko alag rakho.</strong> Ek template row plus instance rows ne wo sawaal answer kiye jo per-job ek row kabhi nahi kar paati.</li>
+<li><strong>Configuration apne aap me ek product hai.</strong> Jaise hi rules data ban jaate hain, unhe validation, export-import aur ek history chahiye &mdash; warna tune problem solve nahi ki, bas jagah badal di.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The two-minute version</h4>
 <ol>
-<li>“We had one shared data service doing writes for every tenant, and business rules were leaking into it. A rule change meant a release.”</li>
-<li>“So we pulled rules out into configuration: a hook ties an entity event to a list of actions.”</li>
-<li>“The hard part is that some rules must block the write and most must not. One flag decides. Blocking hooks are a synchronous call made before the transaction; everything else rides the event queue after it commits.”</li>
-<li>“Scheduled rules register a job and come back through the queue later.”</li>
-<li>“The two things I’d call out are failing closed on the blocking path, and idempotency, because the broker delivers at least once.”</li>
+<li>&ldquo;Humare paas ek shared data service thi jo har tenant ke writes karti thi, aur business rules usme ris rahe the. Ek rule change matlab ek release.&rdquo;</li>
+<li>&ldquo;Toh humne rules ko configuration me nikaal diya: ek hook ek entity event ko actions ki list se baandhta hai.&rdquo;</li>
+<li>&ldquo;Mushkil hissa ye hai ki kuch rules ko write block karni hi hai aur zyadatar ko bilkul nahi. Ek flag ye decide karta hai. Blocking hooks transaction se pehle ek synchronous call hain; baaki sab commit hone ke baad event queue pe chalte hain.&rdquo;</li>
+<li>&ldquo;Scheduled rules ek job register karte hain aur baad me queue ke through wapas aate hain.&rdquo;</li>
+<li>&ldquo;Do cheezein main khaas bataunga: blocking path pe fail closed hona, aur idempotency &mdash; kyunki broker at least once deliver karta hai.&rdquo;</li>
 </ol>
 
 <h4>Questions it invites</h4>
 <ul>
-<li><strong>What if the orchestrator is down?</strong> Async hooks queue and catch up. Blocking hooks are the real exposure, and that is the trade a tenant makes by using one.</li>
-<li><strong>Why not run the blocking check over the queue?</strong> The caller is waiting on a response. A queue gives no answer in time.</li>
-<li><strong>Duplicate side effects?</strong> The Redis lock, plus caching an allow per transaction.</li>
-<li><strong>Tenant isolation?</strong> Tenant is the first column of the lookup index, and another tenant’s hook answers as not found.</li>
+<li><strong>Orchestrator down ho to?</strong> Async hooks queue me ruk jaate hain aur baad me catch up kar lete hain. Asli exposure blocking hooks hain, aur wo trade tenant khud leta hai jab wo ek blocking hook use karta hai.</li>
+<li><strong>Blocking check queue pe kyun nahi chalaya?</strong> Caller response ka wait kar raha hai. Queue time pe jawab deti hi nahi.</li>
+<li><strong>Duplicate side effects?</strong> Redis lock, plus har transaction ke liye allow cache karna.</li>
+<li><strong>Tenant isolation?</strong> Tenant lookup index ka pehla column hai, aur doosre tenant ka hook &ldquo;not found&rdquo; ki tarah jawab deta hai.</li>
 </ul>
 
 <h4>Traps</h4>
 <ul>
-<li>Calling it “a workflow engine”. It is narrower, and the narrowness is the point.</li>
-<li>Glossing over the blocking path. It is the interesting half and the risky half.</li>
-<li>Claiming the whole platform. Be clear which parts were mine.</li>
+<li>Ise &ldquo;workflow engine&rdquo; keh dena. Ye usse kaafi narrow hai, aur wahi narrow hona hi point hai.</li>
+<li>Blocking path ko halke me nikaal dena. Wahi interesting aadha hai aur wahi risky aadha.</li>
+<li>Poore platform ka credit le lena. Saaf rakho ki kaun se hisse mere the.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>A shared data service was collecting per-tenant business rules, so every rule change meant a release.</li>
-<li>A hook is a row: an entity event plus an ordered list of actions, scoped to one tenant.</li>
-<li>One flag, <code>awaits_response</code>, decides whether a hook can refuse the write or merely reacts to it.</li>
-<li>Blocking hooks run as a synchronous call before the transaction; everything else runs off the event queue after it commits.</li>
-<li>Scheduled hooks register a job with a scheduler and come back through the queue when they are due.</li>
-<li>An executor class per action type keeps the engine closed to change as the action list grows.</li>
-<li>The blocking path fails closed: anything it doesn’t understand is a deny, never an allow.</li>
-<li>At-least-once delivery was handled with a Redis lock per transaction, record, phase and operation.</li>
-<li>Only an allow is cached, never a deny.</li>
-<li>Scheduled jobs are re-checked against the live hook when they fire, and a recurring schedule keeps a template row plus one instance row per run.</li>
+<li>Ek shared data service per-tenant business rules collect kar rahi thi, toh har rule change matlab ek release.</li>
+<li>Ek hook ek row hai: ek entity event plus actions ki ordered list, ek hi tenant tak seemit.</li>
+<li>Ek flag, <code>awaits_response</code>, decide karta hai ki hook write ko mana kar sakta hai ya sirf uspe react karta hai.</li>
+<li>Blocking hooks transaction se pehle ek synchronous call ki tarah chalte hain; baaki sab commit ke baad event queue se chalte hain.</li>
+<li>Scheduled hooks ek scheduler ke paas job register karte hain aur due hone pe queue ke through wapas aate hain.</li>
+<li>Har action type ke liye ek executor class engine ko change se bacha ke rakhti hai, chahe action list kitni bhi badh jaaye.</li>
+<li>Blocking path fail closed hai: jo use samajh na aaye wo deny hai, allow kabhi nahi.</li>
+<li>At-least-once delivery ko transaction, record, phase aur operation per ek Redis lock se handle kiya gaya.</li>
+<li>Cache sirf allow hota hai, deny kabhi nahi.</li>
+<li>Scheduled jobs fire hote waqt live hook ke against dobara check hoti hain, aur ek recurring schedule ek template row plus har run ke liye ek instance row rakhta hai.</li>
 </ul>

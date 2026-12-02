@@ -1,23 +1,23 @@
 <!--
 title: CORS (Cross-Origin Resource Sharing)
-summary: The browser rule that stops a web page from reading another site’s responses, and the headers a server sends to allow it for the sites it trusts.
+summary: Browser ka wo rule jo ek web page ko doosri site ki responses padhne se rokta hai, aur wo headers jo server bhejta hai taki jin sites pe wo bharosa karta hai unhe ijazat mil jaaye.
 category: Security
 order: 17
 related: authentication-authorisation
 -->
 
 <!-- section: what -->
-<p>An <strong>origin</strong> is scheme + host + port. Change any one of the three and it is a different origin:</p>
+<p>Ek <strong>origin</strong> matlab scheme + host + port. Teeno me se ek bhi badla, to origin alag ho gaya:</p>
 <ul>
-<li><code>https://app.example.com</code> and <code>https://api.example.com</code>: the host differs.</li>
-<li><code>http://localhost:3000</code> and <code>http://localhost:4000</code>: the port differs.</li>
+<li><code>https://app.example.com</code> aur <code>https://api.example.com</code>: host alag hai.</li>
+<li><code>http://localhost:3000</code> aur <code>http://localhost:4000</code>: port alag hai.</li>
 </ul>
-<p>Browsers follow the <strong>same-origin policy</strong>: a script from one origin can’t read a response from another origin. Without it, any page you open could read your mail using the cookies already in your browser.</p>
-<p><strong>CORS</strong> is how a server makes an exception for origins it trusts. It adds headers such as <code>Access-Control-Allow-Origin</code> to its response. The browser reads them and decides whether the script gets the response. Only browsers do this check. curl, Postman, mobile apps and other servers don’t.</p>
-<p class="note">One-line version: the browser blocks cross-origin reads by default, and CORS headers are the server saying “this origin may read my responses”.</p>
+<p>Browsers <strong>same-origin policy</strong> follow karte hain: ek origin ka script doosre origin ki response padh nahi sakta. Ye na hota, to tu jo bhi page kholta wo tere browser me pehle se padi cookies use karke tera mail padh leta.</p>
+<p><strong>CORS</strong> wo tareeka hai jisse server un origins ke liye exception banata hai jin pe wo bharosa karta hai. Wo apni response me <code>Access-Control-Allow-Origin</code> jaise headers add karta hai. Browser unhe padhta hai aur tay karta hai ki script ko response milegi ya nahi. Ye check sirf browsers karte hain. curl, Postman, mobile apps aur doosre servers nahi karte.</p>
+<p class="note">One-line version: browser default me cross-origin reads block karta hai, aur CORS headers server ka ye kehna hain ki &ldquo;ye origin meri responses padh sakta hai&rdquo;.</p>
 
 <!-- section: why -->
-<p>Say you are logged in to your bank, and you open another site in a new tab. Its script calls the bank’s API. The browser attaches your bank cookie, because that is what browsers do with cookies.</p>
+<p>Maan le tu apne bank me logged in hai, aur ek nayi tab me koi doosri site kholta hai. Uska script bank ki API call karta hai. Browser teri bank cookie saath laga deta hai, kyunki cookies ke saath browser yahi karta hai.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 150" role="img" aria-label="A page from another site calls the bank API with your cookie, and the browser refuses to hand the reply to the script">
@@ -32,27 +32,27 @@ related: authentication-authorisation
 </svg>
 </div>
 
-<p>Step 3 is the same-origin policy. But it is too strict for normal apps: your own frontend on <code>app.example.com</code> has to read your API on <code>api.example.com</code>. CORS is the controlled exception.</p>
-<p>So the question is: which origins may read this API, with which methods and headers, and with cookies or without?</p>
+<p>Step 3 hi same-origin policy hai. Par normal apps ke liye ye bahut sakht hai: <code>app.example.com</code> pe baitha tera apna frontend <code>api.example.com</code> pe baithi teri API padhna hi chahta hai. CORS wahi control kiya hua exception hai.</p>
+<p>Toh sawaal ye hai: kaunse origins ye API padh sakte hain, kaunse methods aur headers ke saath, aur cookies ke saath ya bina?</p>
 
 <!-- section: realWorld -->
-<p>You hire an <strong>assistant</strong> who carries your bank card. Salespeople visit your house and hand the assistant notes: “go to her bank and bring me her statement”.</p>
+<p>Tu ek <strong>assistant</strong> rakhta hai jo tera bank card leke chalta hai. Salespeople tere ghar aate hain aur assistant ko parchi pakda dete hain: &ldquo;inke bank jaao aur inka statement le aao&rdquo;.</p>
 <ul>
-<li><strong>The assistant is the browser</strong>, the salespeople are web pages, the bank is an API, and the card is your cookie.</li>
-<li><strong>Simple errand</strong>: the assistant goes, but reads the reply to a salesperson only if the bank wrote “OK to share with them” on it. That note is <code>Access-Control-Allow-Origin</code>.</li>
-<li><strong>Risky errand</strong>, like closing an account: the assistant phones the bank first and asks if it accepts this from that salesperson. That call is the <strong>preflight</strong>.</li>
-<li><strong>Using your card</strong>: the bank must name the salesperson exactly. “Anyone” is not accepted.</li>
+<li><strong>Assistant hi browser hai</strong>, salespeople web pages hain, bank ek API hai, aur card teri cookie hai.</li>
+<li><strong>Simple kaam</strong>: assistant jaata hai, par jawab kisi salesperson ko tab hi padh ke sunata hai jab bank ne uspe likha ho &ldquo;inke saath share karna theek hai&rdquo;. Wahi parchi <code>Access-Control-Allow-Origin</code> hai.</li>
+<li><strong>Risky kaam</strong>, jaise account band karna: assistant pehle bank ko phone karta hai aur poochta hai ki us salesperson se ye request wo lega ya nahi. Wahi call <strong>preflight</strong> hai.</li>
+<li><strong>Tera card use karna</strong>: bank ko salesperson ka naam exactly likhna padega. &ldquo;Koi bhi&rdquo; nahi chalega.</li>
 </ul>
-<p>The costs show too. Every phone call takes time. And a thief who walks into the bank alone never meets the assistant, so the bank still needs its own ID check.</p>
+<p>Keemat bhi dikhti hai. Har phone call me time lagta hai. Aur jo chor seedha bank ke andar ghus jaata hai, wo assistant se milta hi nahi &mdash; toh bank ko apna ID check phir bhi rakhna padta hai.</p>
 
 <!-- section: software -->
-<p>A React app on <code>https://app.example.com</code> calls a NestJS API on <code>https://api.example.com</code>. The first call fails in the browser console:</p>
+<p><code>https://app.example.com</code> pe chalta ek React app <code>https://api.example.com</code> pe chalti NestJS API call karta hai. Pehli call browser console me fail ho jaati hai:</p>
 <pre><code>// browser console
 Access to fetch at 'https://api.example.com/orders' from origin
 'https://app.example.com' has been blocked by CORS policy: No
 'Access-Control-Allow-Origin' header is present on the
 requested resource.</code></pre>
-<p>The API never said who may read it. The fix is on the server, not in the frontend:</p>
+<p>API ne kabhi bataya hi nahi ki use kaun padh sakta hai. Fix server pe hai, frontend me nahi:</p>
 <pre><code>// main.ts
 const app = await NestFactory.create(AppModule);
 
@@ -65,17 +65,17 @@ app.enableCors({
 });
 
 await app.listen(3000);</code></pre>
-<p>What is now harder: the allow list is config you maintain. Every new frontend domain, preview URL and local port has to be added per environment, and a missing one looks like “the API is down” to the frontend team.</p>
+<p>Ab mushkil kya ho gaya: ye allow list ek config hai jise tujhe maintain karna padta hai. Har naya frontend domain, preview URL aur local port har environment me add karna padta hai, aur ek bhi chhoot gaya to frontend team ko lagta hai &ldquo;API down hai&rdquo;.</p>
 
 <!-- section: internals -->
-<p>A script on <code>app.example.com</code> sends <code>DELETE /orders/42</code> with an <code>Authorization</code> header.</p>
+<p><code>app.example.com</code> ka ek script <code>Authorization</code> header ke saath <code>DELETE /orders/42</code> bhejta hai.</p>
 <ol>
-<li>The browser sees a cross-origin call that is not “simple”, so it holds the real request.</li>
-<li>It sends a <strong>preflight</strong>: an <code>OPTIONS</code> request with <code>Origin</code>, <code>Access-Control-Request-Method</code> and <code>Access-Control-Request-Headers</code>. No cookies, no token, no body.</li>
-<li>The server answers with what it allows: origin, methods, headers, and <code>Access-Control-Max-Age</code>.</li>
-<li>If anything is missing, the real request is never sent. The script only gets a network error.</li>
-<li>Otherwise the browser sends the real request.</li>
-<li>That response needs <code>Access-Control-Allow-Origin</code> too. Only then does the script get the data.</li>
+<li>Browser dekhta hai ki ye cross-origin call &ldquo;simple&rdquo; nahi hai, toh wo asli request rok leta hai.</li>
+<li>Wo ek <strong>preflight</strong> bhejta hai: ek <code>OPTIONS</code> request jisme <code>Origin</code>, <code>Access-Control-Request-Method</code> aur <code>Access-Control-Request-Headers</code> hote hain. Na cookies, na token, na body.</li>
+<li>Server jawab me batata hai ki wo kya allow karta hai: origin, methods, headers, aur <code>Access-Control-Max-Age</code>.</li>
+<li>Agar kuch bhi missing hai, to asli request kabhi bheji hi nahi jaati. Script ko sirf ek network error milta hai.</li>
+<li>Warna browser asli request bhej deta hai.</li>
+<li>Us response pe bhi <code>Access-Control-Allow-Origin</code> chahiye. Tab hi script ko data milta hai.</li>
 </ol>
 
 <div class="diagram">
@@ -127,91 +127,91 @@ await app.listen(3000);</code></pre>
 </div>
 
 <h4>Simple request</h4>
-<p>A <code>GET</code>, <code>HEAD</code> or form-style <code>POST</code> with no custom headers. The browser sends it straight away and only hides the response if the header is missing. Good: no extra trip. Bad: <strong>the server still ran the request</strong>.</p>
+<p>Ek <code>GET</code>, <code>HEAD</code> ya form-style <code>POST</code>, bina kisi custom header ke. Browser use turant bhej deta hai aur header na mile to sirf response chhupa leta hai. Achha: koi extra trip nahi. Bura: <strong>server ne request chala to di hi hai</strong>.</p>
 <h4>Preflighted request</h4>
-<p>Anything else: <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>, a JSON body, or an <code>Authorization</code> header. Most JSON APIs land here. Good: the server can say no before anything runs. Bad: an extra round trip.</p>
-<h4>Request with credentials</h4>
-<p>The script asks for cookies to be sent (<code>credentials: 'include'</code>). The server must reply with <code>Access-Control-Allow-Credentials: true</code> and the exact origin. Use it for cookie sessions across origins.</p>
+<p>Iske alawa sab kuch: <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>, JSON body, ya ek <code>Authorization</code> header. Zyadatar JSON APIs yahin aati hain. Achha: kuch chalne se pehle hi server na bol sakta hai. Bura: ek extra round trip.</p>
+<h4>Credentials ke saath request</h4>
+<p>Script bolta hai ki cookies bhi bheji jaayein (<code>credentials: 'include'</code>). Server ko <code>Access-Control-Allow-Credentials: true</code> aur exact origin ke saath jawab dena padta hai. Ye tab use karo jab cookie sessions origins ke aar-paar chalani hon.</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Simple</th><th>Preflighted</th><th>With credentials</th></tr>
-<tr><td>Triggered by</td><td>GET, HEAD, form POST</td><td>Other methods, JSON, custom headers</td><td>Cookies sent cross-origin</td></tr>
-<tr><td>Round trips</td><td>1</td><td>2, or 1 while cached</td><td>Same as its base type</td></tr>
-<tr><td><code>Allow-Origin: *</code></td><td>Works</td><td>Works</td><td>Refused by the browser</td></tr>
-<tr><td>Watch out for</td><td>Request runs even if blocked</td><td>Preflight has no token</td><td>Trusting the wrong origin</td></tr>
+<tr><th></th><th>Simple</th><th>Preflighted</th><th>Credentials ke saath</th></tr>
+<tr><td>Kab trigger hota hai</td><td>GET, HEAD, form POST</td><td>Baaki methods, JSON, custom headers</td><td>Cookies cross-origin jaati hon</td></tr>
+<tr><td>Round trips</td><td>1</td><td>2, ya cache chalne tak 1</td><td>Apne base type jitne</td></tr>
+<tr><td><code>Allow-Origin: *</code></td><td>Chalta hai</td><td>Chalta hai</td><td>Browser mana kar deta hai</td></tr>
+<tr><td>Dhyaan kahan rakhna hai</td><td>Block hone pe bhi request chalti hai</td><td>Preflight me token hota hi nahi</td><td>Galat origin pe bharosa kar lena</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p><strong>What preflights cost.</strong> Assumptions, made up for the example: a dashboard polls <code>GET /orders</code> every 10 s with an <code>Authorization</code> header, a round trip takes 80 ms, and 10,000 dashboards are open.</p>
+<p><strong>Preflights ki keemat kya hai.</strong> Assumptions, example ke liye banaye hue: ek dashboard har 10 s me <code>Authorization</code> header ke saath <code>GET /orders</code> poll karta hai, ek round trip 80 ms leta hai, aur 10,000 dashboards khule hain.</p>
 <ul>
-<li>Polls per dashboard per hour: 3,600 ÷ 10 = <strong>360</strong>.</li>
-<li>With no <code>Access-Control-Max-Age</code>, browsers cache a preflight for only 5 s. Every poll needs a new one: <strong>360 extra requests</strong>, and each poll takes 80 + 80 = <strong>160 ms</strong>.</li>
-<li>Across all dashboards: 10,000 × 360 = 3,600,000 <code>OPTIONS</code> an hour, which is <strong>1,000 a second</strong> of pure overhead.</li>
-<li>With <code>Max-Age: 600</code>: one preflight per 10 minutes, so <strong>6 an hour</strong> per dashboard. 10,000 × 6 = 60,000 an hour, about <strong>17 a second</strong>. Polls are back to 80 ms.</li>
+<li>Ek dashboard ke ek ghante ke polls: 3,600 &divide; 10 = <strong>360</strong>.</li>
+<li><code>Access-Control-Max-Age</code> na ho, to browsers preflight sirf 5 s cache karte hain. Har poll ko naya chahiye: <strong>360 extra requests</strong>, aur har poll 80 + 80 = <strong>160 ms</strong> leta hai.</li>
+<li>Saare dashboards milakar: 10,000 &times; 360 = 3,600,000 <code>OPTIONS</code> ek ghante me, matlab <strong>1,000 per second</strong> ka khaali overhead.</li>
+<li><code>Max-Age: 600</code> ke saath: har 10 minute me ek preflight, toh har dashboard ke <strong>6 per ghanta</strong>. 10,000 &times; 6 = 60,000 ek ghante me, lagbhag <strong>17 per second</strong>. Aur polls wapas 80 ms pe.</li>
 </ul>
-<p class="note">The cache is kept per URL, so <code>/orders/1</code> and <code>/orders/2</code> each need their own preflight. Browsers also cap the value: Chrome at 2 hours, Firefox at 24.</p>
+<p class="note">Cache har URL ke hisaab se rakha jaata hai, toh <code>/orders/1</code> aur <code>/orders/2</code> dono ko apna-apna preflight chahiye. Browsers value pe cap bhi lagate hain: Chrome 2 ghante pe, Firefox 24 pe.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Wildcard vs allow list.</strong> <code>*</code> works for every caller at once, but can’t be used with cookies. A list is safe, but someone has to keep it up to date.</li>
-<li><strong>Long cache vs fast changes.</strong> A long <code>Max-Age</code> removes most preflights. A browser that cached the old answer keeps using it until it expires.</li>
-<li><strong>Separate API domain vs one origin.</strong> Two domains deploy and scale apart, and pay for CORS on every call. One origin behind a reverse proxy needs no CORS at all.</li>
-<li><strong>Cookies vs tokens.</strong> Cross-origin cookies need credentials mode and an exact origin. A token in a header skips that, but always triggers a preflight.</li>
+<li><strong>Wildcard vs allow list.</strong> <code>*</code> ek saath har caller ke liye chal jaata hai, par cookies ke saath use nahi ho sakta. List safe hai, par use koi na koi update karta rehna padega.</li>
+<li><strong>Lamba cache vs jaldi badalna.</strong> Lamba <code>Max-Age</code> zyadatar preflights hata deta hai. Par jis browser ne purana jawab cache kar liya, wo expiry tak wahi use karta rahega.</li>
+<li><strong>Alag API domain vs ek hi origin.</strong> Do domains alag-alag deploy aur scale hote hain, aur har call pe CORS ki keemat bharte hain. Ek reverse proxy ke peeche ek hi origin ho, to CORS ki zaroorat hi nahi.</li>
+<li><strong>Cookies vs tokens.</strong> Cross-origin cookies ko credentials mode aur exact origin chahiye. Header me token wo sab bacha leta hai, par preflight hamesha trigger karta hai.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<p><strong>You need it when</strong> a browser page on one origin reads an API on another:</p>
+<p><strong>Zaroorat tab hai jab</strong> ek origin ka browser page doosre origin ki API padhta ho:</p>
 <ul>
-<li>a frontend on <code>app.</code> and an API on <code>api.</code></li>
-<li>local development, where the two run on different ports</li>
-<li>a public API or widget that other people’s pages call</li>
+<li><code>app.</code> pe frontend aur <code>api.</code> pe API</li>
+<li>local development, jahan dono alag ports pe chalte hain</li>
+<li>ek public API ya widget, jise doosre logon ke pages call karte hain</li>
 </ul>
-<p><strong>You don’t need it when:</strong></p>
+<p><strong>Zaroorat nahi hai jab:</strong></p>
 <ul>
-<li>the caller is not a browser: another service, a mobile app, a script</li>
-<li>the frontend and the API share one origin, for example a reverse proxy that sends <code>/api</code> to the backend</li>
+<li>call karne waala browser hai hi nahi: koi doosri service, mobile app, ya ek script</li>
+<li>frontend aur API ek hi origin share karte hain, jaise ek reverse proxy jo <code>/api</code> ko backend pe bhej deta hai</li>
 </ul>
-<p>And never use it as access control. It decides which pages may <em>read</em> a response in a browser. Who may call the API is the job of login and permissions, covered in Authentication and Authorisation.</p>
+<p>Aur isse access control ki tarah kabhi mat use karo. Ye sirf ye tay karta hai ki browser me kaunse pages response <em>padh</em> sakte hain. API kaun call kar sakta hai, ye kaam login aur permissions ka hai &mdash; wo Authentication and Authorisation me hai.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Thinking CORS protects the API.</strong> Anything that is not a browser ignores it. Every endpoint still checks who is calling.</li>
-<li><strong>Echoing back any origin, with credentials on.</strong> Now every website can read a logged-in user’s data. Compare the origin against a fixed list.</li>
-<li><strong>Loose matching.</strong> <code>origin.endsWith('example.com')</code> also matches <code>evil-example.com</code>. Compare the whole string.</li>
-<li><strong>Putting the auth check before the preflight.</strong> <code>OPTIONS</code> carries no token, so it gets a 401 and every call fails. Answer preflights first.</li>
-<li><strong>No CORS headers on error responses.</strong> A 500 from a proxy shows up as a CORS error and hides the real one. Check the status in the Network tab.</li>
-<li><strong>Forgetting <code>Vary: Origin</code>.</strong> If the header changes per origin, a CDN can serve one origin’s copy to another.</li>
-<li><strong>Counting on it to stop CSRF.</strong> A simple cross-origin <code>POST</code> still runs on the server. Only the response is hidden.</li>
+<li><strong>Ye samajhna ki CORS API ko protect karta hai.</strong> Jo browser nahi hai wo isse ignore kar deta hai. Har endpoint ko khud check karna hi padta hai ki call kaun kar raha hai.</li>
+<li><strong>Jo bhi origin aaye use wapas echo kar dena, wo bhi credentials on ke saath.</strong> Ab har website ek logged-in user ka data padh sakti hai. Origin ko ek fix list se compare karo.</li>
+<li><strong>Dheela matching.</strong> <code>origin.endsWith('example.com')</code> <code>evil-example.com</code> se bhi match kar jaata hai. Poori string compare karo.</li>
+<li><strong>Auth check ko preflight se pehle rakhna.</strong> <code>OPTIONS</code> me token hota hi nahi, toh use 401 milta hai aur har call fail ho jaati hai. Preflights ka jawab pehle do.</li>
+<li><strong>Error responses pe CORS headers na hona.</strong> Proxy ka ek 500 CORS error ban ke dikhta hai aur asli problem chhupa leta hai. Network tab me status dekho.</li>
+<li><strong><code>Vary: Origin</code> bhool jaana.</strong> Agar header har origin ke hisaab se badalta hai, to CDN ek origin ki copy doosre ko serve kar sakta hai.</li>
+<li><strong>Isse CSRF rokne ke liye maan lena.</strong> Ek simple cross-origin <code>POST</code> server pe phir bhi chal jaata hai. Sirf response chhupti hai.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>“What is CORS, and why does it exist?”</strong><br>
-Browsers block scripts from reading other origins, so one site can’t read another using your cookies. CORS is the set of response headers a server uses to allow chosen origins.</p>
-<p><strong>“What is a preflight?”</strong><br>
-An <code>OPTIONS</code> request the browser sends before a non-simple call, asking if the method and headers are allowed. The real request goes out only if the answer says yes.</p>
-<p><strong>“Why does it work in Postman but not in the browser?”</strong><br>
-Only browsers apply the same-origin policy. The server answered both times. The browser refused to pass the answer to the script.</p>
+<p><strong>&ldquo;CORS kya hai, aur hai kyun?&rdquo;</strong><br>
+Browsers scripts ko doosre origins padhne se rokte hain, taki ek site teri cookies use karke doosri na padh le. CORS wo response headers ka set hai jisse server chune hue origins ko ijazat deta hai.</p>
+<p><strong>&ldquo;Preflight kya hota hai?&rdquo;</strong><br>
+Ek <code>OPTIONS</code> request jo browser kisi non-simple call se pehle bhejta hai, ye poochne ke liye ki method aur headers allowed hain ya nahi. Jawab haan ho tab hi asli request jaati hai.</p>
+<p><strong>&ldquo;Postman me chalta hai, browser me kyun nahi?&rdquo;</strong><br>
+Same-origin policy sirf browsers lagate hain. Server ne dono baar jawab diya tha. Browser ne wo jawab script ko dene se mana kar diya.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Why can’t you use <code>*</code> with cookies?</li>
-<li>Does CORS stop CSRF? (No. Simple requests still run.)</li>
-<li>How do you cut preflight overhead? (<code>Max-Age</code>, or one origin.)</li>
-<li>What is <code>Vary: Origin</code> for?</li>
+<li>Cookies ke saath <code>*</code> kyun use nahi kar sakte?</li>
+<li>Kya CORS CSRF rokta hai? (Nahi. Simple requests phir bhi chalti hain.)</li>
+<li>Preflight ka overhead kaise kam karoge? (<code>Max-Age</code>, ya ek hi origin.)</li>
+<li><code>Vary: Origin</code> kis liye hai?</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>In a design with a single-page app and an API gateway, CORS sits at the edge. The gateway answers preflights and adds the headers in one place, before authentication runs. Say which origins are on the list for each environment, or put the app and the API behind one domain and skip CORS.</p>
+<p>Jis design me ek single-page app aur ek API gateway hai, wahan CORS edge pe baithta hai. Gateway preflights ka jawab deta hai aur headers ek hi jagah add karta hai, authentication chalne se pehle. Har environment ke liye bata do ki list me kaunse origins hain &mdash; ya app aur API dono ko ek hi domain ke peeche le aao aur CORS skip kar do.</p>
 
 <!-- section: revision -->
 <ul>
-<li>An origin is scheme + host + port. Change any one and it is a different origin.</li>
-<li>The same-origin policy stops a script from reading responses from another origin.</li>
-<li>CORS is the server’s exception list, sent as <code>Access-Control-Allow-*</code> response headers.</li>
-<li>Only browsers enforce it. curl, mobile apps and other servers are not affected.</li>
-<li>Simple requests are sent straight away. The server runs them even when the response is hidden.</li>
-<li>Other requests get an <code>OPTIONS</code> preflight first, with no cookies or token.</li>
-<li>Cookies need <code>Allow-Credentials: true</code> and an exact origin. <code>*</code> is refused.</li>
-<li><code>Access-Control-Max-Age</code> caches the preflight per URL and removes most of the overhead.</li>
-<li>Match origins against a fixed list. Never echo back whatever origin arrives.</li>
-<li>CORS is not access control and does not stop CSRF.</li>
+<li>Origin matlab scheme + host + port. Ek bhi badla, to origin alag.</li>
+<li>Same-origin policy script ko doosre origin ki responses padhne se rokti hai.</li>
+<li>CORS server ki exception list hai, jo <code>Access-Control-Allow-*</code> response headers ke taur pe jaati hai.</li>
+<li>Isse sirf browsers lagu karte hain. curl, mobile apps aur doosre servers pe iska koi asar nahi.</li>
+<li>Simple requests turant chali jaati hain. Response chhup bhi jaaye, server unhe chala to deta hi hai.</li>
+<li>Baaki requests se pehle ek <code>OPTIONS</code> preflight jaata hai, bina cookies aur bina token ke.</li>
+<li>Cookies ke liye <code>Allow-Credentials: true</code> aur exact origin chahiye. <code>*</code> mana hai.</li>
+<li><code>Access-Control-Max-Age</code> preflight ko per URL cache karta hai aur zyadatar overhead hata deta hai.</li>
+<li>Origins ko ek fix list se match karo. Jo origin aaya use kabhi wapas echo mat karo.</li>
+<li>CORS na access control hai, na CSRF rokta hai.</li>
 </ul>

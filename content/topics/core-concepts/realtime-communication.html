@@ -1,47 +1,47 @@
 <!--
 title: WebSockets vs Polling vs SSE
-summary: Four ways a server can get fresh data to a browser: short polling, long polling, Server-Sent Events, and WebSockets. When each one fits, and what each costs.
+summary: Server browser tak fresh data pahunchane ke chaar tareeke: short polling, long polling, Server-Sent Events, aur WebSockets. Kaunsa kab fit baithta hai, aur har ek ki keemat kya hai.
 category: Communication
 order: 10
 related:
 -->
 
 <!-- section: what -->
-<p>Normal HTTP goes one way: the browser asks, the server answers, the conversation ends. The server can’t start one on its own.</p>
-<p>That’s a problem when the server has <em>new</em> information you should see now: a chat message, a live score, “your order is out for delivery”. There are four common ways around it.</p>
+<p>Normal HTTP ek hi direction me chalta hai: browser poochta hai, server jawab deta hai, baat khatam. Server apni taraf se baat shuru kar hi nahi sakta.</p>
+<p>Problem tab hoti hai jab server ke paas <em>nayi</em> information hai jo tujhe abhi dikhni chahiye: ek chat message, live score, &ldquo;tera order out for delivery hai&rdquo;. Iske aas-paas ghoomne ke chaar common tareeke hain.</p>
 <ul>
-<li><strong>Short polling</strong>: the browser asks “anything new?” every few seconds.</li>
-<li><strong>Long polling</strong>: the browser asks, and the server holds the request open until it has news.</li>
-<li><strong>Server-Sent Events (SSE)</strong>: one long HTTP connection the server keeps writing updates to. Server to browser only.</li>
-<li><strong>WebSockets</strong>: one long connection where <em>both</em> sides can send at any time.</li>
+<li><strong>Short polling</strong>: browser har kuch second me poochta rehta hai &ldquo;kuch naya hai kya?&rdquo;</li>
+<li><strong>Long polling</strong>: browser poochta hai, aur server us request ko khula rakhta hai jab tak uske paas news na aa jaaye.</li>
+<li><strong>Server-Sent Events (SSE)</strong>: ek lambi HTTP connection jis pe server updates likhta rehta hai. Sirf server se browser ki taraf.</li>
+<li><strong>WebSockets</strong>: ek lambi connection jahan <em>dono</em> side kabhi bhi bhej sakti hain.</li>
 </ul>
-<p class="note">One-line version: polling = “keep asking”, SSE = “server keeps talking”, WebSocket = “both keep talking”.</p>
+<p class="note">One-line version: polling = &ldquo;poochte raho&rdquo;, SSE = &ldquo;server bolta rehta hai&rdquo;, WebSocket = &ldquo;dono bolte rehte hain&rdquo;.</p>
 
 <!-- section: why -->
-<p>Users expect apps to feel live. If a teammate sends you a message, you expect it in about a second, not after a refresh.</p>
-<p>The four options differ mostly in what they waste:</p>
+<p>Users ko app live chahiye. Teammate ne message bheja, to wo ek second me dikhna chahiye &mdash; refresh karne ke baad nahi.</p>
+<p>Chaaron options ka asli farak ye hai ki wo waste kya karte hain:</p>
 <ul>
-<li><strong>Polling too often</strong> wastes server work. Most replies are empty.</li>
-<li><strong>Polling too rarely</strong> makes updates feel slow.</li>
-<li><strong>Long-lived connections</strong> remove the waste, but each one holds memory on a server, and they are harder to load balance.</li>
+<li><strong>Bahut zyada polling</strong> server ka kaam waste karti hai. Zyadatar replies khaali jaate hain.</li>
+<li><strong>Bahut kam polling</strong> se updates slow feel hote hain.</li>
+<li><strong>Lambi chalne waali connections</strong> waste khatam kar deti hain, par har ek server pe memory pakadti hai, aur unhe load balance karna mushkil hai.</li>
 </ul>
-<p>So the real question is: how fresh must the data be, which direction does it flow, and how many users are connected at once?</p>
+<p>Toh asli sawaal ye hai: data kitna fresh chahiye, bahta kis direction me hai, aur ek saath kitne users connected hain?</p>
 
 <!-- section: realWorld -->
-<p>You ordered food at a busy counter and you’re waiting.</p>
+<p>Maan le tune ek busy counter pe khana order kiya hai aur wait kar raha hai.</p>
 <ul>
-<li><strong>Short polling</strong>: every 30 seconds you walk up and ask “ready yet?” Usually: no. Your time and theirs, wasted.</li>
-<li><strong>Long polling</strong>: you ask once, and the staff say “wait here, I’ll tell you the moment it’s ready”.</li>
-<li><strong>SSE</strong>: a screen shows order numbers as they’re ready. It talks to you; you can’t talk back through it. To order again you walk to the counter (a normal HTTP request).</li>
-<li><strong>WebSocket</strong>: you have a walkie-talkie with the kitchen. Either side speaks whenever.</li>
+<li><strong>Short polling</strong>: har 30 second me tu uthke poochta hai &ldquo;ready hua kya?&rdquo; Aam taur pe: nahi. Tera bhi time gaya, unka bhi.</li>
+<li><strong>Long polling</strong>: tu ek baar poochta hai, aur staff bolta hai &ldquo;yahin ruk, jaise hi ready hoga bata dunga&rdquo;.</li>
+<li><strong>SSE</strong>: ek screen hai jo ready hote hi order numbers dikha deti hai. Wo tujhse baat karti hai; tu uspe wapas kuch nahi bol sakta. Dobara order karna hai to counter tak jaana padega (ek normal HTTP request).</li>
+<li><strong>WebSocket</strong>: tere paas kitchen ka walkie-talkie hai. Jo bhi side chahe, jab chahe bol de.</li>
 </ul>
-<p>The costs show up in the story too. A walkie-talkie per customer is great for chatting, but the kitchen has to keep every one of them switched on. The screen is cheap because information only flows one way.</p>
+<p>Keemat bhi isi kahani me dikhti hai. Har customer ko ek walkie-talkie dena chatting ke liye badhiya hai, par kitchen ko har ek ko on rakhna padta hai. Screen sasti isliye hai kyunki information sirf ek taraf jaati hai.</p>
 
 <!-- section: software -->
-<p>A food-delivery app on NestJS has two live features, and they want different tools:</p>
+<p>NestJS pe chalne waale ek food-delivery app me do live features hain, aur dono ko alag tool chahiye:</p>
 <ol>
-<li><strong>Order status</strong> (“Preparing” → “Out for delivery”). Server pushes, browser listens. That’s <strong>SSE</strong>.</li>
-<li><strong>Chat with the driver</strong>. Both sides send often. That’s <strong>WebSockets</strong>.</li>
+<li><strong>Order status</strong> (&ldquo;Preparing&rdquo; &rarr; &ldquo;Out for delivery&rdquo;). Server push karta hai, browser sunta hai. Ye <strong>SSE</strong> hai.</li>
+<li><strong>Driver ke saath chat</strong>. Dono side baar-baar bhejti hain. Ye <strong>WebSockets</strong> hai.</li>
 </ol>
 <pre><code>// orders.controller.ts  — GET /orders/123/events
 @Sse(':id/events')
@@ -58,15 +58,15 @@ source.onmessage = (e) =&gt; showStatus(JSON.parse(e.data).status);</code></pre>
 onMessage(@MessageBody() msg: { orderId: string; text: string }) {
   this.server.to('order:' + msg.orderId).emit('chat:new', msg);
 }</code></pre>
-<p class="note">NestJS gateways use Socket.IO by default. That’s a library <em>on top of</em> WebSockets (rooms, auto reconnect, polling fallback), so a plain browser <code>WebSocket</code> can’t talk to it. There is a raw <code>ws</code> adapter if you want the plain thing.</p>
+<p class="note">NestJS gateways default me Socket.IO use karte hain. Wo WebSockets ke <em>upar</em> ki ek library hai (rooms, auto reconnect, polling fallback), isliye plain browser waala <code>WebSocket</code> usse baat nahi kar sakta. Plain cheez chahiye to ek raw <code>ws</code> adapter bhi hai.</p>
 
 <!-- section: internals -->
-<p>What each one actually does on the wire:</p>
+<p>Wire pe har ek asal me karta kya hai:</p>
 <ol>
-<li><strong>Short polling.</strong> Browser sends a normal GET. Server replies at once, even with nothing new. Browser waits N seconds and repeats.</li>
-<li><strong>Long polling.</strong> Browser sends a GET. The server holds it open until there is news or a timeout (say 30 s), replies, and the browser immediately asks again.</li>
-<li><strong>SSE.</strong> Browser opens a GET with <code>EventSource</code>. The server replies <code>Content-Type: text/event-stream</code> and never finishes the response, writing <code>data: {...}</code> blocks as news arrives. On a drop the browser reconnects itself, and sends <code>Last-Event-ID</code> so your server can resend what was missed.</li>
-<li><strong>WebSocket.</strong> Browser sends an HTTP request with <code>Upgrade: websocket</code> (the <strong>handshake</strong>). The server replies <code>101 Switching Protocols</code> and the connection stops being HTTP. Both sides then send <strong>frames</strong>, with ping/pong frames to spot dead links. Nothing reconnects on its own.</li>
+<li><strong>Short polling.</strong> Browser ek normal GET bhejta hai. Server turant jawab de deta hai, chahe kuch naya na ho. Browser N second rukta hai aur phir se wahi karta hai.</li>
+<li><strong>Long polling.</strong> Browser ek GET bhejta hai. Server use khula rakhta hai jab tak news na aaye ya timeout na ho jaaye (maan le 30 s), phir jawab deta hai, aur browser turant dobara poochta hai.</li>
+<li><strong>SSE.</strong> Browser <code>EventSource</code> se ek GET kholta hai. Server <code>Content-Type: text/event-stream</code> ke saath jawab deta hai aur us response ko kabhi khatam nahi karta &mdash; news aate hi <code>data: {...}</code> blocks likhta rehta hai. Link toote to browser khud reconnect karta hai, aur <code>Last-Event-ID</code> bhejta hai taki tera server jo miss hua wo dobara bhej sake.</li>
+<li><strong>WebSocket.</strong> Browser <code>Upgrade: websocket</code> ke saath ek HTTP request bhejta hai (ye hai <strong>handshake</strong>). Server <code>101 Switching Protocols</code> bolta hai aur connection HTTP rehna band kar deti hai. Uske baad dono side <strong>frames</strong> bhejte hain, aur mari hui link pakadne ke liye ping/pong frames chalte hain. Yahan khud se kuch reconnect nahi hota.</li>
 </ol>
 
 <div class="diagram">
@@ -99,7 +99,7 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 </div>
 
 <!-- section: types -->
-<p>Two questions pick the option for you: which way does the data flow, and how fresh must it be?</p>
+<p>Do sawaal tere liye option chun dete hain: data kis taraf bah raha hai, aur kitna fresh hona chahiye?</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 220" role="img" aria-label="Decision tree: one-way data with rare updates means polling, one-way live means SSE, two-way means WebSocket">
@@ -137,94 +137,94 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 </div>
 
 <ul>
-<li><strong>Short polling</strong>: a timer calls a normal API. Works everywhere, stateless, easy to cache. Costs: empty requests, and up to N seconds of delay.</li>
-<li><strong>Long polling</strong>: mostly a fallback when the others are blocked by old proxies. Low delay, plain HTTP, but the server must buffer anything that arrives between one reply and the next request.</li>
-<li><strong>SSE</strong>: plain HTTP, so normal auth and HTTP/2 just work, and reconnect is built in. One direction, text only. <code>EventSource</code> can’t set an <code>Authorization</code> header, so people use cookies or a fetch-based SSE library.</li>
-<li><strong>WebSocket</strong>: two-way, cheap per message, handles binary. You build reconnect, heartbeats and “resend what I missed” yourself, and some corporate proxies interfere.</li>
+<li><strong>Short polling</strong>: ek timer normal API call karta rehta hai. Har jagah chalta hai, stateless hai, cache karna aasaan hai. Keemat: khaali requests, aur N second tak ki delay.</li>
+<li><strong>Long polling</strong>: zyadatar ek fallback hai, jab purane proxies baaki options ko block kar dein. Delay kam, plain HTTP, par ek reply aur agli request ke beech jo bhi aaye, server ko wo buffer karna padta hai.</li>
+<li><strong>SSE</strong>: plain HTTP hai, toh normal auth aur HTTP/2 bina kuch kiye kaam karte hain, aur reconnect built in hai. Ek hi direction, sirf text. <code>EventSource</code> <code>Authorization</code> header set nahi kar sakta, isliye log ya to cookies use karte hain ya fetch-based SSE library.</li>
+<li><strong>WebSocket</strong>: do-tarfa, per message sasta, binary bhi sambhal leta hai. Reconnect, heartbeats aur &ldquo;jo miss hua wo dobara bhejo&rdquo; tujhe khud banana padta hai, aur kuch corporate proxies beech me tang karte hain.</li>
 </ul>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Short polling</th><th>Long polling</th><th>SSE</th><th>WebSocket</th></tr>
-<tr><td>Direction</td><td>Browser asks</td><td>Browser asks, server waits</td><td>Server → browser</td><td>Both ways</td></tr>
-<tr><td>Delay</td><td>Up to the interval</td><td>Low</td><td>Low</td><td>Low</td></tr>
-<tr><td>Auto reconnect</td><td>Not needed</td><td>Your code</td><td>Built in</td><td>Your code</td></tr>
-<tr><td>Data</td><td>Anything</td><td>Anything</td><td>Text</td><td>Text or binary</td></tr>
-<tr><td>Scaling</td><td>Easiest</td><td>Medium</td><td>Medium</td><td>Hardest</td></tr>
-<tr><td>Fits</td><td>Slow dashboards</td><td>Fallback</td><td>Feeds, AI streaming</td><td>Chat, games</td></tr>
+<tr><td>Direction</td><td>Browser poochta hai</td><td>Browser poochta hai, server rokta hai</td><td>Server &rarr; browser</td><td>Dono taraf</td></tr>
+<tr><td>Delay</td><td>Interval jitni</td><td>Kam</td><td>Kam</td><td>Kam</td></tr>
+<tr><td>Auto reconnect</td><td>Zaroorat nahi</td><td>Tera code</td><td>Built in</td><td>Tera code</td></tr>
+<tr><td>Data</td><td>Kuch bhi</td><td>Kuch bhi</td><td>Text</td><td>Text ya binary</td></tr>
+<tr><td>Scaling</td><td>Sabse aasaan</td><td>Theek-thaak</td><td>Theek-thaak</td><td>Sabse mushkil</td></tr>
+<tr><td>Kahan fit hai</td><td>Slow dashboards</td><td>Fallback</td><td>Feeds, AI streaming</td><td>Chat, games</td></tr>
 </table></div>
-<p class="note">On HTTP/1.1 a browser allows about 6 connections per domain, shared across tabs, so many SSE tabs can use them all. HTTP/2 mostly removes this.</p>
+<p class="note">HTTP/1.1 pe browser ek domain ke liye lagbhag 6 connections deta hai, aur wo saare tabs me share hoti hain &mdash; toh bahut saare SSE tabs unhe poora kha sakte hain. HTTP/2 ye problem lagbhag khatam kar deta hai.</p>
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, made up for this example, not benchmarks: 10,000 users online, each getting 1 real update per minute.</p>
-<h4>Short polling every 5 seconds</h4>
+<p><strong>Assumptions</strong>, sab is example ke liye banaye hue hain, koi benchmark nahi: 10,000 users online, har ek ko minute me 1 real update.</p>
+<h4>Har 5 second pe short polling</h4>
 <ul>
-<li>10,000 users ÷ 5 s = <strong>2,000 requests/s</strong>.</li>
-<li>Useful updates = 10,000 ÷ 60 ≈ <strong>167/s</strong>.</li>
-<li>So <strong>over 90% come back empty</strong>, and each one still costs auth, routing and maybe a query.</li>
-<li>Average delay 2.5 s, worst case 5 s. Polling every second makes it 10,000 requests/s.</li>
+<li>10,000 users &divide; 5 s = <strong>2,000 requests/s</strong>.</li>
+<li>Kaam ke updates = 10,000 &divide; 60 &asymp; <strong>167/s</strong>.</li>
+<li>Matlab <strong>90% se zyada khaali wapas aati hain</strong>, aur phir bhi har ek pe auth, routing aur shayad ek query ka kharcha lagta hai.</li>
+<li>Average delay 2.5 s, worst case 5 s. Har second poll karo to ye 10,000 requests/s ban jaata hai.</li>
 </ul>
-<h4>SSE or WebSocket</h4>
+<h4>SSE ya WebSocket</h4>
 <ul>
-<li>10,000 open connections, <strong>167 messages/s</strong>, all useful, delay under a second.</li>
-<li>The new cost is memory per connection. How many one Node.js server holds depends on memory, message rate and per-connection state — load test it, don’t trust a number from a blog.</li>
+<li>10,000 khuli connections, <strong>167 messages/s</strong>, sab kaam ke, delay ek second se kam.</li>
+<li>Nayi keemat hai per connection memory. Ek Node.js server kitni pakad lega, ye memory, message rate aur per-connection state pe depend karta hai &mdash; load test karo, kisi blog ka number mat maano.</li>
 </ul>
-<p>Run 4 servers with 2,500 connections each and a new problem appears: user A on server 1 messages user B on server 3. Server 1 doesn’t hold B’s connection, so servers need a shared channel like <strong>Redis pub/sub</strong> to pass it along.</p>
+<p>Ab 4 servers chalao, har ek pe 2,500 connections, aur ek nayi problem khadi ho jaati hai: server 1 pe baitha user A, server 3 pe baithe user B ko message bhejta hai. Server 1 ke paas B ki connection hai hi nahi, toh servers ko ek shared channel chahiye jaise <strong>Redis pub/sub</strong>, jo message aage pahuncha de.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Simplicity vs freshness.</strong> Polling is the simplest and stateless, but it either wastes requests or feels slow.</li>
-<li><strong>One-way vs two-way.</strong> SSE is simpler because it stays plain HTTP. If the browser mostly listens, SSE plus normal POSTs is usually enough.</li>
-<li><strong>Stateless vs stateful servers.</strong> With polling any server answers. With SSE and sockets a user is tied to one server, so every deploy drops their connection.</li>
-<li><strong>Speed vs delivery.</strong> None of these guarantee delivery. Messages sent while a user is away are lost unless you store them and replay by event id.</li>
-<li><strong>Your code vs your infrastructure.</strong> Load balancers and gateways close idle connections and sometimes buffer streams, so long connections need heartbeats and the right settings.</li>
+<li><strong>Simplicity vs freshness.</strong> Polling sabse simple aur stateless hai, par wo ya to requests waste karti hai ya slow feel hoti hai.</li>
+<li><strong>Ek-tarfa vs do-tarfa.</strong> SSE isliye simpler hai kyunki wo plain HTTP hi rehta hai. Agar browser zyadatar sun hi raha hai, to SSE plus normal POSTs aam taur pe kaafi hai.</li>
+<li><strong>Stateless vs stateful servers.</strong> Polling me koi bhi server jawab de sakta hai. SSE aur sockets me user ek hi server se bandh jaata hai, toh har deploy uski connection gira deta hai.</li>
+<li><strong>Speed vs delivery.</strong> Inme se koi bhi delivery guarantee nahi karta. User away tha us waqt bheje gaye messages gayab ho jaate hain, jab tak tu unhe store karke event id se replay na kare.</li>
+<li><strong>Tera code vs teri infrastructure.</strong> Load balancers aur gateways idle connections band kar dete hain aur kabhi-kabhi streams buffer kar lete hain, toh lambi connections ko heartbeats aur sahi settings chahiye.</li>
 </ul>
 
 <!-- section: whenToUse -->
 <ul>
-<li><strong>Short polling</strong>: data changes once a minute or less, or you need something working today.</li>
-<li><strong>SSE</strong>: server pushes, browser listens. Notifications, order tracking, build logs, streaming AI tokens.</li>
-<li><strong>WebSocket</strong>: both sides send often, or you need binary. Chat with typing indicators, games, shared whiteboards.</li>
-<li><strong>Long polling</strong>: a fallback when the others are blocked.</li>
+<li><strong>Short polling</strong>: data minute me ek baar ya usse bhi kam badalta ho, ya aaj hi kuch chalta hua chahiye.</li>
+<li><strong>SSE</strong>: server push karta hai, browser sunta hai. Notifications, order tracking, build logs, streaming AI tokens.</li>
+<li><strong>WebSocket</strong>: dono side baar-baar bhejti hon, ya binary chahiye. Typing indicators waali chat, games, shared whiteboards.</li>
+<li><strong>Long polling</strong>: fallback, jab baaki sab block ho.</li>
 </ul>
-<p><strong>When you don’t need real-time at all:</strong> if users stay on a page briefly, or the data changes hourly, a refresh button or 60-second polling is fine. Don’t run socket infrastructure for a report that updates once an hour.</p>
-<p><strong>On mobile</strong>, the system stops your connections once the app is in the background. Reaching those users needs push notifications (APNs, FCM), not sockets.</p>
+<p><strong>Jab real-time ki zaroorat hi nahi hai:</strong> agar users page pe thodi der hi rukte hain, ya data ghante me ek baar badalta hai, to ek refresh button ya 60-second polling kaafi hai. Jo report ghante me ek baar update hoti hai, uske liye socket infrastructure mat chalao.</p>
+<p><strong>Mobile pe</strong>, app background me jaate hi system teri connections band kar deta hai. Un users tak pahunchne ke liye push notifications chahiye (APNs, FCM), sockets nahi.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Reaching for WebSockets by default.</strong> If data flows one way, SSE is simpler and enough.</li>
-<li><strong>No reconnect logic.</strong> Connections drop on Wi-Fi changes, deploys and timeouts. Plain sockets need your own reconnect with backoff.</li>
-<li><strong>Forgetting missed messages.</strong> After reconnecting the client should ask “what did I miss since id X?”, or users silently lose updates.</li>
-<li><strong>No heartbeats.</strong> A dead connection looks open for a long time. Ping/pong frames, or SSE comment lines starting with <code>:</code>, catch it.</li>
-<li><strong>Several servers with no shared channel.</strong> Works on one dev machine, breaks in production.</li>
-<li><strong>Proxy buffering SSE.</strong> Nginx buffers responses by default, so events arrive in delayed chunks. Turn it off for those routes (<code>proxy_buffering off</code>, or the <code>X-Accel-Buffering: no</code> header).</li>
-<li><strong>Checking auth only at the handshake.</strong> Check permissions on every message and room join too.</li>
+<li><strong>Default me WebSockets utha lena.</strong> Agar data ek hi taraf bah raha hai, to SSE simpler bhi hai aur kaafi bhi.</li>
+<li><strong>Reconnect logic na likhna.</strong> Wi-Fi badalne pe, deploys pe aur timeouts pe connections girti hain. Plain sockets ko tera apna reconnect chahiye, backoff ke saath.</li>
+<li><strong>Miss hue messages bhool jaana.</strong> Reconnect ke baad client ko poochna chahiye &ldquo;id X ke baad maine kya miss kiya?&rdquo;, warna users ke updates chupchaap gayab ho jaate hain.</li>
+<li><strong>Heartbeats na rakhna.</strong> Ek mari hui connection der tak khuli hi lagti hai. Ping/pong frames, ya SSE me <code>:</code> se shuru hone waali comment lines, use pakad leti hain.</li>
+<li><strong>Kai servers, aur koi shared channel nahi.</strong> Ek dev machine pe chalta hai, production me toot jaata hai.</li>
+<li><strong>Proxy ka SSE buffer karna.</strong> Nginx default me responses buffer karta hai, toh events late chunks me pahunchte hain. Un routes ke liye isse band karo (<code>proxy_buffering off</code>, ya <code>X-Accel-Buffering: no</code> header).</li>
+<li><strong>Auth sirf handshake pe check karna.</strong> Har message aur har room join pe bhi permissions check karo.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>“How would you build live notifications?”</strong><br>
-SSE: the server pushes, the browser listens. Store notifications in the database as well, so a user who was offline can fetch what they missed, and use Redis pub/sub so any server can reach any user.</p>
-<p><strong>“Design a chat app.”</strong><br>
-WebSockets, because both sides send often. Save the message first, publish it to the recipient’s server, forward it on their socket, and fall back to a push notification if they are offline.</p>
-<p><strong>“Why not just poll?”</strong><br>
-Fine at small scale. At 10,000 users it is 2,000 requests/s for 167 useful updates. Show the maths.</p>
+<p><strong>&ldquo;Live notifications kaise banaoge?&rdquo;</strong><br>
+SSE: server push karta hai, browser sunta hai. Notifications database me bhi store karo, taki jo user offline tha wo miss hua hissa fetch kar sake, aur Redis pub/sub use karo taki koi bhi server kisi bhi user tak pahunch sake.</p>
+<p><strong>&ldquo;Ek chat app design karo.&rdquo;</strong><br>
+WebSockets, kyunki dono side baar-baar bhejti hain. Pehle message save karo, use recipient ke server pe publish karo, uske socket pe aage bhejo, aur agar wo offline hai to push notification pe fall back karo.</p>
+<p><strong>&ldquo;Bas poll kyun na kar lein?&rdquo;</strong><br>
+Chhote scale pe theek hai. 10,000 users pe ye 167 kaam ke updates ke liye 2,000 requests/s ban jaata hai. Maths dikha do.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>How do you load balance sockets? (Any server accepts the connection; a shared pub/sub routes messages. Sticky sessions only if the library needs them.)</li>
-<li>What happens during a deploy? (Everything drops. Clients reconnect with jitter and fetch what they missed.)</li>
-<li>How do you know a user is online? (Track connections in Redis with an expiry that heartbeats refresh.)</li>
+<li>Sockets ko load balance kaise karoge? (Koi bhi server connection le leta hai; messages ek shared pub/sub route karta hai. Sticky sessions sirf tab, jab library ko chahiye.)</li>
+<li>Deploy ke waqt kya hota hai? (Sab gir jaata hai. Clients jitter ke saath reconnect karte hain aur jo miss hua wo fetch kar lete hain.)</li>
+<li>Pata kaise chalega ki user online hai? (Connections Redis me track karo, ek expiry ke saath jise heartbeats refresh karte rahein.)</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>The connection is only the last hop. Behind it sit the database as the source of truth, a pub/sub or broker to move events between servers, and a gateway layer whose only job is holding connections.</p>
+<p>Connection to bas aakhri hop hai. Uske peeche source of truth ke taur pe database baithta hai, events ko ek server se doosre tak le jaane ke liye pub/sub ya broker, aur ek gateway layer jiska kaam sirf connections pakad ke rakhna hai.</p>
 
 <!-- section: revision -->
 <ul>
-<li>HTTP alone can’t let the server start a conversation.</li>
-<li>Short polling: ask every N seconds. Simple, wasteful, delayed.</li>
-<li>Long polling: the server holds the request open until there is news.</li>
-<li>SSE: one long HTTP response, server to browser only, auto reconnect, text.</li>
-<li>WebSocket: upgrade handshake, then two-way frames, text or binary.</li>
-<li>Pick by direction first, then by how fresh the data must be.</li>
-<li>Long connections tie a user to one server, so you need pub/sub to reach users elsewhere.</li>
-<li>None of them guarantee delivery. Store messages and replay after a reconnect.</li>
+<li>Akela HTTP server ko baat shuru karne nahi deta.</li>
+<li>Short polling: har N second pe poochho. Simple, waste bhara, delayed.</li>
+<li>Long polling: server request ko khula rakhta hai jab tak news na aaye.</li>
+<li>SSE: ek lambi HTTP response, sirf server se browser tak, auto reconnect, text.</li>
+<li>WebSocket: upgrade handshake, phir do-tarfa frames, text ya binary.</li>
+<li>Pehle direction se chuno, phir isse ki data kitna fresh chahiye.</li>
+<li>Lambi connections user ko ek server se baandh deti hain, isliye doosre server ke users tak pahunchne ke liye pub/sub chahiye.</li>
+<li>Inme se koi bhi delivery guarantee nahi karta. Messages store karo aur reconnect ke baad replay karo.</li>
 </ul>

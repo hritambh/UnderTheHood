@@ -1,66 +1,66 @@
 <!--
 title: Doctor Appointment Booking
-summary: Patients search for a doctor nearby, see free slots and book one. The hard parts are keeping search fast while availability changes all day, and making sure one slot can never go to two patients.
+summary: Patients aas-paas ka doctor dhoondte hain, free slots dekhte hain aur ek book kar lete hain. Mushkil hissa ye hai ki availability din bhar badalti rehti hai phir bhi search fast rahe, aur ek slot do patients ko kabhi na chala jaaye.
 category: Booking
 order: 30
 related: inverted-indexes, indexing-strategies, load-balancer, pagination, redundancy-fault-tolerance
 -->
 
 <!-- section: problem -->
-<p>A patient opens the app and types &ldquo;dermatologist near me&rdquo;. They get a list of doctors with a fee, a distance and the next free slot. They tap a doctor, see that day's open times, pick 4:30 pm and get a confirmation. A reminder arrives the evening before.</p>
-<p>Practo and Zocdoc are the well-known versions. From the outside it looks like a search box and a calendar. The interesting part is that those two things pull in opposite directions: search wants data copied everywhere so it is fast, and booking wants one copy of the truth so a slot can't be sold twice.</p>
-<p class="note">One-line version: a search problem and a correctness problem sharing one product. Search is read-heavy and can be slightly stale; booking is low-volume and must never be wrong.</p>
+<p>Ek patient app kholta hai aur type karta hai &ldquo;dermatologist near me&rdquo;. Use doctors ki list milti hai, har ek ke saath fee, distance aur agla free slot. Wo ek doctor pe tap karta hai, us din ke khule time dekhta hai, 4:30 pm chunta hai aur confirmation pa jaata hai. Ek reminder ek raat pehle aa jaata hai.</p>
+<p>Practo aur Zocdoc iske jaane-maane versions hain. Bahar se ye bas ek search box aur ek calendar lagta hai. Maza iss baat me hai ki ye dono cheezein ulti dishaon me kheenchti hain: search chahta hai ki data har jagah copy ho taki wo fast rahe, aur booking chahti hai ki sach ki sirf ek hi copy ho taki ek slot do baar na bik jaaye.</p>
+<p class="note">One-line version: ek search problem aur ek correctness problem, dono ek hi product me. Search read-heavy hai aur ek minute purana ho to chalega; booking low-volume hai aur kabhi galat nahi ho sakti.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Search doctors by specialty and city, filtered to those with a free slot on a date.</li>
-<li>Show a doctor's free slots for a chosen day.</li>
-<li>Book a free slot. One slot goes to exactly one patient.</li>
-<li>Cancel or reschedule, which puts the slot back.</li>
-<li>Send a reminder before the appointment.</li>
+<li>Specialty aur city se doctors search karna, aur unhi tak filter karna jinke paas us date pe free slot hai.</li>
+<li>Ek doctor ke chune hue din ke free slots dikhana.</li>
+<li>Ek free slot book karna. Ek slot theek ek patient ko jaata hai.</li>
+<li>Cancel ya reschedule karna, jisse slot wapas khul jaata hai.</li>
+<li>Appointment se pehle ek reminder bhejna.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Search:</strong> under 300 ms at the 95th percentile. Stale by a minute is fine.</li>
-<li><strong>Booking:</strong> never double-booked. This is the one thing we will not trade away.</li>
-<li><strong>Confirmation:</strong> the patient knows within 2 seconds whether they got the slot.</li>
-<li><strong>Uptime:</strong> 99.9%. Search staying up matters more than booking staying up.</li>
+<li><strong>Search:</strong> 95th percentile pe 300 ms se kam. Ek minute purana data chal jaayega.</li>
+<li><strong>Booking:</strong> kabhi double-booked nahi. Ye ek cheez hai jiske saath hum koi samjhauta nahi karenge.</li>
+<li><strong>Confirmation:</strong> patient ko 2 second ke andar pata chal jaaye ki slot mila ya nahi.</li>
+<li><strong>Uptime:</strong> 99.9%. Search ka upar rehna booking ke upar rehne se zyada maayne rakhta hai.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Payments and refunds.</strong> A different system with its own rules; we only mark an appointment paid.</li>
-<li><strong>Video consultations.</strong> Streaming is its own design.</li>
-<li><strong>Medical records and prescriptions.</strong> Regulated data, kept well away from a search index.</li>
-<li><strong>Doctor-side clinic management.</strong> We take the slots a clinic gives us and nothing more.</li>
+<li><strong>Payments aur refunds.</strong> Wo alag system hai apne rules ke saath; hum sirf appointment ko paid mark karte hain.</li>
+<li><strong>Video consultations.</strong> Streaming apne aap me ek poora design hai.</li>
+<li><strong>Medical records aur prescriptions.</strong> Regulated data, jise search index se door hi rakha jaata hai.</li>
+<li><strong>Doctor ki taraf ka clinic management.</strong> Clinic jo slots deti hai hum bas wahi lete hain, usse zyada kuch nahi.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, made up: 200,000 doctors, 30 slots each per day, slots opened 60 days ahead, 20 million searches a day, 500,000 bookings a day, peak 5&times; average, 100 bytes per slot row and 500 bytes per appointment.</p>
+<p><strong>Assumptions</strong>, sab made up: 200,000 doctors, har ek ke din ke 30 slots, slots 60 din aage tak khulte hain, din ke 20 million searches, din ki 500,000 bookings, peak average ka 5&times;, har slot row 100 bytes aur har appointment 500 bytes.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
 <tr><td>Search rate</td><td>20,000,000 &divide; 86,400</td><td><strong>230/s</strong></td></tr>
 <tr><td>Peak search</td><td>230 &times; 5</td><td><strong>1,150/s</strong></td></tr>
 <tr><td>Booking rate</td><td>500,000 &divide; 86,400</td><td><strong>6/s</strong></td></tr>
 <tr><td>Peak booking</td><td>6 &times; 5</td><td><strong>30/s</strong></td></tr>
 <tr><td>Read to write</td><td>20m searches &divide; 500k bookings</td><td><strong>40 : 1</strong></td></tr>
 <tr><td>Live slots</td><td>200,000 &times; 30 &times; 60 days</td><td><strong>360 million rows</strong>, 36 GB</td></tr>
-<tr><td>Appointments a year</td><td>500,000 &times; 365 &times; 500 bytes</td><td><strong>91 GB/year</strong></td></tr>
+<tr><td>Saal bhar ke appointments</td><td>500,000 &times; 365 &times; 500 bytes</td><td><strong>91 GB/year</strong></td></tr>
 </table></div>
 
-<p>Two numbers decide the whole design. <strong>Peak booking is 30 writes a second</strong> &mdash; nothing for one PostgreSQL machine, so we can afford the strictest correctness we like. And <strong>reads outnumber writes 40 to 1</strong>, so search gets its own copy of the data rather than fighting the booking database for it.</p>
+<p>Do numbers poora design tay kar dete hain. <strong>Peak booking sirf 30 writes per second hai</strong> &mdash; ek PostgreSQL machine ke liye ye kuch bhi nahi, toh hum jitni sakht correctness chahein utni afford kar sakte hain. Aur <strong>reads writes se 40 guna zyada hain</strong>, isliye search ko data ki apni alag copy milti hai, booking database se ladne ke bajaye.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
-<tr><td><code>GET /v1/doctors</code></td><td>Specialty, city, date, cursor</td><td>A page of doctors with the next free slot</td></tr>
-<tr><td><code>GET /v1/doctors/{id}/slots</code></td><td>Date</td><td>That day's free slot times</td></tr>
-<tr><td><code>POST /v1/appointments</code></td><td>Slot ID, patient ID, idempotency key</td><td><code>201</code> with the appointment, or <code>409</code></td></tr>
-<tr><td><code>DELETE /v1/appointments/{id}</code></td><td>&mdash;</td><td><code>204</code>, slot goes back</td></tr>
-<tr><td><code>PATCH /v1/appointments/{id}</code></td><td>New slot ID</td><td>The moved appointment, or <code>409</code></td></tr>
+<tr><th>Method aur path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
+<tr><td><code>GET /v1/doctors</code></td><td>Specialty, city, date, cursor</td><td>Doctors ka ek page, har ek ke agle free slot ke saath</td></tr>
+<tr><td><code>GET /v1/doctors/{id}/slots</code></td><td>Date</td><td>Us din ke free slot times</td></tr>
+<tr><td><code>POST /v1/appointments</code></td><td>Slot ID, patient ID, idempotency key</td><td><code>201</code> appointment ke saath, ya <code>409</code></td></tr>
+<tr><td><code>DELETE /v1/appointments/{id}</code></td><td>&mdash;</td><td><code>204</code>, slot wapas khul jaata hai</td></tr>
+<tr><td><code>PATCH /v1/appointments/{id}</code></td><td>Naya slot ID</td><td>Shift hui appointment, ya <code>409</code></td></tr>
 </table></div>
 
 <pre><code>POST /v1/appointments
@@ -71,13 +71,13 @@ related: inverted-indexes, indexing-strategies, load-balancer, pagination, redun
 409 Conflict -&gt; { "error": "slot_taken", "nextFree": "2026-11-20T17:00:00+05:30" }</code></pre>
 
 <ul>
-<li><strong>Book by slot ID, not by time.</strong> The server already decided what a slot is. A client sending a time would have to be trusted to round it the same way.</li>
-<li><strong>The idempotency key</strong> is a name the client invents for this one booking. A retry after a dropped connection returns the same appointment instead of making a second one.</li>
-<li><strong><code>409</code> is a normal answer</strong>, not a failure. Someone was faster. We hand back the next free time so the app can offer it.</li>
+<li><strong>Slot ID se book karo, time se nahi.</strong> Server pehle hi decide kar chuka hai ki slot kya hai. Agar client time bhejta, to uspe bharosa karna padta ki wo bhi usi tarah round karega.</li>
+<li><strong>Idempotency key</strong> ek naam hai jo client is ek booking ke liye khud banata hai. Connection toot ne ke baad retry wahi appointment lauta deta hai, doosri nahi banata.</li>
+<li><strong><code>409</code> ek normal jawab hai</strong>, failure nahi. Koi aur tez nikla. Hum agla free time wapas de dete hain taki app wo offer kar sake.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> holds the truth. The one requirement we cannot bend &mdash; a slot going to exactly one patient &mdash; is a uniqueness rule, and a relational database enforces that for us at 30 writes a second without breaking a sweat.</p>
+<p><strong>PostgreSQL</strong> ke paas sach rehta hai. Jo ek requirement hum mod nahi sakte &mdash; ek slot theek ek patient ko jaana &mdash; wo ek uniqueness rule hai, aur ek relational database 30 writes per second pe ye bina pasina bahaye hamare liye enforce kar deta hai.</p>
 
 <pre><code>CREATE TABLE slots (
   id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -103,8 +103,8 @@ CREATE INDEX slots_free_idx ON slots (doctor_id, starts_at)
   WHERE held_until IS NULL;
 CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre>
 
-<p><code>appt_one_per_slot</code> is the design. Two bookings for one slot are not a bug we catch in code &mdash; the second <code>INSERT</code> simply fails. Cancelling sets <code>status</code> to <code>cancelled</code>, which drops the row out of that index and frees the slot, while keeping the history.</p>
-<p>Search runs on a separate <strong>search index</strong> (Elasticsearch or OpenSearch), one document per doctor, holding the fields people filter on plus a summary of when they are next free. See <em>Inverted Indexes</em> for how that index works.</p>
+<p><code>appt_one_per_slot</code> hi asli design hai. Ek slot ki do bookings koi bug nahi hai jise hum code me pakad rahe hon &mdash; doosra <code>INSERT</code> bas fail ho jaata hai. Cancel karne pe <code>status</code> <code>cancelled</code> ho jaata hai, jisse wo row us index se bahar nikal jaati hai aur slot free ho jaata hai, par history bani rehti hai.</p>
+<p>Search ek alag <strong>search index</strong> pe chalta hai (Elasticsearch ya OpenSearch), har doctor ka ek document, jisme wo fields hoti hain jinpe log filter karte hain plus ek summary ki wo agli baar kab free hai. Wo index kaam kaise karta hai, ye <em>Inverted Indexes</em> me dekh le.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
@@ -162,12 +162,12 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 </svg>
 </div>
 
-<p><strong>A search</strong> (1): the load balancer picks a search service box. It checks the cache for this specialty, city and date. On a miss it asks the search index, which returns 20 doctors already filtered to those free that day, and caches the answer for 60 seconds.</p>
-<p><strong>A booking</strong> (2): the booking service opens one transaction against PostgreSQL, inserts the appointment row and commits. The unique constraint decides the winner. The commit also writes a job to the queue for the reminder worker, and the change feed carries &ldquo;this slot is gone&rdquo; across to the search index within a few seconds.</p>
+<p><strong>Ek search</strong> (1): load balancer ek search service box chunta hai. Wo is specialty, city aur date ke liye cache check karta hai. Miss hone pe search index se poochta hai, jo 20 doctors lauta deta hai &mdash; pehle se unhi tak filtered jo us din free hain &mdash; aur jawab 60 second ke liye cache kar leta hai.</p>
+<p><strong>Ek booking</strong> (2): booking service PostgreSQL ke against ek transaction kholta hai, appointment row insert karta hai aur commit kar deta hai. Jeetne wala kaun hai, ye unique constraint tay karta hai. Wahi commit reminder worker ke liye queue pe ek job bhi likh deta hai, aur change feed kuch second ke andar &ldquo;ye slot chala gaya&rdquo; search index tak pahuncha deta hai.</p>
 
 <!-- section: deepDives -->
-<h4>How do two patients not get the same slot?</h4>
-<p>Two requests arrive within a millisecond for slot 90183371.</p>
+<h4>Do patients ko ek hi slot kaise nahi milta?</h4>
+<p>Slot 90183371 ke liye do requests ek millisecond ke andar aa jaati hain.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="Two approaches compared. Checking whether a slot is free and then inserting lets both requests see it free and both succeed. Inserting against a unique constraint lets the first commit win and the second fail with a duplicate key error.">
@@ -186,92 +186,92 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 </svg>
 </div>
 
-<p>Reading first and writing second is wrong however carefully you code it: both requests read before either writes. The options are a row lock (<code>SELECT ... FOR UPDATE</code>) or letting the database refuse the second write. We take the second. It is one <code>INSERT</code>, it holds no lock while the request thinks, and the guarantee lives in the schema where nobody can forget it. The duplicate key error becomes a <code>409</code>.</p>
+<p>Pehle padhna aur baad me likhna galat hai, chahe tu code kitne hi dhyaan se likh le: dono requests kisi ke likhne se pehle hi padh leti hain. Options do hain &mdash; ek row lock (<code>SELECT ... FOR UPDATE</code>), ya database ko hi doosri write mana karne dena. Hum doosra wala lete hain. Ye ek hi <code>INSERT</code> hai, request ke sochte waqt koi lock nahi pakadta, aur guarantee schema me baithi hai jahan use koi bhool hi nahi sakta. Duplicate key error ko hum <code>409</code> bana dete hain.</p>
 
-<h4>How does search stay fast while availability changes all day?</h4>
-<p>Filtering on &ldquo;free this Thursday&rdquo; means joining 200,000 doctors against 360 million slot rows, over and over.</p>
+<h4>Availability din bhar badalti hai, phir bhi search fast kaise rehta hai?</h4>
+<p>&ldquo;Is Thursday free&rdquo; pe filter karne ka matlab hai 200,000 doctors ko 360 million slot rows ke saath join karna, baar-baar.</p>
 <ul>
-<li><strong>Query PostgreSQL live.</strong> Always right, far too slow at 1,150 searches a second, and it puts read load on the database that must stay healthy for bookings.</li>
-<li><strong>Index every slot as its own document.</strong> Exact, but 6 million documents change every day and the index never stops rewriting itself.</li>
-<li><strong>Index one document per doctor</strong>, carrying a small summary: the dates they have anything free, and the next free time. 200,000 documents, updated only when a doctor's first free slot on a day changes.</li>
+<li><strong>PostgreSQL se live query karo.</strong> Hamesha sahi, par 1,150 searches per second pe bahut hi slow, aur ye us database pe read load daal deta hai jise bookings ke liye healthy rehna hai.</li>
+<li><strong>Har slot ko apna ek document bana ke index karo.</strong> Bilkul exact, par roz 60 lakh documents badalte hain aur index khud ko dobara likhna band hi nahi karta.</li>
+<li><strong>Har doctor ka ek document index karo</strong>, jisme ek chhoti si summary ho: kin dates pe uske paas kuch bhi free hai, aur agla free time kab hai. 200,000 documents, jo tabhi update hote hain jab kisi din pe doctor ka pehla free slot badalta hai.</li>
 </ul>
-<p>We take the third. Search is then one index lookup with no join. The cost is staleness: for a few seconds a listing can show a slot that was just taken. The booking <code>409</code> is what catches that, which is why it is a normal answer and not an error.</p>
+<p>Hum teesra wala lete hain. Phir search ek hi index lookup hai, koi join nahi. Keemat hai staleness: kuch second ke liye listing me wo slot dikh sakta hai jo abhi-abhi chala gaya. Isi ko booking wala <code>409</code> pakadta hai, aur isliye wo ek normal jawab hai, error nahi.</p>
 
-<h4>What stops a slot being taken while a patient is filling in the form?</h4>
-<p>Without a hold, patients lose the slot at the last step and blame the app. With a long hold, bad actors park every slot. We set <code>held_until</code> to two minutes when the booking screen opens; free slot queries skip held rows, and a sweeper clears holds that expire. Two minutes is short enough that a stuck hold costs one slot for one cycle.</p>
+<h4>Patient form bhar raha ho tab slot kisi aur ko jaane se kya rokta hai?</h4>
+<p>Hold ke bina patients aakhri step pe slot haar jaate hain aur ilzaam app pe aata hai. Lambe hold ke saath galat log har slot park kar lete hain. Hum booking screen khulte hi <code>held_until</code> do minute pe set kar dete hain; free slot queries held rows ko chhod deti hain, aur ek sweeper expire ho chuke holds saaf karta rehta hai. Do minute itna chhota hai ki ek atka hua hold ek cycle ke liye bas ek slot ka nuksaan karta hai.</p>
 
 <!-- section: scaling -->
-<p>Take the numbers from <em>Scale and numbers</em> and multiply.</p>
+<p><em>Scale and numbers</em> wale numbers uthao aur multiply kar do.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 11,500 searches/s</td><td>Search nodes run out of CPU</td><td>Search p95 climbs past 300 ms, cache hit rate falls</td><td>More search replicas behind the load balancer; cache by city and specialty</td></tr>
-<tr><td>10&times; &mdash; 300 bookings/s</td><td>Still fine. PostgreSQL has not noticed</td><td>&mdash;</td><td>Nothing. Watch connection count</td></tr>
-<tr><td>10&times; &mdash; 3.6 billion slot rows</td><td>The slots table and its index stop fitting in memory</td><td>Slot queries start reading disk; write latency rises</td><td>Partition <code>slots</code> by month and drop past months</td></tr>
-<tr><td>100&times; &mdash; 3,000 bookings/s</td><td>One write machine is now the limit</td><td>Lock waits and connection queueing on the primary</td><td>Shard by <code>doctor_id</code>. A booking only ever touches one doctor, so no transaction crosses shards</td></tr>
-<tr><td>100&times; &mdash; the change feed</td><td>Index updates fall behind</td><td>Feed lag grows; <code>409</code> rate rises</td><td>Batch updates per doctor and partition the feed by doctor</td></tr>
+<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalega</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 11,500 searches/s</td><td>Search nodes ka CPU khatam ho jaata hai</td><td>Search p95 300 ms ke paar chadhta hai, cache hit rate girta hai</td><td>Load balancer ke peeche aur search replicas; city aur specialty ke hisaab se cache karo</td></tr>
+<tr><td>10&times; &mdash; 300 bookings/s</td><td>Abhi bhi theek. PostgreSQL ko pata bhi nahi chala</td><td>&mdash;</td><td>Kuch nahi. Connection count pe nazar rakho</td></tr>
+<tr><td>10&times; &mdash; 3.6 billion slot rows</td><td>Slots table aur uska index memory me aana band ho jaate hain</td><td>Slot queries disk padhne lagti hain; write latency chadhti hai</td><td><code>slots</code> ko month se partition karo aur beete hue months drop kar do</td></tr>
+<tr><td>100&times; &mdash; 3,000 bookings/s</td><td>Ab ek write machine hi limit ban jaati hai</td><td>Primary pe lock waits aur connection queueing</td><td><code>doctor_id</code> se shard karo. Ek booking kabhi bhi sirf ek doctor ko chhoti hai, toh koi transaction shards ke paar nahi jaata</td></tr>
+<tr><td>100&times; &mdash; change feed</td><td>Index updates peeche chhoot jaate hain</td><td>Feed lag badhta hai; <code>409</code> rate chadhta hai</td><td>Har doctor ke updates batch karo aur feed ko doctor se partition karo</td></tr>
 </table></div>
 
-<p>The pleasant surprise is that the part everyone worries about &mdash; booking correctness &mdash; is the last thing to break. Sharding by <code>doctor_id</code> works because the unique constraint only ever covers one doctor's slots.</p>
+<p>Achhi baat ye hai ki jis cheez ki sabko sabse zyada chinta hoti hai &mdash; booking correctness &mdash; wo sabse aakhir me tootti hai. <code>doctor_id</code> se sharding isliye chalti hai kyunki unique constraint hamesha ek hi doctor ke slots pe lagti hai.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>What fails</th><th>What the patient sees</th><th>What the system does</th></tr>
-<tr><td>Search index down</td><td>Search works, no availability filter</td><td>Fall back to a cached doctor list from PostgreSQL, with a &ldquo;times may have changed&rdquo; note</td></tr>
-<tr><td>Cache down</td><td>Search a little slower</td><td>Every search goes to the index. It is sized for this</td></tr>
-<tr><td>PostgreSQL primary down</td><td>Browsing works, booking returns a clear error</td><td>Promote a replica; bookings are refused rather than guessed at</td></tr>
-<tr><td>Booking service crashes mid-request</td><td>No confirmation; a retry works</td><td>The transaction never committed, so the slot was never taken. The idempotency key makes the retry safe</td></tr>
-<tr><td>Change feed stalls</td><td>Some listed slots are already gone</td><td>Booking still returns <code>409</code> with the next free time. Alert on feed lag</td></tr>
-<tr><td>Reminder worker backlog</td><td>Reminders arrive late or not at all</td><td>Queue holds them; drop reminders whose appointment has passed</td></tr>
-<tr><td>Traffic spike</td><td>Slower search, booking unaffected</td><td>Rate limit per IP, serve cached searches, keep booking capacity reserved</td></tr>
+<tr><th>Kya fail hota hai</th><th>Patient ko kya dikhta hai</th><th>System kya karta hai</th></tr>
+<tr><td>Search index down</td><td>Search chalta hai, par availability filter nahi</td><td>PostgreSQL se ek cached doctor list pe gir jao, saath me &ldquo;times may have changed&rdquo; wala note</td></tr>
+<tr><td>Cache down</td><td>Search thoda slow</td><td>Har search index pe jaati hai. Wo isi ke liye size kiya gaya hai</td></tr>
+<tr><td>PostgreSQL primary down</td><td>Browsing chalta hai, booking ek saaf error deti hai</td><td>Ek replica ko promote karo; bookings andaaze se karne ke bajaye mana kar di jaati hain</td></tr>
+<tr><td>Booking service request ke beech crash</td><td>Koi confirmation nahi; retry chal jaata hai</td><td>Transaction commit hua hi nahi, toh slot kabhi gaya hi nahi. Idempotency key retry ko safe bana deti hai</td></tr>
+<tr><td>Change feed atak gaya</td><td>Kuch listed slots pehle hi ja chuke hote hain</td><td>Booking phir bhi <code>409</code> agle free time ke saath lautati hai. Feed lag pe alert lagao</td></tr>
+<tr><td>Reminder worker ka backlog</td><td>Reminders late aate hain ya aate hi nahi</td><td>Queue unhe rok leti hai; jin appointments ka waqt nikal gaya unke reminders drop kar do</td></tr>
+<tr><td>Traffic spike</td><td>Search slow, booking pe koi asar nahi</td><td>Per IP rate limit, cached searches serve karo, aur booking ki capacity reserve rakho</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Separate search index vs one database.</strong> We got fast search and protected the booking database. We pay with a copy that can be stale and a feed that can break.</li>
-<li><strong>Unique index vs row lock.</strong> The index is simpler and holds no lock while the user thinks, but losers find out only after trying, so the client must treat <code>409</code> as a normal path.</li>
-<li><strong>Short holds vs instant booking.</strong> Holds stop the last-step disappointment and make a slot briefly invisible to everyone else.</li>
-<li><strong>SQL vs NoSQL.</strong> At 30 writes a second there is no scale reason for NoSQL, and we would have to build uniqueness ourselves. We would revisit this past 100&times;.</li>
-<li><strong>Per-doctor summaries vs per-slot documents.</strong> Far fewer index updates, and we can't answer &ldquo;free at exactly 4:30 pm&rdquo; from search alone &mdash; that needs the slots call.</li>
+<li><strong>Alag search index vs ek hi database.</strong> Hume fast search mila aur booking database bach gaya. Keemat ek aisi copy hai jo stale ho sakti hai, aur ek feed jo toot sakti hai.</li>
+<li><strong>Unique index vs row lock.</strong> Index simpler hai aur user ke sochte waqt koi lock nahi pakadta, par haarne walon ko try karne ke baad hi pata chalta hai, toh client ko <code>409</code> ko ek normal raasta maan kar chalna padta hai.</li>
+<li><strong>Chhote holds vs turant booking.</strong> Holds aakhri step wali nirasha rok dete hain, aur badle me ek slot thodi der ke liye baaki sabse chhup jaata hai.</li>
+<li><strong>SQL vs NoSQL.</strong> 30 writes per second pe NoSQL ki koi scale wali wajah hai hi nahi, aur uniqueness hume khud banani padti. 100&times; ke baad hum ispe dobara sochenge.</li>
+<li><strong>Per-doctor summaries vs per-slot documents.</strong> Index updates kahin kam ho jaate hain, aur &ldquo;theek 4:30 pm pe free&rdquo; ka jawab hum akele search se nahi de paate &mdash; uske liye slots wali call chahiye.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> Five things it must do, and the list of what you are leaving out.</li>
-<li><strong>Numbers, 5 min.</strong> Get to 1,150 searches a second against 30 bookings a second. That ratio drives everything after it.</li>
-<li><strong>API and schema, 7 min.</strong> Put the unique index on <code>appointments.slot_id</code> and say out loud why it is there.</li>
-<li><strong>Diagram, 5 min.</strong> Draw it, then walk a search and a booking through it.</li>
-<li><strong>Deep dive, 10 min.</strong> Double booking first. It is the question they are waiting for.</li>
-<li><strong>Scaling and failure, 5 min.</strong> 10&times; and 100&times;, then what the patient sees when each box dies.</li>
+<li><strong>Scope, 3 min.</strong> Paanch cheezein jo karni hi hain, aur wo list jo tu chhod raha hai.</li>
+<li><strong>Numbers, 5 min.</strong> 1,150 searches per second vs 30 bookings per second tak pahunch. Uske baad ka sab kuch isi ratio se chalta hai.</li>
+<li><strong>API aur schema, 7 min.</strong> <code>appointments.slot_id</code> pe unique index lagao aur bol ke batao ki wo wahan kyun hai.</li>
+<li><strong>Diagram, 5 min.</strong> Banao, phir ek search aur ek booking usme chala ke dikhao.</li>
+<li><strong>Deep dive, 10 min.</strong> Pehle double booking. Wahi sawaal hai jiska wo wait kar rahe hain.</li>
+<li><strong>Scaling aur failure, 5 min.</strong> 10&times; aur 100&times;, phir har box marne pe patient ko kya dikhta hai.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>One city or many, and do we need distance ranking?</li>
-<li>Are payments part of booking, or separate?</li>
-<li>Can a doctor overbook on purpose, the way clinics really work?</li>
-<li>How far ahead can slots be booked?</li>
+<li>Ek city ya kai, aur kya distance ranking chahiye?</li>
+<li>Payments booking ka hissa hain ya alag?</li>
+<li>Kya doctor jaan-boojh ke overbook kar sakta hai, jaise clinics asal me karti hain?</li>
+<li>Slots kitna aage tak book ho sakte hain?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>What if the clinic cancels?</strong> Free the slot, mark the appointment cancelled, notify through the same queue as reminders.</li>
-<li><strong>How do you stop a bot grabbing every slot?</strong> Rate limit bookings per patient and per IP, and cap the number of live holds.</li>
-<li><strong>Timezones?</strong> Store <code>TIMESTAMPTZ</code>, show in the clinic's local time, since that is the time the patient has to be there.</li>
-<li><strong>Would you ever allow a double booking?</strong> Only if the product asks for it. Then it becomes a count per slot, not a unique row.</li>
+<li><strong>Clinic hi cancel kar de to?</strong> Slot free karo, appointment cancelled mark karo, aur reminders wali usi queue se notify karo.</li>
+<li><strong>Ek bot saare slots utha le, use kaise roko?</strong> Per patient aur per IP bookings pe rate limit, aur live holds ki ginti pe cap.</li>
+<li><strong>Timezones?</strong> <code>TIMESTAMPTZ</code> store karo, aur clinic ke local time me dikhao, kyunki patient ko wahi time pe pahunchna hai.</li>
+<li><strong>Double booking kabhi allow karoge?</strong> Sirf tab jab product hi maange. Phir wo per slot ek count ban jaata hai, ek unique row nahi.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Two problems in one product: search is read-heavy and may be stale, booking is tiny and must be exactly right.</li>
-<li>Made-up numbers: 1,150 searches a second at peak against 30 bookings a second, a 40 to 1 read-to-write ratio.</li>
-<li>Those 30 writes a second mean one PostgreSQL machine can hold the truth, so we can afford the strictest correctness.</li>
-<li>A unique index on <code>appointments.slot_id</code>, limited to live bookings, is the no-double-booking guarantee. Checking first and inserting second is always a race.</li>
-<li>The loser of that race gets a <code>409</code> with the next free time. That is a normal answer, not an error.</li>
-<li>Search runs on its own index, one document per doctor with a summary of when they are next free &mdash; 200,000 documents instead of 6 million slot changes a day.</li>
-<li>A change feed keeps that index close to the database, and the staleness it leaves is what the <code>409</code> catches.</li>
-<li>A two-minute hold on a slot stops patients losing it at the last step; a sweeper clears holds that expire.</li>
-<li>At 10&times; search nodes and the slots table break first, not bookings. At 100&times; shard by <code>doctor_id</code>, since no booking crosses doctors.</li>
-<li>When the database is down, bookings are refused rather than guessed at. Browsing carries on from the search index.</li>
+<li>Ek hi product me do problems: search read-heavy hai aur thoda stale chal jaata hai, booking bahut chhoti hai par bilkul sahi honi chahiye.</li>
+<li>Made-up numbers: peak pe 1,150 searches per second vs 30 bookings per second, yaani 40 to 1 ka read-to-write ratio.</li>
+<li>Wahi 30 writes per second ka matlab hai ki ek PostgreSQL machine sach rakh sakti hai, toh hum sabse sakht correctness afford kar sakte hain.</li>
+<li><code>appointments.slot_id</code> pe ek unique index, sirf live bookings tak limited, hi no-double-booking ki guarantee hai. Pehle check karna aur phir insert karna hamesha ek race hai.</li>
+<li>Us race ka haarne wala <code>409</code> paata hai, agle free time ke saath. Ye ek normal jawab hai, error nahi.</li>
+<li>Search apne alag index pe chalta hai, har doctor ka ek document jisme summary hai ki wo agli baar kab free hai &mdash; roz 60 lakh slot changes ke bajaye 200,000 documents.</li>
+<li>Ek change feed us index ko database ke kareeb rakhti hai, aur jo staleness bach jaati hai use <code>409</code> pakad leta hai.</li>
+<li>Slot pe do minute ka hold patients ko aakhri step pe use khone se bachata hai; ek sweeper expire hue holds saaf karta hai.</li>
+<li>10&times; pe search nodes aur slots table pehle tootte hain, bookings nahi. 100&times; pe <code>doctor_id</code> se shard karo, kyunki koi booking doctors ke paar nahi jaati.</li>
+<li>Database down ho to bookings andaaze se karne ke bajaye mana kar di jaati hain. Browsing search index se chalta rehta hai.</li>
 </ul>

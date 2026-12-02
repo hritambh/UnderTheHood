@@ -1,74 +1,74 @@
 <!--
 title: Notification Service
-summary: One service that every other team calls to reach a user by push, email, SMS or in-app message. It respects user settings, never sends the same thing twice, and keeps urgent messages fast.
+summary: Ek service jise baaki har team call karti hai, user tak push, email, SMS ya in-app message pahunchane ke liye. Wo user ki settings maanti hai, ek cheez do baar kabhi nahi bhejti, aur urgent messages ko fast rakhti hai.
 category: Messaging
 order: 10
 related: realtime-communication, pagination
 -->
 
 <!-- section: problem -->
-<p>Almost every app needs to tell users things. &ldquo;Your order has shipped.&rdquo; &ldquo;Your login code is 481920.&rdquo;</p>
-<p>Without a shared service every team builds this alone &mdash; orders wires up email, payments wires up SMS &mdash; and each handles retries, settings and duplicates its own way. Each gets some of it wrong.</p>
-<p>A <strong>notification service</strong> fixes that. Other services just say &ldquo;tell user 42 that order 8812 has shipped&rdquo;. It picks the channels, writes the message, sends it, retries, and records what happened. We cover four channels:</p>
+<p>Lagbhag har app ko users ko kuch na kuch batana hota hai. &ldquo;Tera order ship ho gaya.&rdquo; &ldquo;Tera login code 481920 hai.&rdquo;</p>
+<p>Shared service ke bina har team ye khud banati hai &mdash; orders wale email joda lete hain, payments wale SMS &mdash; aur retries, settings aur duplicates sab apne-apne tareeke se handle karte hain. Aur har ek kuch na kuch galat kar deta hai.</p>
+<p>Ek <strong>notification service</strong> yahi theek karti hai. Baaki services sirf itna kehti hain: &ldquo;user 42 ko bata do ki order 8812 ship ho gaya&rdquo;. Channels ye service chunti hai, message ye likhti hai, bhejti hai, retry karti hai, aur jo hua wo record kar leti hai. Hum chaar channels cover kar rahe hain:</p>
 <ul>
-<li><strong>Push:</strong> the pop-up on a phone, through Apple's <strong>APNs</strong> or Google's <strong>FCM</strong>. There is no other way in.</li>
-<li><strong>Email</strong> and <strong>SMS</strong>, sent through outside companies called <strong>providers</strong>.</li>
-<li><strong>In-app:</strong> the list behind the bell icon.</li>
+<li><strong>Push:</strong> phone pe aane wala pop-up, Apple ke <strong>APNs</strong> ya Google ke <strong>FCM</strong> ke through. Andar ghusne ka aur koi raasta hai hi nahi.</li>
+<li><strong>Email</strong> aur <strong>SMS</strong>, jo bahar ki companies &mdash; <strong>providers</strong> &mdash; ke through jaate hain.</li>
+<li><strong>In-app:</strong> bell icon ke peeche wali list.</li>
 </ul>
-<p class="note">One-line version: other services say what happened and to whom. The notification service works out how to tell them, exactly once, on the right channels.</p>
+<p class="note">One-line version: baaki services batati hain ki kya hua aur kiske saath. Notification service nikalti hai ki use kaise batana hai, theek ek baar, sahi channels pe.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Accept a &ldquo;send this&rdquo; request from any internal service.</li>
-<li>Deliver it by push, email, SMS and in-app.</li>
-<li>Respect each user's settings. Offers off means no offer emails.</li>
-<li>Never send the same notification twice, and retry the ones that fail.</li>
-<li>Show a user their recent notifications.</li>
+<li>Kisi bhi internal service se &ldquo;ye bhej do&rdquo; wali request lena.</li>
+<li>Use push, email, SMS aur in-app se deliver karna.</li>
+<li>Har user ki settings maanna. Offers off hain matlab koi offer email nahi.</li>
+<li>Ek hi notification do baar kabhi na bhejna, aur jo fail ho jaayein unhe retry karna.</li>
+<li>User ko uske recent notifications dikhana.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast for urgent messages:</strong> login codes and security alerts leave within 5 seconds.</li>
-<li><strong>Patient for the rest:</strong> offers and digests can take minutes.</li>
-<li><strong>Hard to lose:</strong> once we answer &ldquo;accepted&rdquo;, it must survive a crash.</li>
-<li><strong>Available:</strong> 99.9% on accepting requests.</li>
-<li><strong>Fair under load:</strong> a marketing send must not slow down login codes.</li>
+<li><strong>Urgent messages ke liye fast:</strong> login codes aur security alerts 5 second ke andar nikal jaane chahiye.</li>
+<li><strong>Baaki ke liye sabra:</strong> offers aur digests minutes le sakte hain.</li>
+<li><strong>Kho na jaaye:</strong> ek baar humne &ldquo;accepted&rdquo; bol diya, to wo crash me bhi bachna chahiye.</li>
+<li><strong>Available:</strong> requests accept karne pe 99.9%.</li>
+<li><strong>Load me fair:</strong> ek marketing send login codes ko slow nahi karna chahiye.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Deciding what to send, or to whom.</strong> A marketing tool picks the audience.</li>
-<li><strong>Running our own email or SMS delivery.</strong> That is a business of its own.</li>
-<li><strong>The live connection to the app.</strong> Pushing a row onto an open screen is SSE or WebSockets, a topic of its own.</li>
-<li><strong>Chat between users, and open and click reports.</strong> We record sent, delivered, failed. Nothing more.</li>
+<li><strong>Kya bhejna hai, aur kisko &mdash; ye decide karna.</strong> Audience koi marketing tool chunta hai.</li>
+<li><strong>Apna email ya SMS delivery chalana.</strong> Wo apne aap me ek alag business hai.</li>
+<li><strong>App se live connection.</strong> Khuli hui screen pe ek row push karna SSE ya WebSockets ka kaam hai, aur wo apne aap me ek topic hai.</li>
+<li><strong>Users ke beech chat, aur open-click reports.</strong> Hum sent, delivered, failed record karte hain. Bas itna.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, made up: 10 million daily users, 5 notifications each per day, peak 5&times; average, 500 bytes per stored record, kept 90 days.</p>
+<p><strong>Assumptions</strong>, sab made up: 10 million daily users, har ek ko din me 5 notifications, peak average ka 5&times;, har stored record 500 bytes, 90 din tak rakha jaata hai.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
 <tr><td>Per day</td><td>10,000,000 &times; 5</td><td><strong>50 million/day</strong></td></tr>
 <tr><td>Average rate</td><td>50,000,000 &divide; 86,400</td><td><strong>580/s</strong></td></tr>
 <tr><td>Peak rate</td><td>580 &times; 5</td><td><strong>2,900/s</strong></td></tr>
-<tr><td>A campaign on top</td><td>2,000,000 users &divide; 600 s</td><td><strong>3,300/s</strong></td></tr>
+<tr><td>Upar se ek campaign</td><td>2,000,000 users &divide; 600 s</td><td><strong>3,300/s</strong></td></tr>
 <tr><td>Storage</td><td>50m &times; 500 bytes &times; 90 days</td><td><strong>25 GB/day, 2.25 TB</strong></td></tr>
-<tr><td>Writes</td><td>50m created + 100m status changes</td><td><strong>150 million/day</strong></td></tr>
+<tr><td>Writes</td><td>50m create + 100m status changes</td><td><strong>150 million/day</strong></td></tr>
 <tr><td>Reads</td><td>10,000,000 &times; 3 bell taps</td><td><strong>30 million/day</strong></td></tr>
 </table></div>
 
-<p>Two of these matter later. One campaign alone <strong>more than doubles the peak</strong>, which is why priorities get a deep dive. And there are <strong>5 writes for every read</strong> &mdash; most systems are the other way round, so this one picks a write-heavy database.</p>
+<p>Inme se do baad me kaam aayenge. Akela ek campaign hi <strong>peak ko dugne se zyada kar deta hai</strong>, isliye priorities pe ek poora deep dive hai. Aur <strong>har read pe 5 writes</strong> hain &mdash; zyadatar systems ulta hote hain, isliye ye wala ek write-heavy database chunta hai.</p>
 
 <!-- section: api -->
-<p>Two kinds of caller: services send notifications, the app reads the list and settings.</p>
+<p>Do tarah ke callers: services notifications bhejti hain, app list aur settings padhta hai.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
-<tr><td><code>POST /v1/notifications</code></td><td>User ID, type, data, priority, idempotency key</td><td><code>202</code>, a notification ID</td></tr>
-<tr><td><code>POST /v1/notifications/batch</code></td><td>A list of user IDs, type, data</td><td><code>202</code>, a batch ID</td></tr>
-<tr><td><code>GET /v1/users/{id}/inbox</code></td><td>Cursor, limit</td><td>A page of in-app notifications</td></tr>
-<tr><td><code>GET</code>, <code>PUT /v1/users/{id}/settings</code></td><td>Category, channel, on or off</td><td>The user's settings</td></tr>
+<tr><th>Method aur path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
+<tr><td><code>POST /v1/notifications</code></td><td>User ID, type, data, priority, idempotency key</td><td><code>202</code>, ek notification ID</td></tr>
+<tr><td><code>POST /v1/notifications/batch</code></td><td>User IDs ki list, type, data</td><td><code>202</code>, ek batch ID</td></tr>
+<tr><td><code>GET /v1/users/{id}/inbox</code></td><td>Cursor, limit</td><td>In-app notifications ka ek page</td></tr>
+<tr><td><code>GET</code>, <code>PUT /v1/users/{id}/settings</code></td><td>Category, channel, on ya off</td><td>User ki settings</td></tr>
 <tr><td><code>PUT /v1/users/{id}/devices/{deviceId}</code></td><td>Platform, push token</td><td><code>204</code></td></tr>
 </table></div>
 
@@ -80,15 +80,15 @@ related: realtime-communication, pagination
 202 Accepted  -&gt;  { "notificationId": "0b9f6c1e-…", "status": "queued" }</code></pre>
 
 <ul>
-<li><strong>A type and data, not the text.</strong> Wording lives in a template here, so copy and translations change without touching the orders service.</li>
-<li><strong><code>202</code>, not <code>200</code>.</strong> &ldquo;We have it and will send it&rdquo;, not &ldquo;it has been sent&rdquo;. The caller never waits on a provider.</li>
-<li><strong>The idempotency key</strong> is a name the caller invents for this one notification. Send it twice, we send once. <strong>Idempotent</strong> means doing it twice has the same result as once.</li>
+<li><strong>Ek type aur data, text nahi.</strong> Wording yahan ek template me rehti hai, toh copy aur translations badalte waqt orders service ko haath lagane ki zaroorat nahi.</li>
+<li><strong><code>202</code>, <code>200</code> nahi.</strong> Matlab &ldquo;mil gaya, bhej denge&rdquo;, na ki &ldquo;bhej diya&rdquo;. Caller kabhi provider ka wait nahi karta.</li>
+<li><strong>Idempotency key</strong> ek naam hai jo caller is ek notification ke liye khud banata hai. Do baar bheja, hum ek baar bhejte hain. <strong>Idempotent</strong> matlab do baar karne ka wahi result jo ek baar karne ka.</li>
 </ul>
 
 <!-- section: data -->
-<p>Two very different kinds of data, so two databases, plus Redis for what is short-lived.</p>
+<p>Do bilkul alag tarah ka data, toh do databases, aur jo cheezein short-lived hain unke liye Redis.</p>
 
-<h4>Small and rarely changing: PostgreSQL</h4>
+<h4>Chhota aur kam badalne wala: PostgreSQL</h4>
 <pre><code>CREATE TABLE settings (
   user_id, category, channel,      -- 'orders' | 'security' | 'offers'
   enabled  BOOLEAN NOT NULL,
@@ -105,9 +105,9 @@ CREATE TABLE devices (
 
 -- templates: (type, channel, locale) -> title, body
 --   body: 'Order {{orderId}} arrives {{eta}}'</code></pre>
-<p>A <strong>push token</strong> is the address of one app on one phone, handed over by Apple or Google. One user, several devices, several tokens. These tables are small, read by primary key, and give us plain transactions when a setting changes.</p>
+<p>Ek <strong>push token</strong> ek phone pe ek app ka address hota hai, jo Apple ya Google deta hai. Ek user, kai devices, kai tokens. Ye tables chhoti hain, primary key se padhi jaati hain, aur setting badalne pe hume seedhe-saadhe transactions de deti hain.</p>
 
-<h4>Big and write-heavy: Cassandra</h4>
+<h4>Bada aur write-heavy: Cassandra</h4>
 <pre><code>CREATE TABLE inbox_by_user (
   user_id BIGINT, created_at TIMESTAMP, notification_id UUID,
   type TEXT, title TEXT, body TEXT, read BOOLEAN,
@@ -121,8 +121,8 @@ CREATE TABLE deliveries (
   attempts INT, updated_at TIMESTAMP,
   PRIMARY KEY ((notification_id), channel)
 );</code></pre>
-<p>150 million writes a day growing 25 GB a day is what Cassandra is built for. We ask it two things &mdash; &ldquo;newest for this user&rdquo; and &ldquo;status of this notification&rdquo; &mdash; and each table is laid out for exactly one, so a read hits one group of rows on one server. The part in double brackets is the <strong>partition key</strong>: rows sharing it are stored together. Rows expire after 90 days, so there is no clean-up job.</p>
-<p>We store the finished text, not the template name, so a template change doesn't rewrite history. <strong>Redis</strong> holds the short-lived things: idempotency keys for 24 hours, rate-limit counters, and a cached copy of each user's settings.</p>
+<p>Din ke 150 million writes, aur roz 25 GB ka badhna &mdash; Cassandra isi ke liye bana hai. Hum usse do hi cheezein poochte hain &mdash; &ldquo;is user ka sabse naya&rdquo; aur &ldquo;is notification ka status&rdquo; &mdash; aur har table bilkul ek ke liye bichhayi gayi hai, toh ek read ek server pe rows ke ek hi group pe lagti hai. Double brackets wala hissa <strong>partition key</strong> hai: jin rows ki ye same hai, wo saath me store hoti hain. Rows 90 din baad khud expire ho jaati hain, toh koi clean-up job nahi chahiye.</p>
+<p>Hum final text store karte hain, template ka naam nahi, taki ek template badalne se history dobara na likhi jaaye. <strong>Redis</strong> short-lived cheezein rakhta hai: 24 ghante ke liye idempotency keys, rate-limit counters, aur har user ki settings ki ek cached copy.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
@@ -156,25 +156,25 @@ CREATE TABLE deliveries (
 </svg>
 </div>
 
-<p>A <strong>queue</strong> is a waiting line: one program puts messages in, <strong>workers</strong> take them out. If the workers are down, messages wait rather than vanish. Kafka and Amazon SQS are the usual choices.</p>
+<p>Ek <strong>queue</strong> matlab ek waiting line: ek program usme messages daalta hai, <strong>workers</strong> unhe nikaalte hain. Workers down hon to messages gayab hone ke bajaye wait karte hain. Kafka aur Amazon SQS aam choices hain.</p>
 
-<h4>Request 1: &ldquo;order 8812 has shipped&rdquo;</h4>
+<h4>Request 1: &ldquo;order 8812 ship ho gaya&rdquo;</h4>
 <ol>
-<li>The orders service calls <code>POST /v1/notifications</code> with a type, a user and an idempotency key.</li>
-<li>The <strong>API</strong> asks <strong>Redis</strong> whether it has seen that key. If so it returns the original ID and stops.</li>
-<li>Otherwise it puts the request on the <strong>queue for its priority</strong> and answers <code>202</code>. The caller is done.</li>
-<li>A <strong>processor</strong> picks it up, loads settings and devices (usually from Redis), and drops every channel the user turned off.</li>
-<li>For each channel left it fills the template, writes a <code>deliveries</code> row as <code>queued</code>, plus the inbox row for in-app, and puts one message on <strong>each channel's queue</strong>.</li>
-<li>A <strong>sender</strong> checks the rate limit and calls the <strong>provider</strong>. On success the status becomes <code>sent</code>; a dead push token means <code>failed</code> and the token is deleted.</li>
-<li>Email and SMS providers call back later with &ldquo;delivered&rdquo; or &ldquo;bounced&rdquo;. Push providers only confirm they accepted it, never that the phone showed it.</li>
+<li>Orders service <code>POST /v1/notifications</code> call karti hai, ek type, ek user aur ek idempotency key ke saath.</li>
+<li><strong>API</strong> <strong>Redis</strong> se poochta hai ki ye key pehle dekhi hai kya. Agar haan, to wahi purani ID lauta ke ruk jaata hai.</li>
+<li>Warna request ko <strong>uski priority wali queue</strong> pe daal deta hai aur <code>202</code> bol deta hai. Caller ka kaam khatam.</li>
+<li>Ek <strong>processor</strong> use uthata hai, settings aur devices load karta hai (aam taur pe Redis se), aur jo bhi channel user ne band kiya hai use hata deta hai.</li>
+<li>Jo channels bache, har ek ke liye wo template bharta hai, ek <code>deliveries</code> row <code>queued</code> likhta hai, in-app ke liye inbox row bhi, aur <strong>har channel ki queue</strong> pe ek message daal deta hai.</li>
+<li>Ek <strong>sender</strong> rate limit check karta hai aur <strong>provider</strong> ko call karta hai. Success pe status <code>sent</code> ho jaata hai; dead push token mila to <code>failed</code>, aur token delete kar diya jaata hai.</li>
+<li>Email aur SMS providers baad me call back karke batate hain &ldquo;delivered&rdquo; ya &ldquo;bounced&rdquo;. Push providers sirf itna confirm karte hain ki unhone le liya, ye kabhi nahi ki phone ne dikhaya.</li>
 </ol>
 
-<h4>Request 2: the user taps the bell icon</h4>
-<p><code>GET /v1/users/42/inbox?limit=20</code> reads the newest 20 rows from <code>inbox_by_user</code>. They are already stored together and sorted newest first, so it is one quick read, returned with a cursor for the next page.</p>
+<h4>Request 2: user bell icon tap karta hai</h4>
+<p><code>GET /v1/users/42/inbox?limit=20</code> <code>inbox_by_user</code> se sabse nayi 20 rows padhta hai. Wo pehle se hi saath store hain aur newest-first sorted hain, toh ye ek fatafat read hai, aur agle page ke liye ek cursor ke saath wapas aati hai.</p>
 
 <!-- section: deepDives -->
-<h4>1. How do we avoid sending the same thing twice?</h4>
-<p>Duplicates come from two places. <strong>The caller retries</strong> after a timeout, handled by the idempotency key:</p>
+<h4>1. Ek hi cheez do baar bhejne se kaise bachein?</h4>
+<p>Duplicates do jagah se aate hain. <strong>Caller timeout ke baad retry karta hai</strong> &mdash; ye idempotency key sambhal leti hai:</p>
 <pre><code>const key = `idem:${req.source}:${req.idempotencyKey}`;
 const id = randomUUID();
 // NX = only write if absent. EX = forget after 24 hours.
@@ -187,11 +187,11 @@ try {
   throw err;
 }
 return { notificationId: id };</code></pre>
-<p><strong>Our own queue delivers twice.</strong> Queues promise <strong>at-least-once</strong>: a sender that crashes after calling the provider but before saying &ldquo;done&rdquo; has its message handed to another. Exactly-once isn't available, because the call and the mark can't be one step, and at-most-once loses notifications on a crash.</p>
-<p><strong>The pick:</strong> at-least-once plus a check. Before calling the provider the sender writes <code>sent:{id}:{channel}</code> with <code>NX</code> and skips if it is there. One gap remains &mdash; a crash between key and call skips that send &mdash; so the key expires quickly and the retry goes through. For push we also pass the notification ID as the collapse key, so two copies show as one.</p>
+<p><strong>Apni hi queue do baar deliver kar deti hai.</strong> Queues <strong>at-least-once</strong> ka vaada karti hain: jo sender provider ko call karne ke baad, par &ldquo;done&rdquo; bolne se pehle crash ho gaya, uska message kisi aur ko de diya jaata hai. Exactly-once milta hi nahi, kyunki call aur mark ek step me nahi ho sakte, aur at-most-once crash pe notifications kho deta hai.</p>
+<p><strong>Humne kya chuna:</strong> at-least-once plus ek check. Provider ko call karne se pehle sender <code>sent:{id}:{channel}</code> ko <code>NX</code> ke saath likhta hai, aur agar wo pehle se hai to skip kar deta hai. Ek gap phir bhi reh jaata hai &mdash; key aur call ke beech crash ho jaaye to wo send skip ho jaayega &mdash; isliye key jaldi expire hoti hai aur retry nikal jaata hai. Push ke liye hum notification ID ko collapse key ki tarah bhi bhejte hain, taki do copies ek hi dikhein.</p>
 
-<h4>2. How do login codes stay fast during a marketing send?</h4>
-<p>A campaign adds 3,300/s on top of a 2,900/s peak. In one shared line a login code waits behind two million offers, and more workers don't help. <strong>The pick:</strong> one queue per priority, and the high queue's workers do nothing else.</p>
+<h4>2. Marketing send ke beech login codes fast kaise rehte hain?</h4>
+<p>Ek campaign 2,900/s ke peak ke upar 3,300/s aur daal deta hai. Ek hi shared line me login code do million offers ke peeche lag jaata hai, aur zyada workers se bhi kuch nahi hota. <strong>Humne kya chuna:</strong> har priority ki apni queue, aur high queue ke workers aur kuch karte hi nahi.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="Three priority queues fed by the API. The high queue holds almost nothing and its workers are idle, so a login code leaves at once. The normal queue holds a little. The low queue is deep with two million offers and drains slowly. Each queue has its own workers.">
@@ -227,85 +227,85 @@ return { notificationId: id };</code></pre>
 </svg>
 </div>
 
-<p>The same split happens after the processor: one queue per channel, so a slow SMS provider never holds up push. The campaign is cut up &mdash; a <strong>splitter</strong> turns the list into chunks of 1,000 users (<strong>fan-out</strong>) processed at a capped rate, so one crash costs one chunk. Users also get quiet hours and a Redis-counted cap of 3 offers a day.</p>
+<p>Yahi batwara processor ke baad bhi hota hai: har channel ki apni queue, taki ek slow SMS provider push ko kabhi na rok paaye. Campaign ko tukdon me kaata jaata hai &mdash; ek <strong>splitter</strong> us list ko 1,000 users ke chunks me todta hai (<strong>fan-out</strong>) jo ek capped rate pe process hote hain, toh ek crash ki keemat sirf ek chunk hai. Users ko quiet hours bhi milte hain aur Redis me gina gaya cap: din ke 3 offers.</p>
 
-<h4>3. What happens when a provider is slow or down?</h4>
-<p>Retrying forever hammers a struggling provider; giving up at once loses notifications that would have worked seconds later. So retry with growing waits, then set the message aside. That needs two kinds of failure told apart.</p>
+<h4>3. Provider slow ya down ho jaaye to kya hota hai?</h4>
+<p>Hamesha retry karte rehna ek pehle se struggle kar rahe provider ko aur peet deta hai; aur turant haar maan lena wo notifications kho deta hai jo kuch second baad chal jaate. Toh retry karo badhte hue waits ke saath, phir message ko side me rakh do. Iske liye do tarah ke failures alag pehchanne padte hain.</p>
 <ul>
-<li><strong>Short-term</strong> (timeout, &ldquo;too many requests&rdquo;): wait 1 s, then 2, 4, 8 &mdash; <strong>exponential backoff</strong> &mdash; plus a random <strong>jitter</strong>, so thousands of failures don't retry in the same instant.</li>
-<li><strong>Permanent</strong> (dead push token, non-existent address): retrying can never work. Mark failed, drop the address.</li>
+<li><strong>Short-term</strong> (timeout, &ldquo;too many requests&rdquo;): 1 s ruko, phir 2, 4, 8 &mdash; <strong>exponential backoff</strong> &mdash; aur saath me thoda random <strong>jitter</strong>, taki hazaaron failures ek hi pal me retry na karein.</li>
+<li><strong>Permanent</strong> (dead push token, aisa address jo hai hi nahi): retry kabhi kaam nahi karega. Failed mark karo, address hata do.</li>
 </ul>
-<p>After 5 tries a message moves to a <strong>dead-letter queue</strong>, where it waits for a person instead of blocking the line. If a provider keeps failing the sender stops calling it for a while: the circuit breaker pattern. Email and SMS can fail over to a second provider; push cannot, because only Apple reaches an iPhone.</p>
+<p>5 tries ke baad message <strong>dead-letter queue</strong> me chala jaata hai, jahan wo line block karne ke bajaye kisi insaan ka wait karta hai. Agar provider lagataar fail karta rahe to sender kuch der ke liye use call karna hi band kar deta hai: circuit breaker pattern. Email aur SMS doosre provider pe fail over kar sakte hain; push nahi kar sakta, kyunki iPhone tak sirf Apple hi pahunchta hai.</p>
 
 <!-- section: scaling -->
-<p>Say one sender does 200 sends per second: today's 2,900/s peak needs 15 senders, or 31 with a campaign running. Senders keep nothing between messages, so they are added when a queue grows and removed when it empties.</p>
+<p>Maan le ek sender 200 sends per second karta hai: aaj ke 2,900/s peak ke liye 15 senders chahiye, aur campaign chal raha ho to 31. Senders messages ke beech kuch rakhte hi nahi, toh queue badhne pe add kar do aur khaali hone pe hata do.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Breaks at 10&times; (29,000/s)</th><th>How you notice</th><th>Fix</th></tr>
-<tr><td>Provider rate limits. We can run 145 senders; the provider won't accept that much</td><td>Many &ldquo;too many requests&rdquo;; the oldest message in the channel queue keeps ageing</td><td>Ask for a higher limit, spread across providers, slow the low queue first</td></tr>
-<tr><td>Settings lookups, one per notification</td><td>PostgreSQL CPU climbs and it gets slow</td><td>Read from the Redis copy, go to PostgreSQL only on a miss, clear on change</td></tr>
-<tr><td>Storage: 250 GB a day, 22.5 TB for 90 days</td><td>Cassandra disks fill</td><td>Add servers; keep offers 30 days instead of 90</td></tr>
+<tr><th>10&times; pe kya tootta hai (29,000/s)</th><th>Pata kaise chalega</th><th>Fix</th></tr>
+<tr><td>Provider ke rate limits. Hum 145 senders chala sakte hain; provider itna lega hi nahi</td><td>Bahut saare &ldquo;too many requests&rdquo;; channel queue ka sabse purana message purana hota hi jaata hai</td><td>Zyada limit maango, providers me baant do, pehle low queue ko dheema karo</td></tr>
+<tr><td>Settings lookups, har notification pe ek</td><td>PostgreSQL ka CPU chadhta hai aur wo slow ho jaata hai</td><td>Redis wali copy se padho, miss pe hi PostgreSQL jao, change pe clear kar do</td></tr>
+<tr><td>Storage: din ke 250 GB, 90 din ke 22.5 TB</td><td>Cassandra ki disks bhar jaati hain</td><td>Servers add karo; offers 90 ke bajaye 30 din rakho</td></tr>
 </table></div>
 
-<p>At <strong>100&times;</strong> one queue cluster is not enough: run the pipeline per region. Campaigns become the main risk &mdash; 200 million users must spread over hours &mdash; and very active inboxes get capped at a few hundred rows. The number to watch at any size is <strong>queue lag</strong>, the age of the oldest waiting message: under a second on the high queue, and if it grows something downstream is too slow.</p>
+<p><strong>100&times;</strong> pe ek queue cluster kaafi nahi hai: poori pipeline har region me chalao. Ab sabse bada risk campaigns ban jaate hain &mdash; 200 million users ko ghanton me phailana padega &mdash; aur bahut active inboxes ko kuch sau rows pe cap kar diya jaata hai. Kisi bhi size pe dekhne wala number ek hi hai: <strong>queue lag</strong>, yaani sabse purane waiting message ki umar. High queue pe ye ek second se neeche rehna chahiye, aur ye badh raha hai to aage koi cheez slow ho rahi hai.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>What fails</th><th>User sees</th><th>How it is handled</th></tr>
-<tr><td>A sender crashes mid-send</td><td>Usually nothing; rarely a short delay</td><td>The queue never got &ldquo;done&rdquo; and hands it to another sender; the Redis check stops a second send</td></tr>
-<tr><td>An API server crashes</td><td>Nothing</td><td>Others take the requests. The caller retries, and the idempotency key makes that safe</td></tr>
-<tr><td>A provider is down</td><td>The notification is late</td><td>Backoff, circuit breaker, a second provider for email and SMS, dead-letter queue after 5 tries</td></tr>
-<tr><td>Redis is down</td><td>Possibly a duplicate</td><td>Keep accepting without the duplicate check. A repeated login code beats a missing one</td></tr>
-<tr><td>PostgreSQL is down</td><td>Offers late, urgent messages fine</td><td>Use cached settings; with no copy, still send security messages, which can't be turned off anyway</td></tr>
-<tr><td>Cassandra is down</td><td>The bell list won't load; push, email and SMS still arrive</td><td>Senders carry on; status updates queue up and are written when it returns</td></tr>
-<tr><td>A huge campaign starts</td><td>Offers slower, login codes on time</td><td>The low queue absorbs it; the high queue is untouched</td></tr>
+<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>Kaise handle hota hai</th></tr>
+<tr><td>Sender send ke beech crash ho gaya</td><td>Aam taur pe kuch nahi; kabhi-kabhaar thodi der</td><td>Queue ko &ldquo;done&rdquo; mila hi nahi, toh wo doosre sender ko de deti hai; Redis wala check doosri send rok leta hai</td></tr>
+<tr><td>Ek API server crash ho gaya</td><td>Kuch nahi</td><td>Baaki requests le lete hain. Caller retry karta hai, aur idempotency key use safe bana deti hai</td></tr>
+<tr><td>Provider down hai</td><td>Notification late aata hai</td><td>Backoff, circuit breaker, email aur SMS ke liye doosra provider, 5 tries ke baad dead-letter queue</td></tr>
+<tr><td>Redis down hai</td><td>Ho sakta hai ek duplicate aa jaaye</td><td>Duplicate check ke bina bhi accept karte raho. Ek dobara aaya login code uske na aane se behtar hai</td></tr>
+<tr><td>PostgreSQL down hai</td><td>Offers late, urgent messages theek</td><td>Cached settings use karo; copy bhi na ho to security messages phir bhi bhejo, wo waise bhi band nahi kiye ja sakte</td></tr>
+<tr><td>Cassandra down hai</td><td>Bell wali list load nahi hogi; push, email aur SMS phir bhi aate rahenge</td><td>Senders chalte rehte hain; status updates queue me lagte hain aur wapas aane pe likh diye jaate hain</td></tr>
+<tr><td>Ek bahut bada campaign start hota hai</td><td>Offers slow, login codes time pe</td><td>Low queue use soak kar leti hai; high queue ko kuch hota hi nahi</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Answer at once vs wait for the send.</strong> <code>202</code> means callers are never slowed by a provider, but they don't know it worked unless they check the status.</li>
-<li><strong>At-least-once vs at-most-once.</strong> We chose never to lose one. The price is a duplicate check on every send, and a rare duplicate when that check is down.</li>
-<li><strong>Cassandra vs PostgreSQL for the big tables.</strong> Cassandra takes the write load and expires rows itself, but only answers the two questions its tables were built for. At a tenth of this size, PostgreSQL would be simpler and enough.</li>
-<li><strong>Many queues vs one.</strong> Per priority and per channel keeps problems apart; it also means more to watch and more worker groups to size.</li>
-<li><strong>Storing the finished text vs the template name.</strong> The inbox shows what was really sent, at the cost of storage per row.</li>
+<li><strong>Turant jawab dena vs send ka wait karna.</strong> <code>202</code> matlab callers kabhi provider ki wajah se slow nahi hote, par unhe pata bhi nahi chalta ki kaam hua ya nahi, jab tak wo status check na karein.</li>
+<li><strong>At-least-once vs at-most-once.</strong> Humne chuna ki ek bhi na khoye. Keemat ye hai ki har send pe ek duplicate check lagta hai, aur jab wo check down ho to kabhi-kabhaar ek duplicate chala jaata hai.</li>
+<li><strong>Badi tables ke liye Cassandra vs PostgreSQL.</strong> Cassandra write load jhel leta hai aur rows khud expire kar deta hai, par sirf un do sawalon ka jawab deta hai jinke liye uski tables bani hain. Is size ke dasve hisse pe PostgreSQL simpler bhi hota aur kaafi bhi.</li>
+<li><strong>Kai queues vs ek.</strong> Har priority aur har channel ki alag queue problems ko alag rakhti hai; iska matlab ye bhi hai ki dekhne ko zyada hai aur worker groups bhi zyada size karne padte hain.</li>
+<li><strong>Final text store karna vs template ka naam.</strong> Inbox wahi dikhata hai jo asal me bheja gaya tha &mdash; keemat har row pe thoda zyada storage.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope (5 min).</strong> Which channels? Urgent mixed with marketing? Rough size?</li>
-<li><strong>Numbers (5 min).</strong> Per day, per second at peak, storage. Call out that it is write-heavy.</li>
-<li><strong>API and data (8 min).</strong> The send endpoint with its idempotency key, then the tables.</li>
-<li><strong>High level (10 min).</strong> Draw the boxes, walk one notification through.</li>
-<li><strong>Deep dives (12 min).</strong> Duplicates, priorities, provider failures &mdash; start with duplicates.</li>
-<li><strong>Wrap up (5 min).</strong> What breaks first, what you'd watch.</li>
+<li><strong>Scope (5 min).</strong> Kaunse channels? Urgent aur marketing mile hue hain? Rough size kya hai?</li>
+<li><strong>Numbers (5 min).</strong> Per day, peak pe per second, storage. Ye bolna mat bhoolna ki ye write-heavy hai.</li>
+<li><strong>API aur data (8 min).</strong> Send endpoint apni idempotency key ke saath, phir tables.</li>
+<li><strong>High level (10 min).</strong> Boxes banao, ek notification ko poore raaste chala ke dikhao.</li>
+<li><strong>Deep dives (12 min).</strong> Duplicates, priorities, provider failures &mdash; shuru duplicates se karo.</li>
+<li><strong>Wrap up (5 min).</strong> Sabse pehle kya tootega, aur tu kya watch karega.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Which channels &mdash; push, email, SMS, in-app?</li>
-<li>Are login codes mixed in with marketing?</li>
-<li>How many users, how many notifications each?</li>
-<li>Is late acceptable? Is lost acceptable?</li>
+<li>Kaunse channels &mdash; push, email, SMS, in-app?</li>
+<li>Login codes marketing ke saath mile hue hain kya?</li>
+<li>Kitne users, aur har ek ko kitne notifications?</li>
+<li>Late chalega? Lost chalega?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>A user has three devices?</strong> Three rows in <code>devices</code>, so push sends three times; reading on one marks it read for all.</li>
-<li><strong>Quiet hours across time zones?</strong> Store the time zone with the settings; the processor delays low-priority messages.</li>
-<li><strong>Must they arrive in order?</strong> Usually not. If &ldquo;delivered&rdquo; must never precede &ldquo;shipped&rdquo;, send both through the same queue partition for that user.</li>
-<li><strong>Adding WhatsApp?</strong> A queue, a sender and templates. Nothing before the processor changes.</li>
+<li><strong>User ke teen devices hain to?</strong> <code>devices</code> me teen rows, toh push teen baar jaata hai; ek pe padh liya to sabke liye read mark ho jaata hai.</li>
+<li><strong>Time zones ke across quiet hours?</strong> Settings ke saath time zone store karo; processor low-priority messages ko rok ke rakhta hai.</li>
+<li><strong>Kya order me aana zaroori hai?</strong> Aam taur pe nahi. Agar &ldquo;delivered&rdquo; kabhi &ldquo;shipped&rdquo; se pehle nahi aana chahiye, to us user ke dono messages ek hi queue partition se bhejo.</li>
+<li><strong>WhatsApp add karna ho to?</strong> Ek queue, ek sender aur templates. Processor se pehle kuch bhi nahi badalta.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>One API lets every team reach users across push, email, SMS and in-app.</li>
-<li>Callers send a type and data and get <code>202</code> at once; the real send happens later from a queue.</li>
-<li>An idempotency key, checked in Redis, stops a retried request from sending twice.</li>
-<li>Queues deliver at least once, so senders check a key before calling a provider.</li>
-<li>Separate queues per priority keep login codes fast during a marketing send, and per channel stop a slow SMS provider holding up push.</li>
-<li>Short-term errors retry with growing waits and jitter; permanent ones are marked failed and the bad address removed.</li>
-<li>After 5 failures a message moves to a dead-letter queue so it stops blocking the line.</li>
-<li>It is write-heavy, about 5 writes per read, so big tables go in Cassandra and small ones in PostgreSQL.</li>
-<li>Queue lag, the age of the oldest waiting message, is the first thing to watch.</li>
+<li>Ek API se har team users tak push, email, SMS aur in-app pe pahunch jaati hai.</li>
+<li>Callers ek type aur data bhejte hain aur turant <code>202</code> paate hain; asli send baad me queue se hota hai.</li>
+<li>Ek idempotency key, jo Redis me check hoti hai, retry hui request ko do baar bhejne se rokti hai.</li>
+<li>Queues at least once deliver karti hain, isliye senders provider ko call karne se pehle ek key check karte hain.</li>
+<li>Har priority ki alag queue marketing send ke beech login codes fast rakhti hai, aur har channel ki alag queue ek slow SMS provider ko push rokne nahi deti.</li>
+<li>Short-term errors badhte waits aur jitter ke saath retry hote hain; permanent wale failed mark hote hain aur kharab address hata diya jaata hai.</li>
+<li>5 failures ke baad message dead-letter queue me chala jaata hai, taki wo line block karna band kar de.</li>
+<li>Ye write-heavy hai, lagbhag 5 writes per read, isliye badi tables Cassandra me aur chhoti PostgreSQL me jaati hain.</li>
+<li>Queue lag, yaani sabse purane waiting message ki umar, sabse pehle dekhne wali cheez hai.</li>
 </ul>
