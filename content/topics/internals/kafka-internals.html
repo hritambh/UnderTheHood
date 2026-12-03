@@ -1,6 +1,6 @@
 <!--
 title: How Kafka Stores and Delivers a Message
-summary: Kafka in se ek queue nahi, ek append-only log hai jo disk pe padi rehti hai. Partitions, offsets, consumer groups aur wo ek baat jo sab samjha deti hai — Kafka message delete nahi karta, consumer apni jagah yaad rakhta hai.
+summary: Inside, Kafka is not a queue but an append-only log sitting on disk. Partitions, offsets, consumer groups, and the one fact that explains the rest — Kafka never deletes the message, the consumer remembers where it got to.
 category: Kafka
 order: 50
 related: rabbitmq-routing, notification-service, redis-persistence, hook-orchestrator
@@ -8,35 +8,35 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 -->
 
 <!-- section: what -->
-<p><strong>Apache Kafka</strong> ek distributed event log hai. Log ka matlab yahan wahi hai jo diary ka hota hai: naye entries sirf <em>end me</em> add hote hain, aur purane entries badalte nahi.</p>
+<p><strong>Apache Kafka</strong> is a distributed event log. &ldquo;Log&rdquo; here means what it means in a diary: new entries are only ever added at the end, and old entries do not change.</p>
 
-<p>Yahi ek baat usse baaki message queues se alag karti hai. RabbitMQ me consumer message uthata hai aur wo queue se <em>hat</em> jaata hai. Kafka me message apni jagah padi rehti hai &mdash; retention period tak &mdash; aur <strong>consumer khud yaad rakhta hai ki wo kahan tak padh chuka hai</strong>. Us jagah ka naam hai <strong>offset</strong>.</p>
+<p>That one thing separates it from other message queues. In RabbitMQ a consumer takes a message and it <em>leaves</em> the queue. In Kafka the message stays where it is, for the whole retention period, and <strong>the consumer remembers how far it has read</strong>. That position is called the <strong>offset</strong>.</p>
 
-<p>Is ek design choice se sab kuch nikalta hai:</p>
+<p>Everything else follows from that design choice:</p>
 
 <ul>
-<li>Kai consumer groups ek hi data alag-alag speed pe padh sakte hain.</li>
-<li>Ek consumer purana data dobara padh sakta hai &mdash; bas offset peeche kar do.</li>
-<li>Broker ko per-message state rakhni hi nahi padti, isiliye wo itna fast hai.</li>
+<li>Several consumer groups can read the same data at their own speed.</li>
+<li>A consumer can re-read old data &mdash; just move the offset back.</li>
+<li>The broker keeps no per-message state, which is why it is so fast.</li>
 </ul>
 
-<p>Ye <strong>Kafka 3.7</strong> ki baat hai, KRaft mode ke saath (ZooKeeper ab zaroori nahi). Ye topic ek hi cheez follow karta hai: <em>ek message producer se consumer tak kaise pahunchta hai</em>.</p>
+<p>This is <strong>Kafka 3.7</strong> in KRaft mode, so ZooKeeper is no longer needed. This topic follows one thing: <em>how a message gets from producer to consumer</em>.</p>
 
-<p class="note">One-line version: Kafka ek partitioned append-only log hai jisme broker message delete nahi karta &mdash; consumer apna offset yaad rakhta hai, aur wahi sab kuch tay karta hai.</p>
+<p class="note">One-line version: Kafka is a partitioned append-only log where the broker never deletes on read &mdash; the consumer tracks its own offset, and that decides everything else.</p>
 
 <!-- section: why -->
-<p>Andar dekhne ke baad ye cheezein apne aap samajh aati hain:</p>
+<p>Once you have looked inside, these stop being surprising:</p>
 
 <ul>
-<li><strong>&ldquo;Order guarantee&rdquo; ka asli matlab.</strong> Kafka order sirf <em>ek partition</em> ke in deta hai, topic ke in nahi. Isliye &ldquo;ek user ke saare events in order&rdquo; chahiye to user id ko key banana padta hai. Ye aadhe production bugs ki jadd hai.</li>
-<li><strong>Consumer lag kyun badhta hai, aur usme kya dekhna hai.</strong> Lag = latest offset &minus; committed offset. Wo ek number hai, aur usko dekhna seekh lo to debugging aadhi ho jaati hai.</li>
-<li><strong>Rebalance kyun dard deta hai.</strong> Ek consumer add ya remove hone pe poora group thodi der ruk jaata hai. Wajah partition assignment hai.</li>
-<li><strong>Duplicate messages kyun aate hain.</strong> Default delivery at-least-once hai. Consumer idempotent na ho to wo bug hai, Kafka ki galti nahi.</li>
-<li><strong>Kafka kab galat choice hai.</strong> Per-message ack, priority queue, ya ek message ko ek hi consumer ko dena &mdash; ye Kafka ke design ke khilaf hain.</li>
+<li><strong>What the &ldquo;ordering guarantee&rdquo; actually means.</strong> Kafka orders within <em>one partition</em>, not within a topic. So if you want all of one user's events in order, the user id has to be the key. This is behind half of all production bugs with Kafka.</li>
+<li><strong>Why consumer lag grows, and what to look at.</strong> Lag is the latest offset minus the committed offset. It is one number, and learning to read it halves your debugging.</li>
+<li><strong>Why rebalances hurt.</strong> Adding or removing a consumer pauses the whole group for a moment. The reason is partition assignment.</li>
+<li><strong>Why duplicate messages arrive.</strong> Delivery is at-least-once by default. If your consumer is not idempotent, that is your bug, not Kafka's.</li>
+<li><strong>When Kafka is the wrong choice.</strong> Per-message acks, priority queues, or giving one message to exactly one consumer all cut against its design.</li>
 </ul>
 
 <!-- section: bigPicture -->
-<p>Chaar cheezein hain, aur bas.</p>
+<p>There are four things, and that is all.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 280" role="img" aria-label="A producer writes to a topic split into three partitions spread over three brokers; each partition has a leader and followers, and a consumer group assigns one consumer per partition">
@@ -83,27 +83,29 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 </div>
 
 <ul>
-<li><strong>Topic</strong> &mdash; ek naam, jaise <code>orders</code>. Wo khud kuch store nahi karta.</li>
-<li><strong>Partition</strong> &mdash; asli log. Ek topic kai partitions me bata hota hai, aur har partition ek alag file-set hai, ek alag broker pe. <strong>Order sirf yahan guarantee hai.</strong></li>
-<li><strong>Broker</strong> &mdash; ek Kafka server. Har partition ka ek <em>leader</em> broker hota hai jo reads aur writes handle karta hai, aur kuch <em>followers</em> jo usse copy karte hain.</li>
-<li><strong>Consumer group</strong> &mdash; consumers ka ek jhund jo kaam baant lete hain. Har partition group ke in exactly ek consumer ko milta hai. Do alag groups wahi data alag-alag padh sakte hain.</li>
+<li><strong>Topic</strong> &mdash; a name, like <code>orders</code>. It stores nothing itself.</li>
+<li><strong>Partition</strong> &mdash; the actual log. A topic is split into several, and each partition is a separate set of files on a separate broker. <strong>Order is guaranteed only here.</strong></li>
+<li><strong>Broker</strong> &mdash; one Kafka server. Each partition has a <em>leader</em> broker that handles reads and writes, plus <em>followers</em> that copy from it.</li>
+<li><strong>Consumer group</strong> &mdash; a set of consumers sharing the work. Within a group, each partition goes to exactly one consumer. Two different groups can read the same data independently.</li>
 </ul>
 
 <!-- section: walkthrough -->
-<p>Ek <code>order_placed</code> event ko shuru se aakhir tak follow karte hain.</p>
+<p>Follow one <code>order_placed</code> event from start to finish.</p>
 
 <ol>
-<li><strong>Producer partition chunta hai.</strong> Agar message me key hai (jaise <code>customer_id</code>), to <code>hash(key) % partitions</code>. Key nahi hai to batches round-robin jaate hain. <strong>Yahi wo jagah hai jahan ordering tay hoti hai.</strong></li>
-<li><strong>Producer batch banata hai.</strong> Wo message ko turant nahi bhejta; <code>linger.ms</code> tak rukta hai aur usi partition ke aur messages ikatthe karta hai, phir ek saath, compressed bhejta hai.</li>
-<li><strong>Request leader broker ko jaati hai.</strong> Producer ko metadata se pata hai ki us partition ka leader kaun hai.</li>
-<li><strong>Leader log ke end me append karta hai.</strong> Message ko ek <strong>offset</strong> milta hai &mdash; ek badhta hua number, us partition ke in. Append hamesha file ke end me hota hai, to disk seek nahi hoti &mdash; ye sequential write hai, aur isiliye itna fast hai.</li>
-<li><strong>Followers pull karte hain.</strong> Jo followers leader ke saath chal rahe hain, unhe <strong>ISR</strong> (in-sync replicas) kehte hain.</li>
-<li><strong>Ack wapas jaata hai.</strong> <code>acks=1</code> pe leader ke likhte hi; <code>acks=all</code> pe jab saare ISR likh chuke hon. Ye durability ka asli knob hai.</li>
-<li><strong>Consumer poll karta hai.</strong> Kafka push nahi karta &mdash; consumer apne offset se aage ka data maangta hai. Isiliye slow consumer broker ko nahi dubota.</li>
-<li><strong>Broker data seedha file se bhejta hai.</strong> Page cache se network pe, bina application memory me copy kiye. Isi wajah se ek broker lakhon messages per second kar leta hai.</li>
-<li><strong>Consumer process karta hai, phir offset commit karta hai.</strong> Offset ek internal topic <code>__consumer_offsets</code> me likha jaata hai. Commit <em>process ke baad</em> hota hai &mdash; isiliye crash pe message dobara aata hai, at-least-once.</li>
-<li><strong>Message abhi bhi wahin hai.</strong> Kuch delete nahi hua. Wo retention (default 7 din) tak padi rehti hai, aur koi doosra consumer group usse offset 0 se padh sakta hai.</li>
+<li><strong>The producer picks a partition.</strong> With a key (say <code>customer_id</code>) it is <code>hash(key) % partitions</code>. Without a key, batches go round-robin. <strong>This is where ordering is decided.</strong></li>
+<li><strong>The producer batches.</strong> It does not send immediately; it waits up to <code>linger.ms</code>, collects more messages for the same partition, and sends them together, compressed.</li>
+<li><strong>The request goes to the leader broker.</strong> The producer knows which broker leads that partition from its metadata.</li>
+<li><strong>The leader appends to the end of the log.</strong> The message gets an <strong>offset</strong> &mdash; an increasing number within that partition. The append is always at the end of the file, so there is no disk seek. It is a sequential write, which is why it is so fast.</li>
+<li><strong>Followers pull.</strong> Those keeping up with the leader are the <strong>ISR</strong>, the in-sync replicas.</li>
+<li><strong>The ack goes back.</strong> With <code>acks=1</code> as soon as the leader has written it; with <code>acks=all</code> once every in-sync replica has. This is the real durability knob.</li>
+<li><strong>The consumer polls.</strong> Kafka does not push &mdash; the consumer asks for data from its own offset onward. That is why a slow consumer cannot drown the broker.</li>
+<li><strong>The broker sends straight from the file.</strong> From the page cache to the network, without copying into application memory. This is how one broker handles hundreds of thousands of messages a second.</li>
+<li><strong>The consumer processes, then commits the offset.</strong> The offset is written to an internal topic, <code>__consumer_offsets</code>. The commit happens <em>after</em> processing &mdash; which is why a crash replays the message, giving at-least-once.</li>
+<li><strong>The message is still there.</strong> Nothing was deleted. It stays for the retention period (7 days by default), and another consumer group can read it from offset 0.</li>
 </ol>
+
+<p class="note">Swap step 9 around &mdash; commit first, then process &mdash; and you get at-most-once: a crash loses the message. You have to pick one; &ldquo;exactly once&rdquo; is a separate and more expensive thing.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="One message travels from producer batch to the partition leader, which appends it at the next offset while followers replicate; the consumer polls from its own offset, processes, and then commits the new offset to an internal topic, leaving the message in place">
@@ -147,93 +149,91 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 </svg>
 </div>
 
-<p class="note">Step 9 ko ulta kar do &mdash; pehle commit, phir process &mdash; to at-most-once mil jaata hai: crash pe message gum. Dono me se ek chunna padta hai; &ldquo;exactly once&rdquo; alag aur expensive cheez hai.</p>
-
 <!-- section: storage -->
-<p>Ek partition disk pe ek folder hai, jisme kai files hain.</p>
+<p>On disk a partition is a folder holding several files.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Cheez</th><th>Kahan</th><th>Kya rakhti hai</th></tr>
-<tr><td>Segment (<code>.log</code>)</td><td>Partition folder</td><td>Asli messages. Ek segment bharne pe (default 1&nbsp;GB) naya ban jaata hai.</td></tr>
-<tr><td>Offset index (<code>.index</code>)</td><td>Har segment ke saath</td><td>Offset &rarr; file me byte position. Isliye &ldquo;offset 50,000 se do&rdquo; ek seek hai, scan nahi.</td></tr>
-<tr><td>Time index (<code>.timeindex</code>)</td><td>Har segment ke saath</td><td>Timestamp &rarr; offset. &ldquo;Kal subah se replay karo&rdquo; isi se chalta hai.</td></tr>
-<tr><td>Page cache</td><td>OS ki RAM</td><td>Hal hi ka data. Kafka apna cache nahi rakhta &mdash; wo OS pe chhod deta hai.</td></tr>
-<tr><td><code>__consumer_offsets</code></td><td>Ek normal Kafka topic</td><td>Har group ka har partition pe committed offset. Compacted hai.</td></tr>
+<tr><th>File</th><th>Where</th><th>What it holds</th></tr>
+<tr><td>Segment (<code>.log</code>)</td><td>The partition folder</td><td>The messages themselves. When a segment fills (1&nbsp;GB by default) a new one starts.</td></tr>
+<tr><td>Offset index (<code>.index</code>)</td><td>Beside each segment</td><td>Offset to byte position in the file. That is why &ldquo;start me at offset 50,000&rdquo; is one seek, not a scan.</td></tr>
+<tr><td>Time index (<code>.timeindex</code>)</td><td>Beside each segment</td><td>Timestamp to offset. This is what &ldquo;replay from yesterday morning&rdquo; uses.</td></tr>
+<tr><td>Page cache</td><td>The OS's RAM</td><td>Recent data. Kafka keeps no cache of its own; it leaves that to the OS.</td></tr>
+<tr><td><code>__consumer_offsets</code></td><td>An ordinary Kafka topic</td><td>Each group's committed offset per partition. It is compacted.</td></tr>
 </table></div>
 
-<p>Do baatein yahan chhupi hain. <strong>Kafka apna cache nahi banata</strong> &mdash; wo OS ke page cache pe tikta hai, isliye uska JVM heap chhota reh sakta hai. Aur <strong>purana data segment ke level pe delete hota hai</strong> &mdash; poori file ek saath, kyunki ek-ek message delete karna random I/O hoga.</p>
+<p>Two things hide in there. <strong>Kafka builds no cache of its own</strong> &mdash; it leans on the OS page cache, which is why its JVM heap can stay small. And <strong>old data is deleted a whole segment at a time</strong>, because deleting individual messages would mean random I/O.</p>
 
-<p>Retention do tarah ki hoti hai: <strong>delete</strong> (umar ya size se purani segments hatao) aur <strong>compact</strong> (har key ki sirf aakhri value rakho &mdash; isi se <code>__consumer_offsets</code> chalta hai).</p>
+<p>There are two kinds of retention: <strong>delete</strong> (drop segments older or larger than the limit) and <strong>compact</strong> (keep only the last value per key &mdash; which is how <code>__consumer_offsets</code> works).</p>
 
 <!-- section: guarantees -->
-<h4>Jo tu trust kar sakta hai</h4>
+<h4>What you can rely on</h4>
 
 <ul>
-<li><strong>Ek partition ke in order.</strong> Jo pehle likha gaya, wo pehle padha jaayega, hamesha.</li>
-<li><strong>Durability, <code>acks=all</code> ke saath.</strong> Message tab tak acknowledged nahi hota jab tak saare in-sync replicas usse likh na lein.</li>
-<li><strong>At-least-once delivery</strong> default setup me.</li>
-<li><strong>Replay.</strong> Retention ke in ka data kisi bhi offset ya timestamp se dobara padha ja sakta hai.</li>
-<li><strong>Consumer isolation.</strong> Ek group ka slow hona doosre group ko affect nahi karta.</li>
+<li><strong>Order within one partition.</strong> What was written first is read first, always.</li>
+<li><strong>Durability with <code>acks=all</code>.</strong> A message is not acknowledged until every in-sync replica has written it.</li>
+<li><strong>At-least-once delivery</strong> in the default setup.</li>
+<li><strong>Replay.</strong> Anything within the retention period can be re-read from any offset or timestamp.</li>
+<li><strong>Consumer isolation.</strong> One group falling behind does not affect another.</li>
 </ul>
 
-<h4>Jo log galti se maan lete hain</h4>
+<h4>What people wrongly assume</h4>
 
 <ul>
-<li><strong>&ldquo;Topic me order guarantee hai.&rdquo;</strong> Nahi &mdash; sirf partition me. Teen partitions matlab teen alag timelines.</li>
-<li><strong>&ldquo;Exactly-once by default hai.&rdquo;</strong> Nahi. Wo transactions aur idempotent producer ke saath aata hai, aur sirf Kafka ke in (read-process-write). Tera external DB write usme nahi aata.</li>
-<li><strong>&ldquo;Consumer ke padhte hi message delete ho jaata hai.&rdquo;</strong> Nahi &mdash; sirf offset aage badhta hai. Data retention tak wahi padi rehti hai.</li>
-<li><strong>&ldquo;<code>acks=all</code> matlab data disk pe hai.&rdquo;</strong> Nahi &mdash; wo replicas ke page cache me ho sakta hai. <code>fsync</code> alag setting hai, aur Kafka durability ke liye replication pe tikta hai, disk flush pe nahi.</li>
-<li><strong>&ldquo;Zyada consumers matlab zyada throughput.&rdquo;</strong> Partitions se zyada consumers bekaar baithte hain. Limit partition count hai.</li>
+<li><strong>&ldquo;A topic is ordered.&rdquo;</strong> It is not &mdash; only a partition is. Three partitions means three separate timelines.</li>
+<li><strong>&ldquo;Exactly-once is the default.&rdquo;</strong> It is not. It comes with transactions and an idempotent producer, and only within Kafka (read-process-write). Your external database write is not covered.</li>
+<li><strong>&ldquo;The message is deleted once a consumer reads it.&rdquo;</strong> No &mdash; only the offset moves. The data stays for the retention period.</li>
+<li><strong>&ldquo;<code>acks=all</code> means it is on disk.&rdquo;</strong> No &mdash; it may be in the replicas' page cache. <code>fsync</code> is a separate setting, and Kafka leans on replication for durability rather than on flushing.</li>
+<li><strong>&ldquo;More consumers means more throughput.&rdquo;</strong> Consumers beyond the partition count sit idle. The partition count is the cap.</li>
 </ul>
 
 <!-- section: performance -->
-<p>Walkthrough ke steps se hi saara performance nikal aata hai. Numbers example ke liye hain, benchmark nahi.</p>
+<p>All the performance falls out of the walkthrough steps. These numbers are made up for the example, not benchmarks.</p>
 
 <ul>
-<li><strong>Append cheap hai (step 4).</strong> Sequential disk write hai, seek nahi. Ek disk pe ye random writes se 100&times; fast ho sakta hai.</li>
-<li><strong>Read bhi cheap hai (step 8).</strong> Data page cache se seedha socket pe jaata hai, application memory me copy hue bina. Hal hi ka data padhne wale consumers disk ko chhoote hi nahi.</li>
-<li><strong>Batching sabse bada lever hai (step 2).</strong> <code>linger.ms=5</code> aur <code>batch.size=64KB</code> throughput ko kai guna kar dete hain, 5&nbsp;ms latency dekar.</li>
-<li><strong><code>acks=all</code> ka cost.</strong> Har write ko slowest in-sync replica ka wait karna padta hai. 2&nbsp;ms replication pe 1&nbsp;ms wali write 3&nbsp;ms ban jaati hai.</li>
-<li><strong>Purana data padhna expensive hai.</strong> Wo page cache me nahi hai, to disk se aata hai &mdash; aur wo cache ko doosre consumers ke liye kharab bhi karta hai.</li>
-<li><strong>Bahut saari partitions ka apna cost hai.</strong> Har partition ka apna file handle aur memory buffer hota hai. Ek broker pe hazaaron partitions rebalance ko slow kar dete hain.</li>
+<li><strong>Appending is cheap (step 4).</strong> It is a sequential disk write with no seek. On a spinning disk that can be 100 times faster than random writes.</li>
+<li><strong>Reading is cheap too (step 8).</strong> Data goes from the page cache straight to the socket without being copied into application memory. Consumers reading recent data never touch the disk.</li>
+<li><strong>Batching is the biggest lever (step 2).</strong> <code>linger.ms=5</code> and <code>batch.size=64KB</code> multiply throughput several times over, for 5&nbsp;ms of latency.</li>
+<li><strong>What <code>acks=all</code> costs.</strong> Every write waits for the slowest in-sync replica. At 2&nbsp;ms of replication, a 1&nbsp;ms write becomes 3&nbsp;ms.</li>
+<li><strong>Reading old data is expensive.</strong> It is not in the page cache, so it comes off disk &mdash; and it evicts cache that other consumers were using.</li>
+<li><strong>Lots of partitions cost something.</strong> Each one has its own file handles and memory buffers. Thousands on one broker make rebalances slow.</li>
 </ul>
 
 <!-- section: failure -->
-<p>Step 4 ke beech me leader broker mar jaata hai. Ab kya hota hai:</p>
+<p>The leader broker dies in the middle of step 4. Here is what happens:</p>
 
 <ol>
-<li><strong>Producer ko ack nahi milta</strong> aur uska request timeout ho jaata hai.</li>
-<li><strong>Controller (KRaft) leader ko mara hua maanta hai</strong> jab uska session heartbeat chhoot jaata hai.</li>
-<li><strong>Naya leader chuna jaata hai</strong> &mdash; ISR me se ek. Wo in-sync tha, to uske paas har acknowledged message hai.</li>
-<li><strong>Producer metadata refresh karta hai</strong> aur naye leader ko dobara bhejta hai.</li>
-<li><strong>Yahin duplicate banta hai.</strong> Agar purana leader ne likh liya tha par ack bhejne se pehle mar gaya, to retry wahi message dobara likhta hai. <code>enable.idempotence=true</code> isko rokta hai: producer har message pe ek sequence number bhejta hai, aur broker duplicate hata deta hai.</li>
-<li><strong>Consumer side pe:</strong> consumer naye leader se wahi offset maangta hai jahan se wo chhoda tha. Jo offset commit ho chuka tha wo safe hai; jo process ho chuka tha par commit nahi, wo dobara aayega.</li>
+<li><strong>The producer gets no ack</strong> and its request times out.</li>
+<li><strong>The controller (KRaft) decides the leader is dead</strong> when its session heartbeat is missed.</li>
+<li><strong>A new leader is elected</strong> from the ISR. Because it was in sync, it has every acknowledged message.</li>
+<li><strong>The producer refreshes its metadata</strong> and retries against the new leader.</li>
+<li><strong>This is where a duplicate can appear.</strong> If the old leader had written the message but died before sending the ack, the retry writes it again. <code>enable.idempotence=true</code> stops that: the producer sends a sequence number with each message and the broker drops duplicates.</li>
+<li><strong>On the consumer side:</strong> the consumer asks the new leader for the same offset it left off at. Anything committed is safe; anything processed but not committed arrives again.</li>
 </ol>
 
-<h4>Kya gum ho sakta hai, kya nahi</h4>
+<h4>What can be lost, and what cannot</h4>
 
 <div class="table-wrap"><table>
-<tr><th>Setting</th><th>Leader marne pe</th></tr>
-<tr><td><code>acks=0</code></td><td>Message gum ho sakta hai. Producer ne intezaar hi nahi kiya.</td></tr>
-<tr><td><code>acks=1</code></td><td>Gum ho sakta hai: leader ne likh liya, par followers tak pahunchne se pehle mar gaya.</td></tr>
-<tr><td><code>acks=all</code> + <code>min.insync.replicas=2</code></td><td>Acknowledged message gum nahi hoga, kyunki kam se kam do replicas ke paas hai.</td></tr>
-<tr><td><code>unclean.leader.election=true</code></td><td>Out-of-sync replica leader ban sakta hai &mdash; data gum. Isse <code>false</code> rakho.</td></tr>
+<tr><th>Setting</th><th>If the leader dies</th></tr>
+<tr><td><code>acks=0</code></td><td>The message can be lost. The producer never waited.</td></tr>
+<tr><td><code>acks=1</code></td><td>Can be lost: the leader wrote it, then died before any follower had it.</td></tr>
+<tr><td><code>acks=all</code> with <code>min.insync.replicas=2</code></td><td>An acknowledged message is not lost, because at least two replicas hold it.</td></tr>
+<tr><td><code>unclean.leader.election=true</code></td><td>An out-of-sync replica can become leader, and data is lost. Keep this <code>false</code>.</td></tr>
 </table></div>
 
 <!-- section: settings -->
 <div class="table-wrap"><table>
-<tr><th>Setting</th><th>Kya badalta hai</th><th>Kab chhedo</th></tr>
-<tr><td><code>acks</code> (producer)</td><td>Kitne replicas ka wait karna hai</td><td>Payments jaisi jagah pe <code>all</code>. Logs/metrics pe <code>1</code> theek hai.</td></tr>
-<tr><td><code>min.insync.replicas</code> (topic)</td><td><code>acks=all</code> ke liye kam se kam kitne replicas chahiye</td><td>3 replicas ke saath 2 rakho. 1 rakhne se <code>acks=all</code> ka matlab hi khatam.</td></tr>
-<tr><td><code>linger.ms</code> (producer)</td><td>Batch bhejne se pehle kitna rukna hai</td><td>Throughput chahiye to 5&ndash;20. Lowest latency chahiye to 0.</td></tr>
-<tr><td><code>enable.idempotence</code> (producer)</td><td>Retry pe duplicate rokta hai</td><td>Hamesha <code>true</code>. Naye versions me ye default hai.</td></tr>
-<tr><td><code>max.poll.interval.ms</code> (consumer)</td><td>Do polls ke beech max gap, warna consumer mara hua maana jaata hai</td><td>Processing lambi ho to badhao &mdash; warna rebalance loop banta hai.</td></tr>
-<tr><td><code>retention.ms</code> (topic)</td><td>Data kitne din rehta hai</td><td>Replay window kitni chahiye, uske hisaab se. Default 7 din.</td></tr>
-<tr><td><code>cleanup.policy</code> (topic)</td><td><code>delete</code> ya <code>compact</code></td><td>Topic ek event stream hai to <code>delete</code>; current-state table hai to <code>compact</code>.</td></tr>
+<tr><th>Setting</th><th>What it changes</th><th>When to touch it</th></tr>
+<tr><td><code>acks</code> (producer)</td><td>How many replicas to wait for</td><td><code>all</code> for anything like payments. <code>1</code> is fine for logs and metrics.</td></tr>
+<tr><td><code>min.insync.replicas</code> (topic)</td><td>How many replicas <code>acks=all</code> requires</td><td>Set 2 with 3 replicas. Setting 1 makes <code>acks=all</code> meaningless.</td></tr>
+<tr><td><code>linger.ms</code> (producer)</td><td>How long to wait before sending a batch</td><td>5&ndash;20 for throughput. 0 for lowest latency.</td></tr>
+<tr><td><code>enable.idempotence</code> (producer)</td><td>Stops duplicates from retries</td><td>Always <code>true</code>. It is the default in newer versions.</td></tr>
+<tr><td><code>max.poll.interval.ms</code> (consumer)</td><td>Longest gap between polls before the consumer is declared dead</td><td>Raise it for long processing, or you get a rebalance loop.</td></tr>
+<tr><td><code>retention.ms</code> (topic)</td><td>How long data stays</td><td>Set it by how far back you want to replay. Default is 7 days.</td></tr>
+<tr><td><code>cleanup.policy</code> (topic)</td><td><code>delete</code> or <code>compact</code></td><td><code>delete</code> for an event stream; <code>compact</code> for a current-state table.</td></tr>
 </table></div>
 
 <!-- section: tryIt -->
-<p>Ye saare commands Kafka ke apne <code>bin/</code> folder se chalte hain, ek default install pe.</p>
+<p>These all run from Kafka's own <code>bin/</code> folder on a default install.</p>
 
 <pre><code># create a topic with 3 partitions
 bin/kafka-topics.sh --create --topic orders \
@@ -243,7 +243,7 @@ bin/kafka-topics.sh --create --topic orders \
 bin/kafka-topics.sh --describe --topic orders \
   --bootstrap-server localhost:9092</code></pre>
 
-<p>Output me har partition ki <code>Leader</code>, <code>Replicas</code> aur <code>Isr</code> list dikhti hai. ISR replicas se chhoti ho, to koi follower peeche chal raha hai.</p>
+<p>The output shows each partition's <code>Leader</code>, <code>Replicas</code> and <code>Isr</code> list. If the ISR is shorter than the replica list, a follower is lagging.</p>
 
 <pre><code># write with a key — watch one key always land in one partition
 bin/kafka-console-producer.sh --topic orders \
@@ -258,38 +258,39 @@ bin/kafka-console-consumer.sh --topic orders \
   --bootstrap-server localhost:9092 --from-beginning \
   --property print.partition=true --property print.key=true</code></pre>
 
-<p><code>cust-1</code> ke dono messages ek hi partition me dikhenge, aur usi order me. <code>cust-2</code> shayad kisi aur partition me. <strong>Yahi &ldquo;order per key&rdquo; ka matlab hai.</strong></p>
+<p>Both <code>cust-1</code> messages appear in the same partition, in that order. <code>cust-2</code> will probably be elsewhere. <strong>That is what &ldquo;ordering per key&rdquo; means.</strong></p>
 
 <pre><code># consumer lag — the most-run command in production
 bin/kafka-consumer-groups.sh --describe --group billing \
   --bootstrap-server localhost:9092</code></pre>
 
-<p>Isme har partition pe <code>CURRENT-OFFSET</code>, <code>LOG-END-OFFSET</code> aur <code>LAG</code> dikhta hai. Lag badhta jaaye to consumer produce rate se peeche hai.</p>
+<p>This shows <code>CURRENT-OFFSET</code>, <code>LOG-END-OFFSET</code> and <code>LAG</code> per partition. Growing lag means the consumer is falling behind the producers.</p>
 
 <!-- section: myths -->
 <ul>
-<li><strong>&ldquo;Kafka ek message queue hai.&rdquo;</strong> Wo ek log hai. Queue me message consume hone pe hat jaata hai; Kafka me wo wahin rehta hai aur consumer apna offset aage badhata hai. Isi farak se replay aur multiple consumer groups possible hote hain.</li>
-<li><strong>&ldquo;Kafka fast hai kyunki wo in-memory hai.&rdquo;</strong> Kafka sab kuch disk pe likhta hai. Wo fast hai kyunki likhna sequential hai aur padhna page cache se seedha socket pe jaata hai.</li>
-<li><strong>&ldquo;Zyada partitions matlab zyada fast.&rdquo;</strong> Ek had tak. Uske aage har partition ka apna overhead hai, aur rebalance slow ho jaata hai.</li>
-<li><strong>&ldquo;Consumer group ka matlab load balancing hai.&rdquo;</strong> Aadha sach. Partition assignment ki wajah se ek partition ko ek hi consumer milta hai &mdash; to ek &ldquo;heavy&rdquo; key wala partition ek consumer ko hi busy rakhta hai, chahe baaki khaali baithe hon.</li>
-<li><strong>&ldquo;Kafka transactions mere database write ko bhi cover karte hain.&rdquo;</strong> Nahi. Wo sirf Kafka ke in hain. DB aur Kafka ko ek saath atomic karne ke liye outbox pattern chahiye.</li>
-<li><strong>&ldquo;Offset commit karna message ko delete kar deta hai.&rdquo;</strong> Offset ek alag topic me likha ek bookmark hai. Asli message ko usse koi lena-dena nahi.</li>
-<li><strong>&ldquo;<code>acks=all</code> data ko disk pe fsync karta hai.&rdquo;</strong> Nahi &mdash; wo replicas tak pahunchne ka wait karta hai. Durability replication se aati hai, flush se nahi.</li>
+<li><strong>&ldquo;Kafka is a message queue.&rdquo;</strong> It is a log. In a queue a message leaves when consumed; in Kafka it stays and the consumer moves its own offset. That difference is what makes replay and multiple consumer groups possible.</li>
+<li><strong>&ldquo;Kafka is fast because it is in memory.&rdquo;</strong> Kafka writes everything to disk. It is fast because writes are sequential and reads go from the page cache straight to the socket.</li>
+<li><strong>&ldquo;More partitions means more speed.&rdquo;</strong> Up to a point. Past it, each partition's overhead adds up and rebalances slow down.</li>
+<li><strong>&ldquo;A consumer group is load balancing.&rdquo;</strong> Half true. Because partitions are assigned whole, one &ldquo;heavy&rdquo; key keeps one consumer busy while others sit idle.</li>
+<li><strong>&ldquo;Kafka transactions cover my database write.&rdquo;</strong> They do not. They are internal to Kafka. To make a database write and a Kafka publish atomic you need the outbox pattern.</li>
+<li><strong>&ldquo;Committing an offset deletes the message.&rdquo;</strong> The offset is a bookmark in a separate topic. It has nothing to do with the message itself.</li>
+<li><strong>&ldquo;<code>acks=all</code> fsyncs to disk.&rdquo;</strong> No &mdash; it waits for the message to reach the replicas. Durability comes from replication, not from flushing.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Kafka ek partitioned, append-only log hai &mdash; message delete nahi hota, consumer apna offset yaad rakhta hai.</li>
-<li>Topic sirf ek naam hai; asli log partition hai, aur order sirf ek partition ke in guarantee hai.</li>
-<li>Producer key se partition chunta hai (<code>hash(key) % partitions</code>), isliye &ldquo;per user order&rdquo; ke liye user id ko key banao.</li>
-<li>Har partition ka ek leader broker hota hai jo reads aur writes handle karta hai; followers usse copy karte hain aur ISR kehlate hain.</li>
-<li>Consumer group me har partition exactly ek consumer ko milta hai &mdash; isliye parallelism ki limit partition count hai.</li>
-<li>Do alag consumer groups wahi data alag-alag speed pe padh sakte hain, bina ek doosre ko affect kiye.</li>
-<li>Write sequential append hai aur read page cache se seedha socket pe jaata hai &mdash; isiliye Kafka fast hai, in-memory hone ki wajah se nahi.</li>
-<li>Default delivery at-least-once hai, kyunki offset process ke baad commit hota hai &mdash; consumer idempotent hona chahiye.</li>
-<li><code>acks=all</code> + <code>min.insync.replicas=2</code> acknowledged message ko gumne se bachata hai; <code>acks=1</code> pe leader marne se data ja sakta hai.</li>
-<li><code>enable.idempotence=true</code> producer retry se bante duplicates rokta hai.</li>
-<li>Purana data segment file ke level pe delete hota hai; <code>compact</code> policy har key ki sirf aakhri value rakhti hai.</li>
-<li>Consumer lag = log end offset &minus; committed offset; yahi pehla number hai jo production me dekha jaata hai.</li>
-<li>Kafka transactions sirf Kafka ke in hain &mdash; DB ke saath atomicity ke liye outbox pattern chahiye.</li>
+<li>Kafka is a partitioned, append-only log &mdash; nothing is deleted on read, and the consumer tracks its own offset.</li>
+<li>A topic is only a name; the partition is the real log, and ordering is guaranteed only within one.</li>
+<li>The producer picks a partition from the key (<code>hash(key) % partitions</code>), so use the user id as the key for per-user ordering.</li>
+<li>Each partition has one leader broker handling reads and writes, with followers copying from it &mdash; the in-sync ones are the ISR.</li>
+<li>Within a consumer group each partition goes to exactly one consumer, so the partition count caps parallelism.</li>
+<li>Two different consumer groups can read the same data at their own speed without affecting each other.</li>
+<li>Writes are sequential appends and reads go from the page cache straight to the socket &mdash; that is why Kafka is fast, not because it is in memory.</li>
+<li>Delivery is at-least-once by default, because the offset is committed after processing, so consumers must be idempotent.</li>
+<li><code>acks=all</code> with <code>min.insync.replicas=2</code> keeps acknowledged messages safe; with <code>acks=1</code> a leader failure can lose data.</li>
+<li><code>enable.idempotence=true</code> stops duplicates caused by producer retries.</li>
+<li>Old data is deleted a segment at a time; the <code>compact</code> policy keeps only the last value per key.</li>
+<li>Consumer lag is log end offset minus committed offset &mdash; the first number to look at in production.</li>
+<li>Kafka transactions are internal to Kafka; for atomicity with a database you need the outbox pattern.</li>
 </ul>
+

@@ -101,7 +101,7 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <!-- section: vulnerable -->
 <p>This code looks fine and is wrong three ways.</p>
 
-<pre><code>// crypto.service.ts  —  MAT likho
+<pre><code>// crypto.service.ts  —  DO NOT write this
 import * as crypto from 'crypto';
 
 const KEY = 'my-super-secret-key-32-chars-ok!';   // 1. hard-coded
@@ -127,7 +127,7 @@ export class CryptoService {
 
 <p>And this one is just as bad:</p>
 
-<pre><code>// MAT likho — asymmetric ko bulk data pe lagana
+<pre><code>// DO NOT write this — asymmetric on bulk data
 const encrypted = crypto.publicEncrypt(publicKey, Buffer.from(bigPayload));
 // over 190 bytes -&gt; error; and thousands of times slower than AES</code></pre>
 

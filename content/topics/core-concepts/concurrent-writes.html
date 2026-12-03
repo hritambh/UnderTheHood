@@ -1,6 +1,6 @@
 <!--
 title: Handling Concurrent Writes
-summary: Do log ek hi seat, ek hi balance, ek hi slot pe ek saath likh rahe hain. Pessimistic lock, optimistic lock, unique constraint aur atomic update — kaun kab, aur double booking kaise rukti hai.
+summary: Two people writing to the same seat, the same balance, the same slot at the same moment. Pessimistic locks, optimistic locks, unique constraints and atomic updates — which to use when, and how double booking is actually stopped.
 category: Concurrency
 order: 35
 related: postgresql-mvcc, doctor-appointment-booking, event-management-system, saga-pattern, spring-transactional
@@ -8,15 +8,17 @@ tags: concept/Concurrency, concept/Transactions, concept/Databases, concept/Book
 -->
 
 <!-- section: what -->
-<p>Do requests ek hi waqt pe aati hain aur dono ek hi row ko badalna chahti hain. Agar tune kuch nahi kiya, to teen me se koi ek galti ho jaati hai:</p>
+<p>Two requests arrive at the same moment and both want to change the same row. If you did nothing about it, one of three things goes wrong:</p>
 
 <ul>
-<li><strong>Lost update</strong> &mdash; dono ne purani value padhi, dono ne apna hisaab lagaya, aur baad wale ne pehle wale ka kaam mita diya.</li>
-<li><strong>Double booking</strong> &mdash; dono ne dekha ki seat khaali hai, dono ne book kar li.</li>
-<li><strong>Negative balance</strong> &mdash; dono ne dekha ki ₹100 hain, dono ne ₹80 nikaal liye.</li>
+<li><strong>Lost update</strong> &mdash; both read the old value, both work out their answer, and the second one wipes out the first one's work.</li>
+<li><strong>Double booking</strong> &mdash; both saw the seat was free, so both booked it.</li>
+<li><strong>Negative balance</strong> &mdash; both saw &pound;100, so both withdrew &pound;80.</li>
 </ul>
 
-<p>Teeno ki jadd ek hi hai: <strong>between the check and the write me gap</strong>. Tu <code>SELECT</code> karta hai, dimaag me faisla karta hai, phir <code>UPDATE</code> karta hai &mdash; aur us beech me doosri request ghus jaati hai. Isko <strong>race condition</strong> kehte hain.</p>
+<p>All three come from the same place: <strong>a gap between the check and the write</strong>. You <code>SELECT</code>, you decide, then you <code>UPDATE</code> &mdash; and another request slips in between. That is a <strong>race condition</strong>.</p>
+
+<p>There are four ways to close that gap, and three of them live inside the database.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 220" role="img" aria-label="Two requests read the same seat as free at the same moment, both pass their check, and both write booked, so the second overwrites the first and two people hold one seat">
@@ -56,37 +58,35 @@ tags: concept/Concurrency, concept/Transactions, concept/Databases, concept/Book
 </svg>
 </div>
 
-<p>Chaar tareeke hain is gap ko band karne ke, aur unme se teen database ke in hi hain.</p>
-
-<p class="note">One-line version: faisla aur write ko alag-alag mat karo &mdash; ya to row pe lock lo, ya ek hi statement me dono karo, ya database se wo rule constraint ke roop me lagwa lo.</p>
+<p class="note">One-line version: do not separate the decision from the write &mdash; either lock the row, or do both in one statement, or make the database enforce the rule as a constraint.</p>
 
 <!-- section: why -->
-<p>Bina iske sab kuch chalta dikhta hai, aur phir nahi chalta.</p>
+<p>Without this, everything looks fine until it is not.</p>
 
 <ul>
-<li><strong>Test me kabhi nahi pakda jaata.</strong> Ek user, ek request &mdash; koi race nahi. Bug sirf load pe aata hai, aur aksar sale ke din.</li>
-<li><strong>Error kahin nahi aata.</strong> Dono requests ko <code>200 OK</code> milta hai. Pata tab chalta hai jab do log ek hi seat pe pahunch jaate hain.</li>
-<li><strong>Paise ka seedha nuksan hai.</strong> Double booking matlab refund, support ticket, aur ek naraaz customer. Negative balance matlab asli paisa gaya.</li>
-<li><strong>Baad me theek karna mushkil hai.</strong> Fix aksar schema badalta hai &mdash; ek version column, ek unique index &mdash; aur wo purane data ke saath karna padta hai.</li>
+<li><strong>Tests never catch it.</strong> One user, one request, no race. The bug only shows under load, and usually on the day of a sale.</li>
+<li><strong>No error appears anywhere.</strong> Both requests get a <code>200 OK</code>. You find out when two people turn up for one seat.</li>
+<li><strong>It costs real money.</strong> A double booking means a refund, a support ticket and an angry customer. A negative balance means money actually gone.</li>
+<li><strong>It is hard to fix later.</strong> The fix usually changes the schema &mdash; a version column, a unique index &mdash; and you have to do that to existing data.</li>
 </ul>
 
-<p>Asli sawaal jo designer ko answer karna hota hai: <strong>conflicts kitni baar honge?</strong> rare hon to optimistic approach cheap hai. Aam hon to pessimistic lock behtar hai. Ye ek line poora decision tay kar deti hai.</p>
+<p>The real question a designer has to answer: <strong>how often will conflicts happen?</strong> If they are rare, the optimistic approach is cheaper. If they are common, a pessimistic lock is better. That one line settles the whole decision.</p>
 
 <!-- section: realWorld -->
-<p>Ek cinema hall socho, jahan ek hi seat ke liye do log counter pe aaye hain.</p>
+<p>Picture a cinema, with two people at the counter wanting the same seat.</p>
 
 <ul>
-<li><strong>Kuch nahi kiya.</strong> Do alag clerks, dono chart dekhte hain, dono ko A-12 khaali dikhti hai, dono ticket de dete hain. <em>Ye double booking hai.</em></li>
-<li><strong>Pessimistic lock.</strong> Clerk chart pe A-12 ke upar pencil se &ldquo;hold&rdquo; likh deta hai aur chart apne paas rakh leta hai. Doosra clerk intezaar karta hai. Safe hai, par line lag jaati hai &mdash; aur agar pehla clerk chai peene chala gaya, to sab atke.</li>
-<li><strong>Optimistic lock.</strong> Dono chart ki photocopy le lete hain, jisme likha hai &ldquo;version 7&rdquo;. Jo pehle wapas aata hai, uska kaam ho jaata hai aur chart version 8 ban jaata hai. Doosra aata hai aur manager kehta hai &ldquo;ye version 7 ka hai, purana ho gaya&rdquo; &mdash; usse dobara try karna padta hai. <em>Koi intezaar nahi, par kabhi-kabhi dobara kaam.</em></li>
-<li><strong>Unique constraint.</strong> Chart hi aisa bana hai ki ek seat ke khaane me ek hi naam likha ja sakta hai. Doosra clerk likhne jaata hai aur pen rukk jaati hai. <em>Rule kaagaz me hi hai, clerk ke bharose nahi.</em></li>
-<li><strong>Atomic update.</strong> Clerk chart dekhta hi nahi. Wo ek hi haath me likhta hai: &ldquo;agar A-12 khaali hai to ye naam likh do.&rdquo; Ek hi harkat, to beech me kuch ghus hi nahi sakta.</li>
+<li><strong>Doing nothing.</strong> Two clerks, both looking at the chart, both see A-12 is free, both sell a ticket. <em>That is a double booking.</em></li>
+<li><strong>Pessimistic lock.</strong> A clerk pencils &ldquo;hold&rdquo; on A-12 and keeps the chart. The second clerk waits. Safe, but a queue forms &mdash; and if the first clerk goes for tea, everyone is stuck.</li>
+<li><strong>Optimistic lock.</strong> Both take a photocopy of the chart marked &ldquo;version 7&rdquo;. Whoever comes back first wins, and the chart becomes version 8. The second arrives and the manager says &ldquo;this is version 7, it is out of date&rdquo; &mdash; so they try again. <em>Nobody waits, but sometimes work is redone.</em></li>
+<li><strong>Unique constraint.</strong> The chart is printed so each seat's box fits one name. The second clerk goes to write and the pen will not fit. <em>The rule is in the paper, not in the clerk.</em></li>
+<li><strong>Atomic update.</strong> The clerk never looks at the chart. He writes in one motion: &ldquo;if A-12 is free, put this name in it.&rdquo; One movement, so nothing can get in between.</li>
 </ul>
 
-<p>Mapping: chart &rarr; database row, pencil se hold &rarr; <code>SELECT FOR UPDATE</code>, version 7 &rarr; version column, khaane ka rule &rarr; unique index, ek hi harkat &rarr; conditional <code>UPDATE</code>.</p>
+<p>The mapping: chart to database row, pencilled hold to <code>SELECT FOR UPDATE</code>, version 7 to a version column, the box rule to a unique index, one motion to a conditional <code>UPDATE</code>.</p>
 
 <!-- section: software -->
-<p>Seat booking. Pehle wo code jo galat hai &mdash; aur jo har codebase me milta hai.</p>
+<p>Seat booking. First the code that is wrong &mdash; and that is in every codebase.</p>
 
 <pre><code>// bookings.service.ts  —  has a race condition
 async book(seatId: string, userId: string) {
@@ -101,9 +101,9 @@ async book(seatId: string, userId: string) {
   return this.repo.save(seat);
 }</code></pre>
 
-<p>Do requests 10&nbsp;ms ke in aayein, to dono <code>free</code> dekhti hain, dono check pass karti hain, aur dono likh deti hain. Doosri pehli ko mita deti hai.</p>
+<p>Two requests within 10&nbsp;ms of each other both see <code>free</code>, both pass the check, and both write. The second overwrites the first.</p>
 
-<p>Ab chaaron fixes, sabse simple se shuru:</p>
+<p>Now the four fixes, simplest first:</p>
 
 <pre><code>// 1. Atomic conditional update — no gap is left
 async book(seatId: string, userId: string) {
@@ -137,21 +137,21 @@ CREATE UNIQUE INDEX one_booking_per_seat
     ON bookings (show_id, seat_id);
 -- a second INSERT fails with 23505 (unique_violation)</code></pre>
 
-<p><strong>Ab kya mushkil ho gaya?</strong> Code ab &ldquo;fail&rdquo; ko normal maan kar chalna chahiye. Pehle <code>save()</code> hamesha chalta tha; ab tujhe <code>affected === 0</code>, deadlock aur unique violation handle karne padte hain. Aur user ko dikhane wala message sochna padta hai &mdash; &ldquo;ye seat abhi-abhi book ho gayi&rdquo;, &ldquo;Internal Server Error&rdquo; nahi.</p>
+<p><strong>What is harder now?</strong> The code has to treat &ldquo;failure&rdquo; as normal. <code>save()</code> used to always work; now you have to handle <code>affected === 0</code>, deadlocks and unique violations. And you have to decide what the user sees &mdash; &ldquo;that seat was just taken&rdquo;, not &ldquo;Internal Server Error&rdquo;.</p>
 
 <!-- section: internals -->
-<p>Database ke in kya hota hai, step by step. Do transactions, ek hi row.</p>
+<p>What happens inside the database, step by step. Two transactions, one row.</p>
 
 <ol>
-<li><strong>T1 shuru hoti hai</strong> aur <code>SELECT … FOR UPDATE</code> chalati hai. Postgres us row pe ek <em>row-level exclusive lock</em> le leta hai.</li>
-<li><strong>T2 shuru hoti hai</strong> aur wahi row maangti hai. Lock pehle se liya hua hai, to T2 <strong>ruk jaati hai</strong> &mdash; error nahi, bas intezaar.</li>
-<li><strong>T1 update karti hai.</strong> Postgres (MVCC ke saath) row ki ek nayi version banata hai aur purani ko abhi bhi padhne laayak rakhta hai. Detail <a href="postgresql-mvcc.html">PostgreSQL MVCC</a> me hai.</li>
-<li><strong>T1 commit karti hai.</strong> Lock chhoot jaata hai.</li>
-<li><strong>T2 jaagti hai</strong> aur <em>ab</em> row ki nayi version padhti hai &mdash; <code>booked</code>. <code>FOR UPDATE</code> ka yahi asli kaam hai: T2 ko purani copy nahi, taaza copy milti hai.</li>
-<li><strong>T2 ka check fail hota hai</strong> aur wo saaf-saaf error deti hai.</li>
+<li><strong>T1 starts</strong> and runs <code>SELECT … FOR UPDATE</code>. PostgreSQL takes a <em>row-level exclusive lock</em> on that row.</li>
+<li><strong>T2 starts</strong> and asks for the same row. The lock is already held, so T2 <strong>waits</strong> &mdash; no error, just a wait.</li>
+<li><strong>T1 updates.</strong> With MVCC, PostgreSQL writes a new version of the row and keeps the old one readable. The details are in <a href="postgresql-mvcc.html">PostgreSQL MVCC</a>.</li>
+<li><strong>T1 commits.</strong> The lock is released.</li>
+<li><strong>T2 wakes up</strong> and <em>now</em> reads the new version of the row &mdash; <code>booked</code>. That is the real job of <code>FOR UPDATE</code>: T2 gets the fresh copy, not a stale one.</li>
+<li><strong>T2's check fails</strong> and it returns a clear error.</li>
 </ol>
 
-<p>Optimistic wale raaste me koi lock nahi hota. Dono update ek saath chalti hain, par <code>WHERE version = 7</code> sirf ek ke liye sach hota hai &mdash; doosri 0 rows update karti hai aur khud ko fail maan leti hai.</p>
+<p>The optimistic path has no locks at all. Both updates run together, but <code>WHERE version = 7</code> is true for only one of them &mdash; the other updates 0 rows and treats that as a failure.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 260" role="img" aria-label="Timeline comparing a pessimistic lock where the second transaction waits for the first to commit, and an optimistic version check where both run and the second update matches zero rows and retries">
@@ -188,124 +188,123 @@ CREATE UNIQUE INDEX one_booking_per_seat
 
 <!-- section: types -->
 <h4>Atomic conditional update</h4>
-<p>Check ko <code>WHERE</code> me daal do, aur ek hi statement me kaam karo. Database ek statement ko atomic chalata hai, to gap bachta hi nahi. <strong>Achha:</strong> sabse simple, koi lock nahi, koi retry nahi. <strong>Bura:</strong> sirf tab chalta hai jab sari condition ek row me ho.</p>
+<p>Put the check in the <code>WHERE</code> and do it all in one statement. A single statement is atomic, so no gap is left. <strong>Good:</strong> simplest, no locks, no retries. <strong>Bad:</strong> only works when the whole condition fits in one row.</p>
 
 <h4>Pessimistic locking</h4>
-<p><code>SELECT … FOR UPDATE</code> se row pakad lo, kaam karo, commit pe chhodo. <strong>Achha:</strong> conflict hota hi nahi, kabhi retry nahi. <strong>Bura:</strong> doosre rukte hain; transaction lambi hui to throughput girta hai; galat order me do rows lock karo to deadlock.</p>
+<p>Take the row with <code>SELECT … FOR UPDATE</code>, do the work, release on commit. <strong>Good:</strong> conflicts cannot happen, nothing ever retries. <strong>Bad:</strong> others wait; a long transaction destroys throughput; locking two rows in the wrong order causes deadlock.</p>
 
 <h4>Optimistic locking</h4>
-<p>Row me ek <code>version</code> column rakho, aur update me usse match karo. <strong>Achha:</strong> koi lock nahi, read bilkul free; distributed setup me bhi chalta hai. <strong>Bura:</strong> conflict pe user ka kaam fail hota hai, to retry ya ek saaf error message dena padta hai.</p>
+<p>Keep a <code>version</code> column and match it in the update. <strong>Good:</strong> no locks, reads are completely free, and it works across a distributed setup. <strong>Bad:</strong> on a conflict the user's work fails, so you need a retry or a clear message.</p>
 
 <h4>Unique constraint</h4>
-<p>Rule database me daal do. <strong>Achha:</strong> ye hamesha sach rahega &mdash; har code path pe, har service se, har migration ke baad. <strong>Bura:</strong> sirf uniqueness jaisi conditions pe chalta hai, aur error code pakadna padta hai.</p>
+<p>Put the rule in the database. <strong>Good:</strong> it stays true for every code path, every service, after every migration. <strong>Bad:</strong> only works for uniqueness-shaped rules, and you have to catch the error code.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Atomic update</th><th>Pessimistic</th><th>Optimistic</th><th>Unique constraint</th></tr>
-<tr><td>Koi rukta hai?</td><td>Nahi</td><td>Haan</td><td>Nahi</td><td>Bahut thoda</td></tr>
-<tr><td>Retry chahiye?</td><td>Nahi</td><td>Nahi</td><td>Haan</td><td>Nahi</td></tr>
-<tr><td>Schema badalna</td><td>Nahi</td><td>Nahi</td><td>Haan (<code>version</code>)</td><td>Haan (index)</td></tr>
-<tr><td>Kab best</td><td>Ek row, simple condition</td><td>Conflicts aam hain</td><td>Conflicts rare hain</td><td>&ldquo;Ek hi ho sakta hai&rdquo; wala rule</td></tr>
-<tr><td>Asli cost</td><td>Flexibility kam</td><td>Throughput, deadlock</td><td>Failed requests</td><td>Error handling</td></tr>
-<tr><td>Deadlock?</td><td>Nahi</td><td>Ho sakta hai</td><td>Nahi</td><td>Nahi</td></tr>
+<tr><td>Does anyone wait?</td><td>No</td><td>Yes</td><td>No</td><td>Barely</td></tr>
+<tr><td>Retry needed?</td><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+<tr><td>Schema change</td><td>No</td><td>No</td><td>Yes (<code>version</code>)</td><td>Yes (an index)</td></tr>
+<tr><td>Best when</td><td>One row, a simple condition</td><td>Conflicts are common</td><td>Conflicts are rare</td><td>A &ldquo;only one of these&rdquo; rule</td></tr>
+<tr><td>What it really costs</td><td>Less flexibility</td><td>Throughput, deadlocks</td><td>Failed requests</td><td>Error handling</td></tr>
+<tr><td>Deadlock?</td><td>No</td><td>Possible</td><td>No</td><td>No</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p>Ye numbers banaye hue hain, sirf is example ke liye.</p>
+<p>These numbers are made up for the example.</p>
 
-<p><strong>Setup:</strong> ek concert, 10,000 seats. Tickets khulte hi <strong>2,000 requests/second</strong> aate hain, 30 second tak. Ek booking transaction <strong>20&nbsp;ms</strong> leti hai. DB pool me <strong>50 connections</strong> hain.</p>
+<p><strong>Setup:</strong> a concert with 10,000 seats. The moment tickets open, <strong>2,000 requests a second</strong> arrive for 30 seconds. One booking transaction takes <strong>20&nbsp;ms</strong>. The database pool has <strong>50 connections</strong>.</p>
 
 <div class="table-wrap"><table>
-<tr><th>#</th><th>Hisaab</th><th>Natija</th></tr>
-<tr><td>1</td><td>2,000/s &times; 30 s &divide; 10,000 seats</td><td>60,000 requests, yaani har seat pe <strong>6 log</strong></td></tr>
-<tr><td>2</td><td>Ek seat pe pessimistic lock: 6 &times; 20&nbsp;ms</td><td><strong>120&nbsp;ms</strong> aakhri wale ke liye &mdash; theek hai</td></tr>
-<tr><td>3</td><td>Ek hi &ldquo;available seats&rdquo; row pe lock: 60,000 &times; 20&nbsp;ms</td><td><strong>1,200 s</strong> = 20 minute. Poora system khada.</td></tr>
-<tr><td>4</td><td>Optimistic: har seat pe 1 jeetta, 5 haarte</td><td>Failure rate <strong>83%</strong> &mdash; retry ya seat suggestion chahiye</td></tr>
-<tr><td>5</td><td>Pool ki ceiling: 50 connections &divide; 20&nbsp;ms</td><td><strong>2,500 tx/s</strong>. Hum 2,000/s pe hain, bas kaafi.</td></tr>
-<tr><td>6</td><td>Transaction 40&nbsp;ms ho jaaye: 50 &divide; 40&nbsp;ms</td><td><strong>1,250 tx/s</strong> &mdash; aadhi, aur queue banna shuru</td></tr>
+<tr><th>#</th><th>Working</th><th>Result</th></tr>
+<tr><td>1</td><td>2,000/s &times; 30 s &divide; 10,000 seats</td><td>60,000 requests, so about <strong>6 people per seat</strong></td></tr>
+<tr><td>2</td><td>Pessimistic lock on one seat: 6 &times; 20&nbsp;ms</td><td><strong>120&nbsp;ms</strong> for the last person &mdash; fine</td></tr>
+<tr><td>3</td><td>A lock on one shared &ldquo;available seats&rdquo; row: 60,000 &times; 20&nbsp;ms</td><td><strong>1,200 s</strong>, or 20 minutes. Everything stops.</td></tr>
+<tr><td>4</td><td>Optimistic: one winner per seat, five losers</td><td>A <strong>83%</strong> failure rate &mdash; you need retries or seat suggestions</td></tr>
+<tr><td>5</td><td>Pool ceiling: 50 connections &divide; 20&nbsp;ms</td><td><strong>2,500 tx/s</strong>. At 2,000/s that is just enough.</td></tr>
+<tr><td>6</td><td>If the transaction grows to 40&nbsp;ms: 50 &divide; 40&nbsp;ms</td><td><strong>1,250 tx/s</strong> &mdash; half, and a queue starts forming</td></tr>
 </table></div>
 
-<p>Row 3 hi asli sabak hai: lock ka <em>size</em> galat ho to baaki sab bekaar. Ek seat pe lock 120&nbsp;ms deta hai; ek shared counter pe wahi lock 20 minute.</p>
-
-<p class="note">Sabse bada lever transaction ko <em>chhota</em> rakhna hai. 20&nbsp;ms se 40&nbsp;ms hona capacity aadhi kar deta hai, chahe lock strategy koi bhi ho.</p>
+<p>Row 3 is the real lesson: get the <em>size</em> of the lock wrong and nothing else helps. A lock on one seat costs 120&nbsp;ms; the same lock on a shared counter costs 20 minutes.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Pessimistic vs optimistic.</strong> Pehla kabhi fail nahi hota par intezaar karata hai; doosra kabhi rukta nahi par kabhi-kabhi fail hota hai. Conflicts kitni baar hain, wahi chunta hai.</li>
-<li><strong>Lock ka size vs parallelism.</strong> Ek seat pe lock matlab doosri seats azaad. Poore show pe lock matlab ek hi aadmi ek baar me. Jitna chhota lock, utna behtar.</li>
-<li><strong>Transaction ki lambai vs throughput.</strong> Lock commit tak rehta hai, to ek slow HTTP call transaction ke in poore pool ko kha jaati hai.</li>
-<li><strong>Database constraint vs application check.</strong> Constraint hamesha sach rehta hai par flexible nahi; application check flexible hai par kisi ek code path se nikal jaata hai.</li>
-<li><strong>Correctness vs user experience.</strong> Conflict pe error dena sahi hai, par 83% logon ko error dena bura experience hai. Waiting room ya seat suggestion lagana padta hai.</li>
-<li><strong>Single database vs distributed.</strong> Ek DB ke in ye sab cheap hai. Do services ke beech ye <a href="saga-pattern.html">Saga</a> ban jaata hai, aur problem kai guna bada.</li>
+<li><strong>Pessimistic vs optimistic.</strong> The first never fails but makes people wait; the second never waits but sometimes fails. How often conflicts happen decides which.</li>
+<li><strong>Lock size vs parallelism.</strong> A lock on one seat leaves the other seats free. A lock on the whole show means one person at a time. Smaller is better.</li>
+<li><strong>Transaction length vs throughput.</strong> A lock is held until commit, so one slow HTTP call inside the transaction eats the whole pool.</li>
+<li><strong>Database constraint vs application check.</strong> A constraint is always true but inflexible; an application check is flexible but some code path will slip past it.</li>
+<li><strong>Correctness vs user experience.</strong> Erroring on a conflict is right, but erroring at 83% of users is a bad experience. You end up adding a waiting room or seat suggestions.</li>
+<li><strong>One database vs several services.</strong> Inside one database all of this is cheap. Across two services it becomes a <a href="saga-pattern.html">Saga</a>, and the problem grows by an order of magnitude.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<p><strong>Ye sochna zaroori hai jab:</strong></p>
+<p><strong>You have to think about this when:</strong></p>
 
 <ul>
-<li>Do users ek hi cheez pe daava kar sakte hain &mdash; seat, slot, username, inventory.</li>
-<li>Tu padh kar, hisaab karke, likh raha hai: balance, counter, stock.</li>
-<li>Koi cheez &ldquo;ek hi baar&rdquo; honi chahiye &mdash; ek order, ek payment, ek signup.</li>
-<li>Retry hone wala API hai aur wo kuch create karta hai (yahan idempotency key chahiye).</li>
+<li>Two users can claim the same thing &mdash; a seat, a slot, a username, stock.</li>
+<li>You read, compute, then write: balances, counters, inventory.</li>
+<li>Something must happen &ldquo;only once&rdquo; &mdash; one order, one payment, one signup.</li>
+<li>A write API gets retried and creates something (here you need an idempotency key).</li>
 </ul>
 
-<p><strong>Ye zaroori nahi jab:</strong></p>
+<p><strong>You do not need it when:</strong></p>
 
 <ul>
-<li>Row ka maalik ek hi user hai &mdash; apna profile, apni settings. Do requests aayein to &ldquo;last write wins&rdquo; theek hai.</li>
-<li>Append-only data hai &mdash; logs, events. Koi kisi ko overwrite nahi kar raha.</li>
-<li>Ek hi <code>UPDATE</code> statement poora kaam kar deta hai (<code>SET count = count + 1</code>) &mdash; wo already atomic hai.</li>
-<li>Thoda purana data chal jaata hai &mdash; view counters, analytics.</li>
+<li>One user owns the row &mdash; their own profile, their own settings. Last write wins is fine.</li>
+<li>The data is append-only &mdash; logs, events. Nobody overwrites anybody.</li>
+<li>A single <code>UPDATE</code> does the whole job (<code>SET count = count + 1</code>) &mdash; that is already atomic.</li>
+<li>Slightly stale data is acceptable &mdash; view counters, analytics.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>&ldquo;Transaction me daal diya, ab safe hai.&rdquo;</strong> Transaction atomicity deta hai, isolation nahi &mdash; kam se kam <code>READ COMMITTED</code> pe nahi, jo default hai. <code>SELECT</code> phir bhi purani value de sakta hai. Lock ya condition chahiye.</li>
-<li><strong>&ldquo;Application me check kar lete hain.&rdquo;</strong> Do pods, do checks, dono pass. Rule database me hona chahiye &mdash; constraint ya conditional update.</li>
-<li><strong>&ldquo;Pehle check, phir insert.&rdquo;</strong> <code>SELECT … WHERE email = ?</code> aur phir <code>INSERT</code> &mdash; classic race. Unique index lagao aur violation pakdo.</li>
-<li><strong>&ldquo;Transaction ke in external API call kar lete hain.&rdquo;</strong> Lock us poore HTTP call tak rehta hai. Ek slow payment gateway poora booking system girata hai.</li>
-<li><strong>&ldquo;Deadlock aa gaya, retry laga do.&rdquo;</strong> Retry chahiye, par asli fix hai rows ko <em>hamesha ek hi order</em> me lock karna.</li>
-<li><strong>&ldquo;<code>SERIALIZABLE</code> laga do, sab theek.&rdquo;</strong> Wo sahi hai, par serialisation failures badh jaate hain, aur ab tujhe har transaction pe retry chahiye. Ye problem khatam nahi karta, shift karta hai.</li>
-<li><strong>&ldquo;Optimistic lock laga diya, retry nahi chahiye.&rdquo;</strong> Bina retry ke tu bas user ko error de raha hai. Thoda backoff ke saath 2&ndash;3 retry lagao.</li>
-<li><strong>&ldquo;Redis lock se kaam chala lenge.&rdquo;</strong> Distributed locks me expiry, clock skew aur fencing token ke problems hain. Agar data ek hi database me hai, DB ka lock use karo.</li>
+<li><strong>&ldquo;It's in a transaction, so it's safe.&rdquo;</strong> A transaction gives atomicity, not isolation &mdash; not at <code>READ COMMITTED</code>, which is the default. Your <code>SELECT</code> can still return a stale value. You need a lock or a condition.</li>
+<li><strong>&ldquo;We check it in the application.&rdquo;</strong> Two pods, two checks, both pass. The rule belongs in the database &mdash; a constraint or a conditional update.</li>
+<li><strong>&ldquo;Check first, then insert.&rdquo;</strong> <code>SELECT … WHERE email = ?</code> followed by an <code>INSERT</code> is the classic race. Add a unique index and catch the violation.</li>
+<li><strong>&ldquo;We call an external API inside the transaction.&rdquo;</strong> The lock is held for the whole HTTP call. One slow payment gateway takes down the booking system.</li>
+<li><strong>&ldquo;We got a deadlock, so we added a retry.&rdquo;</strong> You do need the retry, but the real fix is to lock rows in a <em>consistent order</em>.</li>
+<li><strong>&ldquo;Just use <code>SERIALIZABLE</code>.&rdquo;</strong> It is correct, but serialisation failures go up, and now every transaction needs a retry. It moves the problem rather than removing it.</li>
+<li><strong>&ldquo;We use optimistic locking, so we don't need retries.&rdquo;</strong> Without a retry you are simply showing the user an error. Add two or three attempts with a little backoff.</li>
+<li><strong>&ldquo;We'll use a Redis lock.&rdquo;</strong> Distributed locks bring expiry, clock skew and fencing tokens. If the data is in one database, use the database's own lock.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;How do you stop two users from booking the same seat?&rdquo;</strong> &mdash; &ldquo;Problem ye hai ki between the check and the write gap hai. Sabse simple fix hai ek atomic conditional update: <code>UPDATE seats SET status='booked' WHERE id=? AND status='free'</code>, aur agar affected rows 0 hain to seat ja chuki hai. Upar se ek unique constraint <code>(show_id, seat_id)</code> pe, taaki rule har code path pe sach rahe. Agar booking me kai steps hain, to <code>SELECT … FOR UPDATE</code> se row pakad lunga, par transaction bahut chhoti rakhunga.&rdquo;</p>
+<p><strong>&ldquo;How do you stop two users from booking the same seat?&rdquo;</strong> &mdash; &ldquo;The problem is the gap between the check and the write. The simplest fix is an atomic conditional update: <code>UPDATE seats SET status='booked' WHERE id=? AND status='free'</code>, and if zero rows were affected the seat is gone. On top of that a unique constraint on <code>(show_id, seat_id)</code>, so the rule holds on every code path. If booking has several steps I would take the row with <code>SELECT … FOR UPDATE</code>, but keep the transaction very short.&rdquo;</p>
 
-<p><strong>&ldquo;What is the difference between optimistic and pessimistic locking?&rdquo;</strong> &mdash; &ldquo;Pessimistic maan ke chalta hai ki conflict hoga, to wo pehle hi row lock kar leta hai aur baaki ko rok deta hai &mdash; koi fail nahi hota, par log rukte hain. Optimistic maan ke chalta hai ki conflict rare hai, to wo kuch lock nahi karta aur write ke waqt ek version column check karta hai &mdash; koi rukta nahi, par haarne wale ko retry karna padta hai. Conflict rate se chunta hoon: aam hon to pessimistic, rare hon to optimistic.&rdquo;</p>
+<p><strong>&ldquo;What is the difference between optimistic and pessimistic locking?&rdquo;</strong> &mdash; &ldquo;Pessimistic assumes conflicts will happen, so it locks the row up front and makes everyone else wait &mdash; nothing fails, but people queue. Optimistic assumes conflicts are rare, so it locks nothing and checks a version column at write time &mdash; nobody queues, but the loser has to retry. I choose on the conflict rate: common means pessimistic, rare means optimistic.&rdquo;</p>
 
-<p><strong>&ldquo;How would you handle concurrent requests in general?&rdquo;</strong> &mdash; &ldquo;Teen layer me. Database me correctness: constraints aur conditional updates. Application me idempotency: har write request pe ek idempotency key, taaki retry dobara order na banaye. Aur upar se backpressure: rate limiting aur bounded pools, taaki spike pe system girne ki jagah slow ho.&rdquo;</p>
+<p><strong>&ldquo;How would you handle concurrent requests in general?&rdquo;</strong> &mdash; &ldquo;In three layers. Correctness in the database: constraints and conditional updates. Idempotency in the application: an idempotency key on every write request, so a retry does not create a second order. And backpressure on top: rate limiting and bounded pools, so a spike makes the system slow rather than broken.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;When do deadlocks happen?&rdquo; &mdash; Jab do transactions do rows ko ulte order me lock karti hain. Fix: hamesha ek hi order (jaise id se sorted).</li>
-<li>&ldquo;What is <code>FOR UPDATE SKIP LOCKED</code>?&rdquo; &mdash; Lock hui rows ko chhod kar aage badh jaata hai. Queue workers ke liye bahut kaam ka: &ldquo;koi bhi khaali job de do&rdquo;.</li>
-<li>&ldquo;Does the isolation level matter here?&rdquo; &mdash; Haan. <code>REPEATABLE READ</code> lost updates se bachata hai par serialisation failures laata hai. <a href="postgresql-mvcc.html">MVCC</a> dekho.</li>
-<li>&ldquo;Do alag services hon to?&rdquo; &mdash; Ab ek DB lock se kaam nahi chalega. <a href="saga-pattern.html">Saga</a>, ya ek hi service ko us data ka maalik banao.</li>
-<li>&ldquo;How does an idempotency key work?&rdquo; &mdash; Client ek unique key bhejta hai, tu usse unique column me store karta hai. Retry pe constraint violation aata hai aur tu pehla result lauta deta hai.</li>
-<li>&ldquo;Inventory 1 nahi, 100 units ho to?&rdquo; &mdash; <code>UPDATE stock SET qty = qty - 1 WHERE id = ? AND qty &gt; 0</code>. Wahi idea, condition alag.</li>
+<li>&ldquo;When do deadlocks happen?&rdquo; &mdash; When two transactions lock two rows in opposite orders. Fix: always lock in one order, such as sorted by id.</li>
+<li>&ldquo;What is <code>FOR UPDATE SKIP LOCKED</code>?&rdquo; &mdash; It skips locked rows and moves on. Very useful for queue workers: &ldquo;give me any free job&rdquo;.</li>
+<li>&ldquo;Does the isolation level matter here?&rdquo; &mdash; Yes. <code>REPEATABLE READ</code> prevents lost updates but brings serialisation failures. See <a href="postgresql-mvcc.html">MVCC</a>.</li>
+<li>&ldquo;What if it spans two services?&rdquo; &mdash; A database lock no longer helps. Use a <a href="saga-pattern.html">Saga</a>, or give one service ownership of the data.</li>
+<li>&ldquo;How does an idempotency key work?&rdquo; &mdash; The client sends a unique key, you store it in a unique column. On a retry you get a constraint violation and return the first result.</li>
+<li>&ldquo;What if the inventory is 100 units, not 1?&rdquo; &mdash; <code>UPDATE stock SET qty = qty - 1 WHERE id = ? AND qty &gt; 0</code>. Same idea, different condition.</li>
 </ul>
 
 <h4>How it fits a bigger design</h4>
 
-<p>Kisi bhi booking, payment ya inventory design me ye hi wo jagah hai jahan interviewer sabse zyada khodta hai. Shape aam taur pe aisa hota hai: ek <strong>hold</strong> step jo seat ko 5 minute ke liye reserve karta hai (conditional update + expiry), phir ek <strong>confirm</strong> step payment ke baad, aur ek <strong>reaper</strong> jo expire huye holds chhod deta hai. Hold isliye hota hai taaki payment gateway ka waqt transaction ke in na ho. Upar se idempotency keys, taaki client ka retry doosra order na bana de. <a href="event-management-system.html">Event Management System</a> aur <a href="doctor-appointment-booking.html">Doctor Appointment Booking</a> me ye poora bana hua hai.</p>
+<p>In any booking, payment or inventory design this is where the interviewer digs hardest. The shape is usually: a <strong>hold</strong> step that reserves the seat for five minutes (a conditional update plus an expiry), then a <strong>confirm</strong> step after payment, and a <strong>reaper</strong> that releases expired holds. The hold exists so the payment gateway's latency is never inside the transaction. On top of that, idempotency keys so a client retry does not create a second order. <a href="event-management-system.html">Event Management System</a> and <a href="doctor-appointment-booking.html">Doctor Appointment Booking</a> build this out fully.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Race condition ki jadd ek hi hai: between the check and the write ka gap, jisme doosri request ghus jaati hai.</li>
-<li>Chaar fixes hain: atomic conditional update, pessimistic lock, optimistic lock, aur unique constraint.</li>
-<li>Atomic conditional update sabse simple hai: check ko <code>WHERE</code> me daal do aur <code>affected === 0</code> dekho.</li>
-<li>Pessimistic lock (<code>SELECT … FOR UPDATE</code>) row pakad leta hai &mdash; koi fail nahi hota, par doosre rukte hain.</li>
-<li>Optimistic lock ek <code>version</code> column match karta hai &mdash; koi rukta nahi, par haarne wale ko retry karna padta hai.</li>
-<li>Conflicts aam hon to pessimistic chuno; rare hon to optimistic.</li>
-<li>Unique constraint rule ko database me daal deta hai, to wo har code path aur har service pe sach rehta hai.</li>
-<li>Lock jitna chhota ho utna achha: ek seat pe lock theek hai, poore show pe lock system ko khada kar deta hai.</li>
-<li>Lock commit tak rehta hai, isliye transaction ke in external API call kabhi mat karo.</li>
-<li>Deadlock tab hota hai jab do transactions rows ko ulte order me lock karti hain; fix hai hamesha ek hi order.</li>
-<li>Transaction ko chhota rakhna sabse bada throughput lever hai &mdash; 20&nbsp;ms se 40&nbsp;ms hona capacity aadhi kar deta hai.</li>
-<li>Retry hone wale write APIs pe idempotency key rakho, taaki client ka retry doosra order na bana de.</li>
-<li>Do services ke beech ye problem DB lock se nahi, Saga ya single ownership se solve hoti hai.</li>
+<li>Every race condition here comes from one place: the gap between the check and the write, where another request slips in.</li>
+<li>There are four fixes: an atomic conditional update, a pessimistic lock, an optimistic lock, and a unique constraint.</li>
+<li>The atomic conditional update is simplest: put the check in the <code>WHERE</code> and look at <code>affected === 0</code>.</li>
+<li>A pessimistic lock (<code>SELECT … FOR UPDATE</code>) holds the row &mdash; nothing fails, but others wait.</li>
+<li>An optimistic lock matches a <code>version</code> column &mdash; nobody waits, but the loser has to retry.</li>
+<li>Pick pessimistic when conflicts are common, optimistic when they are rare.</li>
+<li>A unique constraint puts the rule in the database, so it holds on every code path and in every service.</li>
+<li>Smaller locks are better: a lock on one seat is fine, a lock on the whole show stops the system.</li>
+<li>A lock is held until commit, so never put an external API call inside the transaction.</li>
+<li>Deadlocks come from locking rows in opposite orders; the fix is always to lock in one order.</li>
+<li>Keeping transactions short is the biggest throughput lever &mdash; 20&nbsp;ms to 40&nbsp;ms halves your capacity.</li>
+<li>Put an idempotency key on retryable write APIs, so a client retry does not create a second order.</li>
+<li>Across two services this is not solved by a database lock but by a Saga, or by single ownership.</li>
 </ul>
+
