@@ -111,7 +111,7 @@ Write a tag as `group/Label`, or as a bare `Label` for the General group.
 
 | Group | Holds | Examples |
 |---|---|---|
-| `company` | A company the topic belongs to: the user's own employers, or the company whose interview asked this question | `company/BukuWarung`, `company/Vymo`, `company/Neutrinos` |
+| `company` | Which company this topic is tied to: whose interview asked about it, or (in `experience`) where the work was done. A tag, not a claim &mdash; see part 9 | `company/BukuWarung`, `company/Vymo`, `company/Neutrinos` |
 | `tech` | A named tool, language, framework or protocol | `tech/Redis`, `tech/Java`, `tech/Spring Boot`, `tech/JWT` |
 | `concept` | An idea the topic is about | `concept/Caching`, `concept/Indexing`, `concept/Concurrency` |
 | `role` | How the topic gets used | `role/Interview`, `role/LeetCode` |
@@ -123,7 +123,7 @@ Rules:
 - **Reuse a tag that already exists.** Before inventing one, look at `/tags.html` or grep the `tags:` lines in `content/topics/`. `Caching` and `Cache` are two tags and split the topic in half.
 - The slug comes from the label alone, so `company/Netflix` and a bare `Netflix` are the same tag. The build prints a note if the same tag is spelt or grouped two different ways.
 - Only the five groups above. The build stops on an unknown group.
-- A company tag is a fact, not a claim: tag `company/BukuWarung` when that company's interview actually asked about this, or when the work was done there. The "Public site" rule in `CLAUDE.md` still holds for everything the topic says.
+- A company tag is a fact, not a claim. Tag `company/BukuWarung` when that company's interview actually asked about this topic; in `experience`, also when the work was done there. The tag says nothing about who the user works for, and it never licenses an employer name inside the writing &mdash; the "Private details" rule in part 9 still holds for every word of the topic.
 
 
 ## 5. Sections
@@ -506,7 +506,8 @@ A language pass changes words. Nothing else.
 - Inline colours (`style="color:..."`, `fill="#..."`).
 - A line that looks like `<!-- section: ... -->` inside the content. The build reads it as a new section.
 - **Private details.** This site is public. Never write a real customer's name, internal host names or URLs, real keys or passwords, or real customer data. This matters most in `incidents`, and applies everywhere.
-  The user's **own** employers may be named, but only in the `experience` track, where the write-up is the user's own work and is kept to what they would say in a public interview. See `formats/experience.md`. Everywhere else, no employer names.
+  The user's **own** employers may be named in a topic's **writing**, but only in the `experience` track, where the write-up is the user's own work and is kept to what they would say in a public interview. See `formats/experience.md`. Outside `experience`, no employer name goes in the prose, the code, a diagram or an example.
+  A `company/` **tag** is a different thing and is allowed on any topic. It does not say the user worked there and it does not put the name in the writing: it records **which company's interview asked about this**, so the whole set can be pulled up from one page before that interview. `company/BukuWarung` on a DSA topic means "this came up in a BukuWarung interview", not "I work at BukuWarung". Keep it to that: never tag a company to imply a relationship that isn't there, and never let the tag pull private detail about the interview into the topic itself.
 - Text copied from a book, a course, or another website.
 
 ## 10. Checklist before publishing
