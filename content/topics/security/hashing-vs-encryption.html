@@ -56,7 +56,7 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 <li><strong>Rainbow table lagata hai.</strong> Common passwords ke pre-computed hashes ki ready list. Unsalted MD5/SHA ke against ye seconds ka kaam hai.</li>
 <li><strong>Salt mile to table bekaar.</strong> Ab har user pe alag se guess karna padega &mdash; pre-computed table kaam nahi aati.</li>
 <li><strong>Phir bhi brute force karta hai.</strong> Common password list uthata hai aur har user ke salt ke saath hash banata hai. Yahan <em>speed</em> hi sab kuch hai.</li>
-<li><strong>Yahin bcrypt usse rok deta hai.</strong> SHA-256 pe ek GPU arbon guesses/second kar leta hai. bcrypt (cost 12) jaan-boojh kar dheema hai &mdash; lagbhag 4 guesses/second per core. Wahi attack ghanton se badal kar <strong>saal</strong> ban jaata hai.</li>
+<li><strong>Yahin bcrypt usse rok deta hai.</strong> SHA-256 pe ek GPU arbon guesses/second kar leta hai. bcrypt (cost 12) jaan-boojh kar slow hai &mdash; lagbhag 4 guesses/second per core. Wahi attack ghanton se badal kar <strong>saal</strong> ban jaata hai.</li>
 </ol>
 
 <div class="diagram">
@@ -96,7 +96,7 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 <line x1="410" y1="125" x2="468" y2="125" class="arr warnline" marker-end="url(#ah-hve-warn)"/>
 <line x1="410" y1="205" x2="468" y2="205" class="arr" marker-end="url(#ah-hve-attack)"/>
 
-<text x="320" y="254" text-anchor="middle" class="sub">salt pre-computed tables kaatta hai; slow hash har guess ko mehnga banata hai</text>
+<text x="320" y="254" text-anchor="middle" class="sub">salt pre-computed tables kaatta hai; slow hash har guess ko expensive banata hai</text>
 </svg>
 </div>
 
@@ -121,7 +121,7 @@ export class UsersService {
 <p>Teen cheezein galat hain is ek line me:</p>
 
 <ul>
-<li><strong>SHA-256 tez hai.</strong> Wo file integrity ke liye banaya gaya hai, passwords ke liye nahi. Ek GPU usse arbon baar per second chala sakta hai.</li>
+<li><strong>SHA-256 fast hai.</strong> Wo file integrity ke liye banaya gaya hai, passwords ke liye nahi. Ek GPU usse arbon baar per second chala sakta hai.</li>
 <li><strong>Salt nahi hai.</strong> Do users ka password <code>Summer2024!</code> ho to dono ka hash bilkul same hoga.</li>
 <li><strong>Rainbow table ready hai.</strong> <code>sha256("123456")</code> ka output duniya bhar ki tables me pehle se pada hai.</li>
 </ul>
@@ -190,7 +190,7 @@ export class UsersService {
 
 <rect x="310" y="30" width="120" height="44" rx="7" class="box hi"/>
 <text x="370" y="48" text-anchor="middle" class="lbl">bcrypt</text>
-<text x="370" y="65" text-anchor="middle" class="sub">cost 12 — dheema</text>
+<text x="370" y="65" text-anchor="middle" class="sub">cost 12 — slow</text>
 
 <rect x="460" y="30" width="160" height="44" rx="7" class="box"/>
 <text x="540" y="48" text-anchor="middle" class="lbl">DB me ek string</text>
@@ -226,7 +226,7 @@ export class UsersService {
 </svg>
 </div>
 
-<p>bcrypt ke alawa <strong>Argon2id</strong> (aaj ki pehli pasand, memory bhi mehngi karta hai) aur <strong>scrypt</strong> bhi theek hain. <strong>PBKDF2</strong> chalta hai jahan compliance maangti ho. Jo bhi chuno, cost parameter ko har do saal me dekho.</p>
+<p>bcrypt ke alawa <strong>Argon2id</strong> (aaj ki pehli pasand, memory bhi expensive karta hai) aur <strong>scrypt</strong> bhi theek hain. <strong>PBKDF2</strong> chalta hai jahan compliance maangti ho. Jo bhi chuno, cost parameter ko har do saal me dekho.</p>
 
 <!-- section: layers -->
 <ul>
@@ -265,15 +265,15 @@ export class UsersService {
 <li><strong>Speed vs safety.</strong> bcrypt cost 12 har login pe ~250&nbsp;ms CPU leta hai. 100 logins/second matlab 25 CPU-seconds per second &mdash; yaani kai cores sirf login ke liye. Ye asli capacity planning hai, theory nahi.</li>
 <li><strong>Cost badhana vs purane hashes.</strong> Cost badhane se purane hashes apne aap upgrade nahi hote. Unhe agle successful login pe re-hash karna padta hai, aur wo code likhna padta hai.</li>
 <li><strong>Pepper vs operational dard.</strong> Pepper security badhata hai, par ab ek aur secret rotate karna padta hai &mdash; aur galat rotate hone pe <em>har</em> user bahar.</li>
-<li><strong>Encryption vs kho jaana.</strong> Encrypted field tabhi padha ja sakta hai jab key zinda ho. Key kho gayi to data gaya. Key management asli kaam hai, encryption nahi.</li>
+<li><strong>Encryption vs kho jaana.</strong> Encrypted field tabhi padha ja sakta hai jab key alive ho. Key kho gayi to data gaya. Key management asli kaam hai, encryption nahi.</li>
 <li><strong>User friction.</strong> MFA sabse bada faayda deta hai aur sabse zyada support tickets bhi. SMS se behtar TOTP hai, par usme bhi recovery codes sambhalne padte hain.</li>
 <li><strong>Developer effort.</strong> bcrypt lagana ek line hai. Ise theek se karna &mdash; rate limit, timing, re-hash, logs &mdash; wo kaam hai.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>&ldquo;Password encrypt kar diya, surakshit hai.&rdquo;</strong> Encryption wapas khul jaata hai, aur key aksar usi server pe hoti hai. Passwords ko <em>kabhi</em> recoverable nahi hona chahiye. Hash karo.</li>
-<li><strong>&ldquo;SHA-256 modern aur strong hai.&rdquo;</strong> Strong hai &mdash; apne kaam ke liye. Wo tez hone ke liye bana hai, aur password hashing me tezi hi dushman hai. bcrypt / Argon2id use karo.</li>
+<li><strong>&ldquo;Password encrypt kar diya, secure hai.&rdquo;</strong> Encryption wapas khul jaata hai, aur key aksar usi server pe hoti hai. Passwords ko <em>kabhi</em> recoverable nahi hona chahiye. Hash karo.</li>
+<li><strong>&ldquo;SHA-256 modern aur strong hai.&rdquo;</strong> Strong hai &mdash; apne kaam ke liye. Wo fast hone ke liye bana hai, aur password hashing me speed hi dushman hai. bcrypt / Argon2id use karo.</li>
 <li><strong>&ldquo;Do baar hash kar diya, double security.&rdquo;</strong> <code>sha256(sha256(x))</code> attacker ka kaam sirf dugna karta hai, jabki bcrypt usse hazaaron guna karta hai. Aur apna crypto banana hamesha galti hai.</li>
 <li><strong>&ldquo;Salt ko secret rakhna chahiye.&rdquo;</strong> Salt secret nahi hai, wo hash ke saath hi stored hota hai. Uska kaam sirf pre-computed tables todna hai. Jo secret hota hai wo <em>pepper</em> hai.</li>
 <li><strong>&ldquo;Ek hi salt sab users ke liye use kar lete hain.&rdquo;</strong> Tab do same passwords ke hash phir same ho jaate hain, aur attacker ek hi table banakar sab pe chala deta hai. Per-user random salt.</li>
@@ -285,21 +285,21 @@ export class UsersService {
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;Hashing aur encryption me kya farak hai?&rdquo;</strong> &mdash; &ldquo;Encryption do-tarfa hai: key ke saath data band hota hai aur usi key se wapas khulta hai, kyunki usko baad me padhna hota hai. Hashing ek-tarfa hai: data ek fixed-size digest banta hai jisse original wapas nahi aata. Isliye jo cheez dobara padhni hai usko encrypt karo &mdash; jaise ek stored card number &mdash; aur jo sirf match karni hai usko hash karo, jaise password.&rdquo;</p>
+<p><strong>&ldquo;What is the difference between hashing and encryption?&rdquo;</strong> &mdash; &ldquo;Encryption do-tarfa hai: key ke saath data band hota hai aur usi key se wapas khulta hai, kyunki usko baad me padhna hota hai. Hashing ek-tarfa hai: data ek fixed-size digest banta hai jisse original wapas nahi aata. Isliye jo cheez dobara padhni hai usko encrypt karo &mdash; jaise ek stored card number &mdash; aur jo sirf match karni hai usko hash karo, jaise password.&rdquo;</p>
 
-<p><strong>&ldquo;Password kaise store karoge?&rdquo;</strong> &mdash; &ldquo;bcrypt ya Argon2id ke saath, per-user random salt ke saath, cost parameter aisa ki ek verify ~250&nbsp;ms le. Salt hash string me hi aa jaata hai. Verify ke liye library ka constant-time compare use karunga, <code>===</code> nahi. Upar se login pe rate limiting aur MFA.&rdquo;</p>
+<p><strong>&ldquo;How would you store passwords?&rdquo;</strong> &mdash; &ldquo;bcrypt ya Argon2id ke saath, per-user random salt ke saath, cost parameter aisa ki ek verify ~250&nbsp;ms le. Salt hash string me hi aa jaata hai. Verify ke liye library ka constant-time compare use karunga, <code>===</code> nahi. Upar se login pe rate limiting aur MFA.&rdquo;</p>
 
-<p><strong>&ldquo;Salt kya hai aur kyun chahiye?&rdquo;</strong> &mdash; &ldquo;Per-user random value jo hash se pehle password me mila di jaati hai. Isse do same passwords ke hash alag ho jaate hain, aur pre-computed rainbow tables bekaar ho jaati hain. Salt secret nahi hota; wo hash ke saath stored rehta hai.&rdquo;</p>
+<p><strong>&ldquo;What is a salt, and why do you need one?&rdquo;</strong> &mdash; &ldquo;Per-user random value jo hash se pehle password me mila di jaati hai. Isse do same passwords ke hash alag ho jaate hain, aur pre-computed rainbow tables bekaar ho jaati hain. Salt secret nahi hota; wo hash ke saath stored rehta hai.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Salt aur pepper me farak?&rdquo; &mdash; Salt per user, DB me, public. Pepper app-wide, secret, DB se bahar.</li>
-<li>&ldquo;Password reset kaise karoge jab hash wapas nahi aata?&rdquo; &mdash; Reset karte hain, recover nahi: ek short-lived single-use token email karo, user naya password set kare.</li>
-<li>&ldquo;Symmetric aur asymmetric encryption me kya farak hai?&rdquo; &mdash; Ek hi key dono taraf, vs public/private pair. <a href="symmetric-vs-asymmetric-encryption.html">Alag topic hai.</a></li>
-<li>&ldquo;Hash collision matter karta hai?&rdquo; &mdash; Passwords me practically nahi. Signatures aur certificates me bahut &mdash; isliye MD5 aur SHA-1 wahan se nikal diye gaye.</li>
-<li>&ldquo;HMAC kya hai?&rdquo; &mdash; Ek keyed hash. Plain hash ke saath attacker data aur hash dono badal sakta hai; HMAC ke liye usko key chahiye.</li>
-<li>&ldquo;Cost parameter kaise chunoge?&rdquo; &mdash; Apne production hardware pe time karo, aur sabse bada cost chuno jo ~250&nbsp;ms me rahe.</li>
+<li>&ldquo;What is the difference between a salt and a pepper?&rdquo; &mdash; Salt per user, DB me, public. Pepper app-wide, secret, DB se bahar.</li>
+<li>&ldquo;How do you do a password reset when you can&rsquo;t get the password back?&rdquo; &mdash; Reset karte hain, recover nahi: ek short-lived single-use token email karo, user naya password set kare.</li>
+<li>&ldquo;What is the difference between symmetric and asymmetric encryption?&rdquo; &mdash; Ek hi key dono taraf, vs public/private pair. <a href="symmetric-vs-asymmetric-encryption.html">Alag topic hai.</a></li>
+<li>&ldquo;Do hash collisions matter here?&rdquo; &mdash; Passwords me practically nahi. Signatures aur certificates me bahut &mdash; isliye MD5 aur SHA-1 wahan se nikal diye gaye.</li>
+<li>&ldquo;What is an HMAC?&rdquo; &mdash; Ek keyed hash. Plain hash ke saath attacker data aur hash dono badal sakta hai; HMAC ke liye usko key chahiye.</li>
+<li>&ldquo;How would you choose the cost parameter?&rdquo; &mdash; Apne production hardware pe time karo, aur sabse bada cost chuno jo ~250&nbsp;ms me rahe.</li>
 </ul>
 
 <h4>Where it fits in a design</h4>
@@ -312,8 +312,8 @@ export class UsersService {
 <li>Jo data wapas padhna hai usko encrypt karo; jo sirf match karna hai usko hash karo.</li>
 <li>Passwords hamesha hash hote hain, kabhi encrypt nahi &mdash; kyunki unhe wapas padhne ki zaroorat hi nahi hai.</li>
 <li>Base64 encoding hai, security nahi. Koi bhi usse ek command me ulta kar deta hai.</li>
-<li>MD5, SHA-1 aur SHA-256 passwords ke liye galat hain, kyunki wo tez hain &mdash; GPU arbon guesses per second karta hai.</li>
-<li>bcrypt, Argon2id ya scrypt use karo: ye jaan-boojh kar dheeme hain, aur unka cost parameter badhaya ja sakta hai.</li>
+<li>MD5, SHA-1 aur SHA-256 passwords ke liye galat hain, kyunki wo fast hain &mdash; GPU arbon guesses per second karta hai.</li>
+<li>bcrypt, Argon2id ya scrypt use karo: ye jaan-boojh kar slow hain, aur unka cost parameter badhaya ja sakta hai.</li>
 <li>Salt ek per-user random value hai jo hash se pehle milti hai; wo do same passwords ke hash alag karti hai aur rainbow tables todti hai.</li>
 <li>Salt secret nahi hota &mdash; wo hash string ke andar hi stored rehta hai. Pepper secret hota hai aur DB se bahar.</li>
 <li>Hash compare karne ke liye library ka constant-time <code>compare</code> use karo, <code>===</code> nahi.</li>

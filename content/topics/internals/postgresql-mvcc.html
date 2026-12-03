@@ -16,7 +16,7 @@ tags: tech/PostgreSQL, concept/MVCC, concept/Transactions, concept/Concurrency, 
 <!-- section: why -->
 <p>Production me PostgreSQL ke zyadatar jhatke isi ek design pe aake rukte hain. Ye jaante hi in sab ka matlab samajh aa jaata hai:</p>
 <ul>
-<li><strong>Table badhta hai par row count wahi ka wahi.</strong> Purane versions saaf hone se tez jama ho rahe hain.</li>
+<li><strong>Table badhta hai par row count wahi ka wahi.</strong> Purane versions saaf hone se fast jama ho rahe hain.</li>
 <li><strong>Report kuch second purane numbers dikhati hai</strong>, ya ek transaction ki do queries aapas me nahi milti.</li>
 <li><strong>Ek bhoola hua khula transaction ghanton baad database slow kar deta hai.</strong></li>
 <li><strong><code>SELECT count(*)</code> slow hai</strong> bade table pe, index hone ke bawajood.</li>
@@ -159,7 +159,7 @@ UPDATE accounts SET balance = balance - 100 WHERE id = 1;</code></pre>
 <p>Dono per-table wale <code>ALTER TABLE accounts SET (fillfactor = 85)</code> se set hote hain.</p>
 
 <h4>Ek aur, aur wo hai kyun</h4>
-<p>Transaction ID 32-bit hai, toh lagbhag 4 billion hain aur counter gol ghoom jaata hai. PostgreSQL lagbhag 2 billion ko ateet maanta hai aur baaki ko bhavishya, toh ek bahut purani row ek din bhavishya se aayi hui lagegi aur gayab ho jaayegi. Ise rokne ke liye vacuum purani rows ko <strong>freeze</strong> kar deta hai, matlab ab ye sabko hamesha dikhengi. <code>autovacuum_freeze_max_age</code> (200 million) ke baad autovacuum isi wajah se chalta hai, chahe use band kiya gaya ho, aur phir bhi peeche reh jaaye to PostgreSQL writes mana kar deta hai jab tak table vacuum na ho jaaye. Yahi <strong>transaction ID wraparound</strong> hai, aur isiliye vacuum kabhi optional nahi hota.</p>
+<p>Transaction ID 32-bit hai, toh lagbhag 4 billion hain aur counter gol ghoom jaata hai. PostgreSQL lagbhag 2 billion ko ateet maanta hai aur baaki ko bhavishya, toh ek bahut purani row ek din bhavishya se aayi hui lagegi aur gone ho jaayegi. Ise rokne ke liye vacuum purani rows ko <strong>freeze</strong> kar deta hai, matlab ab ye sabko hamesha dikhengi. <code>autovacuum_freeze_max_age</code> (200 million) ke baad autovacuum isi wajah se chalta hai, chahe use band kiya gaya ho, aur phir bhi peeche reh jaaye to PostgreSQL writes mana kar deta hai jab tak table vacuum na ho jaaye. Yahi <strong>transaction ID wraparound</strong> hai, aur isiliye vacuum kabhi optional nahi hota.</p>
 
 <!-- section: tryIt -->
 <h4>1. Dekho ki update naya version banata hai</h4>

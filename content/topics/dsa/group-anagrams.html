@@ -134,7 +134,7 @@ function groupAnagramsSlow(words: string[]): string[][] {
 <div class="table-wrap"><table>
 <tr><th>Key</th><th>Kaise</th><th>Cost per word</th><th>Kab behtar</th></tr>
 <tr><td>Sorted word</td><td><code>eat</code> &rarr; <code>aet</code></td><td><code>O(L log L)</code></td><td>Likhne me chhota; unicode pe bhi chalta hai</td></tr>
-<tr><td>Letter counts</td><td><code>eat</code> &rarr; <code>1#0#0#0#1#…#1#…</code> (26 numbers)</td><td><code>O(L + 26)</code></td><td>Lambi strings pe tez; alphabet chhota ho tab</td></tr>
+<tr><td>Letter counts</td><td><code>eat</code> &rarr; <code>1#0#0#0#1#…#1#…</code> (26 numbers)</td><td><code>O(L + 26)</code></td><td>Lambi strings pe fast; alphabet chhota ho tab</td></tr>
 </table></div>
 
 <p>Counts wali key ke saath sort nahi hota, bas ginti hoti hai. <code>L = 100</code> pe wo 100 + 26 = 126 steps hai vs 100 &times; 7 = 700. Alphabet chhota ho to counts jeet jaata hai.</p>
@@ -262,7 +262,7 @@ for (const x of items) freq.set(x, (freq.get(x) ?? 0) + 1);</code></pre>
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
 <tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>[""]</code></td><td><code>[[""]]</code></td><td>Khaali word ki key saare zeroes hai. Agar tu khaali word ko skip kar de, wo group hi gayab ho jaata hai.</td></tr>
+<tr><td><code>[""]</code></td><td><code>[[""]]</code></td><td>Khaali word ki key saare zeroes hai. Agar tu khaali word ko skip kar de, wo group hi chala jaata hai.</td></tr>
 <tr><td><code>["a"]</code></td><td><code>[["a"]]</code></td><td>Ek hi group. Koi pair hi nahi, to pair-based code me group chhoot sakta hai.</td></tr>
 <tr><td><code>["ab", "abb"]</code></td><td>Do alag groups</td><td><code>Set</code> ya &ldquo;unique letters&rdquo; key use kar li to ek hi group aa jaata hai.</td></tr>
 <tr><td>Ek letter 11 baar, doosra 1 baar</td><td>Alag key</td><td>Bina separator ke <code>join('')</code> karoge to <code>[1,11]</code> aur <code>[11,1]</code> ek jaise dikhte hain.</td></tr>

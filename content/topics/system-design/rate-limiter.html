@@ -35,7 +35,7 @@ tags: concept/System Design, concept/Rate Limiting, tech/Redis, role/Interview
 <ul>
 <li><strong>Billing quotas.</strong> &ldquo;Is mahine 10,000 calls, uske baad invoice&rdquo; exact aur durable hona chahiye. Wo ek ledger hai, aisa counter nahi jise kho dene me tujhe koi dikkat na ho.</li>
 <li><strong>Bot detection.</strong> Caller asal me <em>hai kaun</em>, ye decide karna WAF ka kaam hai.</li>
-<li><strong>Queueing.</strong> Limit se upar wali requests hum reject karte hain. Unhe pakad ke dheere-dheere chhodna traffic shaping hai, aur wo problem chhupa deta hai.</li>
+<li><strong>Queueing.</strong> Limit se upar wali requests hum reject karte hain. Unhe pakad ke slowly-slowly chhodna traffic shaping hai, aur wo problem chhupa deta hai.</li>
 <li><strong>Network floods.</strong> Volumetric attack hum tak pahunchta hi nahi. Wo edge provider ka kaam hai.</li>
 </ul>
 
@@ -71,7 +71,7 @@ RateLimit-Reset: 24
 Retry-After: 24</code></pre>
 
 <ul>
-<li><strong>Headers success pe bhi bhejo</strong>, sirf <code>429</code> pe nahi. Jis client ko dikh raha hai ki uske paas 7 bache hain, wo khud se dheema ho sakta hai. Jise sirf zero pe pata chalta hai, wo nahi.</li>
+<li><strong>Headers success pe bhi bhejo</strong>, sirf <code>429</code> pe nahi. Jis client ko dikh raha hai ki uske paas 7 bache hain, wo khud se slow ho sakta hai. Jise sirf zero pe pata chalta hai, wo nahi.</li>
 <li><strong><code>Retry-After</code> optional nahi hai.</strong> Uske bina har blocked client turant retry karta hai, aur jo limiter retry storm shuru kara de usne cheezein aur bigaad di.</li>
 <li><strong>Cost se ek endpoint das ka gin sakta hai.</strong> 30 second chalne wali report ki cost ek key lookup jitni nahi honi chahiye.</li>
 </ul>
@@ -215,10 +215,10 @@ redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)
 redis.call('EXPIRE', KEYS[1], math.ceil(burst / rate) * 2)
 return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 
-<p>Lua isliye hai kyunki Redis yahi chalata hai. Do details apni jagah kama ke baithi hain. Clock Redis se aata hai, toh tez ghadi wala gateway apne liye muft tokens nahi chhaap sakta. Aur <code>EXPIRE</code> usi script ke andar hai, toh idle caller ki key hamesha gayab ho jaati hai &mdash; aisa koi raasta hai hi nahi jahan key likhi jaaye aur uski expiry na lage.</p>
+<p>Lua isliye hai kyunki Redis yahi chalata hai. Do details apni jagah kama ke baithi hain. Clock Redis se aata hai, toh fast ghadi wala gateway apne liye muft tokens nahi chhaap sakta. Aur <code>EXPIRE</code> usi script ke andar hai, toh idle caller ki key hamesha chali jaati hai &mdash; aisa koi raasta hai hi nahi jahan key likhi jaaye aur uski expiry na lage.</p>
 
 <h4>Redis mar jaaye to kya hota hai?</h4>
-<p>Jo limiter fail closed hota hai wo ek cache problem ko poore outage me badal deta hai &mdash; theek wahi cheez jisse bachne ke liye wo exist karta hai. Isliye default fail open hai: allow karo, aur alarm bajao. Har pod ek local bucket bhi rakhta hai, jiska size rule ki limit divided by pods ki ginti hota hai, toh Redis ke bina fleet dheela to hai par nanga nahi.</p>
+<p>Jo limiter fail closed hota hai wo ek cache problem ko poore outage me badal deta hai &mdash; theek wahi cheez jisse bachne ke liye wo exist karta hai. Isliye default fail open hai: allow karo, aur alarm bajao. Har pod ek local bucket bhi rakhta hai, jiska size rule ki limit divided by pod count hota hai, toh Redis ke bina fleet approximate to hai par nanga nahi.</p>
 <p>Exception khud rule me likhi hoti hai. <code>login</code> aur <code>password-reset</code> fail <em>closed</em> hote hain, kyunki credential-stuffing run ko bina gine jaane dena hi asli nuksaan hai, uska side effect nahi. Ek rule kis taraf fail karta hai, ye us rule ka ek column hai, poori service ki ek global setting nahi.</p>
 
 <!-- section: scaling -->
@@ -226,9 +226,9 @@ return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 <tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalta hai</th><th>Fix</th></tr>
 <tr><td>10&times; &mdash; 600,000 checks/s</td><td>Ek Redis node ka throughput</td><td>Redis CPU pinned; check latency 2 ms ke paar</td><td>Rate-limit key se shard karo. Har check theek ek key chhoota hai, toh koi operation shard ke paar nahi jaata</td></tr>
 <tr><td>10&times; &mdash; 2 GB counters ka</td><td>Kuch nahi. Ab bhi chhota hai</td><td>&mdash;</td><td>Memory nahi, eviction rate pe nazar rakho</td></tr>
-<tr><td>100&times; &mdash; 6m checks/s</td><td>Khud round trip. Har request pe aadha millisecond</td><td>Gateway latency pe Redis ka wait haavi ho jaata hai</td><td>Tokens blocks me lease karo: ek pod ek baar me 50 maangta hai aur unhe locally kharch karta hai. Pachaas guna kam calls, ginti thodi dheeli</td></tr>
+<tr><td>100&times; &mdash; 6m checks/s</td><td>Khud round trip. Har request pe aadha millisecond</td><td>Gateway latency pe Redis ka wait haavi ho jaata hai</td><td>Tokens blocks me lease karo: ek pod ek baar me 50 maangta hai aur unhe locally kharch karta hai. Pachaas guna kam calls, ginti thodi approximate</td></tr>
 <tr><td>100&times; &mdash; ek bahut bada customer</td><td>Us caller ki ek hi key, ek hi shard pe</td><td>Ek shard garam aur baaki khaali baithe hain</td><td>Key ko 10 sub-buckets me baant do, har ek ko limit ka dasvaan hissa</td></tr>
-<tr><td>100&times; &mdash; 10,000 gateway pods</td><td>Har pod har 10 s me 20 rules ke liye poll kar raha hai</td><td>PostgreSQL pe lagatar bekaar ka load</td><td>Rule changes Redis pub/sub pe push karo aur poll ko ek dheeme backstop ki tarah rehne do</td></tr>
+<tr><td>100&times; &mdash; 10,000 gateway pods</td><td>Har pod har 10 s me 20 rules ke liye poll kar raha hai</td><td>PostgreSQL pe lagatar bekaar ka load</td><td>Rule changes Redis pub/sub pe push karo aur poll ko ek slow backstop ki tarah rehne do</td></tr>
 </table></div>
 
 <!-- section: failures -->
@@ -289,7 +289,7 @@ return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 <li>Sliding log exact hai aur per request ek timestamp ki cost leta hai: 200 MB ki jagah 20 GB.</li>
 <li>Token bucket jeet jaata hai: per caller do numbers, aur bursts bug ki jagah ek setting ban jaate hain.</li>
 <li>Pods ke across read-modify-write race karta hai, isliye poora check ek Lua script hai, ek round trip me.</li>
-<li>Script Redis ki apni clock padhta hai, toh tez ghadi wala gateway muft tokens nahi chhaap sakta.</li>
+<li>Script Redis ki apni clock padhta hai, toh fast ghadi wala gateway muft tokens nahi chhaap sakta.</li>
 <li>Default fail open, aur auth rules pe fail closed, jahan sab kuch nikal jaane dena hi asli nuksaan hai.</li>
 <li><code>Retry-After</code> hamesha bhejo, warna har blocked client ek saath retry karega aur haalat aur bigad jaayegi.</li>
 <li>100&times; pe cost khud round trip ki hai, toh pods tokens blocks me lease karke locally kharch karte hain.</li>

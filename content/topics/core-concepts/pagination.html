@@ -178,7 +178,7 @@ return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pr
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;News feed ko kaise paginate karoge?&rdquo;</strong><br>
+<p><strong>&ldquo;How would you paginate a news feed?&rdquo;</strong><br>
 Cursor, jiske andar keyset ho: <code>(created_at, id)</code> pe descending sort, last item se ek <code>nextCursor</code> return karo, aur usse match karta index banao. Offset do jagah haarta hai: gehrai ke saath slow, aur nayi posts aate hi duplicates.</p>
 <p><strong>&ldquo;Offset vs cursor?&rdquo;</strong><br>
 Offset chhodne wali rows ginta hai, toh kaam gehrai ke saath badhta hai aur inserts results ko khiska dete hain. Cursor value se yaad rakhta hai ki tu kahan tha. Cost ye ki kisi bhi page pe jump nahi kar sakte.</p>

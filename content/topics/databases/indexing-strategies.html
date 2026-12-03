@@ -90,7 +90,7 @@ WHERE customer_id = 4242 ORDER BY created_at DESC LIMIT 5;</code></pre>
 </svg>
 </div>
 <p>Picture me jo ranges hain wo made up hain. Hamari step-3 query ke liye database root padhta hai, 4242 wala pointer follow karta hai, ek branch page padhta hai aur wahi kaam dobara karta hai, phir ek leaf page padhta hai jahan us customer ki entries newest-first side by side padi hain. Wahan se paanch entries table tak follow karta hai aur ruk jaata hai: <code>LIMIT</code> poora ho gaya, aur sort ki zaroorat hi nahi padi.</p>
-<p>Ek million rows ko teen levels lage, aur B-tree bahut dheere badhta hai &mdash; ek aur level kuch sau guna zyada rows rakh leta hai. Isse do baatein nikalti hain: <strong>leaf pages aapas me linked hote hain</strong> (grey arrows), toh ek date range matlab ek baar neeche jaao aur phir bagal-bagal chalo; aur <strong>har write tree ko chhoti hai</strong>, kyunki ek insert table ke har index me ek entry daalta hai.</p>
+<p>Ek million rows ko teen levels lage, aur B-tree bahut slowly badhta hai &mdash; ek aur level kuch sau guna zyada rows rakh leta hai. Isse do baatein nikalti hain: <strong>leaf pages aapas me linked hote hain</strong> (grey arrows), toh ek date range matlab ek baar neeche jaao aur phir bagal-bagal chalo; aur <strong>har write tree ko chhoti hai</strong>, kyunki ek insert table ke har index me ek entry daalta hai.</p>
 <p class="note">MySQL alag hai. InnoDB me table khud primary key index ke andar rehta hai, aur foreign key columns apne aap index ho jaate hain. PostgreSQL me dono me se kuch nahi hota.</p>
 
 <!-- section: types -->

@@ -65,7 +65,7 @@ tags: concept/Databases, concept/Trade-offs, tech/PostgreSQL, tech/MongoDB, role
 </svg>
 </div>
 
-<p>Document customer ke naam ki ek <em>copy</em> rakhta hai &mdash; isi ko <strong>denormalising</strong> kehte hain. Read ek hi tez lookup ban jaati hai; cost ye ki Asha apna naam badle to har order me purana naam dikhta rahega jab tak tera code sab update na kar de.</p>
+<p>Document customer ke naam ki ek <em>copy</em> rakhta hai &mdash; isi ko <strong>denormalising</strong> kehte hain. Read ek hi fast lookup ban jaati hai; cost ye ki Asha apna naam badle to har order me purana naam dikhta rahega jab tak tera code sab update na kar de.</p>
 <!-- section: compare -->
 <div class="table-wrap"><table>
 <tr><th></th><th>SQL</th><th>NoSQL</th></tr>
@@ -108,7 +108,7 @@ tags: concept/Databases, concept/Trade-offs, tech/PostgreSQL, tech/MongoDB, role
 </svg>
 </div>
 
-<p>Storage case 1 ke 2,000 &divide; 110 &asymp; 18 guna pe palatta hai, matlab lagbhag 900,000 users. Writes 5,000 &divide; 58 &asymp; 86 guna pe, matlab lagbhag 4.3 million. Beech me ye is pe tika hai ki tu kitni tezi se badh raha hai aur is data pe kitna join karta hai. Aur ek cheez gaur karo jo kabhi nahi badli: feature.</p>
+<p>Storage case 1 ke 2,000 &divide; 110 &asymp; 18 guna pe palatta hai, matlab lagbhag 900,000 users. Writes 5,000 &divide; 58 &asymp; 86 guna pe, matlab lagbhag 4.3 million. Beech me ye is pe tika hai ki tu kitni fast badh raha hai aur is data pe kitna join karta hai. Aur ek cheez gaur karo jo kabhi nahi badli: feature.</p>
 
 <!-- section: whenEach -->
 <h4>SQL tab chuno jab</h4>
@@ -170,9 +170,9 @@ tags: concept/Databases, concept/Trade-offs, tech/PostgreSQL, tech/MongoDB, role
 <h4>How to answer &ldquo;which would you pick?&rdquo;</h4>
 <p>Database ka naam pehle mat lo. Is order me chalo:</p>
 <ol>
-<li><strong>Reads.</strong> &ldquo;Main queries kya hain? Key se, ya filters aur joins se?&rdquo;</li>
+<li><strong>Reads.</strong> &ldquo;What are the main queries &mdash; by key, or with filters and joins?&rdquo;</li>
 <li><strong>Size.</strong> Writes per second aur saal bhar ka storage zor se bol ke nikaalo.</li>
-<li><strong>Kya exact hona chahiye.</strong> &ldquo;Aadha-adhoora change ya purani read yahan asli problem hai kya?&rdquo;</li>
+<li><strong>Kya exact hona chahiye.</strong> &ldquo;Is a half-applied change or a stale read a real problem here?&rdquo;</li>
 <li><strong>Phir chuno, wajah ke saath.</strong> &ldquo;Orders PostgreSQL me, kyunki unhe transactions chahiye aur wo ek machine me fit hain. Feed Cassandra me, kyunki wo 50,000 writes per second hai aur hamesha user se padhi jaati hai.&rdquo;</li>
 <li><strong>Bolo ki irada kis baat se badlega.</strong> &ldquo;Sau guna chhota hota to feed bhi main PostgreSQL me hi rakhta.&rdquo;</li>
 </ol>

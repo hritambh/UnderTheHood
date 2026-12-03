@@ -157,7 +157,7 @@ CREATE TABLE deliveries (
 </svg>
 </div>
 
-<p>Ek <strong>queue</strong> matlab ek waiting line: ek program usme messages daalta hai, <strong>workers</strong> unhe nikaalte hain. Workers down hon to messages gayab hone ke bajaye wait karte hain. Kafka aur Amazon SQS aam choices hain.</p>
+<p>Ek <strong>queue</strong> matlab ek waiting line: ek program usme messages daalta hai, <strong>workers</strong> unhe nikaalte hain. Workers down hon to messages gone hone ke bajaye wait karte hain. Kafka aur Amazon SQS aam choices hain.</p>
 
 <h4>Request 1: &ldquo;order 8812 ship ho gaya&rdquo;</h4>
 <ol>
@@ -195,7 +195,7 @@ return { notificationId: id };</code></pre>
 <p>Ek campaign 2,900/s ke peak ke upar 3,300/s aur daal deta hai. Ek hi shared line me login code do million offers ke peeche lag jaata hai, aur zyada workers se bhi kuch nahi hota. <strong>Humne kya chuna:</strong> har priority ki apni queue, aur high queue ke workers aur kuch karte hi nahi.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="API teen priority queues ko bharta hai. High queue mein lagbhag kuch nahi hota aur uske workers khaali baithe rehte hain, isliye login code turant nikal jata hai. Normal queue mein thoda sa hota hai. Low queue gehri hai, usme do million offers pade hain aur woh dheere dheere khaali hoti hai. Har queue ke apne workers hain.">
+<svg viewBox="0 0 640 230" role="img" aria-label="API teen priority queues ko bharta hai. High queue mein lagbhag kuch nahi hota aur uske workers khaali baithe rehte hain, isliye login code turant nikal jata hai. Normal queue mein thoda sa hota hai. Low queue gehri hai, usme do million offers pade hain aur woh slowly khaali hoti hai. Har queue ke apne workers hain.">
 <defs><marker id="ah2-notification-service" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="15" y="85" width="80" height="50" rx="8" class="box"/><text x="55" y="107" text-anchor="middle" class="lbl">API</text><text x="55" y="124" text-anchor="middle" class="sub">priority se</text>
@@ -243,7 +243,7 @@ return { notificationId: id };</code></pre>
 
 <div class="table-wrap"><table>
 <tr><th>10&times; pe kya tootta hai (29,000/s)</th><th>Pata kaise chalega</th><th>Fix</th></tr>
-<tr><td>Provider ke rate limits. Hum 145 senders chala sakte hain; provider itna lega hi nahi</td><td>Bahut saare &ldquo;too many requests&rdquo;; channel queue ka sabse purana message purana hota hi jaata hai</td><td>Zyada limit maango, providers me baant do, pehle low queue ko dheema karo</td></tr>
+<tr><td>Provider ke rate limits. Hum 145 senders chala sakte hain; provider itna lega hi nahi</td><td>Bahut saare &ldquo;too many requests&rdquo;; channel queue ka sabse purana message purana hota hi jaata hai</td><td>Zyada limit maango, providers me baant do, pehle low queue ko slow karo</td></tr>
 <tr><td>Settings lookups, har notification pe ek</td><td>PostgreSQL ka CPU chadhta hai aur wo slow ho jaata hai</td><td>Redis wali copy se padho, miss pe hi PostgreSQL jao, change pe clear kar do</td></tr>
 <tr><td>Storage: din ke 250 GB, 90 din ke 22.5 TB</td><td>Cassandra ki disks bhar jaati hain</td><td>Servers add karo; offers 90 ke bajaye 30 din rakho</td></tr>
 </table></div>

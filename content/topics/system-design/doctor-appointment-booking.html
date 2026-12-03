@@ -52,7 +52,7 @@ tags: concept/System Design, concept/Booking, concept/Concurrency, concept/Trans
 <tr><td>Saal bhar ke appointments</td><td>500,000 &times; 365 &times; 500 bytes</td><td><strong>91 GB/year</strong></td></tr>
 </table></div>
 
-<p>Do numbers poora design tay kar dete hain. <strong>Peak booking sirf 30 writes per second hai</strong> &mdash; ek PostgreSQL machine ke liye ye kuch bhi nahi, toh hum jitni sakht correctness chahein utni afford kar sakte hain. Aur <strong>reads writes se 40 guna zyada hain</strong>, isliye search ko data ki apni alag copy milti hai, booking database se ladne ke bajaye.</p>
+<p>Do numbers poora design tay kar dete hain. <strong>Peak booking sirf 30 writes per second hai</strong> &mdash; ek PostgreSQL machine ke liye ye kuch bhi nahi, toh hum jitni strict correctness chahein utni afford kar sakte hain. Aur <strong>reads writes se 40 guna zyada hain</strong>, isliye search ko data ki apni alag copy milti hai, booking database se ladne ke bajaye.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
@@ -74,7 +74,7 @@ tags: concept/System Design, concept/Booking, concept/Concurrency, concept/Trans
 <ul>
 <li><strong>Slot ID se book karo, time se nahi.</strong> Server pehle hi decide kar chuka hai ki slot kya hai. Agar client time bhejta, to uspe trust karna padta ki wo bhi usi tarah round karega.</li>
 <li><strong>Idempotency key</strong> ek naam hai jo client is ek booking ke liye khud banata hai. Connection toot ne ke baad retry wahi appointment lauta deta hai, doosri nahi banata.</li>
-<li><strong><code>409</code> ek normal jawab hai</strong>, failure nahi. Koi aur tez nikla. Hum agla free time wapas de dete hain taki app wo offer kar sake.</li>
+<li><strong><code>409</code> ek normal jawab hai</strong>, failure nahi. Koi aur fast nikla. Hum agla free time wapas de dete hain taki app wo offer kar sake.</li>
 </ul>
 
 <!-- section: data -->
@@ -258,7 +258,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 <h4>Follow-ups to expect</h4>
 <ul>
 <li><strong>Clinic hi cancel kar de to?</strong> Slot free karo, appointment cancelled mark karo, aur reminders wali usi queue se notify karo.</li>
-<li><strong>Ek bot saare slots utha le, use kaise roko?</strong> Per patient aur per IP bookings pe rate limit, aur live holds ki ginti pe cap.</li>
+<li><strong>Ek bot saare slots utha le, use kaise roko?</strong> Per patient aur per IP bookings pe rate limit, aur live live hold count pe cap.</li>
 <li><strong>Timezones?</strong> <code>TIMESTAMPTZ</code> store karo, aur clinic ke local time me dikhao, kyunki patient ko wahi time pe pahunchna hai.</li>
 <li><strong>Double booking kabhi allow karoge?</strong> Sirf tab jab product hi maange. Phir wo per slot ek count ban jaata hai, ek unique row nahi.</li>
 </ul>
@@ -267,7 +267,7 @@ CREATE INDEX appt_patient_idx ON appointments (patient_id, id DESC);</code></pre
 <ul>
 <li>Ek hi product me do problems: search read-heavy hai aur thoda stale chal jaata hai, booking bahut chhoti hai par bilkul sahi honi chahiye.</li>
 <li>Made-up numbers: peak pe 1,150 searches per second vs 30 bookings per second, yaani 40 to 1 ka read-to-write ratio.</li>
-<li>Wahi 30 writes per second ka matlab hai ki ek PostgreSQL machine sach rakh sakti hai, toh hum sabse sakht correctness afford kar sakte hain.</li>
+<li>Wahi 30 writes per second ka matlab hai ki ek PostgreSQL machine sach rakh sakti hai, toh hum sabse strict correctness afford kar sakte hain.</li>
 <li><code>appointments.slot_id</code> pe ek unique index, sirf live bookings tak limited, hi no-double-booking ki guarantee hai. Pehle check karna aur phir insert karna hamesha ek race hai.</li>
 <li>Us race ka haarne wala <code>409</code> paata hai, agle free time ke saath. Ye ek normal jawab hai, error nahi.</li>
 <li>Search apne alag index pe chalta hai, har doctor ka ek document jisme summary hai ki wo agli baar kab free hai &mdash; roz 60 lakh slot changes ke bajaye 200,000 documents.</li>

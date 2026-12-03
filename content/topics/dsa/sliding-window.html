@@ -40,7 +40,7 @@ tags: concept/Sliding Window, concept/Arrays, concept/Hash Map, role/LeetCode, r
 <ul>
 <li><strong>&ldquo;Contiguous&rdquo; shabd dhoondho.</strong> Subarray (contiguous) &mdash; sliding window. Subsequence (gaps allowed) &mdash; nahi, wahan DP chahiye.</li>
 <li><strong>Window badhne pe condition kaise badalti hai?</strong> Yahan right badhane se distinct types <em>badh</em> sakte hain (bigad sakte hain), aur left badhane se <em>ghat</em> sakte hain (sudhar sakte hain). Yahi do-tarfa behaviour window ke chalne ki shart hai.</li>
-<li><strong>Window ke andar ka state kaise track karoge?</strong> Yahan ek <code>Map</code> chahiye: type &rarr; kitne. Sirf <code>Set</code> kaam nahi karega, kyunki <code>1</code> do baar window me ho sakta hai, aur ek hatane pe type gayab nahi hota.</li>
+<li><strong>Window ke andar ka state kaise track karoge?</strong> Yahan ek <code>Map</code> chahiye: type &rarr; kitne. Sirf <code>Set</code> kaam nahi karega, kyunki <code>1</code> do baar window me ho sakta hai, aur ek hatane pe type gone nahi hota.</li>
 </ul>
 
 <p>Interviewer se poochhne wale sawaal:</p>
@@ -194,7 +194,7 @@ function totalFruit(fruits: number[]): number {
 <ul>
 <li><code>count.set(inVal, ...)</code> &mdash; grow. Naya element hamesha pehle andar aata hai.</li>
 <li><code>while (count.size &gt; 2)</code> &mdash; shrink. <code>while</code> hai, <code>if</code> nahi; kuch problems me ek step me kai elements nikalne padte hain.</li>
-<li><code>if (left1 === 0) count.delete(...)</code> &mdash; count zero ho jaaye to key <em>hatani</em> padti hai, warna <code>count.size</code> jhooth bolta rahega.</li>
+<li><code>if (left1 === 0) count.delete(...)</code> &mdash; count zero ho jaaye to key <em>hatani</em> padti hai, warna <code>count.size</code> galat value deta rahega.</li>
 <li><code>best = Math.max(best, right - left + 1)</code> &mdash; record. Shrink ke <em>baad</em>, kyunki tabhi window valid hai.</li>
 </ul>
 
@@ -320,24 +320,24 @@ function maxSatisfied(customers: number[], grumpy: number[],
 <li>Brute force bolo aur uski cost: <code>O(n&sup2;)</code>, <code>n = 10^5</code> pe 10<sup>10</sup>.</li>
 <li>Key observation bolo: &ldquo;window toot-ne pe left ko sirf utna khiskana hai jitna zaroori hai; right kabhi peeche nahi jaata.&rdquo;</li>
 <li>Grow / shrink / record teeno naam se bolte hue code likho.</li>
-<li>Amortized <code>O(n)</code> ki wajah bolo &mdash; interviewer aksar yahi poochhta hai: &ldquo;nested <code>while</code> hai, phir <code>O(n)</code> kaise?&rdquo;</li>
+<li>Amortized <code>O(n)</code> ki wajah bolo &mdash; interviewer aksar yahi poochhta hai: &ldquo;There is a nested <code>while</code>, so how is this <code>O(n)</code>?&rdquo;</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
 <li>&ldquo;Do ki jagah <code>k</code> baskets ho to?&rdquo; &mdash; <code>count.size &gt; 2</code> ko <code>count.size &gt; k</code> kar do. Bas.</li>
-<li>&ldquo;Subarray khud chahiye, sirf length nahi?&rdquo; &mdash; Jab <code>best</code> update ho, tab <code>bestLeft = left</code> bhi store kar lo.</li>
-<li>&ldquo;Sabse <em>chhota</em> window chahiye jo condition maane?&rdquo; &mdash; Loop ulta ho jaata hai: valid hone ke baad jitna sikud sakte ho sikudo, aur har sikudne pe <code>best</code> update karo.</li>
+<li>&ldquo;What if you need the subarray itself, not just its length?&rdquo; &mdash; Jab <code>best</code> update ho, tab <code>bestLeft = left</code> bhi store kar lo.</li>
+<li>&ldquo;What if you need the <em>smallest</em> window that satisfies the condition?&rdquo; &mdash; Loop ulta ho jaata hai: valid hone ke baad jitna sikud sakte ho sikudo, aur har sikudne pe <code>best</code> update karo.</li>
 <li>&ldquo;Negative numbers ho to sum wala version?&rdquo; &mdash; Sliding window nahi chalega; prefix sum + hash map chahiye.</li>
-<li>&ldquo;Values chhoti range me hon (0&ndash;25)?&rdquo; &mdash; <code>Map</code> ki jagah 26 size ka array; thoda tez aur allocation kam.</li>
+<li>&ldquo;Values chhoti range me hon (0&ndash;25)?&rdquo; &mdash; <code>Map</code> ki jagah 26 size ka array; thoda fast aur allocation kam.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
 <li><code>Map</code> ki jagah <code>Set</code> use karna, jab window me duplicates aa sakte hain.</li>
-<li>Count zero hone pe key delete na karna &mdash; <code>count.size</code> phir jhooth bolta hai.</li>
+<li>Count zero hone pe key delete na karna &mdash; <code>count.size</code> phir galat value deta hai.</li>
 <li>Shrink me <code>if</code> likhna jahan <code>while</code> chahiye.</li>
 <li><code>best</code> ko shrink se <em>pehle</em> update karna, jab window abhi invalid hai.</li>
 <li><code>right - left + 1</code> me <code>+1</code> bhoolna.</li>

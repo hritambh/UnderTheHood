@@ -273,18 +273,18 @@ public class ReportService {
 </table></div>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;<code>@Transactional</code> kya karta hai?&rdquo; aur uske turant baad &ldquo;Spring me transaction management kaise kaam karti hai?&rdquo;</p>
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What does <code>@Transactional</code> do?&rdquo; aur uske turant baad &ldquo;How does transaction management work in Spring?&rdquo;</p>
 
 <p><strong>30-second jawab:</strong> &ldquo;Spring us bean ka ek proxy banata hai &mdash; Boot me CGLIB subclass. Jab call bahar se aati hai, proxy pehle transaction shuru karta hai: pool se connection leta hai, autocommit band karta hai, aur us connection ko <code>ThreadLocal</code> me bind kar deta hai. Us method ke andar ki saari repository calls wahi connection uthati hain, isliye wo ek atomic unit banti hain. Method normal return kare to commit, unchecked exception aaye to rollback. Checked exception pe default commit hai, jo zyadatar log ko surprise karta hai. Do limitation hain, dono proxy ki wajah se: self-invocation kaam nahi karti, aur <code>private</code> ya <code>final</code> methods proxy nahi hote.&rdquo;</p>
 
 <p><strong>Follow-up jo aage aate hain:</strong></p>
 <ul>
-<li>&ldquo;Self-invocation kyun fail hota hai?&rdquo; &mdash; <code>this.m()</code> asli object pe jaati hai, proxy pe nahi. Alag bean me nikalo.</li>
-<li>&ldquo;<code>REQUIRED</code> aur <code>REQUIRES_NEW</code> me farak?&rdquo; &mdash; Pehla existing me join karta hai, doosra usko suspend karke naya connection leta hai.</li>
+<li>&ldquo;Why does self-invocation fail?&rdquo; &mdash; <code>this.m()</code> asli object pe jaati hai, proxy pe nahi. Alag bean me nikalo.</li>
+<li>&ldquo;What is the difference between <code>REQUIRED</code> and <code>REQUIRES_NEW</code>?&rdquo; &mdash; Pehla existing me join karta hai, doosra usko suspend karke naya connection leta hai.</li>
 <li>&ldquo;Inner method fail hua par maine catch kar liya?&rdquo; &mdash; Transaction rollback-only mark ho chuki hai; commit pe <code>UnexpectedRollbackException</code> milega.</li>
-<li>&ldquo;<code>readOnly = true</code> se kya hota hai?&rdquo; &mdash; Driver ko hint, aur Hibernate ki dirty-checking band. Guarantee nahi hai.</li>
-<li>&ldquo;Connection kahan rakha jaata hai?&rdquo; &mdash; <code>TransactionSynchronizationManager</code> ke <code>ThreadLocal</code> me. Isliye naya thread nayi transaction hai.</li>
-<li>&ldquo;Transaction ke andar Kafka event publish karoge?&rdquo; &mdash; Nahi. Rollback ho gaya to event ja chuka hoga. <code>AFTER_COMMIT</code> listener ya outbox pattern use karo.</li>
+<li>&ldquo;What does <code>readOnly = true</code> actually do?&rdquo; &mdash; Driver ko hint, aur Hibernate ki dirty-checking band. Guarantee nahi hai.</li>
+<li>&ldquo;Where is the connection kept?&rdquo; &mdash; <code>TransactionSynchronizationManager</code> ke <code>ThreadLocal</code> me. Isliye naya thread nayi transaction hai.</li>
+<li>&ldquo;Would you publish a Kafka event inside the transaction?&rdquo; &mdash; Nahi. Rollback ho gaya to event ja chuka hoga. <code>AFTER_COMMIT</code> listener ya outbox pattern use karo.</li>
 </ul>
 
 <!-- section: revision -->

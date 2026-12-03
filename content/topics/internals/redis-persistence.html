@@ -91,18 +91,18 @@ tags: tech/Redis, concept/Persistence, concept/Durability
 <tr><td><code>dump.rdb</code></td><td>Disk</td><td>Kisi ek point in time ke poore dataset ka ek compact snapshot.</td></tr>
 </table></div>
 <p>AOF <em>commands</em> ka log hai, toh kuch na kaate to wo hamesha badhta rahega. <strong>AOF rewrite</strong> ise theek karta hai: Redis ek nayi base file likhta hai jisme current state hai, phir wahan se append karta rehta hai. Ek hi key pe das lakh <code>INCR</code> ek entry me simat jaate hain.</p>
-<p><code>aof-use-rdb-preamble</code> on ho to wo base file RDB format me likhi jaati hai &mdash; ek snapshot aur uske baad command log. Isiliye AOF se startup das lakh commands replay karne se tez hota hai.</p>
+<p><code>aof-use-rdb-preamble</code> on ho to wo base file RDB format me likhi jaati hai &mdash; ek snapshot aur uske baad command log. Isiliye AOF se startup das lakh commands replay karne se fast hota hai.</p>
 
 <!-- section: guarantees -->
-<p><strong>In pe bharosa kar sakte ho:</strong></p>
+<p><strong>In pe trust kar sakte ho:</strong></p>
 <ul>
 <li>Jo fsync ho gaya wo disk pe hai. <code>appendfsync always</code> ke saath iska matlab har confirmed write, par cost per write ek flush.</li>
 <li>Crash se aadhi likhi AOF startup pe pakad li jaati hai, aur Redis tooti hui poonch kaat sakta hai (<code>aof-load-truncated</code> default se on hai).</li>
 <li>RDB file ek point in time pe consistent hai, kyunki child ek jamee hui copy pe kaam karta hai. Wo kabhi aadhi-updated nahi hoti.</li>
 </ul>
-<p><strong>Log galti se in pe bharosa karte hain:</strong></p>
+<p><strong>Log galti se in pe trust karte hain:</strong></p>
 <ul>
-<li><strong>&ldquo;<code>+OK</code> matlab save ho gaya.&rdquo;</strong> Uska matlab memory me hai. <code>everysec</code> ke saath ek second tak ke confirmed writes gayab ho sakte hain.</li>
+<li><strong>&ldquo;<code>+OK</code> matlab save ho gaya.&rdquo;</strong> Uska matlab memory me hai. <code>everysec</code> ke saath ek second tak ke confirmed writes gone ho sakte hain.</li>
 <li><strong>&ldquo;Replicas se durable ho jaata hai.&rdquo;</strong> Replication asynchronous hai: primary wait nahi karta. Jo primary mar gaya wo wo writes kho sakta hai jo replicas ne dekhi hi nahi.</li>
 <li><strong>&ldquo;AOF matlab data loss nahi.&rdquo;</strong> Sirf <code>always</code> ke saath. Default <code>everysec</code> hai.</li>
 <li><strong>&ldquo;Redis transactional hai.&rdquo;</strong> <code>MULTI/EXEC</code> commands ko bina beech me ghuse saath chalata hai, par rollback hai hi nahi, aur durability abhi bhi inhi settings pe tiki hai.</li>
@@ -124,7 +124,7 @@ tags: tech/Redis, concept/Persistence, concept/Durability
 <li>Buffer memory hai. Wo gaya, aur uske saath wo write bhi.</li>
 <li>Restart pe Redis AOF directory se load karta hai agar AOF on hai, warna <code>dump.rdb</code> se.</li>
 <li>Crash <code>write()</code> ke beech me pada ho to aakhri entry adhoori hai. Redis us poonch ko kaat deta hai aur warning log karta hai.</li>
-<li>Dataset aakhri durable point tak wapas aata hai. <code>user:42</code> gayab hai ya apni purani value rakhe hue hai.</li>
+<li>Dataset aakhri durable point tak wapas aata hai. <code>user:42</code> gone hai ya apni purani value rakhe hue hai.</li>
 <li>Client ko kabhi bataya hi nahi gaya. Uske hisaab se write ho chuka hai.</li>
 </ol>
 <p>Nuksaan kitna: <code>always</code> ke saath lagbhag kuch nahi, <code>everysec</code> ke saath lagbhag ek second, <code>no</code> ke saath jo bhi OS ne cache kiya tha, aur akele RDB ke saath aakhri snapshot se ab tak ka poora gap. Disk bhar jaana isse bhi bura hai &mdash; AOF pe writes fail hone lagti hain, aur <code>stop-writes-on-bgsave-error</code> on ho to Redis bahana karne ki jagah writes mana kar deta hai.</p>

@@ -70,7 +70,7 @@ tags: concept/Concurrency, concept/Transactions, concept/Databases, concept/Book
 <li><strong>Baad me theek karna mushkil hai.</strong> Fix aksar schema badalta hai &mdash; ek version column, ek unique index &mdash; aur wo purane data ke saath karna padta hai.</li>
 </ul>
 
-<p>Asli sawaal jo designer ko answer karna hota hai: <strong>conflicts kitni baar honge?</strong> Virle hon to optimistic approach sasta hai. Aam hon to pessimistic lock behtar hai. Ye ek line poora decision tay kar deti hai.</p>
+<p>Asli sawaal jo designer ko answer karna hota hai: <strong>conflicts kitni baar honge?</strong> rare hon to optimistic approach cheap hai. Aam hon to pessimistic lock behtar hai. Ye ek line poora decision tay kar deti hai.</p>
 
 <!-- section: realWorld -->
 <p>Ek cinema hall socho, jahan ek hi seat ke liye do log counter pe aaye hain.</p>
@@ -182,7 +182,7 @@ CREATE UNIQUE INDEX one_booking_per_seat
 <line x1="450" y1="189" x2="468" y2="189" class="arr" marker-end="url(#ah-cw-int)"/>
 
 <text x="320" y="236" text-anchor="middle" class="sub">pessimistic: cost intezaar ka. optimistic: cost dobara kaam ka.</text>
-<text x="320" y="254" text-anchor="middle" class="sub">conflicts virle hon to optimistic sasta, aam hon to pessimistic</text>
+<text x="320" y="254" text-anchor="middle" class="sub">conflicts rare hon to optimistic cheap, aam hon to pessimistic</text>
 </svg>
 </div>
 
@@ -204,7 +204,7 @@ CREATE UNIQUE INDEX one_booking_per_seat
 <tr><td>Koi rukta hai?</td><td>Nahi</td><td>Haan</td><td>Nahi</td><td>Bahut thoda</td></tr>
 <tr><td>Retry chahiye?</td><td>Nahi</td><td>Nahi</td><td>Haan</td><td>Nahi</td></tr>
 <tr><td>Schema badalna</td><td>Nahi</td><td>Nahi</td><td>Haan (<code>version</code>)</td><td>Haan (index)</td></tr>
-<tr><td>Kab best</td><td>Ek row, simple condition</td><td>Conflicts aam hain</td><td>Conflicts virle hain</td><td>&ldquo;Ek hi ho sakta hai&rdquo; wala rule</td></tr>
+<tr><td>Kab best</td><td>Ek row, simple condition</td><td>Conflicts aam hain</td><td>Conflicts rare hain</td><td>&ldquo;Ek hi ho sakta hai&rdquo; wala rule</td></tr>
 <tr><td>Asli cost</td><td>Flexibility kam</td><td>Throughput, deadlock</td><td>Failed requests</td><td>Error handling</td></tr>
 <tr><td>Deadlock?</td><td>Nahi</td><td>Ho sakta hai</td><td>Nahi</td><td>Nahi</td></tr>
 </table></div>
@@ -235,7 +235,7 @@ CREATE UNIQUE INDEX one_booking_per_seat
 <li><strong>Transaction ki lambai vs throughput.</strong> Lock commit tak rehta hai, to ek slow HTTP call transaction ke andar poore pool ko kha jaati hai.</li>
 <li><strong>Database constraint vs application check.</strong> Constraint hamesha sach rehta hai par flexible nahi; application check flexible hai par kisi ek code path se nikal jaata hai.</li>
 <li><strong>Correctness vs user experience.</strong> Conflict pe error dena sahi hai, par 83% logon ko error dena bura experience hai. Waiting room ya seat suggestion lagana padta hai.</li>
-<li><strong>Single database vs distributed.</strong> Ek DB ke andar ye sab sasta hai. Do services ke beech ye <a href="saga-pattern.html">Saga</a> ban jaata hai, aur problem kai guna bada.</li>
+<li><strong>Single database vs distributed.</strong> Ek DB ke andar ye sab cheap hai. Do services ke beech ye <a href="saga-pattern.html">Saga</a> ban jaata hai, aur problem kai guna bada.</li>
 </ul>
 
 <!-- section: whenToUse -->
@@ -272,20 +272,20 @@ CREATE UNIQUE INDEX one_booking_per_seat
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;Do users ko ek hi seat book karne se kaise rokoge?&rdquo;</strong> &mdash; &ldquo;Problem ye hai ki check aur write ke beech gap hai. Sabse simple fix hai ek atomic conditional update: <code>UPDATE seats SET status='booked' WHERE id=? AND status='free'</code>, aur agar affected rows 0 hain to seat ja chuki hai. Upar se ek unique constraint <code>(show_id, seat_id)</code> pe, taaki rule har code path pe sach rahe. Agar booking me kai steps hain, to <code>SELECT … FOR UPDATE</code> se row pakad lunga, par transaction bahut chhoti rakhunga.&rdquo;</p>
+<p><strong>&ldquo;How do you stop two users from booking the same seat?&rdquo;</strong> &mdash; &ldquo;Problem ye hai ki check aur write ke beech gap hai. Sabse simple fix hai ek atomic conditional update: <code>UPDATE seats SET status='booked' WHERE id=? AND status='free'</code>, aur agar affected rows 0 hain to seat ja chuki hai. Upar se ek unique constraint <code>(show_id, seat_id)</code> pe, taaki rule har code path pe sach rahe. Agar booking me kai steps hain, to <code>SELECT … FOR UPDATE</code> se row pakad lunga, par transaction bahut chhoti rakhunga.&rdquo;</p>
 
-<p><strong>&ldquo;Optimistic aur pessimistic locking me kya farak hai?&rdquo;</strong> &mdash; &ldquo;Pessimistic maan ke chalta hai ki conflict hoga, to wo pehle hi row lock kar leta hai aur baaki ko rok deta hai &mdash; koi fail nahi hota, par log rukte hain. Optimistic maan ke chalta hai ki conflict virla hai, to wo kuch lock nahi karta aur write ke waqt ek version column check karta hai &mdash; koi rukta nahi, par haarne wale ko retry karna padta hai. Conflict rate se chunta hoon: aam hon to pessimistic, virle hon to optimistic.&rdquo;</p>
+<p><strong>&ldquo;What is the difference between optimistic and pessimistic locking?&rdquo;</strong> &mdash; &ldquo;Pessimistic maan ke chalta hai ki conflict hoga, to wo pehle hi row lock kar leta hai aur baaki ko rok deta hai &mdash; koi fail nahi hota, par log rukte hain. Optimistic maan ke chalta hai ki conflict rare hai, to wo kuch lock nahi karta aur write ke waqt ek version column check karta hai &mdash; koi rukta nahi, par haarne wale ko retry karna padta hai. Conflict rate se chunta hoon: aam hon to pessimistic, rare hon to optimistic.&rdquo;</p>
 
-<p><strong>&ldquo;Concurrent requests generally kaise handle karoge?&rdquo;</strong> &mdash; &ldquo;Teen layer me. Database me correctness: constraints aur conditional updates. Application me idempotency: har write request pe ek idempotency key, taaki retry dobara order na banaye. Aur upar se backpressure: rate limiting aur bounded pools, taaki spike pe system girne ki jagah dheema ho.&rdquo;</p>
+<p><strong>&ldquo;How would you handle concurrent requests in general?&rdquo;</strong> &mdash; &ldquo;Teen layer me. Database me correctness: constraints aur conditional updates. Application me idempotency: har write request pe ek idempotency key, taaki retry dobara order na banaye. Aur upar se backpressure: rate limiting aur bounded pools, taaki spike pe system girne ki jagah slow ho.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Deadlock kab hota hai?&rdquo; &mdash; Jab do transactions do rows ko ulte order me lock karti hain. Fix: hamesha ek hi order (jaise id se sorted).</li>
-<li>&ldquo;<code>FOR UPDATE SKIP LOCKED</code> kya hai?&rdquo; &mdash; Lock hui rows ko chhod kar aage badh jaata hai. Queue workers ke liye bahut kaam ka: &ldquo;koi bhi khaali job de do&rdquo;.</li>
-<li>&ldquo;Isolation level se farak padta hai?&rdquo; &mdash; Haan. <code>REPEATABLE READ</code> lost updates se bachata hai par serialisation failures laata hai. <a href="postgresql-mvcc.html">MVCC</a> dekho.</li>
+<li>&ldquo;When do deadlocks happen?&rdquo; &mdash; Jab do transactions do rows ko ulte order me lock karti hain. Fix: hamesha ek hi order (jaise id se sorted).</li>
+<li>&ldquo;What is <code>FOR UPDATE SKIP LOCKED</code>?&rdquo; &mdash; Lock hui rows ko chhod kar aage badh jaata hai. Queue workers ke liye bahut kaam ka: &ldquo;koi bhi khaali job de do&rdquo;.</li>
+<li>&ldquo;Does the isolation level matter here?&rdquo; &mdash; Haan. <code>REPEATABLE READ</code> lost updates se bachata hai par serialisation failures laata hai. <a href="postgresql-mvcc.html">MVCC</a> dekho.</li>
 <li>&ldquo;Do alag services hon to?&rdquo; &mdash; Ab ek DB lock se kaam nahi chalega. <a href="saga-pattern.html">Saga</a>, ya ek hi service ko us data ka maalik banao.</li>
-<li>&ldquo;Idempotency key kaise kaam karti hai?&rdquo; &mdash; Client ek unique key bhejta hai, tu usse unique column me store karta hai. Retry pe constraint violation aata hai aur tu pehla result lauta deta hai.</li>
+<li>&ldquo;How does an idempotency key work?&rdquo; &mdash; Client ek unique key bhejta hai, tu usse unique column me store karta hai. Retry pe constraint violation aata hai aur tu pehla result lauta deta hai.</li>
 <li>&ldquo;Inventory 1 nahi, 100 units ho to?&rdquo; &mdash; <code>UPDATE stock SET qty = qty - 1 WHERE id = ? AND qty &gt; 0</code>. Wahi idea, condition alag.</li>
 </ul>
 
@@ -300,7 +300,7 @@ CREATE UNIQUE INDEX one_booking_per_seat
 <li>Atomic conditional update sabse simple hai: check ko <code>WHERE</code> me daal do aur <code>affected === 0</code> dekho.</li>
 <li>Pessimistic lock (<code>SELECT … FOR UPDATE</code>) row pakad leta hai &mdash; koi fail nahi hota, par doosre rukte hain.</li>
 <li>Optimistic lock ek <code>version</code> column match karta hai &mdash; koi rukta nahi, par haarne wale ko retry karna padta hai.</li>
-<li>Conflicts aam hon to pessimistic chuno; virle hon to optimistic.</li>
+<li>Conflicts aam hon to pessimistic chuno; rare hon to optimistic.</li>
 <li>Unique constraint rule ko database me daal deta hai, to wo har code path aur har service pe sach rehta hai.</li>
 <li>Lock jitna chhota ho utna achha: ek seat pe lock theek hai, poore show pe lock system ko khada kar deta hai.</li>
 <li>Lock commit tak rehta hai, isliye transaction ke andar external API call kabhi mat karo.</li>

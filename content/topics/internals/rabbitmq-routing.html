@@ -15,7 +15,7 @@ tags: tech/RabbitMQ, concept/Messaging, concept/Queues
 <!-- section: why -->
 <p>Ye raasta samajhte hi teen bugs ka mystery khatam ho jaata hai.</p>
 <ul>
-<li><strong>&ldquo;Message gayab ho gaya.&rdquo;</strong> Wo us exchange pe publish hua tha jiski koi matching binding nahi thi. RabbitMQ ne use gira diya aur kuch bola nahi, kyunki use yahi karna hai.</li>
+<li><strong>&ldquo;Message gone ho gaya.&rdquo;</strong> Wo us exchange pe publish hua tha jiski koi matching binding nahi thi. RabbitMQ ne use gira diya aur kuch bola nahi, kyunki use yahi karna hai.</li>
 <li><strong>&ldquo;Saara kaam ek hi consumer kar raha hai.&rdquo;</strong> Kisi ne prefetch set hi nahi kiya, toh jo consumer pehle connect hua use ek saath hazaaron messages de diye gaye.</li>
 <li><strong>&ldquo;Broker restart kiya aur sab chala gaya.&rdquo;</strong> Queue durable thi par messages nahi, aur ye do alag settings hain.</li>
 </ul>
@@ -68,7 +68,7 @@ tags: tech/RabbitMQ, concept/Messaging, concept/Queues
 
 <ul>
 <li><strong>Connection</strong> &mdash; broker tak ek TCP connection. Kholna expensive hai, isliye use pakde rakhte hain.</li>
-<li><strong>Channel</strong> &mdash; usi connection ke andar ek halki si baatcheet. Publishing aur consuming sab channel pe hota hai, aur har thread ko apna milta hai.</li>
+<li><strong>Channel</strong> &mdash; usi connection ke andar ek light si baatcheet. Publishing aur consuming sab channel pe hota hai, aur har thread ko apna milta hai.</li>
 <li><strong>Exchange</strong> &mdash; jahan messages publish hote hain. Wo kuch store nahi karta; wo sirf tay karta hai ki copy kahan jaaye.</li>
 <li><strong>Binding</strong> &mdash; ek rule jo exchange ko queue se jodta hai, aam taur pe ek pattern ke saath jo routing key se match kiya jaata hai.</li>
 <li><strong>Queue</strong> &mdash; asal me jo messages rakhti hai, order me, jab tak koi unhe ack na kar de.</li>
@@ -127,7 +127,7 @@ tags: tech/RabbitMQ, concept/Messaging, concept/Queues
 <p>Isse do baatein nikalti hain. Exchange kuch store nahi karta, toh use declare karna lagbhag muft hai aur usme &ldquo;bharne&rdquo; ko kuch hai hi nahi. Aur kyunki unacked messages <em>channel</em> ke khaate me hain, us channel ko band karna hi unhe queue me wapas bhejta hai.</p>
 
 <!-- section: guarantees -->
-<h4>In pe bharosa kar sakte ho</h4>
+<h4>In pe trust kar sakte ho</h4>
 <ul>
 <li><strong>At-least-once delivery</strong>, agar tu manually ack kare aur redelivery sambhale. Message queue se tabhi girta hai jab wo ack ho jaaye.</li>
 <li><strong>Ek queue ke andar order</strong>, jab tak ek hi consumer ho aur kuch requeue na ho.</li>
@@ -135,7 +135,7 @@ tags: tech/RabbitMQ, concept/Messaging, concept/Queues
 <li><strong>Publisher confirms</strong>: broker ne tere publish ko ack kar diya, matlab ab zimmedari uski hai.</li>
 </ul>
 
-<h4>In pe bharosa nahi kar sakte</h4>
+<h4>In pe trust nahi kar sakte</h4>
 <ul>
 <li><strong>Exactly-once.</strong> Jo consumer apna kaam karke ack se pehle crash ho jaaye, use message dobara milega. Tere handler ko ye jhelna aana chahiye.</li>
 <li><strong>Kai consumers ke saath order.</strong> Ek queue pe do consumers apni-apni raftaar se khatam karte hain, aur requeue message ko us kaam ke peeche rakh deta hai jo uske baad aaya tha.</li>

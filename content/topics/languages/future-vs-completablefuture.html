@@ -82,7 +82,7 @@ tags: tech/Java, concept/Concurrency, concept/Async, role/Interview, company/Buk
 <p>Do baatein yahin se nikalti hain, aur dono baad me kaam aayengi:</p>
 
 <ul>
-<li>Callback <strong>kisi thread pe to chalega hi</strong>. Default me wo wahi thread hai jisne future complete kiya. Isliye callback ke andar bhaari kaam karna worker pool ko block kar deta hai.</li>
+<li>Callback <strong>kisi thread pe to chalega hi</strong>. Default me wo wahi thread hai jisne future complete kiya. Isliye callback ke andar heavy kaam karna worker pool ko block kar deta hai.</li>
 <li>Agar future <em>pehle se</em> complete hai, to <code>thenApply</code> callback ko <strong>turant, tere apne thread pe</strong> chala dega. Ye aksar surprise deta hai.</li>
 </ul>
 
@@ -228,8 +228,8 @@ cf.thenCombine(otherCf, (u, o) -&gt; new Page(u, o));
 <li><strong>&ldquo;<code>thenApply</code> ke andar ek future return kar sakte hain.&rdquo;</strong> Kar to sakte ho, par mil jaata hai <code>CompletableFuture&lt;CompletableFuture&lt;T&gt;&gt;</code>, aur bahar wala andar wale ka wait nahi karta. <strong>Fix:</strong> <code>thenCompose</code>.</li>
 <li><strong>&ldquo;<code>allOf</code> results de dega.&rdquo;</strong> <code>allOf</code> ka return type <code>CompletableFuture&lt;Void&gt;</code> hai. Wo sirf batata hai ki sab khatam ho gaye. <strong>Fix:</strong> <code>allOf(a, b).thenApply(v -&gt; List.of(a.join(), b.join()))</code> &mdash; yahan <code>join()</code> block nahi karega, kyunki sab complete ho chuke hain.</li>
 <li><strong>&ldquo;<code>cancel()</code> kaam rok dega.&rdquo;</strong> <code>CompletableFuture.cancel()</code> running thread ko interrupt <em>nahi</em> karta. Wo sirf future ko <code>CancellationException</code> se complete karta hai. Tera HTTP call pehle jaise chalta rehta hai. <code>orTimeout</code> ke saath bhi yahi baat hai. <strong>Fix:</strong> HTTP client pe apna read timeout set karo.</li>
-<li><strong>&ldquo;Callback ke andar DB call kar lete hain.&rdquo;</strong> Wo callback us thread pe chalega jisne future complete kiya &mdash; aksar koi shared worker. Bhaari kaam wahan daloge to doosri chains ruk jaayengi. <strong>Fix:</strong> <code>thenApplyAsync(fn, myPool)</code>.</li>
-<li><strong>&ldquo;<code>ThreadLocal</code> chain me chalta rahega.&rdquo;</strong> Nahi. Stage kisi bhi thread pe chal sakti hai, to MDC logging context, Spring Security ka <code>SecurityContext</code> aur transaction context gayab ho jaate hain. <strong>Fix:</strong> value ko haath se chain me carry karo, ya context-propagating executor use karo.</li>
+<li><strong>&ldquo;Callback ke andar DB call kar lete hain.&rdquo;</strong> Wo callback us thread pe chalega jisne future complete kiya &mdash; aksar koi shared worker. heavy kaam wahan daloge to doosri chains ruk jaayengi. <strong>Fix:</strong> <code>thenApplyAsync(fn, myPool)</code>.</li>
+<li><strong>&ldquo;<code>ThreadLocal</code> chain me chalta rahega.&rdquo;</strong> Nahi. Stage kisi bhi thread pe chal sakti hai, to MDC logging context, Spring Security ka <code>SecurityContext</code> aur transaction context chale jaate hain. <strong>Fix:</strong> value ko haath se chain me carry karo, ya context-propagating executor use karo.</li>
 </ul>
 
 <!-- section: cost -->
@@ -238,9 +238,9 @@ cf.thenCombine(otherCf, (u, o) -&gt; new Page(u, o));
 <ul>
 <li><strong>Object ka cost bahut kam hai.</strong> Har <code>then*</code> ek naya future aur ek chhota stage object banata hai &mdash; kuch dozen bytes. Ek request me 10 stages koi issue nahi.</li>
 <li><strong>Asli faida threads me hai.</strong> Teen downstream calls, har ek 100&nbsp;ms: <code>Future</code> ke saath serially 300&nbsp;ms aur ek thread 300&nbsp;ms block. <code>allOf</code> ke saath lagbhag 100&nbsp;ms, aur thread beech me free.</li>
-<li><strong>Thread kitna mehnga hai:</strong> har platform thread ka stack ~1&nbsp;MB. 200 threads blocked = ~200&nbsp;MB sirf intezaar ke liye.</li>
-<li><strong>Cost readability ki hai.</strong> 12 stages ki chain ka stack trace padhna mushkil hai, kyunki asli frames gayab hote hain. Debugging me ye sach me dard deta hai.</li>
-<li><strong>Java 21 me ek nayi option hai:</strong> virtual threads. Wahan blocking <code>Future.get()</code> sasta ho jaata hai, kyunki virtual thread block hone pe OS thread chhod deta hai. Naye code me &ldquo;blocking par virtual thread pe&rdquo; aksar async chain se zyada padhne laayak hota hai.</li>
+<li><strong>Thread kitna expensive hai:</strong> har platform thread ka stack ~1&nbsp;MB. 200 threads blocked = ~200&nbsp;MB sirf intezaar ke liye.</li>
+<li><strong>Cost readability ki hai.</strong> 12 stages ki chain ka stack trace padhna mushkil hai, kyunki asli frames gone hote hain. Debugging me ye sach me dard deta hai.</li>
+<li><strong>Java 21 me ek nayi option hai:</strong> virtual threads. Wahan blocking <code>Future.get()</code> cheap ho jaata hai, kyunki virtual thread block hone pe OS thread chhod deta hai. Naye code me &ldquo;blocking par virtual thread pe&rdquo; aksar async chain se zyada padhne laayak hota hai.</li>
 </ul>
 
 <p class="note">Rule of thumb: <code>CompletableFuture</code> tab use karo jab tujhe <em>parallelism</em> chahiye (teen calls ek saath). Sirf &ldquo;async dikhne&rdquo; ke liye mat use karo &mdash; wo code bina faayde ke mushkil ho jaata hai.</p>
@@ -259,18 +259,18 @@ cf.thenCombine(otherCf, (u, o) -&gt; new Page(u, o));
 <p>Spring me ye aise dikhta hai: <code>@Async</code> wala method <code>CompletableFuture&lt;T&gt;</code> return kar sakta hai, aur Spring usko apne configured executor pe chalata hai. <a href="spring-boot-request.html">Spring Boot ka request path</a> dekhne ke baad ye aur saaf ho jaata hai.</p>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;<code>Future</code> aur <code>CompletableFuture</code> me kya farak hai?&rdquo;</p>
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What is the difference between <code>Future</code> and <code>CompletableFuture</code>?&rdquo;</p>
 
 <p><strong>30-second jawab:</strong> &ldquo;<code>Future</code> Java 5 ka hai aur sirf ek receipt hai &mdash; result lene ka ek hi tareeka hai, <code>get()</code>, jo thread block kar deta hai. Usme chaining, combining ya error handling kuch nahi. <code>CompletableFuture</code> Java 8 me aaya, wo <code>Future</code> ko implement karta hai aur <code>CompletionStage</code> bhi. Usme callbacks register kar sakte ho &mdash; <code>thenApply</code> value transform karta hai, <code>thenCompose</code> do async calls ko chain karta hai, <code>thenCombine</code> do independent futures jodta hai, aur <code>exceptionally</code> poori chain ka error handler hai. Aur usko bahar se <code>complete()</code> bhi kar sakte ho, isliye naam Completable hai.&rdquo;</p>
 
 <p><strong>Follow-up jo aage aate hain:</strong></p>
 <ul>
-<li>&ldquo;<code>thenApply</code> aur <code>thenCompose</code> me farak?&rdquo; &mdash; <code>map</code> vs <code>flatMap</code>. Agar lambda future return karta hai to <code>thenCompose</code>, warna nested future milega.</li>
-<li>&ldquo;Callback kis thread pe chalta hai?&rdquo; &mdash; Jisne future complete kiya; ya tere apne thread pe agar future pehle se complete tha; ya <code>Async</code> variant ke saath executor pe.</li>
-<li>&ldquo;Common pool me problem kya hai?&rdquo; &mdash; Chhota hai (cores &minus; 1) aur poore JVM me shared. Blocking I/O wahan daalna sab kuch bhookha kar deta hai.</li>
+<li>&ldquo;What is the difference between <code>thenApply</code> and <code>thenCompose</code>?&rdquo; &mdash; <code>map</code> vs <code>flatMap</code>. Agar lambda future return karta hai to <code>thenCompose</code>, warna nested future milega.</li>
+<li>&ldquo;Which thread does the callback run on?&rdquo; &mdash; Jisne future complete kiya; ya tere apne thread pe agar future pehle se complete tha; ya <code>Async</code> variant ke saath executor pe.</li>
+<li>&ldquo;What is the problem with the common pool?&rdquo; &mdash; Chhota hai (cores &minus; 1) aur poore JVM me shared. Blocking I/O wahan daalna sab kuch bhookha kar deta hai.</li>
 <li>&ldquo;<code>get()</code> aur <code>join()</code>?&rdquo; &mdash; Dono block karte hain. <code>get()</code> checked exception phenkta hai, <code>join()</code> unchecked.</li>
 <li>&ldquo;Chain me exception aaye to?&rdquo; &mdash; Normal stages skip ho jaate hain, exception neeche <code>exceptionally</code> / <code>handle</code> tak jaata hai. Handler na ho to wo chupchaap baith jaata hai.</li>
-<li>&ldquo;Virtual threads aane ke baad ye zaroori hai?&rdquo; &mdash; Kam zaroori. Blocking code virtual thread pe sasta hai, to simple blocking code aksar behtar padhta hai. Parallel fan-out ke liye <code>CompletableFuture</code> ab bhi theek hai.</li>
+<li>&ldquo;Is this still needed now that we have virtual threads?&rdquo; &mdash; Kam zaroori. Blocking code virtual thread pe cheap hai, to simple blocking code aksar behtar padhta hai. Parallel fan-out ke liye <code>CompletableFuture</code> ab bhi theek hai.</li>
 </ul>
 
 <!-- section: revision -->

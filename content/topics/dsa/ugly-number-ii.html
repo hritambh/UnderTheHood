@@ -40,7 +40,7 @@ tags: concept/Dynamic Programming, concept/Two Pointers, role/LeetCode, role/Int
 <p>Code se pehle teen cheezein.</p>
 
 <ul>
-<li><strong>Test karna mehnga hai, banana sasta.</strong> &ldquo;Kya <code>x</code> ugly hai&rdquo; poochhne ke liye usse 2, 3, 5 se baar-baar divide karna padta hai. Par ek ugly number se naya ugly number banana sirf ek multiplication hai.</li>
+<li><strong>Test karna expensive hai, banana cheap.</strong> &ldquo;Kya <code>x</code> ugly hai&rdquo; poochhne ke liye usse 2, 3, 5 se baar-baar divide karna padta hai. Par ek ugly number se naya ugly number banana sirf ek multiplication hai.</li>
 <li><strong>Har ugly number kisi chhote se banta hai.</strong> Agar <code>u</code> ugly hai aur <code>u &gt; 1</code>, to <code>u/2</code>, <code>u/3</code> ya <code>u/5</code> me se koi ek integer hai, aur wo bhi ugly hai. To list ko shuru se aage badhate jao.</li>
 <li><strong>Order sambhalna padega.</strong> Agar tu sirf &ldquo;har ugly number ko 2, 3, 5 se guna karo&rdquo; kare, numbers mil jaayenge par bikhre huye. Humein sorted order me <code>n</code>-wan chahiye, to har step pe <strong>sabse chhota next</strong> chunna hoga.</li>
 </ul>
@@ -80,7 +80,7 @@ function nthUglySlow(n: number): number {
 <li>Total lagbhag <strong>6 &times; 10<sup>10</sup></strong> operations &mdash; kai minute.</li>
 </ul>
 
-<p>Aur wajah saaf hai: ugly numbers bahut <em>virle</em> hain. 2.1 arab numbers me se sirf 1,690 ugly hain. Hum 99.9999% waqt un numbers pe laga rahe hain jo jawab hai hi nahi.</p>
+<p>Aur wajah saaf hai: ugly numbers bahut <em>rare</em> hain. 2.1 arab numbers me se sirf 1,690 ugly hain. Hum 99.9999% waqt un numbers pe laga rahe hain jo jawab hai hi nahi.</p>
 
 <!-- section: idea -->
 <p>Ulta kar do: <strong>numbers ko test mat karo, sirf ugly numbers banao.</strong></p>
@@ -265,13 +265,13 @@ function nthSuperUgly(n: number, primes: number[]): number {
 <h4>Problem statement me signals</h4>
 
 <ul>
-<li>&ldquo;<strong>n-wan</strong> aisa number jo &hellip;&rdquo; &mdash; aur wo numbers virle hon.</li>
+<li>&ldquo;<strong>n-wan</strong> aisa number jo &hellip;&rdquo; &mdash; aur wo numbers rare hon.</li>
 <li>Har valid answer kisi chhote valid answer se <strong>banta</strong> ho.</li>
 <li>Jawab <strong>sorted order</strong> me chahiye.</li>
 <li>Ek hi value <strong>kai rastey</strong> se ban sakti ho &mdash; to duplicate handling sochni padegi.</li>
 </ul>
 
-<p>Asli soch: tu teen sorted streams merge kar raha hai &mdash; <code>2&times;</code>ugly, <code>3&times;</code>ugly, <code>5&times;</code>ugly &mdash; aur teeno streams usi list se ban rahi hain jo tu bana raha hai. Ye merge heap se bhi ho sakta hai, par teen pointers sasta aur saaf hai.</p>
+<p>Asli soch: tu teen sorted streams merge kar raha hai &mdash; <code>2&times;</code>ugly, <code>3&times;</code>ugly, <code>5&times;</code>ugly &mdash; aur teeno streams usi list se ban rahi hain jo tu bana raha hai. Ye merge heap se bhi ho sakta hai, par teen pointers cheap aur saaf hai.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Teen pointers</th><th>Min-heap</th></tr>
@@ -304,9 +304,9 @@ function nthSuperUgly(n: number, primes: number[]): number {
 
 <ul>
 <li>&ldquo;Primes list me diye ho to?&rdquo; &mdash; Super Ugly Number. Pointers ka array bana lo; shakal wahi rehti hai.</li>
-<li>&ldquo;<code>O(n)</code> space se kam ho sakta hai?&rdquo; &mdash; Nahi, kyunki pointers list me bahut peeche point kar sakte hain. Poori list chahiye.</li>
+<li>&ldquo;Can you do it in less than <code>O(n)</code> space?&rdquo; &mdash; Nahi, kyunki pointers list me bahut peeche point kar sakte hain. Poori list chahiye.</li>
 <li>&ldquo;Bina teen pointers ke?&rdquo; &mdash; Min-heap + <code>Set</code>. Likhne me aasaan, <code>log</code> factor extra.</li>
-<li>&ldquo;Sirf ye poochho ki <code>x</code> ugly hai ya nahi?&rdquo; &mdash; Wo Ugly Number I hai: 2, 3, 5 se nichodte jao, 1 bache to haan.</li>
+<li>&ldquo;What if you only have to tell whether <code>x</code> is ugly?&rdquo; &mdash; Wo Ugly Number I hai: 2, 3, 5 se nichodte jao, 1 bache to haan.</li>
 <li>&ldquo;Bahut saare queries aayein?&rdquo; &mdash; Ek baar 1690 tak ki list bana ke cache kar lo; phir har query <code>O(1)</code> hai.</li>
 </ul>
 
@@ -324,7 +324,7 @@ function nthSuperUgly(n: number, primes: number[]): number {
 <!-- section: revision -->
 <ul>
 <li>Ugly number wo hai jiske prime factors sirf 2, 3 aur 5 hon; <code>1</code> bhi ugly hai.</li>
-<li>Har number test karna bekaar hai &mdash; 1690-wan ugly number 2.1 arab hai, aur ugly numbers bahut virle hain.</li>
+<li>Har number test karna bekaar hai &mdash; 1690-wan ugly number 2.1 arab hai, aur ugly numbers bahut rare hain.</li>
 <li>Key observation: har ugly number kisi chhote ugly number ka 2, 3 ya 5 guna hai.</li>
 <li>Teen pointers <code>i2</code>, <code>i3</code>, <code>i5</code> usi list me point karte hain jo ban rahi hai.</li>
 <li>Har step me teen candidates bano, sabse chhota utha lo, aur wahi agla ugly number hai.</li>

@@ -40,7 +40,7 @@ tags: concept/Binary Search, concept/Arrays, role/LeetCode, role/Interview, comp
 <p>Code likhne se pehle teen cheezein notice karo.</p>
 
 <ul>
-<li><strong>Jawab ki range pata hai.</strong> Sabse dheemi useful speed 1 hai. Sabse tez jo kabhi kaam aayegi wo <code>max(piles)</code> hai, kyunki usse zyada speed pe bhi ek dher ek hi ghanta lega. To answer <code>[1, max(piles)]</code> me hai.</li>
+<li><strong>Jawab ki range pata hai.</strong> Sabse slow useful speed 1 hai. Sabse fast jo kabhi kaam aayegi wo <code>max(piles)</code> hai, kyunki usse zyada speed pe bhi ek dher ek hi ghanta lega. To answer <code>[1, max(piles)]</code> me hai.</li>
 <li><strong>Check karna aasaan hai.</strong> &ldquo;Kya speed <code>k</code> se kaam ho jaayega?&rdquo; &mdash; ek loop, <code>O(n)</code>. Jawab <em>dhoondhna</em> mushkil hai, <em>verify</em> karna aasaan. Ye hamesha is pattern ka signal hai.</li>
 <li><strong>Check monotonic hai.</strong> Agar <code>k</code> se ho jaata hai, to <code>k+1</code> se bhi ho jaayega &mdash; zyada speed kabhi zyada waqt nahi legi. To <code>canDo</code> ka pattern aisa hai: <code>false false false true true true</code>. Hum pehle <code>true</code> ko dhoondh rahe hain.</li>
 </ul>
@@ -88,7 +88,7 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
 
 <rect x="20" y="40" width="260" height="44" rx="6" class="box warn"/>
 <text x="150" y="60" text-anchor="middle" class="lbl">false</text>
-<text x="150" y="77" text-anchor="middle" class="sub">k bahut dheema, h ghante kam pad jaate hain</text>
+<text x="150" y="77" text-anchor="middle" class="sub">k bahut slow, h ghante kam pad jaate hain</text>
 
 <rect x="280" y="40" width="330" height="44" rx="6" class="box hi"/>
 <text x="445" y="60" text-anchor="middle" class="lbl">true</text>
@@ -122,7 +122,7 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
 <div class="table-wrap"><table>
 <tr><th>Step</th><th>lo</th><th>hi</th><th>mid</th><th>hours(mid)</th><th>Faisla</th></tr>
 <tr><td>1</td><td>1</td><td>11</td><td>6</td><td>1+1+2+2 = 6 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 6</code></td></tr>
-<tr><td>2</td><td>1</td><td>6</td><td>3</td><td>1+2+3+4 = 10 &gt; 8</td><td>Dheema hai &rarr; <code>lo = 4</code></td></tr>
+<tr><td>2</td><td>1</td><td>6</td><td>3</td><td>1+2+3+4 = 10 &gt; 8</td><td>slow hai &rarr; <code>lo = 4</code></td></tr>
 <tr><td>3</td><td>4</td><td>6</td><td>5</td><td>1+2+2+3 = 8 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 5</code></td></tr>
 <tr><td>4</td><td>4</td><td>5</td><td>4</td><td>1+2+2+3 = 8 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 4</code></td></tr>
 <tr><td>&mdash;</td><td>4</td><td>4</td><td>&mdash;</td><td>&mdash;</td><td><code>lo === hi</code>, loop khatam. Answer <strong>4</strong>.</td></tr>
@@ -137,7 +137,7 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
 <rect x="295" y="28" width="50" height="22" rx="4" class="box hi"/>
 <text x="320" y="44" text-anchor="middle" class="sub">6</text>
 
-<text x="20" y="76" class="sub">step 2 &nbsp; lo=1 hi=6 &nbsp; mid=3 → bahut dheema</text>
+<text x="20" y="76" class="sub">step 2 &nbsp; lo=1 hi=6 &nbsp; mid=3 → bahut slow</text>
 <rect x="20" y="84" width="300" height="22" rx="4" class="box"/>
 <rect x="145" y="84" width="50" height="22" rx="4" class="box warn"/>
 <text x="170" y="100" text-anchor="middle" class="sub">3</text>
@@ -227,7 +227,7 @@ function minBatchSize(jobs: number[], maxBatches: number): number {
 <li><strong>Space <code>O(1)</code></strong>: sirf <code>lo</code>, <code>hi</code>, <code>mid</code> aur ek counter. Kuch store nahi hota.</li>
 </ul>
 
-<p>10<sup>13</sup> se 3 &times; 10<sup>5</sup> &mdash; lagbhag 3 crore guna tez, aur code sirf chaar line lamba hai.</p>
+<p>10<sup>13</sup> se 3 &times; 10<sup>5</sup> &mdash; lagbhag 3 crore guna fast, aur code sirf chaar line lamba hai.</p>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
@@ -281,7 +281,7 @@ return lo;</code></pre>
 <h4>How to talk through it</h4>
 
 <ol>
-<li>&ldquo;Answer ki range kya hai?&rdquo; se shuru karo. <code>1</code> se <code>max(piles)</code>. Dono bounds ki wajah bolo.</li>
+<li>&ldquo;What is the range of the answer?&rdquo; se shuru karo. <code>1</code> se <code>max(piles)</code>. Dono bounds ki wajah bolo.</li>
 <li>Phir bolo: &ldquo;jawab dhoondhna mushkil hai, par ek diya hua <code>k</code> check karna <code>O(n)</code> hai.&rdquo; Ye wo line hai jisse interviewer samajh jaata hai ki tune pattern pehchan liya.</li>
 <li>Monotonicity prove karo, ek line me: &ldquo;zyada speed kabhi zyada waqt nahi legi.&rdquo;</li>
 <li>Brute force ki cost bolo (10<sup>13</sup>) aur <code>log</code> wali cost (3 &times; 10<sup>5</sup>), taaki wajah numbers me dikhe.</li>
@@ -293,9 +293,9 @@ return lo;</code></pre>
 <ul>
 <li>&ldquo;Agar <code>k</code> integer na ho to?&rdquo; &mdash; Range real numbers pe chalao, aur loop <code>while (hi - lo &gt; 1e-6)</code> tak, fixed iteration count ke saath (100 iterations kaafi hain).</li>
 <li>&ldquo;Agar wo ek ghante me kai dher kha sakti ho?&rdquo; &mdash; Tab <code>ceil</code> hat jaata hai aur jawab <code>ceil(sum / h)</code> ban jaata hai. Binary search ki zaroorat hi nahi.</li>
-<li>&ldquo;<em>Sabse badi</em> speed chahiye jisse wo exactly <code>h</code> ghante le?&rdquo; &mdash; Monotonicity ulti ho gayi; <code>lo = mid</code> wala variant use karo aur <code>mid</code> ko upar round karo.</li>
+<li>&ldquo;What if you need the <em>largest</em> speed that still takes exactly <code>h</code> hours?&rdquo; &mdash; Monotonicity ulti ho gayi; <code>lo = mid</code> wala variant use karo aur <code>mid</code> ko upar round karo.</li>
 <li>&ldquo;<code>n</code> 10<sup>6</sup> ho jaaye to?&rdquo; &mdash; <code>O(n log maxPile)</code> ab bhi theek hai: 10<sup>6</sup> &times; 30 = 3 &times; 10<sup>7</sup>.</li>
-<li>&ldquo;Monotonic hai, ye kaise maloom?&rdquo; &mdash; <code>ceil(p/k)</code> <code>k</code> ke saath kabhi badhta nahi. To total ghante bhi kabhi badhte nahi.</li>
+<li>&ldquo;How do you know the check is monotonic?&rdquo; &mdash; <code>ceil(p/k)</code> <code>k</code> ke saath kabhi badhta nahi. To total ghante bhi kabhi badhte nahi.</li>
 </ul>
 
 <h4>Mistakes people make</h4>

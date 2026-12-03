@@ -24,7 +24,7 @@ tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/Buku
 
 <p>Overriding ke saath tu interface ke against likhta hai aur naya implementation bas plug ho jaata hai. Yahi baat poora Spring chalaati hai: tu <code>PaymentGateway</code> inject karta hai, aur konsa actual class aaya ye tujhe pata bhi nahi hota.</p>
 
-<p>Overloading ka maksad chhota hai: caller ki zindagi aasaan karna. <code>println(int)</code>, <code>println(String)</code>, <code>println(Object)</code> &mdash; tujhe teen alag naam yaad nahi rakhne padte.</p>
+<p>Overloading ka maksad chhota hai: caller ki kaam aasaan karna. <code>println(int)</code>, <code>println(String)</code>, <code>println(Object)</code> &mdash; tujhe teen alag naam yaad nahi rakhne padte.</p>
 
 <p>Aur ye jaanna rozana kaam aata hai:</p>
 
@@ -88,7 +88,7 @@ tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/Buku
 <li>JVM heap pe object ka header padhta hai, jahan uski <strong>asli class</strong> ka pointer hai.</li>
 <li>Har loaded class ke paas ek <strong>vtable</strong> (virtual method table) hota hai: slot number &rarr; actual method ka address.</li>
 <li>Child class ka vtable parent ka copy karke banta hai, aur jo method override hua hai uska slot child ke apne code se replace ho jaata hai. <em>Slot number wahi rehta hai.</em></li>
-<li>Call bas &ldquo;slot 4 pe jo hai wo chala do&rdquo; ban jaati hai. Isiliye ye tez hai &mdash; koi search nahi hoti.</li>
+<li>Call bas &ldquo;slot 4 pe jo hai wo chala do&rdquo; ban jaati hai. Isiliye ye fast hai &mdash; koi search nahi hoti.</li>
 <li><code>private</code>, <code>static</code> aur <code>final</code> methods vtable me nahi jaate. Unka address compile pe hi fix ho jaata hai.</li>
 </ol>
 
@@ -228,16 +228,16 @@ public class PolyDemo {
 <p>Spring me ye rozana dikhta hai: tu <code>PaymentGateway</code> interface inject karta hai, Spring ek concrete bean deta hai, aur teri service ko pata hi nahi chalta kaunsa aaya. Wahi runtime polymorphism hai, bas DI container ne wire kiya hai.</p>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;Runtime aur compile-time polymorphism me kya farak hai?&rdquo;</p>
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What is the difference between runtime and compile-time polymorphism?&rdquo;</p>
 
 <p><strong>30-second jawab:</strong> &ldquo;Compile-time polymorphism overloading hai &mdash; ek hi naam ke kai methods alag parameters ke saath. Compiler tay karta hai kaunsa chalega, aur wo variable ke declared type aur argument types dekh kar chunta hai. Runtime polymorphism overriding hai &mdash; child class parent ka method dobara likhti hai. Yahan JVM tay karta hai, object ki asli class ke vtable se. Ek line me: overloading reference ke type pe chalti hai, overriding object ke type pe.&rdquo;</p>
 
 <p><strong>Follow-up jo aage aate hain:</strong></p>
 <ul>
-<li>&ldquo;<code>static</code> method override ho sakta hai?&rdquo; &mdash; Nahi. Wo hiding hai, aur reference ke type se resolve hoti hai.</li>
-<li>&ldquo;Overriding me return type badal sakta hai?&rdquo; &mdash; Haan, agar wo subtype ho. Isko covariant return type kehte hain.</li>
-<li>&ldquo;<code>private</code> method override hota hai?&rdquo; &mdash; Nahi, wo child ko dikhta hi nahi. Same naam likhna naya method hai.</li>
-<li>&ldquo;JVM ye lookup karta kaise hai?&rdquo; &mdash; vtable: slot number compile pe fix, slot ke andar ka address class ke hisaab se.</li>
+<li>&ldquo;Can a <code>static</code> method be overridden?&rdquo; &mdash; Nahi. Wo hiding hai, aur reference ke type se resolve hoti hai.</li>
+<li>&ldquo;Can the return type change when you override a method?&rdquo; &mdash; Haan, agar wo subtype ho. Isko covariant return type kehte hain.</li>
+<li>&ldquo;Can a <code>private</code> method be overridden?&rdquo; &mdash; Nahi, wo child ko dikhta hi nahi. Same naam likhna naya method hai.</li>
+<li>&ldquo;How does the JVM do this lookup?&rdquo; &mdash; vtable: slot number compile pe fix, slot ke andar ka address class ke hisaab se.</li>
 <li>&ldquo;Ek example do jahan ye bug banta hai.&rdquo; &mdash; <code>List.remove(1)</code> vs <code>remove(Integer.valueOf(1))</code>, ya constructor se overridden method call karna.</li>
 </ul>
 

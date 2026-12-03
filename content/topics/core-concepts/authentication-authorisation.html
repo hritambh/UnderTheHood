@@ -139,7 +139,7 @@ async getOrder(@Param('id') id: string, @Req() req) {
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Lookups vs cancellation.</strong> Session us hi pal mar jaati hai jab tu use delete karta hai, par har service ko store tak pahunchna padta hai. JWT kahin bhi check ho jaata hai, aur jaldi maara nahi ja sakta.</li>
-<li><strong>Chhoti umar vs kam refreshes.</strong> 5-minute ka token chori ka nuksaan kam rakhta hai. 24-ghante waala servers pe halka hai aur chor ke liye tohfa &mdash; cancel kiya hua login utni der chalta rehta hai.</li>
+<li><strong>Chhoti umar vs kam refreshes.</strong> 5-minute ka token chori ka nuksaan kam rakhta hai. 24-ghante waala servers pe light hai aur chor ke liye tohfa &mdash; cancel kiya hua login utni der chalta rehta hai.</li>
 <li><strong>Cookies vs Authorization header.</strong> Browser cookies khud bhej deta hai, jo aasaan hai aur theek isi wajah se <strong>CSRF</strong> kaam karta hai. <code>SameSite</code> aur CSRF tokens use rokte hain. Header waale token me CSRF nahi hai, par use JavaScript ko pakadna padta hai, aur <strong>XSS</strong> use padh sakta hai.</li>
 <li><strong>Shared secret vs key pair.</strong> HS256 me jo verify kar sakta hai wo naya bana bhi sakta hai. RS256 me sign sirf auth service karti hai; baaki sabko public key milti hai.</li>
 <li><strong>Roles vs rules.</strong> Roles test karne me aasaan hain. Attribute rules kuch bhi express kar lete hain, aur &ldquo;ye kaun dekh sakta hai?&rdquo; ka jawab dena mushkil bana dete hain.</li>
@@ -172,9 +172,9 @@ async getOrder(@Param('id') id: string, @Req() req) {
 <h4>Common questions</h4>
 <p><strong>&ldquo;Sessions ya JWTs?&rdquo;</strong><br>
 Ye is pe depend karta hai ki login check kaun kar raha hai. Ek backend aur ek browser: Redis me sessions, kyunki logout turant lagta hai. Kai services: ek chhota JWT jise har koi akele verify kar le, plus database me ek refresh token taki logins phir bhi cancel ho sakein.</p>
-<p><strong>&ldquo;JWTs ke saath logout kaise karoge?&rdquo;</strong><br>
+<p><strong>&ldquo;How do you do logout with JWTs?&rdquo;</strong><br>
 Chhote access tokens, aur refresh token delete kar do. Agar logout turant chahiye, to Redis me <code>jti</code> ke hisaab se ek blocklist rakho &mdash; aur ye maan lo ki ye har request pe ek lookup hai, wahi cheez jisse JWTs bachna chah rahe the.</p>
-<p><strong>&ldquo;Login with Google kaam kaise karta hai?&rdquo;</strong><br>
+<p><strong>&ldquo;How does Login with Google work?&rdquo;</strong><br>
 Authorization code flow: redirect, user Google pe login karta hai, ek one-time code wapas aata hai, tera backend use tokens se exchange karta hai, tu ID token padhta hai aur apni session shuru kar deta hai.</p>
 <h4>Follow-ups to expect</h4>
 <ul>

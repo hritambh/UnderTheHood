@@ -274,15 +274,15 @@ function removeDuplicates(nums: number[]): number {
 <li>Bolo ki sawaal ko ulta dekhna hai: &ldquo;zeroes peeche bhejna&rdquo; = &ldquo;non-zeroes aage le aana&rdquo;.</li>
 <li>Do pointers ka role bolo: read sab dekhta hai, write sirf rakhne laayak cheezein rakhta hai.</li>
 <li>Code likho, aur swap vs assign ki baat <em>khud</em> uthao. Wo aadha follow-up hai.</li>
-<li>Last me writes ki ginti bolo &mdash; interviewer aksar &ldquo;minimum operations&rdquo; wala follow-up deta hai.</li>
+<li>Last me write count bolo &mdash; interviewer aksar &ldquo;minimum operations&rdquo; wala follow-up deta hai.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Writes minimum karni hain?&rdquo; &mdash; <code>write !== read</code> wala check lagao, taaki bekaar self-swap na ho.</li>
+<li>&ldquo;What if you have to minimise the number of writes?&rdquo; &mdash; <code>write !== read</code> wala check lagao, taaki bekaar self-swap na ho.</li>
 <li>&ldquo;Zeroes ko <em>shuru</em> me bhejna ho?&rdquo; &mdash; Wahi loop, par right se left chalo aur <code>write</code> end se shuru karo.</li>
-<li>&ldquo;Zeroes ki jagah sab negative numbers peeche bhejne hain?&rdquo; &mdash; Bas <code>if</code> badlo. Yahi pattern ki taqat hai.</li>
+<li>&ldquo;What if you have to move all negative numbers to the end instead of zeroes?&rdquo; &mdash; Bas <code>if</code> badlo. Yahi pattern ki taqat hai.</li>
 <li>&ldquo;Teen groups me baantna ho (red, white, blue)?&rdquo; &mdash; Sort Colors; teen pointers chahiye, aur wo order nahi bachata.</li>
 <li>&ldquo;Ye linked list pe ho to?&rdquo; &mdash; Wahi idea, par swap ki jagah do alag lists banakar jod do.</li>
 </ul>

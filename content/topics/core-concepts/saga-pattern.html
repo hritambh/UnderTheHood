@@ -57,7 +57,7 @@ for (const step of steps) {
   }
 }</code></pre>
 <p>Ye order kyun? Stock release karna cheap undo hai. Paise refund karna nahi. Expensive undo sabse aakhir me jaata hai, jab cheap checks pehle hi pass ho chuke hon.</p>
-<p class="note">Is sketch me progress ek chalte hue function ke andar padi hai, toh crash hote hi gayab ho jaati hai. Asli systems saga state database me rakhte hain, ya <strong>Temporal</strong>, <strong>Camunda</strong> ya <strong>AWS Step Functions</strong> jaisa workflow engine use karte hain.</p>
+<p class="note">Is sketch me progress ek chalte hue function ke andar padi hai, toh crash hote hi chali jaati hai. Asli systems saga state database me rakhte hain, ya <strong>Temporal</strong>, <strong>Camunda</strong> ya <strong>AWS Step Functions</strong> jaisa workflow engine use karte hain.</p>
 
 <!-- section: internals -->
 <p><strong>2PC.</strong> Ek coordinator decide karta hai, participants kaam karte hain.</p>
@@ -182,7 +182,7 @@ COMMIT;</code></pre>
 <li><strong>2PC ka decision bhejne se pehle log na karna.</strong> Crash ke baad coordinator ko pata hi nahi chalega ki usne decide kya tha.</li>
 <li><strong>Compensation ko rollback samajh lena.</strong> Us data ko doosre pehle hi dekh chuke hain. Compensations business actions hain.</li>
 <li><strong>Non-idempotent steps.</strong> Messages do baar aate hain, aur customer do baar charge ho jaata hai. Idempotency keys use karo.</li>
-<li><strong>Transaction ke bahar messages bhejna.</strong> Ya message gayab, ya aisa event jo hua hi nahi. Outbox use karo.</li>
+<li><strong>Transaction ke bahar messages bhejna.</strong> Ya message gone, ya aisa event jo hua hi nahi. Outbox use karo.</li>
 <li><strong>Saga state sirf memory me rakhna.</strong> Ek deploy har chalti hui saga kha jaata hai.</li>
 <li><strong>Steps ka galat order.</strong> Charge karna aur email bhejna un steps ke baad aate hain jo aasaani se undo ho jaate hain.</li>
 <li><strong>Jab ek database se kaam ban jaata, tab bhi in dono me se koi utha lena.</strong></li>

@@ -176,7 +176,7 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 <li><strong>Simplicity vs freshness.</strong> Polling sabse simple aur stateless hai, par wo ya to requests waste karti hai ya slow feel hoti hai.</li>
 <li><strong>Ek-tarfa vs do-tarfa.</strong> SSE isliye simpler hai kyunki wo plain HTTP hi rehta hai. Agar browser zyadatar sun hi raha hai, to SSE plus normal POSTs aam taur pe kaafi hai.</li>
 <li><strong>Stateless vs stateful servers.</strong> Polling me koi bhi server jawab de sakta hai. SSE aur sockets me user ek hi server se bandh jaata hai, toh har deploy uski connection gira deta hai.</li>
-<li><strong>Speed vs delivery.</strong> Inme se koi bhi delivery guarantee nahi karta. User away tha tab bheje gaye messages gayab ho jaate hain, jab tak tu unhe store karke event id se replay na kare.</li>
+<li><strong>Speed vs delivery.</strong> Inme se koi bhi delivery guarantee nahi karta. User away tha tab bheje gaye messages chale jaate hain, jab tak tu unhe store karke event id se replay na kare.</li>
 <li><strong>Tera code vs teri infrastructure.</strong> Load balancers aur gateways idle connections band kar dete hain aur kabhi-kabhi streams buffer kar lete hain, toh lambi connections ko heartbeats aur sahi settings chahiye.</li>
 </ul>
 
@@ -194,7 +194,7 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 <ul>
 <li><strong>Default me WebSockets utha lena.</strong> Agar data ek hi taraf bah raha hai, to SSE simpler bhi hai aur kaafi bhi.</li>
 <li><strong>Reconnect logic na likhna.</strong> Wi-Fi badalne pe, deploys pe aur timeouts pe connections girti hain. Plain sockets ko tera apna reconnect chahiye, backoff ke saath.</li>
-<li><strong>Miss hue messages bhool jaana.</strong> Reconnect ke baad client ko poochna chahiye &ldquo;id X ke baad maine kya miss kiya?&rdquo;, warna users ke updates chupchaap gayab ho jaate hain.</li>
+<li><strong>Miss hue messages bhool jaana.</strong> Reconnect ke baad client ko poochna chahiye &ldquo;id X ke baad maine kya miss kiya?&rdquo;, warna users ke updates chupchaap chale jaate hain.</li>
 <li><strong>Heartbeats na rakhna.</strong> Ek mari hui connection der tak khuli hi lagti hai. Ping/pong frames, ya SSE me <code>:</code> se shuru hone waali comment lines, use pakad leti hain.</li>
 <li><strong>Kai servers, aur koi shared channel nahi.</strong> Ek dev machine pe chalta hai, production me toot jaata hai.</li>
 <li><strong>Proxy ka SSE buffer karna.</strong> Nginx default me responses buffer karta hai, toh events late chunks me pahunchte hain. Un routes ke liye isse band karo (<code>proxy_buffering off</code>, ya <code>X-Accel-Buffering: no</code> header).</li>
@@ -203,11 +203,11 @@ onMessage(@MessageBody() msg: { orderId: string; text: string }) {
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;Live notifications kaise banaoge?&rdquo;</strong><br>
+<p><strong>&ldquo;How would you build live notifications?&rdquo;</strong><br>
 SSE: server push karta hai, browser sunta hai. Notifications database me bhi store karo, taki jo user offline tha wo miss hua hissa fetch kar sake, aur Redis pub/sub use karo taki koi bhi server kisi bhi user tak pahunch sake.</p>
 <p><strong>&ldquo;Ek chat app design karo.&rdquo;</strong><br>
 WebSockets, kyunki dono side baar-baar bhejti hain. Pehle message save karo, use recipient ke server pe publish karo, uske socket pe aage bhejo, aur agar wo offline hai to push notification pe fall back karo.</p>
-<p><strong>&ldquo;Bas poll kyun na kar lein?&rdquo;</strong><br>
+<p><strong>&ldquo;Why not just poll?&rdquo;</strong><br>
 Chhote scale pe theek hai. 10,000 users pe ye 167 kaam ke updates ke liye 2,000 requests/s ban jaata hai. Maths dikha do.</p>
 <h4>Follow-ups to expect</h4>
 <ul>

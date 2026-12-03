@@ -16,7 +16,7 @@ tags: concept/Partitioning, concept/Scaling, tech/PostgreSQL, concept/Databases
 <!-- section: why -->
 <p>Kuch million rows ko iski zaroorat hi nahi. Dikkat tab shuru hoti hai jab rows sau-sau million me hon aur abhi bhi badh rahi hon, aur ye teen jagah dikhti hai.</p>
 <ul>
-<li><strong>Purana data delete karna bhaari padta hai.</strong> Ek mahina hatana matlab karodon rows pe <code>DELETE</code>, ek-ek karke. Writes bahut hoti hain, kaam lamba chalta hai, aur file utni ki utni rehti hai: PostgreSQL rows ko dead mark karke space dobara use karta hai, wapas nahi karta.</li>
+<li><strong>Purana data delete karna heavy padta hai.</strong> Ek mahina hatana matlab karodon rows pe <code>DELETE</code>, ek-ek karke. Writes bahut hoti hain, kaam lamba chalta hai, aur file utni ki utni rehti hai: PostgreSQL rows ko dead mark karke space dobara use karta hai, wapas nahi karta.</li>
 <li><strong>Indexes memory se bade ho jaate hain.</strong> 600 million rows ka index server ki RAM se bada ho sakta hai, toh ek simple lookup bhi disk se padha jaata hai.</li>
 <li><strong>Har maintenance job huge ho jaati hai.</strong> Index rebuild karna ya dead rows saaf karna poore table pe chalta hai, chahe badla sirf pichhla hafta ho.</li>
 </ul>
@@ -91,7 +91,7 @@ DROP TABLE orders_2026_01;</code></pre>
 </svg>
 </div>
 
-<p><strong>Insert pe</strong> PostgreSQL nayi row se key padhta hai, matching range dhoondhta hai (wo sorted rehti hain, isliye ye kaam tez hai), aur usi table aur uske indexes me likh deta hai. Koi doosra partition chhua hi nahi jaata, aur matching range na mile to insert fail ho jaata hai.</p>
+<p><strong>Insert pe</strong> PostgreSQL nayi row se key padhta hai, matching range dhoondhta hai (wo sorted rehti hain, isliye ye kaam fast hai), aur usi table aur uske indexes me likh deta hai. Koi doosra partition chhua hi nahi jaata, aur matching range na mile to insert fail ho jaata hai.</p>
 <p><strong>Query pe</strong> planner <code>WHERE</code> conditions ko har range se compare karta hai aur har wo partition phenk deta hai jisme matching row ho hi nahi sakti: isi ko <strong>partition pruning</strong> kehte hain. Jab value sirf run time pe pata chalti ho, jaise <code>now()</code> ya koi parameter, to ye query shuru hote waqt hota hai aur plan me <code>Subplans Removed: 1</code> dikhta hai. Key pe koi condition hi na ho to kuch prune nahi hota, har partition padha jaata hai aur results ek ke baad ek jod diye jaate hain &mdash; upar wala <code>Append</code>.</p>
 <p>&ldquo;Har partition ka apna index&rdquo; se ek rule nikalta hai: koi index sab partitions pe nahi failta, isliye uniqueness ka waada tabhi ho sakta hai jab partition key us key ka hissa ho. Isiliye primary key <code>(id, created_at)</code> thi. Akela <code>id</code> try karo to milta hai <code>unique constraint on partitioned table must include all partitioning columns</code>.</p>
 

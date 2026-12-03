@@ -33,7 +33,7 @@ tags: concept/Browser Security, tech/HTTP, concept/APIs
 </svg>
 </div>
 
-<p>Step 3 hi same-origin policy hai. Par normal apps ke liye ye bahut sakht hai: <code>app.example.com</code> pe baitha tera apna frontend <code>api.example.com</code> pe baithi teri API padhna hi chahta hai. CORS wahi control kiya hua exception hai.</p>
+<p>Step 3 hi same-origin policy hai. Par normal apps ke liye ye bahut strict hai: <code>app.example.com</code> pe baitha tera apna frontend <code>api.example.com</code> pe baithi teri API padhna hi chahta hai. CORS wahi control kiya hua exception hai.</p>
 <p>Toh sawaal ye hai: kaunse origins ye API padh sakte hain, kaunse methods aur headers ke saath, aur cookies ke saath ya bina?</p>
 
 <!-- section: realWorld -->
@@ -178,7 +178,7 @@ await app.listen(3000);</code></pre>
 <ul>
 <li><strong>Ye samajhna ki CORS API ko protect karta hai.</strong> Jo browser nahi hai wo isse ignore kar deta hai. Har endpoint ko khud check karna hi padta hai ki call kaun kar raha hai.</li>
 <li><strong>Jo bhi origin aaye use wapas echo kar dena, wo bhi credentials on ke saath.</strong> Ab har website ek logged-in user ka data padh sakti hai. Origin ko ek fix list se compare karo.</li>
-<li><strong>Dheela matching.</strong> <code>origin.endsWith('example.com')</code> <code>evil-example.com</code> se bhi match kar jaata hai. Poori string compare karo.</li>
+<li><strong>approximate matching.</strong> <code>origin.endsWith('example.com')</code> <code>evil-example.com</code> se bhi match kar jaata hai. Poori string compare karo.</li>
 <li><strong>Auth check ko preflight se pehle rakhna.</strong> <code>OPTIONS</code> me token hota hi nahi, toh use 401 milta hai aur har call fail ho jaati hai. Preflights ka jawab pehle do.</li>
 <li><strong>Error responses pe CORS headers na hona.</strong> Proxy ka ek 500 CORS error ban ke dikhta hai aur asli problem chhupa leta hai. Network tab me status dekho.</li>
 <li><strong><code>Vary: Origin</code> bhool jaana.</strong> Agar header har origin ke hisaab se badalta hai, to CDN ek origin ki copy doosre ko serve kar sakta hai.</li>
@@ -187,11 +187,11 @@ await app.listen(3000);</code></pre>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;CORS kya hai, aur hai kyun?&rdquo;</strong><br>
-Browsers scripts ko doosre origins padhne se rokte hain, taki ek site teri cookies use karke doosri na padh le. CORS wo response headers ka set hai jisse server chune hue origins ko ijazat deta hai.</p>
-<p><strong>&ldquo;Preflight kya hota hai?&rdquo;</strong><br>
+<p><strong>&ldquo;What is CORS, and why does it exist?&rdquo;</strong><br>
+Browsers scripts ko doosre origins padhne se rokte hain, taki ek site teri cookies use karke doosri na padh le. CORS wo response headers ka set hai jisse server chune hue origins ko allow karta hai.</p>
+<p><strong>&ldquo;What is a preflight request?&rdquo;</strong><br>
 Ek <code>OPTIONS</code> request jo browser kisi non-simple call se pehle bhejta hai, ye poochne ke liye ki method aur headers allowed hain ya nahi. Jawab haan ho tab hi asli request jaati hai.</p>
-<p><strong>&ldquo;Postman me chalta hai, browser me kyun nahi?&rdquo;</strong><br>
+<p><strong>&ldquo;It works in Postman, so why not in the browser?&rdquo;</strong><br>
 Same-origin policy sirf browsers lagate hain. Server ne dono baar jawab diya tha. Browser ne wo jawab script ko dene se mana kar diya.</p>
 <h4>Follow-ups to expect</h4>
 <ul>

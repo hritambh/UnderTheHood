@@ -165,7 +165,7 @@ CREATE TABLE backends (
   const a = healthy[i], b = healthy[j];
   return a.active / a.weight &lt;= b.active / b.weight ? a : b;
 }</code></pre>
-<p>Naye backend ko <strong>slow start</strong> bhi milta hai, jisme uska weight 30 second me dheere-dheere normal tak chadhta hai.</p>
+<p>Naye backend ko <strong>slow start</strong> bhi milta hai, jisme uska weight 30 second me slowly-slowly normal tak chadhta hai.</p>
 
 <h4>2. Kaise pata chale ki backend mar gaya?</h4>
 <p>Dono tarah ke checks use karo, kyunki har ek doosre ka gap bharta hai.</p>
@@ -173,7 +173,7 @@ CREATE TABLE backends (
 <li><strong>Active:</strong> har 2 s pe <code>GET /healthz</code>, 3 failures ke baad bahar. Akela ye slow hai &mdash; ek backend jo abhi-abhi pass hone ke theek baad mara, wo 2, 4 aur 6 second pe fail hoga: 6 &times; 167 &asymp; <strong>1,000 failed requests</strong>.</li>
 <li><strong>Passive:</strong> asli traffic dekho, lagataar 5 failures ke baad use side me rakh do. Ye lagbhag <strong>35 requests</strong> me pakad leta hai, par recovery kabhi nahi dekh paata, kyunki usko kuch bheja hi nahi jaata.</li>
 </ul>
-<p>Kahin aur retry sirf tab karo jab dobara karna safe ho: ek <code>POST</code> jo shayad pahunch chuka ho, wo card ko do baar charge kar sakta hai. Retries ko traffic ke 10% pe cap karo, aur <code>/healthz</code> ko halka rakho &mdash; gehra health check ek database blip ko ek saath har backend ke fail hone me badal deta hai.</p>
+<p>Kahin aur retry sirf tab karo jab dobara karna safe ho: ek <code>POST</code> jo shayad pahunch chuka ho, wo card ko do baar charge kar sakta hai. Retries ko traffic ke 10% pe cap karo, aur <code>/healthz</code> ko light rakho &mdash; gehra health check ek database blip ko ek saath har backend ke fail hone me badal deta hai.</p>
 
 <h4>3. Load balancer khud hi hume down na kar de, iske liye kya hai?</h4>
 <p>Saat proxies, ek address. Saat addresses wala DNS kaam nahi karta: clients jawab minutes tak cache karte hain. Active-standby ki ek jodi bhi kaam nahi karti: ek hi machine kaam karti hai, aur hum 20,000/s pe atak jaate hain.</p>

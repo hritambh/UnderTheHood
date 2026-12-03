@@ -412,17 +412,52 @@ the page harder to read, which is the opposite of why we write in Hinglish.
 | Don't write | Write | Because |
 |---|---|---|
 | keemat, kharcha | cost | nobody says "is query ki keemat" |
-| mehnga | expensive, costly | |
-| sasta | cheap | |
+| mehnga, mehngi | expensive, costly | |
+| sasta, sasti | cheap | |
 | kiraye pe lena | rent pe lena | "Banana vs rent pe lena" |
 | zinda | alive | a heartbeat asks "alive ho?" |
-| bharosa karna (on a token, an origin, a service) | trust | it is the technical idea of trust |
+| bharosa karna (on a token, an origin, a service) | trust, rely on | it is the technical idea of trust |
 | tukda, tukde | chunk, chunks, piece | |
 | ke dauraan | ke time, or rephrase | formal Hindi; no developer says it |
 | barabar (row counts, load, arcs) | equal, evenly | the plain verb "barabar baant do" is fine |
+| dheema, dheere, dheemi | slow | "ye query slow hai", never "dheemi hai" |
+| tez, tezi se | fast, quickly | speed is an idea word, and every developer says "fast" |
+| bhaari | heavy | "a heavy join", not "bhaari join" |
+| halka | light | |
+| gayab ho jaana | gone, disappears, dropped | |
+| jhooth bolta hai | lies, is wrong | about a counter or a field, say what it does |
+| virla, virle | rare | |
+| asardaar | effective | |
+| sakht | strict | |
+| ijazat dena | allow karna | |
+| surakshit | secure | |
+| nakal karna (a signature, a server) | forge, impersonate | these are the technical words |
+| majboor karna | force karna | |
+| "X ki ginti" as a noun | X count | the verb "ginti badhao" is fine |
+
+The glue words stay Hindi, and that list has not changed: *hai, karta, phir, bas,
+thoda, jaldi, chhota, bada, sahi, galat, aasaan, mushkil, jagah, wajah, tareeka,
+hissa, der, farak, sawaal, jawab, khaali, bekaar, kharab, chupchaap, waqt.*
+If a word is doing grammar, it is Hindi. If it is carrying the idea, it is English.
 
 The test is the same one as everywhere else: **say the sentence out loud.** If you would have
 said the English word to a teammate, write the English word.
+
+### Quoted interview questions stay in English
+
+An interview question in the `interview` section is a **quote**. Indian tech interviews are
+conducted in English, so write the question the way the interviewer actually says it:
+
+- Good: &ldquo;What is the difference between runtime and compile-time polymorphism?&rdquo;
+- Bad: &ldquo;Runtime aur compile-time polymorphism me kya farak hai?&rdquo;
+
+The reader is going to hear that exact sentence across a table. Putting it in Hinglish makes
+them translate it back under pressure, which is the opposite of what the section is for.
+The same holds for a quoted error message, a log line, a config key, or anything else
+being reproduced rather than explained.
+
+**Your answer to the question is normal writing**, so it follows the usual rule: Hinglish
+where that is clearer, plain English where that is. Only the quoted question is fixed.
 
 Careful with idioms. "Mehnga pad sakta hai" does not become "expensive pad sakta hai" &mdash;
 rephrase the clause instead. A swap that breaks the sentence is worse than the word you started with.

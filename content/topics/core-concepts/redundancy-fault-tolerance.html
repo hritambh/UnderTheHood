@@ -48,7 +48,7 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
     return res.ok ? await res.json() : [];
   } catch { return []; }
 }</code></pre>
-<p><strong>Primary</strong> writes leta hai; <strong>replica</strong> ko har change ki ek copy milti hai. Koi part gayab ho to chhota jawab de dena <strong>graceful degradation</strong> kehlata hai. Timeouts yahan matter karte hain: mara hua server turant mana kar deta hai, bimaar server latka deta hai, aur bina limit ke spare se kabhi poocha hi nahi jaayega.</p>
+<p><strong>Primary</strong> writes leta hai; <strong>replica</strong> ko har change ki ek copy milti hai. Koi part gone ho to chhota jawab de dena <strong>graceful degradation</strong> kehlata hai. Timeouts yahan matter karte hain: mara hua server turant mana kar deta hai, bimaar server latka deta hai, aur bina limit ke spare se kabhi poocha hi nahi jaayega.</p>
 <p>Kya mushkil ho gaya: replica peeche chal sakti hai (product page ke liye chalta hai, balance ke liye nahi); ye sirf reads cover karta hai, kyunki dobara write karne ke liye failover chahiye; aur primary do din se down ho tab bhi page chalta rehta hai, isliye har fallback ke saath ek alert hona chahiye.</p>
 
 <!-- section: internals -->
@@ -152,7 +152,7 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <!-- section: whenToUse -->
 <p><strong>Signals ki tujhe ye chahiye:</strong></p>
 <ul>
-<li>Down time har minute paisa ya bharosa kha rahi ho: payments, checkout, login.</li>
+<li>Down time har minute paisa ya trust kha rahi ho: payments, checkout, login.</li>
 <li>Tune kisi contract me ek uptime number likh diya ho.</li>
 <li>Deploys down time dete hon, kyunki server ek hi hai.</li>
 <li>Data kho gaya to business hi khatam ho jaaye.</li>
@@ -164,8 +164,8 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 <ul>
 <li><strong>Switch ko kabhi test na karna.</strong> Jo failover kabhi chala hi nahi, wo ek guess hai &mdash; bilkul us generator jaisa jise koi start karke nahi dekhta. Jaan-boojh ke, ek normal working day pe failover karo.</li>
 <li><strong>Dono copies ek hi jagah rakhna.</strong> Ek hi rack me do servers, ek hi zone me do databases, har copy usi deploy pe. Unhe failao, aur changes pehle ek copy pe roll karo.</li>
-<li><strong>Replica ko backup samajh lena.</strong> Replica galtiyan bhi copy karti hai &mdash; table drop kiya aur agle hi pal wo har jagah se gayab. Asli point-in-time backups rakho aur restore test karo.</li>
-<li><strong>Aise spares jinke paas jagah hi nahi hai.</strong> 80% pe chal rahe do servers redundant lagte hain, hote nahi. Peak ke liye size karo, ek copy gayab maan ke.</li>
+<li><strong>Replica ko backup samajh lena.</strong> Replica galtiyan bhi copy karti hai &mdash; table drop kiya aur agle hi pal wo har jagah se gone. Asli point-in-time backups rakho aur restore test karo.</li>
+<li><strong>Aise spares jinke paas jagah hi nahi hai.</strong> 80% pe chal rahe do servers redundant lagte hain, hote nahi. Peak ke liye size karo, ek copy gone maan ke.</li>
 <li><strong>Chhupe hue single points miss kar dena.</strong> Ek DNS provider, ek config store, ek deploy tool, ek hi insaan jise pata hai ki failover kaam kaise karta hai.</li>
 <li><strong>Bina fencing ke failover.</strong> Purana primary mara nahi tha, bas pahunch se bahar tha, aur ab data do hisson me bat gaya.</li>
 <li><strong>Aise fallbacks jo problem chhupa dete hain.</strong> Hafton tak spare pe chalte rehna aur kisi ko pata hi na chalna matlab agli failure seedha outage hai. Jab bhi koi spare use me aaye, alert bhejo.</li>
@@ -173,11 +173,11 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;Is design ko highly available kaise banaoge?&rdquo;</strong><br>
+<p><strong>&ldquo;How would you make this design highly available?&rdquo;</strong><br>
 Request ka path chal ke dikha aur har single point of failure ka naam le. Stateless parts: zones ke across ek load balancer ke peeche N+1. Database: doosre zone me primary plus standby, automatic failover ke saath. Phir ye bhi bol ki tu kya cover <em>nahi</em> kar raha, jaise ek poora region.</p>
 <p><strong>&ldquo;Redundancy, fault tolerance, high availability?&rdquo;</strong><br>
 Zariya (spare parts), property (chalta rehta hai), aur naapa hua goal (99.9x% up, chhote gaps allowed).</p>
-<p><strong>&ldquo;99.99% ka matlab kya hai?&rdquo;</strong><br>
+<p><strong>&ldquo;What does 99.99% actually mean?&rdquo;</strong><br>
 Saal me karib 52 minute. Line me lage parts multiply hote hain, isliye har layer ko target se behtar hona padega: har cheez ki do copies alag zones me, ek tested failover, aur sambhal ke kiye gaye rollouts.</p>
 <h4>Follow-ups to expect</h4>
 <ul>

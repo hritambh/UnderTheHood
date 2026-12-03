@@ -77,7 +77,7 @@ tags: concept/System Design, concept/Feeds, concept/Caching, concept/Read Scalin
 
 <ul>
 <li><strong>Cursor ek post id hai, page number nahi.</strong> Tu scroll kar raha hota hai aur beech me naye posts aate rehte hain, toh offset tujhe wahi post do baar dikha deta aur ek chhupa deta. Poori kahani <em>Pagination in Backend Systems</em> me hai.</li>
-<li><strong>Post ids time-ordered hain.</strong> Id ke upar wale bits me timestamp hota hai, toh id se sort karna matlab time se sort karna. Ek hi number sort key hai, cursor hai aur Redis score hai, aur read time pe kisi clock pe bharosa karne ki zaroorat hi nahi.</li>
+<li><strong>Post ids time-ordered hain.</strong> Id ke upar wale bits me timestamp hota hai, toh id se sort karna matlab time se sort karna. Ek hi number sort key hai, cursor hai aur Redis score hai, aur read time pe kisi clock pe trust karne ki zaroorat hi nahi.</li>
 <li><strong>Post karne ka jawab tab aa jaata hai jab post abhi kisi tak pahuncha hi nahi.</strong> Fan-out ek queue ke peeche hota hai. Author ko apna post turant dikhta hai, kyunki apne posts seedhe padhe jaate hain.</li>
 </ul>
 
@@ -248,7 +248,7 @@ ZREMRANGEBYRANK feed:u_77 0 -501</code></pre>
 <tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
 <tr><td>Ek Redis feed shard mar gaya</td><td>Feed slow, par poori</td><td>Wo readers fan-out on read pe gir jaate hain. Ye fallback koi extra kaam nahi hai: ye doosri strategy hai, jo bade accounts ke liye pehle se bani padi hai</td></tr>
 <tr><td>Fan-out workers peeche reh gaye</td><td>Naye posts aane me minute lag jaate hain</td><td>Pehle dormant users ko skip karke load gira do. Unki lists waise bhi login pe dobara banti hain</td></tr>
-<tr><td>Ek PostgreSQL post shard mar gaya</td><td>Kuch authors ke posts feeds se gayab</td><td>Jo ids posts me badal nahi paatin wo page se gira di jaati hain. Chhoti feed error se behtar hai</td></tr>
+<tr><td>Ek PostgreSQL post shard mar gaya</td><td>Kuch authors ke posts feeds se gone</td><td>Jo ids posts me badal nahi paatin wo page se gira di jaati hain. Chhoti feed error se behtar hai</td></tr>
 <tr><td>Post cache down</td><td>Feeds 200 ms ke bajaye ek second me load hoti hain</td><td>Seedha PostgreSQL read replicas se hydrate karo</td></tr>
 <tr><td>Koi bahut bada account post karta hai</td><td>Kuch alag nahi</td><td>Write path pe bilkul kuch nahi hota. Threshold ka matlab hi yahi hai</td></tr>
 <tr><td>Kisi ne 50,000 accounts follow kar liye</td><td>Uski apni feed slow khulti hai</td><td>Follows pe cap lagao. Cap na ho to ek hi user read-path merge ko jitna chahe expensive bana sakta hai</td></tr>

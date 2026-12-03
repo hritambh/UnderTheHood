@@ -25,7 +25,7 @@ tags: concept/Sharding, concept/Scaling, concept/Databases, role/Interview
 <li><strong>Storage.</strong> Bahut badi tables backups, restores, index builds aur schema changes &mdash; sabko dard ki had tak slow kar deti hain.</li>
 <li><strong>Working set.</strong> Database tab tak fast hai jab tak hot data aur indexes memory me fit hain. Jaise hi fit nahi hote, queries disk pe jaane lagti hain.</li>
 </ul>
-<p>Sharding teeno ko baant deti hai. 4 shards ke saath har server lagbhag chauthayi data rakhta hai aur lagbhag chauthayi writes leta hai &mdash; <em>agar</em> shard key load ko barabar failati hai, aur poori mushkil yahi hai.</p>
+<p>Sharding teeno ko baant deti hai. 4 shards ke saath har server lagbhag 25% data rakhta hai aur lagbhag 25% writes leta hai &mdash; <em>agar</em> shard key load ko barabar failati hai, aur poori mushkil yahi hai.</p>
 <p>Toh asli sawaal ye hai: kaunsa column aisa hai jiske peeche tu apni lagbhag har query laga sake?</p>
 
 <!-- section: realWorld -->
@@ -184,9 +184,9 @@ export async function getInvoices(tenantId: string) {
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;Database sambhal nahi pa raha. Kya karoge?&rdquo;</strong><br>
+<p><strong>&ldquo;The database can&rsquo;t keep up. What would you do?&rdquo;</strong><br>
 Pehle ye pata karo ki maamla reads ka hai ya writes ka. Queries aur indexes, phir caching, phir reads ke liye replicas, phir badi machine. Shard tab jab writes ya size ek machine se aage nikal jaayein. Interviewer yahi order sunna chahta hai, pehle hi vaakya me &ldquo;shard&rdquo; shabd nahi.</p>
-<p><strong>&ldquo;Users table ko kaise shard karoge?&rdquo;</strong><br>
+<p><strong>&ldquo;How would you shard the users table?&rdquo;</strong><br>
 <code>user_id</code> pe hash, kyunki wo zyadatar queries me hai aur barabar failta hai. Email se login ke liye ek chhoti email &rarr; user_id lookup table rakho, aur growth ka plan <code>% N</code> ki jagah buckets ya consistent hashing se banao.</p>
 <p><strong>&ldquo;Sharding vs replication?&rdquo;</strong><br>
 Replication usi data ki copy banati hai, reads aur availability ke liye. Sharding data ko baantti hai, writes aur storage ke liye. Asli systems dono karte hain.</p>

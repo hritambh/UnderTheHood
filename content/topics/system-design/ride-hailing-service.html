@@ -51,7 +51,7 @@ tags: concept/System Design, concept/Geospatial, concept/Matching, role/Intervie
 <tr><td>Positions, agar rakh lein to</td><td>125,000 &times; 86,400 &times; 50 bytes</td><td><strong>540 GB ek din ka</strong>, 197 TB saal ka</td></tr>
 </table></div>
 
-<p>Wo aakhri row hi asli decision hai. Har position rakhne ka matlab hai ek din ka storage saal bhar ki saari trips se zyada &mdash; aur wo bhi aise numbers ke liye jo koi padhe usse pehle hi baasi ho chuke hote hain. Isliye positions memory me rehti hain, wahin ki wahin overwrite hoti hain, aur unka gayab ho jaana allowed hai. Trips sirf 70 chhoti writes per second hain, jo ek PostgreSQL machine ko mehsoos tak nahi hoti.</p>
+<p>Wo aakhri row hi asli decision hai. Har position rakhne ka matlab hai ek din ka storage saal bhar ki saari trips se zyada &mdash; aur wo bhi aise numbers ke liye jo koi padhe usse pehle hi baasi ho chuke hote hain. Isliye positions memory me rehti hain, wahin ki wahin overwrite hoti hain, aur unka gone ho jaana allowed hai. Trips sirf 70 chhoti writes per second hain, jo ek PostgreSQL machine ko mehsoos tak nahi hoti.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
@@ -200,7 +200,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <text x="408" y="188" text-anchor="middle" class="sub">pickup pin ke around</text>
 </svg>
 </div>
-<p><em>Property Listing Service</em> me ek geo problem ko geo index se solve kiya tha, aur wahan wahi sahi jawab tha: ek crore pins jo kabhi hilte hi nahi aur padhe lagatar jaate hain. Yahan pins har chaar second me hilte hain aur read sirf kuch sau baar per second hote hain. Jo index positions ko sort karke rakhta hai, uski poori zindagi rebuild hone me hi nikal jaayegi.</p>
+<p><em>Property Listing Service</em> me ek geo problem ko geo index se solve kiya tha, aur wahan wahi sahi jawab tha: ek crore pins jo kabhi hilte hi nahi aur padhe lagatar jaate hain. Yahan pins har chaar second me hilte hain aur read sirf kuch sau baar per second hote hain. Jo index positions ko sort karke rakhta hai, uski poori kaam rebuild hone me hi nikal jaayegi.</p>
 <ul>
 <li><strong>Database me geo index.</strong> Exact hai, aur write rate use tabah kar deta hai.</li>
 <li><strong>Cells</strong>: city ko kuch sau meter ke squares me kaat do aur har square ke liye ek hash rakho, driver id se position tak. Ek ping matlab ek single overwrite; ek search pin ke aas-paas ke nau squares padh leta hai.</li>
@@ -229,7 +229,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <text x="370" y="126" class="sub">index confirm, kisi aur ko offer nahi</text>
 </svg>
 </div>
-<p>Aas-paas ke har driver ko broadcast karne se jawab jaldi milta hai aur paanch drivers ek rider ke liye race karne lagte hain; chaar haar jaate hain aur dheere-dheere offers ignore karna seekh lete hain. Isliye hum ek baar me ek hi driver ko offer karte hain.</p>
+<p>Aas-paas ke har driver ko broadcast karne se jawab jaldi milta hai aur paanch drivers ek rider ke liye race karne lagte hain; chaar haar jaate hain aur slowly-slowly offers ignore karna seekh lete hain. Isliye hum ek baar me ek hi driver ko offer karte hain.</p>
 <p>Lock Redis me rehta hai, 8-second ki expiry ke saath, aur ye dikhne se zyada matter karta hai: jis driver ka phone mar gaya wo rider ko bandhak nahi bana sakta, aur expiry hi ek aisa lock hai jo us process ke baad khud safai kar deta hai jo kabhi wapas hi nahi aaya. PostgreSQL ka unique index accept ko confirm karta hai, par wo us offer ko release nahi kar sakta jiska kisi ne jawab hi nahi diya.</p>
 
 <h4>Tunnel me kya hota hai?</h4>
@@ -264,7 +264,7 @@ CREATE INDEX trips_rider_idx ON trips (rider_id, requested_at DESC);</code></pre
 <li><strong>In-memory cells vs database me geo index.</strong> Hum 125,000 writes per second le lete hain aur badle me exact geometry aur cars kahan thi iski history chhod dete hain.</li>
 <li><strong>Ek baar me ek offer vs broadcasting.</strong> Koi driver kabhi race nahi haarta, aur har decline hue offer pe matching kuch second aur le leti hai.</li>
 <li><strong>Positions phenk dena vs unhe rakhna.</strong> Saal ke 197 TB bachte hain, aur baad me &ldquo;ye car 4 baje kahan thi&rdquo; ka jawab nahi de paate. Business ko wo chahiye to wo ek alag pipeline hai, ye nahi.</li>
-<li><strong>Sach server ke paas vs phone ke paas.</strong> State server decide karta hai, toh phone na jhooth bol sakta hai na aage kood sakta hai. Cost ye hai ki phone ko sab kuch queue aur retry karna padta hai.</li>
+<li><strong>Sach server ke paas vs phone ke paas.</strong> State server decide karta hai, toh phone na galat state bhej sakta hai na aage kood sakta hai. Cost ye hai ki phone ko sab kuch queue aur retry karna padta hai.</li>
 <li><strong>Expiry wala lock vs pakda hua lock.</strong> Expiry mare hue phone ke baad khud safai kar deti hai, aur wo kabhi us offer ko bhi release kar deti hai jise driver accept hi karne wala tha.</li>
 </ul>
 

@@ -38,7 +38,7 @@ tags: company/Neutrinos, concept/Architecture, concept/Microservices, concept/Sc
 <div class="table-wrap"><table>
 <tr><th>Option</th><th>Tempting kyun tha</th><th>Haar kyun gaya</th></tr>
 <tr><td>Rules data service me hi rakho, per-tenant config ke peeche</td><td>Na nayi service, na naya database, na koi naya failure mode.</td><td>Har naye <em>kism</em> ke rule ke liye deploy phir bhi chahiye, aur data service aisi logic ki maalik bani rehti hai jo uska kaam hai hi nahi.</td></tr>
-<tr><td>Koi ready-made workflow engine</td><td>Scheduling, retries aur ek designer &mdash; sab pehle se solved.</td><td>Chalane me bhaari, aur theek us ek cheez pe ajeeb jiski humein sabse zyada zaroorat thi: request ke beech me, synchronously, ek write ko mana kar dena.</td></tr>
+<tr><td>Koi ready-made workflow engine</td><td>Scheduling, retries aur ek designer &mdash; sab pehle se solved.</td><td>Chalane me heavy, aur theek us ek cheez pe ajeeb jiski humein sabse zyada zaroorat thi: request ke beech me, synchronously, ek write ko mana kar dena.</td></tr>
 <tr><td>Ek alag event-driven hook service <strong>(chuni gayi)</strong></td><td>Rules data ban jaate hain. Data service wapas rows likhne pe aa jaati hai.</td><td>Do paths banane aur dono ko imaandaar rakhne padte hain, aur write path me ek nayi service aa jaati hai.</td></tr>
 </table></div>
 <p>Jis decision ne baaki sab shape kiya: <strong>ek flag, <code>awaits_response</code>, decide karta hai ki hook kaun sa path lega.</strong> True matlab data service ek HTTP call pe block karti hai aur jawab maanti hai. False matlab hook queue pe chadh jaata hai aur write ko kabhi nuksaan nahi pahucha sakta.</p>
@@ -168,7 +168,7 @@ CREATE TABLE hook_actions (
 <ul>
 <li><strong>Blocking hook write path me ek network call daal deta hai.</strong> Ye har hook pe opt-in hai, par jo tenant opt in karta hai uske writes ke liye orchestrator ek hard dependency ban jaata hai.</li>
 <li><strong>Config JSONB me hai, matlab validation humari zimmedaari hai.</strong> Database kharab action nahi pakdega, toh API ko pakadna padta hai, aur synchronous hook me kya aa sakta hai uske rules code me rehte hain.</li>
-<li><strong>Audit table traffic ke saath badhta hai</strong>, hooks ki ginti ke saath nahi. Ise pehle din se ek retention plan chahiye.</li>
+<li><strong>Audit table traffic ke saath badhta hai</strong>, hook count ke saath nahi. Ise pehle din se ek retention plan chahiye.</li>
 <li><strong>Galat config karne ki taaqat.</strong> Blocking hook me ek galat condition bilkul sahi writes ko mana kar sakti hai, aur jisne wo likhi wo engineer nahi hai.</li>
 </ul>
 <p>Aaj karta to kya alag karta: blocking path ko khud se degrade karna sikhaata. Aaj ek configured sync hook ek dependency hai; per-hook &ldquo;timeout pe allow&rdquo; setting aur ek circuit breaker hota, to tenant khud strictness ki jagah availability chun sakta &mdash; ye choice uske liye koi aur na karta.</p>

@@ -237,7 +237,7 @@ PUT /v1/keys/user:8821
 <tr><td>Ek shard mar jaata hai</td><td>Kuch nahi, bas thodi der pages slow</td><td>Chauthai keys miss karti hain aur database se refill ho jaati hain. Replica promote hota hai; ring usse bypass kar deti hai.</td></tr>
 <tr><td>Poora cache chala jaata hai</td><td>Slow pages, ya outage</td><td>19,000 misses/s seedha 190,000 ban jaata hai. Database gir jaata hai. Asli risk yahi hai: client ko cap karna padega ki per key kitni misses aage jaane de.</td></tr>
 <tr><td>Ek shard slow hai, ya pahunch se bahar</td><td>Har page slow</td><td>Mare hue se bhi bura. <strong>Cache client</strong> ek hard timeout rakhta hai, lagbhag 10 ms, aur slow ya na-milne wale shard ko miss gin leta hai. Jis cache tak tu pahunch nahi sakta wo kabhi error nahi banna chahiye.</td></tr>
-<tr><td>Traffic spike</td><td>Hit rate neeche</td><td>Nayi keys purani ko tezi se evict karti hain, toh cheez dheere-dheere degrade hoti hai. Fixed memory limit ka point hi yahi hai. Har key pe TTL wo backstop hai jo kisi cheez ko hamesha alive nahi rehne deta.</td></tr>
+<tr><td>Traffic spike</td><td>Hit rate neeche</td><td>Nayi keys purani ko fast evict karti hain, toh cheez slowly-slowly degrade hoti hai. Fixed memory limit ka point hi yahi hai. Har key pe TTL wo backstop hai jo kisi cheez ko hamesha alive nahi rehne deta.</td></tr>
 <tr><td>Database neeche chala jaata hai</td><td>Hits chalte rehte hain, misses fail</td><td>Cache apne 90% memory se serve karta rehta hai, jo thoda time khareed leta hai. Error cache mat karo: key ke neeche likha hua ek <code>500</code> database ke ek chhote blip ko lambe outage me badal deta hai.</td></tr>
 </table></div>
 

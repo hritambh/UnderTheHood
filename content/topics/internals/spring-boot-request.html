@@ -112,14 +112,14 @@ class OrderController {
 <p>Jo line sabse zyada matter karti hai: <strong>bean ek singleton hai</strong>. Ek hi <code>OrderService</code> object har request ko serve karta hai. Toh uske upar pada ek field ek hi pal me 200 threads ke beech shared hai. Node me module-level variable bhi shared hota hai, par ek thread ka matlab hai ki do requests use ek hi pal me kabhi nahi chhoti. Spring me chhoti hain. Request ka data method parameters aur local variables me rakho, fields me kabhi nahi.</p>
 
 <!-- section: guarantees -->
-<p><strong>In pe bharosa kar sakte ho:</strong></p>
+<p><strong>In pe trust kar sakte ho:</strong></p>
 <ul>
 <li>Har singleton bean pehli request se pehle poora ban chuka hota hai. Koi dependency missing ho to startup fail hota hai, raat ke teen baje ki request nahi.</li>
 <li>Constructor injection tujhe poora bana hua object deta hai, toh field <code>final</code> ho sakta hai aur kabhi null nahi hota.</li>
 <li>Class ke bahar se bulaye gaye public method pe <code>@Transactional</code> method khatam hote hi commit karta hai, aur <code>RuntimeException</code> pe rollback.</li>
 <li>Per request ek thread, isliye <code>ThreadLocal</code> chalta hai. Isi se current user aur logging context request ke saath chalte hain bina kahin pass kiye.</li>
 </ul>
-<p><strong>Log galti se in pe bharosa karte hain:</strong></p>
+<p><strong>Log galti se in pe trust karte hain:</strong></p>
 <ul>
 <li><strong>&ldquo;<code>@Transactional</code> hamesha lagta hai.&rdquo;</strong> <code>this</code> pe doosra method bulana seedha object tak jaata hai aur proxy skip ho jaata hai. Proxy nahi, to transaction nahi.</li>
 <li><strong>&ldquo;Koi bhi exception rollback kar deta hai.&rdquo;</strong> Default me sirf unchecked exceptions karte hain. Checked wala commit kar deta hai, jab tak tu <code>rollbackFor</code> set na kare.</li>

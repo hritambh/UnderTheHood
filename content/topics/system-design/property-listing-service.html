@@ -24,7 +24,7 @@ tags: concept/System Design, concept/Search, concept/Pagination, role/Interview
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Search:</strong> 95th percentile pe 300 ms se neeche, taki map zinda lage.</li>
+<li><strong>Search:</strong> 95th percentile pe 300 ms se neeche, taki map alive lage.</li>
 <li><strong>Photos:</strong> pehli photo ek second se kam me screen pe, kahin se bhi.</li>
 <li><strong>Fresh:</strong> approve hui listing ek minute ke andar search me dikhe.</li>
 <li><strong>Uptime:</strong> browsing ke liye 99.9%. Posting kuch minute ke liye down reh sakti hai.</li>
@@ -276,7 +276,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalega</th><th>Fix</th></tr>
 <tr><td>10&times; &mdash; 18,500 searches/s</td><td>Search nodes ka CPU khatam</td><td>Search p95 300 ms ke paar; cache hit rate girta hua</td><td>Aur index replicas; map box ko ek fixed grid pe snap karo taki do pans ek hi cache key share karein</td></tr>
 <tr><td>10&times; &mdash; 8.9 GB/s photos</td><td>CDN ka bill, aur origin pe miss rate</td><td>Per view egress cost; origin fetches/s</td><td>Lambi cache life, chhota default size, AVIF. Origin ko sirf misses dikhti hain</td></tr>
-<tr><td>10&times; &mdash; 800 TB stored</td><td>Bill pe sabse badi line storage ban jaati hai</td><td>Bytes listings se tezi se badhte hue</td><td>Listing band hone ke 90 din baad photos delete karo; baaki ko cold tier me daalo</td></tr>
+<tr><td>10&times; &mdash; 800 TB stored</td><td>Bill pe sabse badi line storage ban jaati hai</td><td>Bytes listings se fast badhte hue</td><td>Listing band hone ke 90 din baad photos delete karo; baaki ko cold tier me daalo</td></tr>
 <tr><td>100&times; &mdash; 1 billion listings</td><td>Search index ek cluster se bada ho jaata hai</td><td>Shards kuch sau GB ke paar; merges slow</td><td>City se shard karo. Ek map box do-teen se zyada cities pe kam hi failta hai, toh box dekh ke route karo</td></tr>
 <tr><td>100&times; &mdash; 23 posts/s</td><td>Database nahi &mdash; change feed</td><td>Feed lag; nayi listings aane me minute lagte hain</td><td>Feed ko batch karo aur city se partition karo</td></tr>
 </table></div>
@@ -288,7 +288,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
 <tr><td>Search index down</td><td>Map search nahi; sheher ke sabse naye flats ki ek plain list</td><td>PostgreSQL me <code>listings_live_idx</code> pe fall back karo, map filter band, aur ek banner jo ye bata de</td></tr>
 <tr><td>PostgreSQL primary down</td><td>Browsing aur photos theek; posting aur enquiries ek saaf error dete hain</td><td>Ek replica promote karo. Search apni copy se chalti rehti hai</td></tr>
-<tr><td>CDN down</td><td>Photos dheere load hoti hain ya hoti hi nahi; text phir bhi chalta hai</td><td>Cards ek placeholder dikhate hain; client sirf cover ke liye origin retry karta hai</td></tr>
+<tr><td>CDN down</td><td>Photos slowly load hoti hain ya hoti hi nahi; text phir bhi chalta hai</td><td>Cards ek placeholder dikhate hain; client sirf cover ke liye origin retry karta hai</td></tr>
 <tr><td>Object storage down</td><td>Purani photos CDN se ab bhi load hoti hain; naye uploads fail</td><td>Pre-signed PUT client pe hi fail hota hai, aur wo retry karta hai. Listing <code>draft</code> hi rehti hai</td></tr>
 <tr><td>Photo worker ka backlog</td><td>Nayi listing pe &ldquo;photos processing&rdquo; dikhta hai</td><td>Queue events ko pakde rehti hai; cover <code>ready</code> hue bina wo <code>live</code> ja hi nahi sakti</td></tr>
 <tr><td>Listing service post ke beech me crash</td><td>Koi confirmation nahi; dobara kholne pe draft wahan padi hai</td><td>Kuch nahi khota &mdash; draft row photos se pehle hi commit ho chuki thi</td></tr>
@@ -300,7 +300,7 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <li><strong>Search index vs PostgreSQL se query karna.</strong> Humein ek map query milti hai jo ek hi pass me filter aur sort bhi kar deti hai, aur cost ek doosri copy plus ek feed hai jo peeche reh sakti hai.</li>
 <li><strong>Geo index vs geohash prefix.</strong> Geo index ek rectangle ko theek se handle karta hai, cells se uska andaaza nahi lagata &mdash; par uske liye aisa system chahiye jisme ye ho.</li>
 <li><strong>Pre-signed upload vs API ke through.</strong> Hamare servers image bytes kabhi nahi dhote. Cost ek do-step upload hai, aur ek row jo thodi der <code>awaiting</code> rehti hai jiske peeche koi file hoti hi nahi.</li>
-<li><strong>Expiry vs owners pe bharosa.</strong> Expiry mare hue flats ko map se hata deti hai aur kabhi-kabhi ek zinda flat ko bhi maar deti hai. Owners pe bharosa karo to poora index sad jaata hai.</li>
+<li><strong>Expiry vs owners pe trust.</strong> Expiry mare hue flats ko map se hata deti hai aur kabhi-kabhi ek alive flat ko bhi maar deti hai. Owners pe trust karo to poora index sad jaata hai.</li>
 <li><strong>Grid pe snap kiya cache vs exact boxes.</strong> Snapping se alag-alag pans ek hi cache key share karte hain aur hit rate bahut upar jaata hai, aur badle me tujhe screen se thoda bahar ke kuch flats bhi mil jaate hain.</li>
 </ul>
 

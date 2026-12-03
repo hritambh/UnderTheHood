@@ -41,7 +41,7 @@ INSERT INTO articles (title, body) VALUES
 
  '30':6  'day':7  'order':4  'refund':3  'within':5</code></pre>
 
-<p><code>we</code> aur <code>are</code> gayab hain: ye <strong>stop words</strong> hain, itne common ki inki list rakhna bekaar hai. <code>refunding</code> banaa <code>refund</code> aur <code>days</code> banaa <code>day</code> &mdash; isi ko <strong>stemming</strong> kehte hain, word ko root tak kaatna taki alag-alag endings aapas me mil jaayein. Number word ki position hai.</p>
+<p><code>we</code> aur <code>are</code> gone hain: ye <strong>stop words</strong> hain, itne common ki inki list rakhna bekaar hai. <code>refunding</code> banaa <code>refund</code> aur <code>days</code> banaa <code>day</code> &mdash; isi ko <strong>stemming</strong> kehte hain, word ko root tak kaatna taki alag-alag endings aapas me mil jaayein. Number word ki position hai.</p>
 <div class="diagram">
 <svg viewBox="0 0 640 200" role="img" aria-label="Ek sentence chaar steps se guzarta hai: words me split, lowercase, stop words hatao, phir har word ko stem karke uski root tak le jao. We are refunding orders ban jaata hai refund aur order.">
 <defs><marker id="ah-inverted-indexes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
@@ -138,7 +138,7 @@ WHERE to_tsvector('english', title || ' ' || body)
 <p>Text search ka default. Har word ki ek entry, jo har us row ko point karti hai jisme wo word hai. Search fast, writes slow, aur jab tak koi khaas wajah na ho, yahi sahi jawab hai.</p>
 
 <h4>GiST</h4>
-<p>Document ke words ki jagah per-document ek fixed-size signature rakhta hai. Chhota aur update karne me tez, par signatures aapas me takra jaate hain, toh ye false matches deta hai jinhe database ko asli rows ke against dobara check karna padta hai. Table chhota ho ya lagatar badalta ho to iski cost vasool hai.</p>
+<p>Document ke words ki jagah per-document ek fixed-size signature rakhta hai. Chhota aur update karne me fast, par signatures aapas me takra jaate hain, toh ye false matches deta hai jinhe database ko asli rows ke against dobara check karna padta hai. Table chhota ho ya lagatar badalta ho to iski cost vasool hai.</p>
 
 <h4>Trigram (pg_trgm)</h4>
 <p>Words ki jagah har teen-letter ka chunk index karta hai: <code>refund</code> banta hai <code>ref</code>, <code>efu</code>, <code>fun</code>&hellip; Isi wajah se ye akela option hai jo <code>LIKE '%fund%'</code> aur typo-tolerant matching serve karta hai. Ise word ka matlab bilkul nahi pata, aur index bada hota hai.</p>
@@ -216,7 +216,7 @@ SELECT pg_size_pretty(pg_relation_size('articles_tsv_idx'));</code></pre>
 <h4>Zaroorat nahi hai jab</h4>
 <ul>
 <li><strong>Column ek chhoti exact value hai.</strong> Codes, emails, slugs aur tags ko plain B-tree chahiye.</li>
-<li><strong>Table chhota hai.</strong> Kuch hazaar rows waise hi tez scan ho jaati hain, aur index bas writes slow karega.</li>
+<li><strong>Table chhota hai.</strong> Kuch hazaar rows waise hi fast scan ho jaati hain, aur index bas writes slow karega.</li>
 <li><strong>Tu matlab se dhoondhta hai, words se nahi.</strong> &ldquo;How do I stop paying you&rdquo; aur &ldquo;Cancel your subscription&rdquo; me ek bhi word common nahi; uske liye vector search chahiye.</li>
 <li><strong>Search hi product hai.</strong> Agar ranking, facets aur typo handling hi tera bechne ka saamaan hai, to asli search engine apni cost vasool kar leta hai.</li>
 </ul>
@@ -235,7 +235,7 @@ SELECT pg_size_pretty(pg_relation_size('articles_tsv_idx'));</code></pre>
 <ul>
 <li><strong>Ise &ldquo;inverted&rdquo; kya banata hai?</strong> Normal direction row &rarr; words hai. Index word &rarr; rows store karta hai, toh ek lookup me us word wale saare documents mil jaate hain.</li>
 <li><strong>Do words ka AND kaise answer hota hai?</strong> Dono posting lists padho aur wo addresses rakho jo dono me hain &mdash; shuruaat chhoti list se, kyunki answer usse bada ho hi nahi sakta.</li>
-<li><strong>Writing slow kyun hai?</strong> Ek row apne har distinct word ke liye entry add karti hai. GIN ise nayi entries ko pending list me batch karke halka karta hai.</li>
+<li><strong>Writing slow kyun hai?</strong> Ek row apne har distinct word ke liye entry add karti hai. GIN ise nayi entries ko pending list me batch karke light karta hai.</li>
 <li><strong>GIN ya GiST?</strong> Read-heavy text search ke liye GIN. Table chhota ho ya lagatar likha jaata ho aur false matches dobara check kiye ja sakte hon, to GiST.</li>
 </ul>
 

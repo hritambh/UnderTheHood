@@ -15,7 +15,7 @@ tags: company/Vymo, concept/Access Control, concept/Indexing, tech/PostgreSQL, r
 <p class="note">One-line version: har read pe org tree walk karne ki jagah maine dono side flat arrays of group ids rakh diye &mdash; logon ke liye neeche ki taraf expand kiya, records ke liye upar ki taraf &mdash; taki authorisation sirf ek indexed overlap check ban jaaye.</p>
 
 <!-- section: problem -->
-<p>Har list, search aur report ke peeche ek hi sawaal hota hai: <em>is insaan ko kaun si rows dekhne ki ijazat hai?</em> Aur jawab is pe depend karta hai ki wo baitha kahan hai:</p>
+<p>Har list, search aur report ke peeche ek hi sawaal hota hai: <em>is insaan ko kaun si rows dekhne ka access hai?</em> Aur jawab is pe depend karta hai ki wo baitha kahan hai:</p>
 <ul>
 <li>Ek <strong>field officer</strong> ko apni branch dikhti hai.</li>
 <li>Ek <strong>state manager</strong> ko apne state ki har city aur har branch dikhti hai.</li>
@@ -163,7 +163,7 @@ db.leads.find({
 <h4>The two-minute version</h4>
 <ol>
 <li>&ldquo;Field teams paanch level gehri structure me baithi hain, aur tu kya dekh sakta hai ye is pe depend karta hai ki tu us tree me kahan hai.&rdquo;</li>
-<li>&ldquo;Naive version har read pe tree walk karta hai, aur sabse bhaari users wahi hote hain jo sabse upar baithe hain.&rdquo;</li>
+<li>&ldquo;Naive version har read pe tree walk karta hai, aur sabse heavy users wahi hote hain jo sabse upar baithe hain.&rdquo;</li>
 <li>&ldquo;Toh humne use dono taraf flatten kar diya. Insaan ko ek path assign hota hai; ek cron sabse gehre node ko uske neeche ke har group me expand kar deta hai. Record apni lineage upar ki taraf store karta hai.&rdquo;</li>
 <li>&ldquo;Visibility phir ek indexed array overlap hai, jo Postgres, Mongo aur Elasticsearch teeno natively kar lete hain.&rdquo;</li>
 <li>&ldquo;Cost request path se hat jaati hai: posting change cron ka wait karta hai, aur branch re-map matlab records ka backfill.&rdquo;</li>

@@ -17,7 +17,7 @@ tags: concept/CQRS, concept/Architecture, concept/Event Sourcing, concept/Read S
 <p>Ek online shop lo jiske tables saaf-suthre aur normalised hain: <code>orders</code>, <code>order_items</code>, <code>customers</code>, <code>payments</code>, <code>shipments</code>. Ye shape writes ke liye sahi hai. Har baat ek hi baar stored hai.</p>
 <p>&ldquo;My orders&rdquo; page ko kuch aur chahiye: har order ki ek line jisme customer name, total, payment status aur delivery date ho. Matlab har page view pe paanch tables ka join.</p>
 <div class="diagram">
-<svg viewBox="0 0 640 205" role="img" aria-label="Ek hi database checkout ke writes aur ek bhaari read query dono sambhal raha hai, isliye slow reads checkout ko rok dete hain">
+<svg viewBox="0 0 640 205" role="img" aria-label="Ek hi database checkout ke writes aur ek heavy read query dono sambhal raha hai, isliye slow reads checkout ko rok dete hain">
 <defs>
 <marker id="ah-cqrs-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-cqrs-pw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
@@ -183,9 +183,9 @@ async execute(q: ListOrdersQuery) {
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;CQRS kya hai, aur kab use karoge?&rdquo;</strong><br>
+<p><strong>&ldquo;What is CQRS, and when would you use it?&rdquo;</strong><br>
 Writes aur reads ke alag models. Tab use karo jab reads ko writes se alag shape ya alag scale chahiye. Plain CRUD ke liye chhod do.</p>
-<p><strong>&ldquo;Read model sync me rehta kaise hai?&rdquo;</strong><br>
+<p><strong>&ldquo;How does the read model stay in sync?&rdquo;</strong><br>
 Write side change aur event dono ek hi transaction me save karta hai. Ek projector us event ko read model pe lagata hai, aur use dobara chalne pe bhi safe hona chahiye.</p>
 <p><strong>&ldquo;User ne save kiya par change dikh nahi raha. Ab?&rdquo;</strong><br>
 Wahi lag hai. Result command ke response se dikhao, ya wo ek item write side se padh lo.</p>
@@ -197,13 +197,13 @@ Wahi lag hai. Result command ke response se dikhao, ya wo ek item write side se 
 <li>Ye read replica se alag kaise hai?</li>
 </ul>
 <h4>Where it fits in a design</h4>
-<p>Ye un read-heavy hisson pe fit baithta hai jinki screens bhari hoti hain: order history, feeds, dashboards, search. Write path chhota aur sakht rakho, aur read path pehle se taiyaar karke rakho. Zor se bolo ki read side eventually consistent hai, aur UI us baat ko kaise sambhalta hai.</p>
+<p>Ye un read-heavy hisson pe fit baithta hai jinki screens bhari hoti hain: order history, feeds, dashboards, search. Write path chhota aur strict rakho, aur read path pehle se taiyaar karke rakho. Zor se bolo ki read side eventually consistent hai, aur UI us baat ko kaise sambhalta hai.</p>
 
 <!-- section: revision -->
 <ul>
 <li>Command kuch badalta hai. Query kuch padhti hai.</li>
 <li>CQRS dono ko apna model deta hai: rules ke liye write model, screens ke shape me read model.</li>
-<li>Ye jo problem theek karta hai: ek hi model dono ko serve kar raha ho, aur bhaari reads writes ko slow kar dein.</li>
+<li>Ye jo problem theek karta hai: ek hi model dono ko serve kar raha ho, aur heavy reads writes ko slow kar dein.</li>
 <li>Commands write database me save hote hain. Phir ek event projector ke zariye read model update karta hai.</li>
 <li>Read side thoda peeche rehti hai. Wahi eventual consistency hai, aur UI ko ise sambhalna padta hai.</li>
 <li>Shuruaat sirf code split se karo. Alag read store tab jodo jab reads ko doosra shape ya scale chahiye.</li>

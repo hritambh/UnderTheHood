@@ -20,7 +20,7 @@ tags: concept/Prefix Sum, concept/Arrays, role/LeetCode, role/Interview, company
 <li><strong>Limits:</strong> <code>1 &lt;= m, n, k &lt;= 100</code>, <code>1 &lt;= mat[i][j] &lt;= 100</code>.</li>
 </ul>
 
-<p>Dhyaan de: edge pe block <strong>kat jaata hai</strong>. Corner cell ka block poora <code>(2k+1) &times; (2k+1)</code> nahi hota, uska sirf chauthayi hissa hota hai.</p>
+<p>Dhyaan de: edge pe block <strong>kat jaata hai</strong>. Corner cell ka block poora <code>(2k+1) &times; (2k+1)</code> nahi hota, uska sirf quarter hissa hota hai.</p>
 
 <p class="note">One-line version: <code>pre[i][j]</code> me &ldquo;top-left corner se yahan tak ka sum&rdquo; rakh lo, phir kisi bhi rectangle ka sum chaar lookups me aata hai &mdash; bada minus upar minus left plus overlap.</p>
 
@@ -41,7 +41,7 @@ tags: concept/Prefix Sum, concept/Arrays, role/LeetCode, role/Interview, company
 
 <ul>
 <li><strong>Kaam dohra raha hai.</strong> <code>(1,1)</code> ka block aur <code>(1,2)</code> ka block lagbhag poora overlap karta hai. Hum wahi cells baar-baar jod rahe hain.</li>
-<li><strong>Query fixed shape ki hai.</strong> Har query ek <em>rectangle</em> hai jiske corners pata hain. To agar &ldquo;koi bhi rectangle ka sum&rdquo; sasta ho jaaye, poora problem khatam.</li>
+<li><strong>Query fixed shape ki hai.</strong> Har query ek <em>rectangle</em> hai jiske corners pata hain. To agar &ldquo;koi bhi rectangle ka sum&rdquo; cheap ho jaaye, poora problem khatam.</li>
 <li><strong>1D wala jawab yaad karo.</strong> 1D me <code>sum(l..r) = pre[r+1] - pre[l]</code> hota hai. 2D me seedha ye nahi chalta, kyunki ek hissa do baar ghat jaata hai. Wo wapas jodna padta hai &mdash; yahi inclusion-exclusion hai.</li>
 </ul>
 
@@ -259,7 +259,7 @@ const rangeSum = (l: number, r: number) =&gt; pre[r + 1] - pre[l];  // inclusive
 <li><strong>Space <code>O(m &middot; n)</code></strong>: ek extra table. Ye trade saaf hai &mdash; memory dekar time kharidi.</li>
 </ul>
 
-<p><code>k</code> ka cost se gayab ho jaana hi is solution ki asli jeet hai. <code>k = 1</code> ho ya <code>k = 1000</code>, kaam utna hi hai.</p>
+<p><code>k</code> ka cost se gone ho jaana hi is solution ki asli jeet hai. <code>k = 1</code> ho ya <code>k = 1000</code>, kaam utna hi hai.</p>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
@@ -312,17 +312,17 @@ const rangeSum = (l: number, r: number) =&gt; pre[r + 1] - pre[l];  // inclusive
 <li>1D prefix sum se shuru karo &mdash; wo sab jaante hain, aur wahan se 2D tak pahunchna saaf lagta hai.</li>
 <li>Inclusion-exclusion ko <strong>draw karke</strong> samjhao: bada, minus upar, minus left, plus corner. Ye picture ke bina sirf shabdon me samjhana mushkil hai.</li>
 <li>Extra row/column ka trick khud bataao &mdash; interviewer ko dikhta hai ki tu off-by-one se bach raha hai.</li>
-<li>Last me bolo ki cost se <code>k</code> gayab ho gaya.</li>
+<li>Last me bolo ki cost se <code>k</code> gone ho gaya.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
 <li>&ldquo;Matrix badalti rahe to?&rdquo; &mdash; Prefix sum har update pe <code>O(m &middot; n)</code> rebuild maangta hai. 2D Binary Indexed Tree use karo, <code>O(log m &middot; log n)</code> per update aur query.</li>
-<li>&ldquo;Sum ki jagah maximum chahiye?&rdquo; &mdash; Prefix nahi chalega, kyunki max invertible nahi hai. Sparse table ya segment tree chahiye.</li>
+<li>&ldquo;What if you need the maximum instead of the sum?&rdquo; &mdash; Prefix nahi chalega, kyunki max invertible nahi hai. Sparse table ya segment tree chahiye.</li>
 <li>&ldquo;Memory bachani ho?&rdquo; &mdash; <code>mat</code> ko hi jagah pe prefix table bana do, agar original ki zaroorat na ho.</li>
 <li>&ldquo;Matrix bahut badi ho, memory me na aaye?&rdquo; &mdash; Row-wise stream karo: ek baar me do rows rakho.</li>
-<li>&ldquo;Average chahiye sum ki jagah?&rdquo; &mdash; Wahi sum, bas clamped block ke cells ki ginti se divide karo: <code>(r2-r1+1) &times; (c2-c1+1)</code>.</li>
+<li>&ldquo;What if you need the average instead of the sum?&rdquo; &mdash; Wahi sum, bas clamped block ke cell count se divide karo: <code>(r2-r1+1) &times; (c2-c1+1)</code>.</li>
 </ul>
 
 <h4>Mistakes people make</h4>

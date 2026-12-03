@@ -79,6 +79,8 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
    - Follow "Writing style" in `TOPIC_STYLE.md`. The language is natural Hinglish and the tone is one developer explaining to another at a whiteboard:
      - Hindi and English mixed in Roman script, whichever carries the idea better. Never forced: if a sentence is clearer in English, write it in English, and a whole English paragraph is fine.
      - technical terms always stay English (database, cache, race condition, shard key). Never translate them.
+     - **idea words stay English too**, not just the jargon: fast, slow, cheap, expensive, heavy, alive, trust, strict, secure, rare. Hindi is for the glue (*hai, karta, phir, bas, thoda, jagah, wajah, farak*). Writing "dheema" for slow or "mehnga" for expensive is the single most common way this style goes wrong &mdash; the build prints a `Note:` for each one.
+     - **a quoted interview question is written in English**, the way the interviewer actually says it. Your answer under it is normal Hinglish. Same for a quoted error message or log line.
      - no translating a clear English sentence into Hindi, and no random Hindi words dropped into one that already works
      - plain everyday words, no formal or academic ones (use the swap table)
      - short sentences, mostly under 20 words, one idea each

@@ -19,7 +19,7 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 
 <p>Asli kaam ki baat ye hai ki production me dono alag-alag use nahi hote. HTTPS, SSH, WhatsApp &mdash; sab ek <strong>hybrid</strong> chalate hain: asymmetric se ek symmetric key safely pahunchao, phir baaki poora data symmetric se.</p>
 
-<p class="note">One-line version: symmetric tez hai par key pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par dheema hai &mdash; isliye asymmetric se key bhejte hain aur symmetric se data.</p>
+<p class="note">One-line version: symmetric fast hai par key pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par slow hai &mdash; isliye asymmetric se key bhejte hain aur symmetric se data.</p>
 
 <!-- section: impact -->
 <p>Galat chunav ya galat implementation ka nuksan:</p>
@@ -27,7 +27,7 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <ul>
 <li><strong>Symmetric key repo me commit ho gayi.</strong> Ek hi key se saara encrypted data khul jaata hai &mdash; purana bhi, naya bhi. Git history me wo hamesha ke liye hai, chahe tune delete kar diya ho.</li>
 <li><strong>Ek hi key har customer ke liye.</strong> Ek customer ka data leak hua to sab ka hua. Blast radius poori company hai.</li>
-<li><strong>Bade payload asymmetric se encrypt kiye.</strong> RSA-2048 ek baar me sirf ~190 bytes kar sakta hai, aur wo AES se hazaaron guna dheema hai. Service latency se mar jaati hai, aur log usko &ldquo;scaling problem&rdquo; samajhte rehte hain.</li>
+<li><strong>Bade payload asymmetric se encrypt kiye.</strong> RSA-2048 ek baar me sirf ~190 bytes kar sakta hai, aur wo AES se hazaaron guna slow hai. Service latency se mar jaati hai, aur log usko &ldquo;scaling problem&rdquo; samajhte rehte hain.</li>
 <li><strong>Private key server pe pada hai, bina protection ke.</strong> Attacker usse tere naam se sign kar sakta hai &mdash; tokens, updates, certificates. Wo <em>tu</em> ban jaata hai.</li>
 <li><strong>AES-ECB mode use kiya.</strong> Ek jaise blocks ka output ek jaisa aata hai, to data ka pattern encrypted form me bhi dikh jaata hai. &ldquo;Encrypted&rdquo; hone ke bawajood structure leak hota hai.</li>
 <li><strong>Key rotate karne ka raasta hi nahi.</strong> Key leak hone ke baad tu kuch kar hi nahi sakta, kyunki purana data usi key se bandha hua hai.</li>
@@ -37,10 +37,10 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <p>Do taale, do kahaniyan.</p>
 
 <ul>
-<li><strong>Symmetric = ghar ka taala.</strong> Ek chaabi, jo band bhi karti hai aur kholti bhi. Tez, sasta, roz ka kaam. Par agar tujhe apne dost ko andar aane dena hai, to chaabi uske paas pahunchani padegi &mdash; aur raaste me chaabi churai ja sakti hai. <strong>Yahi key distribution problem hai.</strong></li>
+<li><strong>Symmetric = ghar ka taala.</strong> Ek chaabi, jo band bhi karti hai aur kholti bhi. fast, cheap, roz ka kaam. Par agar tujhe apne dost ko andar aane dena hai, to chaabi uske paas pahunchani padegi &mdash; aur raaste me chaabi churai ja sakti hai. <strong>Yahi key distribution problem hai.</strong></li>
 <li><strong>Asymmetric = letterbox wala taala.</strong> Tera letterbox gali me laga hai aur usme slot khula hai &mdash; koi bhi usme chitthi daal sakta hai (public key). Par khol sirf tu sakta hai, apni chaabi se (private key). Chitthi daalne wale ko tujhse pehle milne ki zaroorat hi nahi.</li>
 <li><strong>Signature = mohar.</strong> Tu apni mohar se kaagaz pe nishaan laga deta hai. Mohar banane wala sirf tu hai, par pehchan koi bhi sakta hai. Isse kaagaz chhupta nahi &mdash; isse sabit hota hai ki kaagaz tere paas se aaya.</li>
-<li><strong>Hybrid = letterbox se ghar ki chaabi bhejna.</strong> Dost teri letterbox me ghar ki nayi chaabi daal deta hai. Uske baad tum dono us tez wale taale se kaam chalate ho.</li>
+<li><strong>Hybrid = letterbox se ghar ki chaabi bhejna.</strong> Dost teri letterbox me ghar ki nayi chaabi daal deta hai. Uske baad tum dono us fast wale taale se kaam chalate ho.</li>
 </ul>
 
 <p>Mapping: ghar ka taala &rarr; AES, letterbox &rarr; RSA/ECC, mohar &rarr; digital signature, chaabi letterbox se bhejna &rarr; TLS ka key exchange.</p>
@@ -54,7 +54,7 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <li><strong>Asymmetric, public key se key bheji.</strong> Ab wo encrypted key dekh to leta hai par khol nahi sakta &mdash; private key server ke paas hai. Yahan wo haar gaya&hellip; agar public key sahi hai.</li>
 <li><strong>To wo public key hi badal deta hai.</strong> Server ki public key ki jagah apni bhej deta hai. Tu uski key se encrypt karta hai, wo kholta hai, padhta hai, aur server ki asli key se dobara band karke aage bhej deta hai. Dono taraf sab normal lagta hai.</li>
 <li><strong>Isi liye certificates hain.</strong> Server ki public key ek <strong>certificate</strong> me aati hai, jis pe ek Certificate Authority ka signature hai. Tera browser CA ki public key pehle se jaanta hai, to wo signature verify kar leta hai.</li>
-<li><strong>Attacker CA ke signature ki nakal nahi kar sakta</strong>, kyunki uske paas CA ki private key nahi hai. Wo fake certificate bhejta hai, browser usse reject kar deta hai, aur warning dikhata hai.</li>
+<li><strong>Attacker CA ke signature ko forge nahi kar sakta</strong>, kyunki uske paas CA ki private key nahi hai. Wo fake certificate bhejta hai, browser usse reject kar deta hai, aur warning dikhata hai.</li>
 </ol>
 
 <p class="note">Isliye asymmetric encryption akela kaafi nahi hai. Sawaal &ldquo;data kaise chhupaun&rdquo; se badal kar <strong>&ldquo;mujhe kaise pata chale ki ye public key sach me server ki hai&rdquo;</strong> ban jaata hai &mdash; aur uska jawab certificates hain.</p>
@@ -188,7 +188,7 @@ export class CryptoService {
 
 <rect x="190" y="30" width="140" height="50" rx="7" class="box hi"/>
 <text x="260" y="52" text-anchor="middle" class="lbl">AES-256-GCM</text>
-<text x="260" y="69" text-anchor="middle" class="sub">naya random key, tez</text>
+<text x="260" y="69" text-anchor="middle" class="sub">naya random key, fast</text>
 
 <rect x="190" y="110" width="140" height="50" rx="7" class="box hi"/>
 <text x="260" y="132" text-anchor="middle" class="lbl">wo AES key</text>
@@ -208,19 +208,19 @@ export class CryptoService {
 <line x1="330" y1="55" x2="538" y2="80" class="arr" marker-end="url(#ah-sae-hybrid)"/>
 <line x1="510" y1="135" x2="538" y2="115" class="arr" marker-end="url(#ah-sae-hybrid)"/>
 
-<text x="320" y="192" text-anchor="middle" class="sub">dheema asymmetric sirf 32 bytes pe chala; 10 MB tez symmetric se gaya</text>
+<text x="320" y="192" text-anchor="middle" class="sub">slow asymmetric sirf 32 bytes pe chala; 10 MB fast symmetric se gaya</text>
 </svg>
 </div>
 
 <!-- section: layers -->
 <ul>
 <li><strong>Keys ek KMS me.</strong> AWS KMS, GCP KMS, Vault. App key maangti hai, key app me rehti nahi. Audit log free me milta hai.</li>
-<li><strong>Envelope encryption.</strong> Har record ka apna data key, aur wo data key ek master key se encrypted. Rotate karna sasta ho jaata hai: master badlo, saara data dobara encrypt mat karo.</li>
+<li><strong>Envelope encryption.</strong> Har record ka apna data key, aur wo data key ek master key se encrypted. Rotate karna cheap ho jaata hai: master badlo, saara data dobara encrypt mat karo.</li>
 <li><strong>Key rotation ki aadat.</strong> Har key me ek version id rakho aur usse ciphertext ke saath store karo, taaki purana data abhi bhi khul sake. Ye din 1 pe banana padta hai; baad me retrofit karna dard hai.</li>
 <li><strong>TLS har jagah.</strong> At-rest encryption tab bekaar hai jab wahi data network pe plaintext jaa raha ho.</li>
 <li><strong>Private keys HSM me</strong> ya KMS ke andar, jahan se wo nikal hi nahi sakti &mdash; sign karne ka kaam wahin hota hai.</li>
 <li><strong>Short-lived certificates.</strong> 90 din ke certs, automatic renewal ke saath. Leak hone ki window chhoti rehti hai.</li>
-<li><strong>Kya encrypt karna hai, soch ke chuno.</strong> Sab kuch encrypt karna sab kuch dheema aur un-queryable bana deta hai. PII aur credentials pe focus karo.</li>
+<li><strong>Kya encrypt karna hai, soch ke chuno.</strong> Sab kuch encrypt karna sab kuch slow aur un-queryable bana deta hai. PII aur credentials pe focus karo.</li>
 </ul>
 
 <!-- section: detect -->
@@ -247,7 +247,7 @@ export class CryptoService {
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Speed.</strong> AES-256 hardware instructions ke saath GB per second chalta hai. RSA-2048 ek operation me milliseconds leta hai. Antar hazaaron guna ka hai &mdash; isiliye bulk data kabhi asymmetric se nahi jaata.</li>
-<li><strong>Size limit.</strong> RSA-2048 ek baar me ~190 bytes kar sakta hai. AES ki koi limit nahi. Ye apne aap hybrid design majboor kar deta hai.</li>
+<li><strong>Size limit.</strong> RSA-2048 ek baar me ~190 bytes kar sakta hai. AES ki koi limit nahi. Ye apne aap hybrid design force kar deta hai.</li>
 <li><strong>Key distribution vs key count.</strong> Symmetric me <code>n</code> logon ke beech <code>n(n-1)/2</code> keys chahiye &mdash; 100 services pe 4,950 keys. Asymmetric me har kisi ko ek jodi, bas.</li>
 <li><strong>Trust ka cost.</strong> Asymmetric key-sharing to hata deta hai, par ek naya sawaal laata hai: ye public key sach me uski hai? Uska jawab CA, certificates, expiry, revocation &mdash; poora ecosystem hai.</li>
 <li><strong>Rotation ka dard.</strong> Symmetric key badalna matlab purana data dobara encrypt karna, jab tak envelope encryption na ho. Ye din 1 ka design decision hai.</li>
@@ -256,39 +256,39 @@ export class CryptoService {
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>&ldquo;RSA zyada secure hai kyunki do keys hain.&rdquo;</strong> Do keys alag <em>problem</em> solve karte hain, zyada security nahi dete. AES-256 aur RSA-3072 lagbhag ek jaisi strength maane jaate hain; AES bas bahut tez hai.</li>
+<li><strong>&ldquo;RSA zyada secure hai kyunki do keys hain.&rdquo;</strong> Do keys alag <em>problem</em> solve karte hain, zyada security nahi dete. AES-256 aur RSA-3072 lagbhag ek jaisi strength maane jaate hain; AES bas bahut fast hai.</li>
 <li><strong>&ldquo;Sab kuch asymmetric se encrypt kar dete hain.&rdquo;</strong> Size limit aur speed dono rok dete hain. Hybrid hi sahi design hai, shortcut nahi.</li>
 <li><strong>&ldquo;IV secret rakhna chahiye.&rdquo;</strong> IV secret nahi hai, wo ciphertext ke saath jaata hai. Shart sirf itni hai ki ek key ke saath wahi IV dobara use na ho &mdash; GCM me IV reuse key ko hi khatam kar deta hai.</li>
 <li><strong>&ldquo;Encryption se tampering bhi ruk jaata hai.&rdquo;</strong> Nahi. ECB/CBC me attacker bytes badal sakta hai. GCM jaisa authenticated mode, ya alag se HMAC chahiye.</li>
-<li><strong>&ldquo;Apna encryption likh lete hain.&rdquo;</strong> Kabhi nahi. Library use karo, standard mode use karo, aur defaults pe bharosa karo.</li>
+<li><strong>&ldquo;Apna encryption likh lete hain.&rdquo;</strong> Kabhi nahi. Library use karo, standard mode use karo, aur defaults pe trust karo.</li>
 <li><strong>&ldquo;Private key se encrypt karna extra secure hai.&rdquo;</strong> Private key se band kiya hua har koi khol sakta hai &mdash; wo signing hai, secrecy nahi.</li>
-<li><strong>&ldquo;Key env variable me hai, to surakshit hai.&rdquo;</strong> Env variables crash dumps, process listings aur logs me aa jaate hain. KMS behtar hai.</li>
-<li><strong>&ldquo;Certificate hai matlab connection surakshit hai.&rdquo;</strong> Sirf tab, jab client usse <em>verify</em> kar raha ho. HTTP client me <code>rejectUnauthorized: false</code> likhna poora point khatam kar deta hai.</li>
+<li><strong>&ldquo;Key env variable me hai, to secure hai.&rdquo;</strong> Env variables crash dumps, process listings aur logs me aa jaate hain. KMS behtar hai.</li>
+<li><strong>&ldquo;Certificate hai matlab connection secure hai.&rdquo;</strong> Sirf tab, jab client usse <em>verify</em> kar raha ho. HTTP client me <code>rejectUnauthorized: false</code> likhna poora point khatam kar deta hai.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;Symmetric aur asymmetric encryption me kya farak hai?&rdquo;</strong> &mdash; &ldquo;Symmetric me ek hi key band aur khol dono karti hai &mdash; AES. Wo bahut tez hai, par dono taraf wahi key honi chahiye, aur usse safely pahunchana hi asli problem hai. Asymmetric me ek jodi hoti hai: public key sab ko di ja sakti hai, private key kabhi nahi. Public se band kiya hua sirf private se khulta hai, to key pehle se share karne ki zaroorat nahi. Par wo hazaaron guna dheema hai aur ek baar me chhota data hi le sakta hai. Isliye asli systems hybrid chalate hain.&rdquo;</p>
+<p><strong>&ldquo;What is the difference between symmetric and asymmetric encryption?&rdquo;</strong> &mdash; &ldquo;Symmetric me ek hi key band aur khol dono karti hai &mdash; AES. Wo bahut fast hai, par dono taraf wahi key honi chahiye, aur usse safely pahunchana hi asli problem hai. Asymmetric me ek jodi hoti hai: public key sab ko di ja sakti hai, private key kabhi nahi. Public se band kiya hua sirf private se khulta hai, to key pehle se share karne ki zaroorat nahi. Par wo hazaaron guna slow hai aur ek baar me chhota data hi le sakta hai. Isliye asli systems hybrid chalate hain.&rdquo;</p>
 
-<p><strong>&ldquo;Hybrid kaise kaam karta hai?&rdquo;</strong> &mdash; &ldquo;Ek random AES key banao, usse poora payload encrypt karo, phir usi AES key ko receiver ki public key se encrypt karo, aur dono saath bhej do. Receiver apni private key se AES key kholta hai aur usse payload. Dheema asymmetric sirf 32 bytes pe chala. HTTPS yahi karta hai.&rdquo;</p>
+<p><strong>&ldquo;How does hybrid encryption work?&rdquo;</strong> &mdash; &ldquo;Ek random AES key banao, usse poora payload encrypt karo, phir usi AES key ko receiver ki public key se encrypt karo, aur dono saath bhej do. Receiver apni private key se AES key kholta hai aur usse payload. slow asymmetric sirf 32 bytes pe chala. HTTPS yahi karta hai.&rdquo;</p>
 
-<p><strong>&ldquo;Digital signature kya hai?&rdquo;</strong> &mdash; &ldquo;Ulta istemaal. Data ka hash lo aur usse apni private key se sign karo. Koi bhi tumhari public key se verify kar sakta hai ki wo tumse aaya hai aur badla nahi gaya. Ye chhupata kuch nahi &mdash; ye authenticity aur integrity deta hai. JWT ka RS256 yahi hai.&rdquo;</p>
+<p><strong>&ldquo;What is a digital signature?&rdquo;</strong> &mdash; &ldquo;Ulta istemaal. Data ka hash lo aur usse apni private key se sign karo. Koi bhi tumhari public key se verify kar sakta hai ki wo tumse aaya hai aur badla nahi gaya. Ye chhupata kuch nahi &mdash; ye authenticity aur integrity deta hai. JWT ka RS256 yahi hai.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;RSA aur ECC me kya farak?&rdquo; &mdash; Dono asymmetric. ECC ki keys bahut chhoti hain usi strength ke liye (256-bit ECC &asymp; 3072-bit RSA), aur wo tez hai. Naye systems ECC pe jaate hain.</li>
-<li>&ldquo;AES ka kaunsa mode?&rdquo; &mdash; GCM. Wo authenticated hai; ECB kabhi nahi, CBC sirf alag HMAC ke saath.</li>
-<li>&ldquo;IV kya hai aur secret hai?&rdquo; &mdash; Per-encryption random value, secret nahi, par ek key ke saath kabhi repeat nahi honi chahiye.</li>
-<li>&ldquo;Key rotate kaise karoge?&rdquo; &mdash; Envelope encryption: per-record data key, master key se wrapped. Master rotate karo, data waise ka waisa.</li>
-<li>&ldquo;Password hash kyun nahi encrypt?&rdquo; &mdash; Password wapas padhna hi nahi hai. <a href="hashing-vs-encryption.html">Hashing vs Encryption</a> dekh.</li>
-<li>&ldquo;Quantum computers ka kya?&rdquo; &mdash; Wo RSA aur ECC ko todte hain, AES-256 ko practically nahi. Isliye post-quantum kaam asymmetric side pe ho raha hai.</li>
+<li>&ldquo;What is the difference between RSA and ECC?&rdquo; &mdash; Dono asymmetric. ECC ki keys bahut chhoti hain usi strength ke liye (256-bit ECC &asymp; 3072-bit RSA), aur wo fast hai. Naye systems ECC pe jaate hain.</li>
+<li>&ldquo;Which AES mode would you use?&rdquo; &mdash; GCM. Wo authenticated hai; ECB kabhi nahi, CBC sirf alag HMAC ke saath.</li>
+<li>&ldquo;What is an IV, and is it secret?&rdquo; &mdash; Per-encryption random value, secret nahi, par ek key ke saath kabhi repeat nahi honi chahiye.</li>
+<li>&ldquo;How would you rotate keys?&rdquo; &mdash; Envelope encryption: per-record data key, master key se wrapped. Master rotate karo, data waise ka waisa.</li>
+<li>&ldquo;Why hash a password instead of encrypting it?&rdquo; &mdash; Password wapas padhna hi nahi hai. <a href="hashing-vs-encryption.html">Hashing vs Encryption</a> dekh.</li>
+<li>&ldquo;What about quantum computers?&rdquo; &mdash; Wo RSA aur ECC ko todte hain, AES-256 ko practically nahi. Isliye post-quantum kaam asymmetric side pe ho raha hai.</li>
 </ul>
 
 <h4>Where it fits in a design</h4>
 
-<p>Kisi bhi design me ye teen jagah dikhta hai, aur teeno alag hain. <strong>Transit</strong>: TLS har hop pe &mdash; wo khud hybrid hai, asymmetric se handshake aur symmetric se data. <strong>Rest</strong>: database aur object storage pe AES-GCM, keys KMS me, envelope encryption ke saath taaki rotation sasta rahe. <strong>Tokens</strong>: JWT ko asymmetric se sign karo (RS256/ES256) jab verify karne wali service issue karne wali se alag ho &mdash; tab verifier ke paas sirf public key rakhni padti hai. Interview me ek line: <strong>&ldquo;TLS in transit, AES-GCM at rest with KMS-managed keys, asymmetric signatures for tokens.&rdquo;</strong></p>
+<p>Kisi bhi design me ye teen jagah dikhta hai, aur teeno alag hain. <strong>Transit</strong>: TLS har hop pe &mdash; wo khud hybrid hai, asymmetric se handshake aur symmetric se data. <strong>Rest</strong>: database aur object storage pe AES-GCM, keys KMS me, envelope encryption ke saath taaki rotation cheap rahe. <strong>Tokens</strong>: JWT ko asymmetric se sign karo (RS256/ES256) jab verify karne wali service issue karne wali se alag ho &mdash; tab verifier ke paas sirf public key rakhni padti hai. Interview me ek line: <strong>&ldquo;TLS in transit, AES-GCM at rest with KMS-managed keys, asymmetric signatures for tokens.&rdquo;</strong></p>
 
 <!-- section: revision -->
 <ul>
@@ -296,12 +296,12 @@ export class CryptoService {
 <li>Asymmetric me ek jodi hoti hai: public key sab ko di ja sakti hai, private key kabhi nahi.</li>
 <li>Public key se band kiya hua sirf private se khulta hai &mdash; isliye key pehle se share karne ki zaroorat nahi.</li>
 <li>Private key se band kiya hua har koi khol sakta hai &mdash; wo chhupana nahi, signature hai.</li>
-<li>Symmetric hazaaron guna tez hai; asymmetric ek baar me chhota data hi le sakta hai (RSA-2048 ~190 bytes).</li>
+<li>Symmetric hazaaron guna fast hai; asymmetric ek baar me chhota data hi le sakta hai (RSA-2048 ~190 bytes).</li>
 <li>Asli systems hybrid chalate hain: asymmetric se ek random symmetric key bhejo, phir poora data symmetric se.</li>
 <li>Asymmetric key-sharing ka problem hata deta hai par naya laata hai: ye public key sach me kiski hai &mdash; uska jawab certificates aur CA hain.</li>
 <li>AES-ECB kabhi mat use karo: ek jaise blocks ka output ek jaisa aata hai, to pattern leak hota hai.</li>
 <li>Har encryption pe naya random IV; IV secret nahi hai par ek key ke saath kabhi repeat nahi hona chahiye.</li>
 <li>Encryption akela tampering nahi rokta &mdash; GCM jaisa authenticated mode, ya alag HMAC chahiye.</li>
-<li>Keys code ya env me nahi, KMS me rakho, aur envelope encryption se rotation sasta rakho.</li>
+<li>Keys code ya env me nahi, KMS me rakho, aur envelope encryption se rotation cheap rakho.</li>
 <li>Symmetric me <code>n</code> parties ke liye <code>n(n-1)/2</code> keys chahiye; asymmetric me har ek ko bas ek jodi.</li>
 </ul>

@@ -9,7 +9,7 @@ tags: concept/Search, concept/Embeddings, concept/Databases
 
 <!-- section: what -->
 <p>Ek <strong>embedding</strong> numbers ki list hai jo kisi text, image ya sound ko represent karti hai. Ek model use banata hai, aur jin cheezon ka matlab milta-julta hai unke numbers bhi milte-julte nikalte hain. &ldquo;Cancel my subscription&rdquo; aur &ldquo;end my plan&rdquo; paas-paas aa jaate hain, jabki ek bhi word common nahi.</p>
-<p>Ek <strong>vector database</strong> wo lists store karta hai aur ek hi sawaal ka jawab tez deta hai: <em>is vector ke sabse paas kaunse stored vectors hain?</em> Isi ko <strong>similarity search</strong> kehte hain, aur bas yahi uska poora kaam hai.</p>
+<p>Ek <strong>vector database</strong> wo lists store karta hai aur ek hi sawaal ka jawab fast deta hai: <em>is vector ke sabse paas kaunse stored vectors hain?</em> Isi ko <strong>similarity search</strong> kehte hain, aur bas yahi uska poora kaam hai.</p>
 <p>Ye tujhe alag product ki tarah milta hai (Pinecone, Milvus, Qdrant, Weaviate) ya us database ke add-on ki tarah jo tu pehle se chala raha hai. Examples <strong>PostgreSQL 16 plus pgvector</strong> ke hain, taki tu har line khud chala sake.</p>
 <p class="note">One-line version: vector database wo rows dhoondhta hai jo matlab me sabse paas hain, na ki wo jo word match karti hain. Aur fast wo isliye hai kyunki <em>shayad</em> sabse paas wali rows deta hai, pakka sabse paas wali nahi.</p>
 
@@ -231,7 +231,7 @@ SELECT pg_size_pretty(pg_relation_size('docs_embed_hnsw'));</code></pre>
 <h4>Zaroorat nahi hai jab</h4>
 <ul>
 <li><strong>Keyword search pehle se kaam kar rahi hai.</strong> Product codes, names aur tags ko inverted index chahiye, matlab nahi.</li>
-<li><strong>Set chhota hai.</strong> Lagbhag 10,000 rows se kam pe plain table me exact search tez hai, hamesha sahi hai, aur usme koi knob hi nahi.</li>
+<li><strong>Set chhota hai.</strong> Lagbhag 10,000 rows se kam pe plain table me exact search fast hai, hamesha sahi hai, aur usme koi knob hi nahi.</li>
 <li><strong>Jawab bilkul sahi hona chahiye.</strong> Legal, financial ya rules wale kisi bhi kaam ka jawab &ldquo;shayad sabse paas wala&rdquo; se nahi dena chahiye.</li>
 <li><strong>Tu dobara embed nahi kar sakta.</strong> Har vector ek hi model pe tika hai. Use dobara chalane ka plan na hona matlab plan hai hi nahi.</li>
 </ul>

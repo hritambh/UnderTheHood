@@ -16,7 +16,7 @@ tags: concept/TLS, concept/Cryptography, tech/HTTP, concept/Networking, role/Int
 <li><strong>Ek shared secret</strong> &mdash; dono ek hi symmetric key pe pahunch jaate hain, bina usse network pe bheje.</li>
 </ol>
 
-<p>Teesri baat hi jaadu hai. Do computers jo kabhi mile nahi, ek public network pe baat karke, ek aisa secret bana lete hain jo beech me baitha koi nahi jaan sakta. Uske baad poora data usi tez symmetric key se chalta hai.</p>
+<p>Teesri baat hi magic hai. Do computers jo kabhi mile nahi, ek public network pe baat karke, ek aisa secret bana lete hain jo beech me baitha koi nahi jaan sakta. Uske baad poora data usi fast symmetric key se chalta hai.</p>
 
 <p>Ye <strong>TLS 1.3</strong> (RFC 8446, 2018) ki baat hai, jo aaj default hai. TLS 1.2 abhi bhi chalta hai aur uska handshake ek extra round trip leta hai. SSL ka naam aaj bhi chalta hai, par wo protocol 1999 me hi retire ho gaya &mdash; aaj jo chalta hai wo TLS hai.</p>
 
@@ -29,7 +29,7 @@ tags: concept/TLS, concept/Cryptography, tech/HTTP, concept/Networking, role/Int
 <li><strong>Certificate verify nahi kiya.</strong> Beech me baitha koi apna certificate de deta hai, poora traffic padh leta hai, aur app ko kuch pata nahi chalta. Ek line &mdash; <code>rejectUnauthorized: false</code> &mdash; poore TLS ko bekaar kar deti hai.</li>
 <li><strong>Purana protocol allow kiya.</strong> TLS 1.0 / 1.1 me jaane-maane attacks hain. Attacker connection ko un tak <em>neeche khinch</em> sakta hai agar server unhe support karta ho.</li>
 <li><strong>Certificate expire ho gaya.</strong> Har browser warning dikhata hai, har API client connection reject karta hai. Ye poora outage hai, aur ye har saal kisi na kisi ke saath hota hai.</li>
-<li><strong>Private key leak ho gayi.</strong> Attacker tere server ki nakal kar sakta hai. Aur agar forward secrecy nahi hai, to usne jo purana traffic record kiya tha wo bhi ab khul jaata hai.</li>
+<li><strong>Private key leak ho gayi.</strong> Attacker tere server ko impersonate kar sakta hai. Aur agar forward secrecy nahi hai, to usne jo purana traffic record kiya tha wo bhi ab khul jaata hai.</li>
 <li><strong>Handshake har request pe ho raha hai.</strong> Connection reuse na ho to har call me 1&ndash;2 extra round trips lagte hain. Ek 50&nbsp;ms RTT pe ye har call pe 50&ndash;100&nbsp;ms hai, bina koi kaam kiye.</li>
 <li><strong>Certificate me SAN galat hai.</strong> Modern clients <code>CN</code> ko dekhte hi nahi, sirf SAN dekhte hain. Cert &ldquo;valid&rdquo; hota hai par us hostname ke liye nahi, aur client reject kar deta hai.</li>
 </ul>
@@ -218,7 +218,7 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains";</cod
 <!-- section: layers -->
 <ul>
 <li><strong>Certificate renewal automatic rakho.</strong> ACME / Let's Encrypt, 90-din certs, aur renewal fail hone pe alert. Manual renewal ek din bhoolta hi hai.</li>
-<li><strong>Expiry pe alert, 30 din pehle.</strong> Ye sabse sasta outage-prevention hai jo exist karta hai.</li>
+<li><strong>Expiry pe alert, 30 din pehle.</strong> Ye sabse cheap outage-prevention hai jo exist karta hai.</li>
 <li><strong>HSTS preload.</strong> Domain ko browsers ki preload list me daalo, to pehli request bhi kabhi HTTP pe nahi jaati.</li>
 <li><strong>mTLS internal services ke beech.</strong> Client bhi apna certificate deta hai, to dono taraf pehchan hoti hai. Service mesh ye apne aap karta hai.</li>
 <li><strong>TLS termination ek jagah.</strong> Load balancer pe terminate karo, phir andar mTLS. <a href="load-balancer.html">Load Balancer</a> me ye detail me hai.</li>
@@ -251,7 +251,7 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains";</cod
 <!-- section: tradeoffs -->
 <ul>
 <li><strong>Latency.</strong> TLS 1.3 ek extra round trip leta hai, 1.2 do. 50&nbsp;ms RTT pe wo 50 vs 100&nbsp;ms hai &mdash; pehli request pe. Isliye connection reuse itna matter karta hai.</li>
-<li><strong>CPU.</strong> Handshake ka asymmetric hissa mehnga hai; uske baad symmetric encryption hardware me lagbhag free hai. Matlab cost <em>connections</em> ki hai, bytes ki nahi.</li>
+<li><strong>CPU.</strong> Handshake ka asymmetric hissa expensive hai; uske baad symmetric encryption hardware me lagbhag free hai. Matlab cost <em>connections</em> ki hai, bytes ki nahi.</li>
 <li><strong>Session resumption vs forward secrecy.</strong> Resumption handshake bachata hai par session ticket keys ko sambhalna padta hai; galat kiya to forward secrecy kamzor ho jaati hai.</li>
 <li><strong>mTLS vs operational bojh.</strong> Dono taraf pehchan milti hai, par ab har client ka certificate banana, baantna aur rotate karna padta hai.</li>
 <li><strong>Chhoti cert validity vs automation.</strong> 90-din certs ki window chhoti hai, par renewal automatic hona hi chahiye &mdash; warna ye outage ki guarantee hai.</li>
@@ -266,33 +266,33 @@ add_header Strict-Transport-Security "max-age=31536000; includeSubDomains";</cod
 <li><strong>&ldquo;Self-signed certificate internal ke liye theek hai.&rdquo;</strong> Tab har client pe verification band karni padti hai &mdash; aur wahi asli khatra hai. Ek internal CA banao aur usse trust karo.</li>
 <li><strong>&ldquo;Certificate hi encryption key hai.&rdquo;</strong> Nahi. Certificate sirf public key + identity + CA signature hai. Encryption key handshake me banti hai, har connection pe nayi.</li>
 <li><strong>&ldquo;Expiry se pehle alert set kar denge.&rdquo;</strong> Alert kaafi nahi &mdash; renewal automatic chahiye. Alert tab bajta hai jab koi chhutti pe hota hai.</li>
-<li><strong>&ldquo;TLS bahut dheema hai, internal calls pe band kar dete hain.&rdquo;</strong> Symmetric hissa lagbhag free hai. Jo mehnga hai wo handshake hai, aur uska jawab connection reuse hai, TLS hatana nahi.</li>
+<li><strong>&ldquo;TLS bahut slow hai, internal calls pe band kar dete hain.&rdquo;</strong> Symmetric hissa lagbhag free hai. Jo expensive hai wo handshake hai, aur uska jawab connection reuse hai, TLS hatana nahi.</li>
 <li><strong>&ldquo;Wildcard cert sab jagah laga do.&rdquo;</strong> Ek private key har subdomain pe. Ek server compromise hua to sab gaye.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;TLS handshake me kya hota hai?&rdquo;</strong> &mdash; &ldquo;Client ClientHello bhejta hai: supported versions, cipher suites, ek random, hostname aur TLS 1.3 me apna key share bhi. Server ServerHello me cipher chunta hai aur apna key share bhejta hai. Ab dono apni private value aur doosre ki public value se <em>wahi</em> shared secret nikal lete hain &mdash; wo secret kabhi network pe nahi jaata. Phir server apna certificate aur ab tak ke transcript pe apna signature bhejta hai; client CA chain, expiry aur hostname verify karta hai. Dono Finished bhejte hain, aur uske baad saara data us symmetric key se jaata hai. TLS 1.3 me ye ek round trip me hota hai, 1.2 me do.&rdquo;</p>
+<p><strong>&ldquo;What happens during a TLS handshake?&rdquo;</strong> &mdash; &ldquo;Client ClientHello bhejta hai: supported versions, cipher suites, ek random, hostname aur TLS 1.3 me apna key share bhi. Server ServerHello me cipher chunta hai aur apna key share bhejta hai. Ab dono apni private value aur doosre ki public value se <em>wahi</em> shared secret nikal lete hain &mdash; wo secret kabhi network pe nahi jaata. Phir server apna certificate aur ab tak ke transcript pe apna signature bhejta hai; client CA chain, expiry aur hostname verify karta hai. Dono Finished bhejte hain, aur uske baad saara data us symmetric key se jaata hai. TLS 1.3 me ye ek round trip me hota hai, 1.2 me do.&rdquo;</p>
 
-<p><strong>&ldquo;Asymmetric crypto kahan use hota hai yahan?&rdquo;</strong> &mdash; &ldquo;Sirf do jagah: server ko verify karne ke liye (certificate ka signature) aur shared secret pe pahunchne ke liye (Diffie-Hellman). Actual data hamesha symmetric se jaata hai, kyunki asymmetric hazaaron guna dheema hai.&rdquo;</p>
+<p><strong>&ldquo;Where is asymmetric crypto used here?&rdquo;</strong> &mdash; &ldquo;Sirf do jagah: server ko verify karne ke liye (certificate ka signature) aur shared secret pe pahunchne ke liye (Diffie-Hellman). Actual data hamesha symmetric se jaata hai, kyunki asymmetric hazaaron guna slow hai.&rdquo;</p>
 
-<p><strong>&ldquo;Man-in-the-middle ko kya rokta hai?&rdquo;</strong> &mdash; &ldquo;Certificate. Attacker apni public key to bhej sakta hai, par uske paas asli private key nahi hai, to wo transcript pe signature nahi bana sakta &mdash; aur CA ke signature ki nakal bhi nahi kar sakta. Ye sab tabhi kaam karta hai jab client verification chala raha ho; <code>rejectUnauthorized: false</code> poora point khatam kar deta hai.&rdquo;</p>
+<p><strong>&ldquo;What stops a man-in-the-middle attack?&rdquo;</strong> &mdash; &ldquo;Certificate. Attacker apni public key to bhej sakta hai, par uske paas asli private key nahi hai, to wo transcript pe signature nahi bana sakta &mdash; aur CA ke signature ko forge bhi nahi kar sakta. Ye sab tabhi kaam karta hai jab client verification chala raha ho; <code>rejectUnauthorized: false</code> poora point khatam kar deta hai.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;TLS 1.3 tez kyun hai?&rdquo; &mdash; Client pehli hi message me key share bhej deta hai, to ek round trip bachta hai. Aur purane kamzor cipher suites hata diye gaye.</li>
-<li>&ldquo;Forward secrecy kya hai?&rdquo; &mdash; Har session ka apna ephemeral key pair. Private key baad me leak ho bhi jaaye, purana recorded traffic nahi khulta.</li>
+<li>&ldquo;Why is TLS 1.3 faster?&rdquo; &mdash; Client pehli hi message me key share bhej deta hai, to ek round trip bachta hai. Aur purane kamzor cipher suites hata diye gaye.</li>
+<li>&ldquo;What is forward secrecy?&rdquo; &mdash; Har session ka apna ephemeral key pair. Private key baad me leak ho bhi jaaye, purana recorded traffic nahi khulta.</li>
 <li>&ldquo;Session resumption?&rdquo; &mdash; Ek ticket ya pre-shared key se dobara poora handshake bachaya jaata hai. TLS 1.3 me ye 0-RTT bhi ho sakta hai, par wo replay-safe sirf idempotent requests pe hai.</li>
-<li>&ldquo;SNI kya hai?&rdquo; &mdash; ClientHello me hostname, taaki ek IP pe kai sites ho sakein. TLS 1.3 me ye abhi bhi plaintext hai, jab tak Encrypted Client Hello na ho.</li>
+<li>&ldquo;What is SNI?&rdquo; &mdash; ClientHello me hostname, taaki ek IP pe kai sites ho sakein. TLS 1.3 me ye abhi bhi plaintext hai, jab tak Encrypted Client Hello na ho.</li>
 <li>&ldquo;mTLS kab?&rdquo; &mdash; Jab client ko bhi sabit karna ho kaun hai &mdash; internal services, partner APIs.</li>
-<li>&ldquo;Load balancer pe terminate karoge ya backend pe?&rdquo; &mdash; Aam taur pe LB pe, phir andar mTLS. LB ko headers padhne aur route karne ke liye plaintext chahiye.</li>
+<li>&ldquo;Would you terminate TLS at the load balancer or at the backend?&rdquo; &mdash; Aam taur pe LB pe, phir andar mTLS. LB ko headers padhne aur route karne ke liye plaintext chahiye.</li>
 </ul>
 
 <h4>Where it fits in a design</h4>
 
-<p>Har design diagram me TLS wahan hai jahan do boxes ke beech ek line hai. Practically teen decisions hote hain. <strong>Terminate kahan</strong> &mdash; aam taur pe load balancer ya CDN pe, kyunki wahi cert aur ciphers ek jagah sambhalta hai. <strong>Andar kya</strong> &mdash; LB se service tak mTLS, taaki network pe bharosa na karna pade. <strong>Certs kaun sambhalta hai</strong> &mdash; ACME se automatic renewal, keys KMS me, aur expiry pe alert. Interview me ek line: <strong>&ldquo;TLS 1.3 edge pe, mTLS service-to-service, certs automated, keys KMS me.&rdquo;</strong> Crypto ka base <a href="symmetric-vs-asymmetric-encryption.html">Symmetric vs Asymmetric Encryption</a> me hai.</p>
+<p>Har design diagram me TLS wahan hai jahan do boxes ke beech ek line hai. Practically teen decisions hote hain. <strong>Terminate kahan</strong> &mdash; aam taur pe load balancer ya CDN pe, kyunki wahi cert aur ciphers ek jagah sambhalta hai. <strong>Andar kya</strong> &mdash; LB se service tak mTLS, taaki network pe trust na karna pade. <strong>Certs kaun sambhalta hai</strong> &mdash; ACME se automatic renewal, keys KMS me, aur expiry pe alert. Interview me ek line: <strong>&ldquo;TLS 1.3 edge pe, mTLS service-to-service, certs automated, keys KMS me.&rdquo;</strong> Crypto ka base <a href="symmetric-vs-asymmetric-encryption.html">Symmetric vs Asymmetric Encryption</a> me hai.</p>
 
 <!-- section: revision -->
 <ul>

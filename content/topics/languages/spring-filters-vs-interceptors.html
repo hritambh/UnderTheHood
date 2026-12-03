@@ -261,7 +261,7 @@ public class WebConfig implements WebMvcConfigurer {
 <!-- section: gotchas -->
 <ul>
 <li><strong>&ldquo;Request body filter me padh liya, controller phir bhi padh lega.&rdquo;</strong> Nahi. <code>getInputStream()</code> ek hi baar padhi ja sakti hai. Padhne ke baad controller ko <code>@RequestBody</code> me khaali ya error milta hai. <strong>Fix:</strong> <code>ContentCachingRequestWrapper</code> se wrap karo aur usko <code>chain.doFilter</code> me aage pass karo.</li>
-<li><strong>&ldquo;<code>postHandle</code> me response time log kar lete hain.&rdquo;</strong> Exception wali requests pe <code>postHandle</code> chalta hi nahi &mdash; matlab tere metrics se exactly wo requests gayab hain jo matter karti hain. <strong>Fix:</strong> <code>afterCompletion</code>.</li>
+<li><strong>&ldquo;<code>postHandle</code> me response time log kar lete hain.&rdquo;</strong> Exception wali requests pe <code>postHandle</code> chalta hi nahi &mdash; matlab tere metrics se exactly wo requests gone hain jo matter karti hain. <strong>Fix:</strong> <code>afterCompletion</code>.</li>
 <li><strong>&ldquo;<code>preHandle</code> se <code>false</code> return kar diya, response apne aap ban jaayega.&rdquo;</strong> Nahi banta. <code>false</code> ka matlab sirf &ldquo;aage mat badho&rdquo;. Tune response nahi likha to client ko khaali 200 milta hai. <strong>Fix:</strong> <code>false</code> se pehle status aur body khud likho.</li>
 <li><strong>&ldquo;<code>ThreadLocal</code> / MDC set kar diya, bas.&rdquo;</strong> Thread pool se thread dobara use hoti hai. Clear nahi kiya to agli request ka log doosre user ki correlation id ke saath aayega. <strong>Fix:</strong> hamesha <code>finally</code> me clear karo.</li>
 <li><strong>&ldquo;Interceptor <code>@RestController</code> ke exception handler se pehle chalega.&rdquo;</strong> Ulta hai. <code>@ExceptionHandler</code> pehle chalta hai aur response bana deta hai; uske baad <code>afterCompletion</code> ko exception milta hai. Isliye tu <code>afterCompletion</code> se response status badal nahi sakta &mdash; wo likha ja chuka hota hai.</li>
@@ -277,7 +277,7 @@ public class WebConfig implements WebMvcConfigurer {
 <li><strong>Jahan cost aata hai: body buffering.</strong> <code>ContentCachingRequestWrapper</code> poori body memory me rakhta hai. 2&nbsp;MB upload &times; 100 concurrent = 200&nbsp;MB. Bina size limit ke ye OOM ka raasta hai.</li>
 <li><strong>Dusri jagah: har request pe DB call.</strong> Ek interceptor jo har call pe user ka role DB se laata hai, tera DB QPS double kar deta hai. Cache karo, ya token me claim rakho.</li>
 <li><strong>Logging ka cost asli hai.</strong> Har request ki poori body log karna disk aur log-pipeline cost hai, aur aksar PII leak bhi. Sirf metadata log karo.</li>
-<li><strong>Chain ki length matter nahi karti.</strong> 20 filters bhi theek hain. Problem har filter ke andar ka kaam hai, unki ginti nahi.</li>
+<li><strong>Chain ki length matter nahi karti.</strong> 20 filters bhi theek hain. Problem har filter ke andar ka kaam hai, unka count nahi.</li>
 </ul>
 
 <!-- section: whenToUse -->
@@ -297,7 +297,7 @@ public class WebConfig implements WebMvcConfigurer {
 <p><a href="spring-boot-request.html">Spring Boot ek request kaise serve karta hai</a> poora raasta dikhata hai; ye topic uske do hooks pe focus karta hai.</p>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;Filter aur Interceptor me kya farak hai?&rdquo; Uske saath aksar &ldquo;<code>DispatcherServlet</code> kya hai?&rdquo; bhi aata hai.</p>
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What is the difference between a Filter and an Interceptor?&rdquo; Uske saath aksar &ldquo;What is the <code>DispatcherServlet</code>?&rdquo; bhi aata hai.</p>
 
 <p><strong>30-second jawab:</strong> &ldquo;Filter Servlet spec ka hai, Spring ka nahi. Wo <code>DispatcherServlet</code> ke bahar chalta hai, to usko har request dikhti hai &mdash; static files aur error pages bhi &mdash; aur usko raw request aur response stream milta hai, jo wo wrap karke badal sakta hai. Par usko ye nahi pata ki kaunsa controller chalega. Interceptor Spring MVC ka hai aur <code>DispatcherServlet</code> ke andar chalta hai, handler resolve hone ke baad. Isliye usko handler method milta hai aur wo uski annotations padh sakta hai. Usme teen hooks hain: <code>preHandle</code>, <code>postHandle</code> aur <code>afterCompletion</code>. Rule of thumb: HTTP level ka kaam filter me, controller se juda kaam interceptor me.&rdquo;</p>
 
@@ -305,10 +305,10 @@ public class WebConfig implements WebMvcConfigurer {
 <ul>
 <li>&ldquo;<code>postHandle</code> kab nahi chalta?&rdquo; &mdash; Jab controller exception phenke. <code>afterCompletion</code> tab bhi chalta hai.</li>
 <li>&ldquo;Request body dono jagah padh sakte ho?&rdquo; &mdash; Filter me, aur sirf wrapper ke saath, warna controller ko khaali body milti hai.</li>
-<li>&ldquo;Spring Security kahan baithti hai?&rdquo; &mdash; Filter level pe, ek <code>FilterChainProxy</code> ke roop me. Isiliye auth fail hone pe interceptor chalta hi nahi.</li>
-<li>&ldquo;Order kaise control karoge?&rdquo; &mdash; Filters me <code>@Order</code> / <code>FilterRegistrationBean</code>; interceptors me registration ka order.</li>
-<li>&ldquo;Aspect kyun nahi?&rdquo; &mdash; Aspect ko HTTP nahi dikhta, par arguments dikhte hain. Teeno alag layer hain.</li>
-<li>&ldquo;Ek filter kaise likhoge jo request reject kare?&rdquo; &mdash; <code>chain.doFilter</code> call hi mat karo, aur response pe status khud likho.</li>
+<li>&ldquo;Where does Spring Security sit?&rdquo; &mdash; Filter level pe, ek <code>FilterChainProxy</code> ke roop me. Isiliye auth fail hone pe interceptor chalta hi nahi.</li>
+<li>&ldquo;How would you control the order?&rdquo; &mdash; Filters me <code>@Order</code> / <code>FilterRegistrationBean</code>; interceptors me registration ka order.</li>
+<li>&ldquo;Why not use an aspect?&rdquo; &mdash; Aspect ko HTTP nahi dikhta, par arguments dikhte hain. Teeno alag layer hain.</li>
+<li>&ldquo;How would you write a filter that rejects a request?&rdquo; &mdash; <code>chain.doFilter</code> call hi mat karo, aur response pe status khud likho.</li>
 </ul>
 
 <!-- section: revision -->
