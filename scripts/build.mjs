@@ -347,12 +347,25 @@ export function build() {
       notes.push(`${file}: formal words found, use plain ones (see "Writing style" in TOPIC_STYLE.md): ${Object.entries(formal).map(([w, n]) => `${w} ×${n}`).join(', ')}`);
     }
 
-    /* Hindi where the English word is what a developer would actually say */
+    /* Hindi where the English word is what a developer would actually say.
+       The header summary and the comments inside code blocks are read by the
+       reader too, so they are checked with the prose. */
     const hindi = {};
+    const countHindi = text => {
+      for (const m of String(text).matchAll(HINDI_IDEA_WORDS)) {
+        hindi[m[0].toLowerCase()] = (hindi[m[0].toLowerCase()] || 0) + 1;
+      }
+    };
+    countHindi(t.summary);
     for (const html of Object.values(t.sections)) {
-      const prose = html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-        .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' ');
-      for (const m of prose.matchAll(HINDI_IDEA_WORDS)) hindi[m[0].toLowerCase()] = (hindi[m[0].toLowerCase()] || 0) + 1;
+      countHindi(html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+        .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' '));
+      for (const blk of html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/gi)) {
+        for (const line of blk[1].split('\n')) {
+          const c = /(?:\/\/|--|#)\s*(.*)$/.exec(line);
+          if (c) countHindi(c[1]);
+        }
+      }
     }
     if (Object.keys(hindi).length) {
       notes.push(`${file}: Hindi used where the English word is what a developer would say (see the word list under "Writing style" in TOPIC_STYLE.md): ${Object.entries(hindi).map(([w, n]) => `${w} ×${n}`).join(', ')}`);

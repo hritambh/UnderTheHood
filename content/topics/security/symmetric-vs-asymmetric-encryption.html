@@ -1,6 +1,6 @@
 <!--
 title: Symmetric vs Asymmetric Encryption
-summary: Ek taala jiski ek hi chaabi hai, aur ek jiski do. Symmetric tez hai par chaabi pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par dheema hai — isliye asli duniya me dono saath chalte hain.
+summary: Ek taala jiski ek hi chaabi hai, aur ek jiski do. Symmetric fast hai par chaabi pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par slow hai — isliye asli duniya me dono saath chalte hain.
 category: Cryptography
 order: 20
 related: hashing-vs-encryption, authentication-authorisation, cors
@@ -129,7 +129,7 @@ export class CryptoService {
 
 <pre><code>// MAT likho — asymmetric ko bulk data pe lagana
 const encrypted = crypto.publicEncrypt(publicKey, Buffer.from(bigPayload));
-// 190 bytes se bada -&gt; error; aur AES se hazaaron guna dheema</code></pre>
+// 190 bytes se bada -&gt; error; aur AES se hazaaron guna slow</code></pre>
 
 <!-- section: defence -->
 <p>Teen cheezein theek karni hain: mode, key ka ghar, aur integrity.</p>

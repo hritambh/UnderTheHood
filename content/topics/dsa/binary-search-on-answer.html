@@ -179,7 +179,7 @@ function minEatingSpeed(piles: number[], h: number): number {
     if (hoursNeeded(piles, mid) &lt;= h) {
       hi = mid;          // ye chal gaya; ho sakta hai yahi answer ho
     } else {
-      lo = mid + 1;      // ye dheema hai; isse neeche sab dheeme hain
+      lo = mid + 1;      // ye slow hai; isse neeche sab slow hain
     }
   }
   return lo;             // lo === hi, aur wahi pehla true hai
