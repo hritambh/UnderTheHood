@@ -52,10 +52,10 @@ tags: concept/Read Scaling, concept/Caching, concept/Databases, concept/Performa
 <text x="580" y="84" text-anchor="middle" class="sub">shared only</text>
 
 <line x1="20" y1="126" x2="618" y2="126" class="arr" marker-end="url(#ah-sr-what)"/>
-<text x="24" y="146" class="sub">cheap, koi naya system nahi</text>
+<text x="24" y="146" class="sub">cheap, no new system</text>
 <text x="616" y="146" text-anchor="end" class="sub">expensive, naya system, nayi failure</text>
 
-<text x="320" y="178" text-anchor="middle" class="sub">baayin taraf se shuru karo. ek missing index ek replica se cheap bhi hai aur effective bhi.</text>
+<text x="320" y="178" text-anchor="middle" class="sub">start from the left. a missing index is cheaper than a replica, and does more.</text>
 </svg>
 </div>
 
@@ -91,7 +91,7 @@ tags: concept/Read Scaling, concept/Caching, concept/Databases, concept/Performa
 <!-- section: software -->
 <p>Ek product page. Har request pe ye chalta hai:</p>
 
-<pre><code>// products.service.ts  —  sab theek lagta hai
+<pre><code>// products.service.ts  —  looks fine
 async getProduct(id: string) {
   const product = await this.repo.findOne({ where: { id } });
   const reviews = await this.reviewRepo.find({ where: { productId: id } });
@@ -105,7 +105,7 @@ async getProduct(id: string) {
 
 <p>Chaar levers, sabse cheap pehle:</p>
 
-<pre><code>-- 1. Index — aggregate DB me karo, saari rows mat kheencho
+<pre><code>-- 1. Index — aggregate in the DB, do not pull every row
 CREATE INDEX idx_reviews_product ON reviews (product_id);
 
 SELECT AVG(rating)::numeric(3,2) AS avg_rating,
@@ -127,10 +127,10 @@ async getProduct(id: string) {
 // product badalne pe:
 async updateProduct(id: string, patch: Partial&lt;Product&gt;) {
   await this.repo.update(id, patch);
-  await this.redis.del(`product:${id}`);   // ye line bhoolna = purana data
+  await this.redis.del(`product:${id}`);   // forget this line and you serve stale data
 }</code></pre>
 
-<pre><code>// 3. Read replica — sirf un reads pe jo thodi purani chal sakti hain
+<pre><code>// 3. Read replica — only for reads that tolerate being a little stale
 @Injectable()
 export class ProductsService {
   constructor(
@@ -139,20 +139,20 @@ export class ProductsService {
   ) {}
 
   listProducts() {
-    return this.replica.getRepository(Product).find();   // thoda purana theek
+    return this.replica.getRepository(Product).find();   // a little stale is fine
   }
 
   getCheckoutStock(id: string) {
     return this.primary.getRepository(Stock).findOne({ where: { id } });
-    // checkout pe hamesha primary — yahan lag chalega nahi
+    // always primary at checkout — lag is not acceptable here
   }
 }</code></pre>
 
-<pre><code>-- 4. Denormalise — jo har read pe banta tha, usse column bana do
+<pre><code>-- 4. Denormalise — turn what every read computed into a column
 ALTER TABLE products
   ADD COLUMN avg_rating numeric(3,2) DEFAULT 0,
   ADD COLUMN review_count integer DEFAULT 0;
--- naya review aane pe inhe update karo (trigger, ya application code)</code></pre>
+-- update these when a review arrives (a trigger, or application code)</code></pre>
 
 <p><strong>Ab kya mushkil ho gaya?</strong> Teen nayi cheezein. Cache invalidate karna yaad rakhna padta hai. Har read pe decide karna padta hai ki wo primary se jaayegi ya replica se. Aur denormalised columns ko write path pe update karna padta hai, warna wo chupchaap galat ho jaate hain.</p>
 
@@ -211,8 +211,8 @@ ALTER TABLE products
 <line x1="440" y1="178" x2="560" y2="90" class="arr warnline" marker-end="url(#ah-sr-int)"/>
 <text x="530" y="150" text-anchor="middle" class="sub">replication lag</text>
 
-<text x="320" y="236" text-anchor="middle" class="sub">har lever request ko pehle rok leta hai — CDN sabse pehle, replica sabse aakhir me</text>
-<text x="320" y="254" text-anchor="middle" class="sub">jo read lag bardaasht nahi kar sakti, wo seedha primary pe jaati hai</text>
+<text x="320" y="236" text-anchor="middle" class="sub">each lever stops the request earlier — CDN first, replica last</text>
+<text x="320" y="254" text-anchor="middle" class="sub">a read that cannot tolerate lag goes straight to the primary</text>
 </svg>
 </div>
 

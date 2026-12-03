@@ -1,6 +1,6 @@
 <!--
 title: Matrix Block Sum and 2D Prefix Sums
-summary: Ek matrix pe baar-baar “is rectangle ka sum kya hai” poochha jaa raha hai. Ek baar prefix table bana lo, phir har jawab chaar lookups me milta hai — inclusion-exclusion ke saath.
+summary: The same matrix is asked “what is the sum of this rectangle” again and again. Build the prefix table once and every answer is four lookups — with a little inclusion-exclusion.
 category: Prefix Sum
 order: 80
 related: longest-subarray-sum-k, sliding-window, binary-search-on-answer
@@ -8,52 +8,52 @@ tags: concept/Prefix Sum, concept/Arrays, role/LeetCode, role/Interview, company
 -->
 
 <!-- section: problem -->
-<p><strong>Prefix sum</strong> ek purani aadat hai: &ldquo;shuru se yahan tak ka total&rdquo; pehle se nikaal ke rakh lo, phir kisi bhi range ka sum ek subtraction me mil jaata hai. 2D me yahi cheez rectangles pe chalti hai, bas thodi si extra soch ke saath.</p>
+<p><strong>Prefix sums</strong> are an old habit: work out &ldquo;the total from the start up to here&rdquo; in advance, and then any range's sum is one subtraction. In two dimensions the same thing works on rectangles, with a little extra thinking.</p>
 
-<h4>Problem: Matrix Block Sum (LeetCode 1314)</h4>
+<h4>The problem: Matrix Block Sum (LeetCode 1314)</h4>
 
-<p>Ek <code>m &times; n</code> matrix <code>mat</code> aur ek number <code>k</code> diya hai. Ek nayi matrix <code>answer</code> banao jahan <code>answer[i][j]</code> = <code>mat</code> ke un saare cells ka sum jo <code>(i, j)</code> ke aas-paas <code>k</code> ke andar hain &mdash; matlab <code>i-k &le; r &le; i+k</code> aur <code>j-k &le; c &le; j+k</code>, aur <code>(r, c)</code> matrix ke andar ho.</p>
+<p>Given an <code>m &times; n</code> matrix <code>mat</code> and a number <code>k</code>, build a new matrix <code>answer</code> where <code>answer[i][j]</code> is the sum of every cell within <code>k</code> of <code>(i, j)</code> &mdash; that is, <code>i-k &le; r &le; i+k</code> and <code>j-k &le; c &le; j+k</code>, with <code>(r, c)</code> inside the matrix.</p>
 
 <ul>
-<li><strong>Input:</strong> <code>mat</code> (2D array), <code>k</code> (block ka radius).</li>
-<li><strong>Output:</strong> usi size ki matrix.</li>
+<li><strong>Input:</strong> <code>mat</code>, a 2D array, and <code>k</code>, the block radius.</li>
+<li><strong>Output:</strong> a matrix of the same size.</li>
 <li><strong>Limits:</strong> <code>1 &lt;= m, n, k &lt;= 100</code>, <code>1 &lt;= mat[i][j] &lt;= 100</code>.</li>
 </ul>
 
-<p>Dhyaan de: edge pe block <strong>kat jaata hai</strong>. Corner cell ka block poora <code>(2k+1) &times; (2k+1)</code> nahi hota, uska sirf quarter hissa hota hai.</p>
+<p>Note that the block is <strong>cut off at the edges</strong>. A corner cell's block is not the full <code>(2k+1) &times; (2k+1)</code>; it is only a quarter of it.</p>
 
-<p class="note">One-line version: <code>pre[i][j]</code> me &ldquo;top-left corner se yahan tak ka sum&rdquo; rakh lo, phir kisi bhi rectangle ka sum chaar lookups me aata hai &mdash; bada minus upar minus left plus overlap.</p>
+<p class="note">One-line version: store &ldquo;the sum from the top-left corner to here&rdquo; in <code>pre[i][j]</code>, and any rectangle becomes four lookups &mdash; big, minus the strip above, minus the strip to the left, plus the overlap.</p>
 
 <!-- section: examples -->
-<p>Teeno examples <code>mat = [[1,2,3],[4,5,6],[7,8,9]]</code> pe.</p>
+<p>All three use <code>mat = [[1,2,3],[4,5,6],[7,8,9]]</code>.</p>
 
 <div class="table-wrap"><table>
-<tr><th>k</th><th>Output</th><th>Kyun</th></tr>
-<tr><td>1</td><td><code>[[12,21,16],[27,45,33],[24,39,28]]</code></td><td>Centre <code>(1,1)</code> ka block poora 3&times;3 hai = 45. Corner <code>(0,0)</code> ka block sirf 2&times;2 hai: 1+2+4+5 = 12.</td></tr>
-<tr><td>2</td><td><code>[[45,45,45],[45,45,45],[45,45,45]]</code></td><td><code>k</code> matrix se bada hai, to har cell ka block poora matrix hai.</td></tr>
-<tr><td>0</td><td><code>[[1,2,3],[4,5,6],[7,8,9]]</code></td><td>Block sirf khud wo cell hai. Ye check karta hai ki bounds me <code>+1</code>/<code>-1</code> sahi hai.</td></tr>
+<tr><th>k</th><th>Output</th><th>Why</th></tr>
+<tr><td>1</td><td><code>[[12,21,16],[27,45,33],[24,39,28]]</code></td><td>The centre <code>(1,1)</code> gets the full 3&times;3, which is 45. The corner <code>(0,0)</code> gets only a 2&times;2: 1+2+4+5 = 12.</td></tr>
+<tr><td>2</td><td><code>[[45,45,45],[45,45,45],[45,45,45]]</code></td><td><code>k</code> is bigger than the matrix, so every cell's block is the whole matrix.</td></tr>
+<tr><td>0</td><td><code>[[1,2,3],[4,5,6],[7,8,9]]</code></td><td>The block is just the cell. This checks that your <code>+1</code> and <code>-1</code> bounds are right.</td></tr>
 </table></div>
 
-<p><code>k = 0</code> wala tricky hai: agar tera bound maths ek bhi index se khiska, ye turant galat aa jaayega.</p>
+<p><code>k = 0</code> is the tricky one: if any index in your bounds maths is off by one, it shows up immediately.</p>
 
 <!-- section: think -->
-<p>Code se pehle teen cheezein.</p>
+<p>Three things before any code.</p>
 
 <ul>
-<li><strong>Kaam dohra raha hai.</strong> <code>(1,1)</code> ka block aur <code>(1,2)</code> ka block lagbhag poora overlap karta hai. Hum wahi cells baar-baar jod rahe hain.</li>
-<li><strong>Query fixed shape ki hai.</strong> Har query ek <em>rectangle</em> hai jiske corners pata hain. To agar &ldquo;koi bhi rectangle ka sum&rdquo; cheap ho jaaye, poora problem khatam.</li>
-<li><strong>1D wala jawab yaad karo.</strong> 1D me <code>sum(l..r) = pre[r+1] - pre[l]</code> hota hai. 2D me seedha ye nahi chalta, kyunki ek hissa do baar ghat jaata hai. Wo wapas jodna padta hai &mdash; yahi inclusion-exclusion hai.</li>
+<li><strong>The work repeats.</strong> The block for <code>(1,1)</code> and the block for <code>(1,2)</code> overlap almost entirely. We are adding the same cells again and again.</li>
+<li><strong>Every query has the same shape.</strong> Each one is a <em>rectangle</em> with known corners. So if &ldquo;the sum of any rectangle&rdquo; becomes cheap, the whole problem is solved.</li>
+<li><strong>Remember the 1D answer.</strong> In one dimension, <code>sum(l..r) = pre[r+1] - pre[l]</code>. In 2D you cannot do that directly, because one region gets subtracted twice and has to be added back. That is inclusion-exclusion.</li>
 </ul>
 
-<p>Interviewer se poochhne wale sawaal:</p>
+<p>Questions worth asking the interviewer:</p>
 <ul>
-<li>&ldquo;Matrix badalti rahegi, ya ek baar bana kar sirf queries aayengi?&rdquo; &mdash; badalti ho to prefix sum galat choice hai, wahan Binary Indexed Tree chahiye.</li>
-<li>&ldquo;Values negative ho sakti hain?&rdquo; &mdash; prefix sum pe koi farak nahi padta, par sliding window wala idea wahan mar jaata hai.</li>
-<li>&ldquo;Overflow?&rdquo; &mdash; 100&times;100&times;100 = 10<sup>6</sup>, to yahan nahi. Bade inputs pe <code>long</code> chahiye.</li>
+<li>&ldquo;Does the matrix change, or is it built once and only queried?&rdquo; &mdash; if it changes, prefix sums are the wrong choice and you want a Binary Indexed Tree.</li>
+<li>&ldquo;Can values be negative?&rdquo; &mdash; prefix sums do not care, but a sliding window would die there.</li>
+<li>&ldquo;Overflow?&rdquo; &mdash; 100&times;100&times;100 is 10<sup>6</sup>, so not here. On bigger inputs you need a <code>long</code>.</li>
 </ul>
 
 <!-- section: brute -->
-<p>Har cell ke liye uska poora block jod do.</p>
+<p>For every cell, add up its whole block.</p>
 
 <pre><code>// block-sum-slow.ts
 function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
@@ -66,7 +66,7 @@ function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
       let s = 0;
       for (let r = Math.max(0, i - k); r &lt;= Math.min(m - 1, i + k); r++) {
         for (let c = Math.max(0, j - k); c &lt;= Math.min(n - 1, j + k); c++) {
-          s += mat[r][c];                   // har baar poora block
+          s += mat[r][c];                   // the whole block, every time
         }
       }
       row.push(s);
@@ -78,37 +78,37 @@ function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
 
 <ul>
 <li>Cells: <code>m &times; n</code> = 10<sup>4</sup>.</li>
-<li>Har cell ka block: <code>(2k+1)&sup2;</code> = 201&sup2; &asymp; 4 &times; 10<sup>4</sup>.</li>
-<li>Total: <code>O(m &middot; n &middot; k&sup2;)</code> &asymp; <strong>4 &times; 10<sup>8</sup></strong>.</li>
+<li>Each cell's block: <code>(2k+1)&sup2;</code> = 201&sup2;, about 4 &times; 10<sup>4</sup>.</li>
+<li>In total <code>O(m &middot; n &middot; k&sup2;)</code>, roughly <strong>4 &times; 10<sup>8</sup></strong>.</li>
 </ul>
 
-<p>Ye borderline hai &mdash; kuch judges pe nikal jaata, kuch pe TLE. Aur idea hi galat hai: padosi cells ka 99% kaam same hai.</p>
+<p>That is borderline &mdash; it squeaks through on some judges and times out on others. And the idea is wrong anyway: 99% of the work for neighbouring cells is identical.</p>
 
 <!-- section: idea -->
-<p>Observation: <strong>ek baar &ldquo;origin se yahan tak ka sum&rdquo; bana lo, phir koi bhi rectangle chaar numbers ka jod-ghataav hai.</strong></p>
+<p>The observation: <strong>build &ldquo;the sum from the origin to here&rdquo; once, and any rectangle becomes four numbers added and subtracted.</strong></p>
 
-<p><code>pre[i][j]</code> ka matlab: <code>mat</code> ke upar-baayin corner se lekar <code>(i-1, j-1)</code> tak, sab cells ka sum. (Ek extra row aur column zero ki rakhte hain, taaki bounds check na likhna pade.)</p>
+<p><code>pre[i][j]</code> means: the sum of every cell from the top-left corner of <code>mat</code> down to <code>(i-1, j-1)</code>. (We keep an extra row and column of zeroes so there is no bounds checking to write.)</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="A rectangle sum is computed by taking the big prefix rectangle, subtracting the strip above and the strip to the left, then adding back the top-left corner that was removed twice">
 <defs><marker id="ah-mbs-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="80" y="20" text-anchor="middle" class="sub">1. bada</text>
+<text x="80" y="20" text-anchor="middle" class="sub">1. the big one</text>
 <rect x="20" y="30" width="120" height="90" rx="4" class="box hi"/>
 <text x="80" y="80" text-anchor="middle" class="lbl">+ pre[r2][c2]</text>
 
-<text x="230" y="20" text-anchor="middle" class="sub">2. upar wala hatao</text>
+<text x="230" y="20" text-anchor="middle" class="sub">2. take off the strip above</text>
 <rect x="170" y="30" width="120" height="90" rx="4" class="box faintbox"/>
 <rect x="170" y="30" width="120" height="34" rx="4" class="box warn"/>
 <text x="230" y="52" text-anchor="middle" class="sub">&minus; pre[r1][c2]</text>
 
-<text x="380" y="20" text-anchor="middle" class="sub">3. baayan wala hatao</text>
+<text x="380" y="20" text-anchor="middle" class="sub">3. take off the strip to the left</text>
 <rect x="320" y="30" width="120" height="90" rx="4" class="box faintbox"/>
 <rect x="320" y="30" width="44" height="90" rx="4" class="box warn"/>
 <text x="342" y="80" text-anchor="middle" class="sub">&minus;</text>
 <text x="402" y="80" text-anchor="middle" class="sub">pre[r2][c1]</text>
 
-<text x="540" y="20" text-anchor="middle" class="sub">4. corner wapas</text>
+<text x="540" y="20" text-anchor="middle" class="sub">4. add the corner back</text>
 <rect x="470" y="30" width="120" height="90" rx="4" class="box faintbox"/>
 <rect x="470" y="30" width="44" height="34" rx="4" class="box hi"/>
 <text x="492" y="52" text-anchor="middle" class="sub">+</text>
@@ -119,23 +119,23 @@ function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
 <line x1="440" y1="75" x2="468" y2="75" class="arr" marker-end="url(#ah-mbs-idea)"/>
 
 <text x="320" y="165" text-anchor="middle" class="lbl">sum = pre[r2][c2] &minus; pre[r1][c2] &minus; pre[r2][c1] + pre[r1][c1]</text>
-<text x="320" y="192" text-anchor="middle" class="sub">corner wala hissa step 2 aur step 3 dono me gaya, isliye ek baar wapas aata hai</text>
-<text x="320" y="214" text-anchor="middle" class="sub">ye hi inclusion-exclusion hai: har query chaar lookups, O(1)</text>
-<text x="320" y="238" text-anchor="middle" class="sub">har cell ka block yahi rectangle hai, bas edges pe clamp kiya hua</text>
+<text x="320" y="192" text-anchor="middle" class="sub">the corner was removed in both step 2 and step 3, so it is added back once</text>
+<text x="320" y="214" text-anchor="middle" class="sub">this is inclusion-exclusion: four lookups per query, O(1)</text>
+<text x="320" y="238" text-anchor="middle" class="sub">each cell's block is this rectangle, clamped at the edges</text>
 </svg>
 </div>
 
-<p>Do steps:</p>
+<p>Two steps:</p>
 
 <ol>
-<li><strong>Prefix table banao</strong> &mdash; <code>O(m &middot; n)</code>, ek pass me.</li>
-<li><strong>Har cell ke liye corners clamp karo</strong> aur chaar lookups se sum nikaal lo &mdash; <code>O(1)</code> per cell.</li>
+<li><strong>Build the prefix table</strong> &mdash; <code>O(m &middot; n)</code>, in one pass.</li>
+<li><strong>Clamp the corners for each cell</strong> and take the sum from four lookups &mdash; <code>O(1)</code> per cell.</li>
 </ol>
 
-<p>Prefix table khud bhi isi inclusion-exclusion se banta hai: <code>pre[i+1][j+1] = mat[i][j] + pre[i][j+1] + pre[i+1][j] - pre[i][j]</code>. Upar wala aur baayan wala jod diya, aur jo overlap do baar aaya usse ghata diya.</p>
+<p>The table itself is built with the same inclusion-exclusion: <code>pre[i+1][j+1] = mat[i][j] + pre[i][j+1] + pre[i+1][j] - pre[i][j]</code>. Add the block above and the block to the left, then subtract the part counted twice.</p>
 
 <!-- section: walkthrough -->
-<p><code>mat = [[1,2,3],[4,5,6],[7,8,9]]</code>. Pehle prefix table (4&times;4, ek extra row/column zero ki):</p>
+<p><code>mat = [[1,2,3],[4,5,6],[7,8,9]]</code>. First the prefix table, 4&times;4 with an extra row and column of zeroes:</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>c=0</th><th>c=1</th><th>c=2</th><th>c=3</th></tr>
@@ -145,19 +145,19 @@ function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
 <tr><td><strong>r=3</strong></td><td>0</td><td>12</td><td>27</td><td>45</td></tr>
 </table></div>
 
-<p><code>pre[3][3] = 45</code> &mdash; poore matrix ka sum. <code>pre[2][2] = 12</code> &mdash; upar-baayin 2&times;2 ka sum (1+2+4+5).</p>
+<p><code>pre[3][3] = 45</code> is the whole matrix. <code>pre[2][2] = 12</code> is the top-left 2&times;2, which is 1+2+4+5.</p>
 
-<p>Ab <code>k = 1</code> ke saath do cells nikalte hain:</p>
+<p>Now two cells with <code>k = 1</code>:</p>
 
 <div class="table-wrap"><table>
-<tr><th>Cell (i,j)</th><th>Clamped block</th><th>Chaar lookups</th><th>Sum</th></tr>
+<tr><th>Cell (i,j)</th><th>Clamped block</th><th>Four lookups</th><th>Sum</th></tr>
 <tr><td>(0,0) corner</td><td>rows 0&ndash;1, cols 0&ndash;1</td><td><code>pre[2][2] - pre[0][2] - pre[2][0] + pre[0][0]</code> = 12 &minus; 0 &minus; 0 + 0</td><td><strong>12</strong></td></tr>
 <tr><td>(1,1) centre</td><td>rows 0&ndash;2, cols 0&ndash;2</td><td><code>pre[3][3] - pre[0][3] - pre[3][0] + pre[0][0]</code> = 45 &minus; 0 &minus; 0 + 0</td><td><strong>45</strong></td></tr>
 <tr><td>(2,2) corner</td><td>rows 1&ndash;2, cols 1&ndash;2</td><td><code>pre[3][3] - pre[1][3] - pre[3][1] + pre[1][1]</code> = 45 &minus; 6 &minus; 12 + 1</td><td><strong>28</strong></td></tr>
 <tr><td>(0,1) edge</td><td>rows 0&ndash;1, cols 0&ndash;2</td><td><code>pre[2][3] - pre[0][3] - pre[2][0] + pre[0][0]</code> = 21 &minus; 0 &minus; 0 + 0</td><td><strong>21</strong></td></tr>
 </table></div>
 
-<p>Aakhri row dhyaan se: <code>(2,2)</code> pe corner term <code>+pre[1][1] = +1</code> add hua. Wo <code>mat[0][0]</code> hai, jo <code>-pre[1][3]</code> aur <code>-pre[3][1]</code> dono me ghat chuka tha. Isiliye wapas aana zaroori tha.</p>
+<p>Look closely at the last row. The corner term <code>+pre[1][1] = +1</code> is <code>mat[0][0]</code>, which had been subtracted by both <code>-pre[1][3]</code> and <code>-pre[3][1]</code>. That is why it has to come back.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 200" role="img" aria-label="The three by three matrix with the clamped block for the corner cell zero zero covering a two by two region and the block for the centre cell covering the whole matrix">
@@ -196,14 +196,14 @@ function matrixBlockSumSlow(mat: number[][], k: number): number[][] {
 function matrixBlockSum(mat: number[][], k: number): number[][] {
   const m = mat.length, n = mat[0].length;
 
-  // ek extra row aur column zero ki, taaki bounds check na likhna pade
+  // one extra row and column of zeroes, so no bounds checks are needed
   const pre = Array.from({ length: m + 1 }, () =&gt; new Array(n + 1).fill(0));
 
   for (let i = 0; i &lt; m; i++) {
     for (let j = 0; j &lt; n; j++) {
       pre[i + 1][j + 1] = mat[i][j]
-                        + pre[i][j + 1]      // upar wala block
-                        + pre[i + 1][j]      // baayan wala block
+                        + pre[i][j + 1]      // the block above
+                        + pre[i + 1][j]      // the block to the left
                         - pre[i][j];         // overlap do baar aaya tha
     }
   }
@@ -212,8 +212,8 @@ function matrixBlockSum(mat: number[][], k: number): number[][] {
   for (let i = 0; i &lt; m; i++) {
     const row: number[] = [];
     for (let j = 0; j &lt; n; j++) {
-      const r1 = Math.max(0, i - k);          // block ka top row
-      const c1 = Math.max(0, j - k);          // block ka left column
+      const r1 = Math.max(0, i - k);          // the block's top row
+      const c1 = Math.max(0, j - k);          // the block's left column
       const r2 = Math.min(m - 1, i + k);      // bottom row
       const c2 = Math.min(n - 1, j + k);      // right column
 
@@ -227,80 +227,80 @@ function matrixBlockSum(mat: number[][], k: number): number[][] {
   return out;
 }</code></pre>
 
-<p>Chaar cheezein jo matter karti hain:</p>
+<p>Four things matter:</p>
 
 <ul>
-<li><strong>Extra row/column.</strong> <code>pre</code> ka size <code>(m+1) &times; (n+1)</code> hai. Isi ki wajah se <code>pre[i][j]</code> me <code>i = 0</code> ya <code>j = 0</code> hamesha 0 hai, aur kahin <code>if (i &gt; 0)</code> nahi likhna padta. Ye sabse bada bug-bachao hai.</li>
-<li><strong><code>pre[i+1][j+1]</code> wali line</strong> &mdash; plus upar, plus baayan, minus overlap. Yahi inclusion-exclusion hai, build me bhi aur query me bhi.</li>
-<li><strong>Clamping</strong> &mdash; <code>Math.max(0, …)</code> aur <code>Math.min(m-1, …)</code>. Edge cells ka block kat jaata hai, aur yahi usko handle karta hai.</li>
-<li><strong><code>+1</code> offsets</strong> &mdash; <code>r2 + 1</code> aur <code>c2 + 1</code>, par <code>r1</code> aur <code>c1</code> bina <code>+1</code> ke. Yahan ek number khiskane se poora jawab galat aata hai, isliye <code>k = 0</code> pe test karo.</li>
+<li><strong>The extra row and column.</strong> <code>pre</code> is <code>(m+1) &times; (n+1)</code>. That is what makes <code>pre[i][j]</code> zero whenever <code>i</code> or <code>j</code> is 0, so you never write <code>if (i &gt; 0)</code>. It is the single biggest bug-avoider here.</li>
+<li><strong>The <code>pre[i+1][j+1]</code> line</strong> &mdash; plus above, plus left, minus the overlap. The same inclusion-exclusion used when building and when querying.</li>
+<li><strong>Clamping</strong> &mdash; <code>Math.max(0, …)</code> and <code>Math.min(m-1, …)</code>. Edge blocks are cut off, and this is what handles it.</li>
+<li><strong>The <code>+1</code> offsets</strong> &mdash; <code>r2 + 1</code> and <code>c2 + 1</code>, but <code>r1</code> and <code>c1</code> without. Shift any one of them and the whole answer is wrong, so test with <code>k = 0</code>.</li>
 </ul>
 
-<h4>Wahi idea, 1D me</h4>
+<h4>The same idea in 1D</h4>
 
-<pre><code>// range-sum-1d.ts — yahi soch, ek dimension kam
+<pre><code>// range-sum-1d.ts — the same idea, one dimension down
 const pre = [0];
 for (const x of nums) pre.push(pre[pre.length - 1] + x);
 
 const rangeSum = (l: number, r: number) =&gt; pre[r + 1] - pre[l];  // inclusive</code></pre>
 
-<p>2D wale me bas do term aur aa gaye, kyunki do taraf se overlap hota hai. <a href="longest-subarray-sum-k.html">Longest Subarray With Sum K</a> isi 1D prefix sum pe khada hai, bas wahan use hash map ke saath jodte hain.</p>
+<p>The 2D version only adds two more terms, because the overlap comes from two directions. <a href="longest-subarray-sum-k.html">Longest Subarray With Sum K</a> is built on this 1D prefix sum, combined with a hash map.</p>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>
-<tr><th></th><th>Har block jodna</th><th>2D prefix sum</th></tr>
+<tr><th></th><th>Summing each block</th><th>2D prefix sum</th></tr>
 <tr><td>Time</td><td><code>O(m &middot; n &middot; k&sup2;)</code></td><td><code>O(m &middot; n)</code></td></tr>
-<tr><td>Space</td><td><code>O(1)</code> extra</td><td><code>O(m &middot; n)</code> &mdash; prefix table</td></tr>
-<tr><td><code>m=n=k=100</code></td><td>~4 &times; 10<sup>8</sup></td><td>~2 &times; 10<sup>4</sup></td></tr>
+<tr><td>Space</td><td><code>O(1)</code> extra</td><td><code>O(m &middot; n)</code> for the table</td></tr>
+<tr><td><code>m=n=k=100</code></td><td>about 4 &times; 10<sup>8</sup></td><td>about 2 &times; 10<sup>4</sup></td></tr>
 </table></div>
 
 <ul>
-<li><strong>Time <code>O(m &middot; n)</code></strong>: table banane me har cell ek baar, aur queries me har cell ek baar &mdash; har query chaar lookups, jo constant hai. <code>k</code> cost me aata hi nahi.</li>
-<li><strong>Space <code>O(m &middot; n)</code></strong>: ek extra table. Ye trade saaf hai &mdash; memory dekar time kharidi.</li>
+<li><strong>Time <code>O(m &middot; n)</code></strong>: each cell once to build the table, each cell once to query, and a query is four lookups, which is constant. <code>k</code> does not appear in the cost at all.</li>
+<li><strong>Space <code>O(m &middot; n)</code></strong>: one extra table. The trade is plain &mdash; memory bought you time.</li>
 </ul>
 
-<p><code>k</code> ka cost se gone ho jaana hi is solution ki asli jeet hai. <code>k = 1</code> ho ya <code>k = 1000</code>, kaam utna hi hai.</p>
+<p><code>k</code> disappearing from the cost is the real win here. Whether <code>k</code> is 1 or 1000, the work is the same.</p>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>k = 0</code></td><td>Wahi matrix wapas</td><td>Bounds me ek bhi <code>+1</code> khiska ho to yahan turant pakda jaata hai. Pehla test yahi karo.</td></tr>
-<tr><td><code>k &gt;= max(m, n)</code></td><td>Har cell pe poore matrix ka sum</td><td>Clamping na ho to index out of range. <code>Math.min</code> ke bina crash.</td></tr>
-<tr><td>1&times;1 matrix</td><td>Wahi value</td><td>Extra row/column ke bina <code>pre[i-1]</code> undefined ho jaata hai.</td></tr>
-<tr><td>Ek hi row (<code>m = 1</code>)</td><td>1D range sums</td><td>Row aur column ke index aapas me badal gaye ho to yahan dikh jaata hai.</td></tr>
-<tr><td>Saare values 100, 100&times;100</td><td>Max sum 10<sup>6</sup></td><td>JavaScript me theek, par Java/C++ me bade inputs pe <code>int</code> overflow.</td></tr>
+<tr><th>Input</th><th>Should give</th><th>Why it goes wrong</th></tr>
+<tr><td><code>k = 0</code></td><td>The same matrix back</td><td>Any <code>+1</code> that is off shows up here at once. Test this first.</td></tr>
+<tr><td><code>k &gt;= max(m, n)</code></td><td>Every cell gets the whole matrix sum</td><td>Without clamping you index out of range and crash.</td></tr>
+<tr><td>A 1&times;1 matrix</td><td>That value</td><td>Without the extra row and column, <code>pre[i-1]</code> is undefined.</td></tr>
+<tr><td>A single row (<code>m = 1</code>)</td><td>1D range sums</td><td>If you swapped a row index for a column index, it shows here.</td></tr>
+<tr><td>All values 100, 100&times;100</td><td>Max sum 10<sup>6</sup></td><td>Fine in JavaScript, but <code>int</code> overflows on bigger inputs in Java or C++.</td></tr>
 </table></div>
 
-<p>Sabse common bug: corner term ka sign. <code>+pre[r1][c1]</code> hai, <code>-</code> nahi. Sign galat hone pe sirf un cells pe jawab galat aata hai jahan dono clamps lage ho &mdash; aur wo chhote test me dikhta hi nahi.</p>
+<p>The most common bug: the sign on the corner term. It is <code>+pre[r1][c1]</code>, not minus. Get it wrong and only the cells where both clamps applied come out wrong &mdash; which a small test will not show.</p>
 
 <!-- section: pattern -->
-<p><strong>Pattern ka naam:</strong> prefix sum (2D me &ldquo;summed-area table&rdquo;), inclusion-exclusion ke saath.</p>
+<p><strong>The pattern:</strong> prefix sums &mdash; in 2D called a summed-area table &mdash; with inclusion-exclusion.</p>
 
-<h4>Problem statement me signals</h4>
+<h4>Signals in the problem statement</h4>
 
 <ul>
-<li>&ldquo;Range ka sum&rdquo;, &ldquo;subarray ka sum&rdquo;, &ldquo;submatrix ka sum&rdquo; &mdash; aur ye <strong>baar-baar</strong> poochha jaa raha ho.</li>
-<li>Data <strong>badalta nahi</strong> (immutable). Badalta ho to Binary Indexed Tree ya Segment Tree chahiye.</li>
-<li>&ldquo;Har cell ke liye uske aas-paas ka kuch nikalo&rdquo; &mdash; sliding aggregate.</li>
-<li>Average, count ya sum &mdash; teeno prefix-able hain.</li>
+<li>&ldquo;The sum of a range&rdquo;, &ldquo;of a subarray&rdquo;, &ldquo;of a submatrix&rdquo; &mdash; and it is asked <strong>repeatedly</strong>.</li>
+<li>The data <strong>does not change</strong>. If it does, you want a Binary Indexed Tree or a Segment Tree.</li>
+<li>&ldquo;For each cell, compute something about its neighbourhood&rdquo; &mdash; a sliding aggregate.</li>
+<li>Sums, counts and averages are all prefixable.</li>
 </ul>
 
-<p>Rule: <strong>agar ek hi cheez baar-baar jod rahe ho, to use pehle se jod kar rakh lo.</strong> Yahi poora pattern hai.</p>
+<p>The rule: <strong>if you are adding the same thing over and over, add it once up front.</strong> That is the whole pattern.</p>
 
 <div class="table-wrap"><table>
 <tr><th>Data</th><th>Queries</th><th>Use</th></tr>
-<tr><td>Badalta nahi</td><td>Bahut saari range sums</td><td>Prefix sum</td></tr>
-<tr><td>Badalta hai</td><td>Range sum + point update</td><td>Binary Indexed Tree</td></tr>
-<tr><td>Badalta hai</td><td>Range sum + range update</td><td>Segment Tree with lazy</td></tr>
-<tr><td>Badalta nahi</td><td>Ek hi contiguous window, slide karti hui</td><td>Sliding window</td></tr>
+<tr><td>Fixed</td><td>Many range sums</td><td>Prefix sums</td></tr>
+<tr><td>Changes</td><td>Range sum plus point update</td><td>Binary Indexed Tree</td></tr>
+<tr><td>Changes</td><td>Range sum plus range update</td><td>Segment Tree with lazy propagation</td></tr>
+<tr><td>Fixed</td><td>One contiguous window, sliding</td><td>Sliding window</td></tr>
 </table></div>
 
-<h4>Isi pattern ke aur problems</h4>
+<h4>Other problems with this pattern</h4>
 
 <ul>
 <li><strong>Range Sum Query 2D &mdash; Immutable</strong> (LeetCode 304)</li>
-<li><strong>Range Sum Query &mdash; Immutable</strong> (LeetCode 303) &mdash; 1D version</li>
-<li><strong>Subarray Sum Equals K</strong> (LeetCode 560) &mdash; prefix sum + hash map</li>
+<li><strong>Range Sum Query &mdash; Immutable</strong> (LeetCode 303), the 1D version</li>
+<li><strong>Subarray Sum Equals K</strong> (LeetCode 560) &mdash; prefix sums plus a hash map</li>
 <li><strong>Count Square Submatrices with All Ones</strong> (LeetCode 1277)</li>
 </ul>
 
@@ -308,46 +308,47 @@ const rangeSum = (l: number, r: number) =&gt; pre[r + 1] - pre[l];  // inclusive
 <h4>How to talk through it</h4>
 
 <ol>
-<li>Pehle repeated work bolo: &ldquo;padosi cells ke blocks lagbhag poore overlap karte hain.&rdquo;</li>
-<li>1D prefix sum se shuru karo &mdash; wo sab jaante hain, aur wahan se 2D tak pahunchna saaf lagta hai.</li>
-<li>Inclusion-exclusion ko <strong>draw karke</strong> samjhao: bada, minus upar, minus left, plus corner. Ye picture ke bina sirf shabdon me samjhana mushkil hai.</li>
-<li>Extra row/column ka trick khud bataao &mdash; interviewer ko dikhta hai ki tu off-by-one se bach raha hai.</li>
-<li>Last me bolo ki cost se <code>k</code> gone ho gaya.</li>
+<li>Name the repeated work first: &ldquo;neighbouring cells' blocks overlap almost completely.&rdquo;</li>
+<li>Start from the 1D prefix sum &mdash; everyone knows it, and the jump to 2D reads clearly from there.</li>
+<li><strong>Draw</strong> the inclusion-exclusion: big, minus above, minus left, plus corner. It is hard to explain in words alone.</li>
+<li>Mention the extra row and column yourself &mdash; it shows the interviewer you are avoiding off-by-one errors.</li>
+<li>Finish by pointing out that <code>k</code> has disappeared from the cost.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Matrix badalti rahe to?&rdquo; &mdash; Prefix sum har update pe <code>O(m &middot; n)</code> rebuild maangta hai. 2D Binary Indexed Tree use karo, <code>O(log m &middot; log n)</code> per update aur query.</li>
-<li>&ldquo;What if you need the maximum instead of the sum?&rdquo; &mdash; Prefix nahi chalega, kyunki max invertible nahi hai. Sparse table ya segment tree chahiye.</li>
-<li>&ldquo;Memory bachani ho?&rdquo; &mdash; <code>mat</code> ko hi jagah pe prefix table bana do, agar original ki zaroorat na ho.</li>
-<li>&ldquo;Matrix bahut badi ho, memory me na aaye?&rdquo; &mdash; Row-wise stream karo: ek baar me do rows rakho.</li>
-<li>&ldquo;What if you need the average instead of the sum?&rdquo; &mdash; Wahi sum, bas clamped block ke cell count se divide karo: <code>(r2-r1+1) &times; (c2-c1+1)</code>.</li>
+<li>&ldquo;What if the matrix changes?&rdquo; &mdash; A prefix table needs an <code>O(m &middot; n)</code> rebuild per update. Use a 2D Binary Indexed Tree: <code>O(log m &middot; log n)</code> per update and query.</li>
+<li>&ldquo;What if you need the maximum instead of the sum?&rdquo; &mdash; Prefix sums will not work, because max is not invertible. Use a sparse table or a segment tree.</li>
+<li>&ldquo;How would you save memory?&rdquo; &mdash; Build the prefix table in place over <code>mat</code> if you no longer need the original.</li>
+<li>&ldquo;What if the matrix does not fit in memory?&rdquo; &mdash; Stream it row by row, keeping two rows at a time.</li>
+<li>&ldquo;What about an average instead of a sum?&rdquo; &mdash; The same sum, divided by the number of cells in the clamped block: <code>(r2-r1+1) &times; (c2-c1+1)</code>.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
-<li>Extra row/column na rakhna, aur phir har jagah <code>if (i &gt; 0)</code> likhna &mdash; wahin off-by-one aata hai.</li>
-<li>Corner term ka sign ulta karna.</li>
-<li>Clamp karna bhool jaana, aur edge cells pe out-of-range index lena.</li>
-<li><code>r2 + 1</code> likhna par <code>c2 + 1</code> bhool jaana.</li>
-<li>Prefix table ko query ke andar banana &mdash; phir cost wapas <code>O(m&sup2; n&sup2;)</code>.</li>
-<li><code>k = 0</code> pe test na karna. Wahi sabse jaldi bug pakadta hai.</li>
+<li>Not keeping the extra row and column, then writing <code>if (i &gt; 0)</code> everywhere &mdash; that is where off-by-one creeps in.</li>
+<li>Getting the sign of the corner term backwards.</li>
+<li>Forgetting to clamp, and indexing out of range on edge cells.</li>
+<li>Writing <code>r2 + 1</code> but forgetting <code>c2 + 1</code>.</li>
+<li>Building the prefix table inside the query loop, which puts the cost back to <code>O(m&sup2; n&sup2;)</code>.</li>
+<li>Not testing <code>k = 0</code>, which is the fastest way to catch a bug.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Prefix sum ka idea: &ldquo;shuru se yahan tak ka total&rdquo; pehle se nikaal ke rakh lo, phir har range query subtraction ban jaati hai.</li>
-<li>2D me <code>pre[i][j]</code> top-left corner se <code>(i-1, j-1)</code> tak ka sum hai.</li>
-<li>Rectangle ka sum = <code>pre[r2][c2] - pre[r1][c2] - pre[r2][c1] + pre[r1][c1]</code>.</li>
-<li>Corner term isliye wapas jodte hain kyunki wo upar wale aur baayan wale dono me ghat chuka hota hai &mdash; inclusion-exclusion.</li>
-<li>Table banana bhi isi formula se hota hai: cell + upar + baayan &minus; overlap.</li>
-<li>Ek extra row aur column zero ki rakho &mdash; isse saare <code>if (i &gt; 0)</code> wale checks hat jaate hain.</li>
-<li>Matrix Block Sum me har cell ka block edges pe clamp hota hai: <code>max(0, i-k)</code> se <code>min(m-1, i+k)</code>.</li>
-<li>Time <code>O(m &middot; n)</code>, space <code>O(m &middot; n)</code>. Brute force <code>O(m &middot; n &middot; k&sup2;)</code> hai.</li>
-<li>Cost me <code>k</code> aata hi nahi &mdash; <code>k = 1</code> ho ya <code>k = 1000</code>, kaam utna hi hai.</li>
-<li>Prefix sum tabhi chalta hai jab data badalta na ho. Badalta ho to Binary Indexed Tree ya Segment Tree chahiye.</li>
-<li>Max ya min ke liye prefix nahi chalta, kyunki wo invertible nahi hain &mdash; sirf sum, count aur average chalte hain.</li>
-<li>Sabse pehla test <code>k = 0</code> karo; ek bhi index khiska ho to wahin pakda jaata hai.</li>
+<li>Prefix sums mean working out &ldquo;the total from the start to here&rdquo; in advance, so every range query becomes a subtraction.</li>
+<li>In 2D, <code>pre[i][j]</code> is the sum from the top-left corner down to <code>(i-1, j-1)</code>.</li>
+<li>A rectangle's sum is <code>pre[r2][c2] - pre[r1][c2] - pre[r2][c1] + pre[r1][c1]</code>.</li>
+<li>The corner term comes back because it was removed by both the strip above and the strip to the left &mdash; inclusion-exclusion.</li>
+<li>The table is built with the same formula: cell, plus above, plus left, minus the overlap.</li>
+<li>Keep an extra row and column of zeroes, which removes every <code>if (i &gt; 0)</code> check.</li>
+<li>In Matrix Block Sum each cell's block is clamped at the edges: <code>max(0, i-k)</code> to <code>min(m-1, i+k)</code>.</li>
+<li>Time <code>O(m &middot; n)</code>, space <code>O(m &middot; n)</code>, against <code>O(m &middot; n &middot; k&sup2;)</code> for the brute force.</li>
+<li><code>k</code> never appears in the cost &mdash; whether it is 1 or 1000, the work is identical.</li>
+<li>Prefix sums only work when the data does not change. If it does, use a Binary Indexed Tree or a Segment Tree.</li>
+<li>They do not work for max or min, which are not invertible &mdash; only sums, counts and averages.</li>
+<li>Test <code>k = 0</code> first; any index that is off by one is caught there immediately.</li>
 </ul>
+

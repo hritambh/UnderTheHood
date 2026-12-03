@@ -1,6 +1,6 @@
 <!--
 title: Binary Search on the Answer
-summary: Jab array sorted nahi hai par jawab ki range sorted hai. Ek monotonic check banao, aur phir answer space pe binary search chala do — Koko Eating Bananas se minimum batch size tak, ek hi template.
+summary: When the array is not sorted but the range of answers is. Write a monotonic check, then binary search the answer space — from Koko Eating Bananas to minimum batch size, one template throughout.
 category: Binary Search
 order: 40
 related: two-sum, longest-subarray-sum-k, rate-limiter
@@ -8,91 +8,91 @@ tags: concept/Binary Search, concept/Arrays, role/LeetCode, role/Interview, comp
 -->
 
 <!-- section: problem -->
-<p>Normal binary search ek <em>sorted array</em> me value dhoondhta hai. <strong>Binary search on the answer</strong> alag cheez hai: yahan array sorted ho bhi sakta hai aur nahi bhi. Tu <em>jawab</em> pe search karta hai.</p>
+<p>Ordinary binary search finds a value in a <em>sorted array</em>. <strong>Binary search on the answer</strong> is a different thing: the array may or may not be sorted. You search the <em>answer</em> instead.</p>
 
-<p>Ye tab chalta hai jab sawaal aisa ho: &ldquo;sabse chhota k dhoondho jisse kaam ho jaaye&rdquo;. Agar <code>k</code> kaam karta hai to <code>k+1</code>, <code>k+2</code> bhi kaam karenge. Wahi <strong>monotonic</strong> hona hai, aur wahi binary search chalne ki shart hai.</p>
+<p>It works whenever the question is &ldquo;find the smallest k that makes this work&rdquo;. If <code>k</code> works, then <code>k+1</code> and <code>k+2</code> work too. That is what <strong>monotonic</strong> means, and it is the one condition binary search needs.</p>
 
-<h4>Pehla problem: Koko Eating Bananas (LeetCode 875)</h4>
+<h4>The problem: Koko Eating Bananas (LeetCode 875)</h4>
 
-<p><code>piles[i]</code> kelon ka ek dher hai. Koko ko <code>h</code> ghante me sab khaane hain. Wo ek speed <code>k</code> chunti hai (kele per hour). Har ghante wo <em>ek</em> dher chunti hai aur usme se <code>k</code> kele khaati hai; agar dher me <code>k</code> se kam bache hain, to baaki waqt wo us ghante me kuch nahi khaati.</p>
+<p><code>piles[i]</code> is a pile of bananas. Koko has <code>h</code> hours to eat them all. She picks a speed <code>k</code> in bananas per hour. Each hour she picks <em>one</em> pile and eats <code>k</code> from it; if fewer than <code>k</code> are left in that pile, she eats them and does nothing else that hour.</p>
 
 <ul>
-<li><strong>Input:</strong> <code>piles</code> (numbers ka array), <code>h</code> (ghante).</li>
-<li><strong>Output:</strong> sabse chhoti integer speed <code>k</code> jisse saare dher <code>h</code> ghante me khatam ho jaayein.</li>
+<li><strong>Input:</strong> <code>piles</code>, an array of numbers, and <code>h</code>, the hours.</li>
+<li><strong>Output:</strong> the smallest integer speed <code>k</code> that finishes every pile within <code>h</code> hours.</li>
 <li><strong>Limits:</strong> <code>1 &lt;= piles.length &lt;= 10^4</code>, <code>piles.length &lt;= h &lt;= 10^9</code>, <code>1 &lt;= piles[i] &lt;= 10^9</code>.</li>
 </ul>
 
-<p>Ek dher pe lagne wale ghante <code>Math.ceil(pile / k)</code> hain, kyunki aadha ghanta bhi poora ghanta ginta hai.</p>
+<p>One pile takes <code>Math.ceil(pile / k)</code> hours, because half an hour still counts as a whole hour.</p>
 
-<p class="note">One-line version: jab &ldquo;sabse chhota k&rdquo; poochha jaaye aur ek <code>canDo(k)</code> banaya ja sake jo ek point ke baad hamesha <code>true</code> rahe, to answer range pe binary search chala do.</p>
+<p class="note">One-line version: when you are asked for the smallest k, and you can write a <code>canDo(k)</code> that stays true once it turns true, binary search the answer range.</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
-<tr><th>piles</th><th>h</th><th>Output</th><th>Kyun</th></tr>
-<tr><td><code>[3, 6, 7, 11]</code></td><td>8</td><td>4</td><td><code>k=4</code> pe ghante: 1+2+2+3 = 8. <code>k=3</code> pe 1+2+3+4 = 10, zyada ho gaye.</td></tr>
-<tr><td><code>[30, 11, 23, 4, 20]</code></td><td>6</td><td>23</td><td>6 ghante me 5 dher &mdash; ek dher ke liye sirf 2 ghante bache. 30 ko 2 ghante me khaane ke liye <code>k = 15</code> chahiye, par 23 ko 1 ghante me chahiye 23.</td></tr>
-<tr><td><code>[30, 11, 23, 4, 20]</code></td><td>5</td><td>30</td><td>Ghante exactly dher jitne hain, to har dher ek ghante me khatam hona chahiye. Answer sabse bade dher ke barabar.</td></tr>
+<tr><th>piles</th><th>h</th><th>Output</th><th>Why</th></tr>
+<tr><td><code>[3, 6, 7, 11]</code></td><td>8</td><td>4</td><td>At <code>k=4</code> the hours are 1+2+2+3 = 8. At <code>k=3</code> they are 1+2+3+4 = 10, which is too many.</td></tr>
+<tr><td><code>[30, 11, 23, 4, 20]</code></td><td>6</td><td>23</td><td>Six hours for five piles leaves only two hours for one pile. Eating 30 in two hours needs <code>k = 15</code>, but eating 23 in one hour needs 23.</td></tr>
+<tr><td><code>[30, 11, 23, 4, 20]</code></td><td>5</td><td>30</td><td>Hours equal piles, so every pile must finish in one hour. The answer is the largest pile.</td></tr>
 </table></div>
 
-<p>Teesra row wo tricky wala hai. Jab <code>h === piles.length</code>, jawab hamesha <code>max(piles)</code> hota hai &mdash; aur yahi upper bound ka hint bhi hai.</p>
+<p>The third row is the tricky one. When <code>h === piles.length</code> the answer is always <code>max(piles)</code> &mdash; which is also the hint for the upper bound.</p>
 
 <!-- section: think -->
-<p>Code likhne se pehle teen cheezein notice karo.</p>
+<p>Three things to notice before writing code.</p>
 
 <ul>
-<li><strong>Jawab ki range pata hai.</strong> Sabse slow useful speed 1 hai. Sabse fast jo kabhi kaam aayegi wo <code>max(piles)</code> hai, kyunki usse zyada speed pe bhi ek dher ek hi ghanta lega. To answer <code>[1, max(piles)]</code> me hai.</li>
-<li><strong>Check karna aasaan hai.</strong> &ldquo;Kya speed <code>k</code> se kaam ho jaayega?&rdquo; &mdash; ek loop, <code>O(n)</code>. Jawab <em>dhoondhna</em> mushkil hai, <em>verify</em> karna aasaan. Ye hamesha is pattern ka signal hai.</li>
-<li><strong>Check monotonic hai.</strong> Agar <code>k</code> se ho jaata hai, to <code>k+1</code> se bhi ho jaayega &mdash; zyada speed kabhi zyada waqt nahi legi. To <code>canDo</code> ka pattern aisa hai: <code>false false false true true true</code>. Hum pehle <code>true</code> ko dhoondh rahe hain.</li>
+<li><strong>You know the answer's range.</strong> The slowest useful speed is 1. The fastest you would ever need is <code>max(piles)</code>, because beyond that a pile still takes one hour. So the answer is in <code>[1, max(piles)]</code>.</li>
+<li><strong>Checking is easy.</strong> &ldquo;Does speed <code>k</code> work?&rdquo; is one loop, <code>O(n)</code>. Finding the answer is hard; <em>verifying</em> one is easy. That is always the signal for this pattern.</li>
+<li><strong>The check is monotonic.</strong> If <code>k</code> works then <code>k+1</code> works, because more speed never takes more time. So <code>canDo</code> looks like <code>false false false true true true</code>, and we are hunting the first <code>true</code>.</li>
 </ul>
 
-<p>Interviewer se poochhne wale sawaal:</p>
+<p>Questions worth asking the interviewer:</p>
 
 <ul>
-<li>Kya <code>k</code> integer hona chahiye? (Yahan haan. Kuch problems me real number hota hai, aur tab answer ek epsilon tak dhoondha jaata hai.)</li>
-<li>Kya <code>h</code> hamesha <code>piles.length</code> se bada ya barabar hai? (Haan &mdash; warna jawab exist hi nahi karta.)</li>
-<li>Overflow ki fikr? (TypeScript me nahi, par Java/C++ me <code>lo + (hi - lo) / 2</code> likhna aadat banao.)</li>
+<li>Does <code>k</code> have to be an integer? (Here yes. Some problems use a real number, and then you search to within an epsilon.)</li>
+<li>Is <code>h</code> always at least <code>piles.length</code>? (Yes &mdash; otherwise no answer exists.)</li>
+<li>Any overflow worry? (Not in TypeScript, but make <code>lo + (hi - lo) / 2</code> a habit for Java and C++.)</li>
 </ul>
 
 <!-- section: brute -->
-<p>Sabse seedha tareeka: <code>k = 1</code> se shuru karo aur badhate jao jab tak kaam na ho jaaye.</p>
+<p>The obvious way: start at <code>k = 1</code> and climb until it works.</p>
 
 <pre><code>// koko-slow.ts
 function minEatingSpeedSlow(piles: number[], h: number): number {
   const maxPile = Math.max(...piles);
-  for (let k = 1; k &lt;= maxPile; k++) {        // har speed try karo
+  for (let k = 1; k &lt;= maxPile; k++) {        // try every speed
     let hours = 0;
     for (const p of piles) hours += Math.ceil(p / k);
-    if (hours &lt;= h) return k;                 // pehla jo kaam kare
+    if (hours &lt;= h) return k;                 // the first one that works
   }
   return maxPile;
 }</code></pre>
 
-<p>Ye sahi jawab deta hai, par numbers dekh:</p>
+<p>It gives the right answer, but look at the numbers:</p>
 
 <ul>
-<li><code>maxPile</code> ho sakta hai <code>10^9</code>, aur <code>n</code> ho sakta hai <code>10^4</code>.</li>
+<li><code>maxPile</code> can be <code>10^9</code>, and <code>n</code> can be <code>10^4</code>.</li>
 <li>Worst case: <code>10^9 &times; 10^4 = 10^13</code> operations.</li>
-<li>Ek machine 10<sup>8</sup> operations/second kare to bhi ye lagbhag <strong>3 saal</strong> hai.</li>
+<li>Even at 10<sup>8</sup> operations a second, that is roughly <strong>three years</strong>.</li>
 </ul>
 
-<p>Limits hi bata rahe hain ki linear scan nahi chalega. <code>10^9</code> ki range dekh kar dimaag me <code>log</code> aana chahiye: <code>log2(10^9) &asymp; 30</code>.</p>
+<p>The limits are telling you a linear scan will not do. A range of <code>10^9</code> should make you think <code>log</code>: <code>log2(10^9)</code> is about 30.</p>
 
 <!-- section: idea -->
-<p>Ek observation sab kuch badal deta hai: <strong><code>canDo(k)</code> monotonic hai.</strong></p>
+<p>One observation changes everything: <strong><code>canDo(k)</code> is monotonic.</strong></p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 190" role="img" aria-label="The answer space from 1 to max pile is false for every speed below the answer and true from the answer onwards; binary search keeps halving the range to find the first true">
 <defs><marker id="ah-bsa-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="24" class="sub">canDo(k) — har possible speed pe</text>
+<text x="20" y="24" class="sub">canDo(k) across every possible speed</text>
 
 <rect x="20" y="40" width="260" height="44" rx="6" class="box warn"/>
 <text x="150" y="60" text-anchor="middle" class="lbl">false</text>
-<text x="150" y="77" text-anchor="middle" class="sub">k bahut slow, h ghante kam pad jaate hain</text>
+<text x="150" y="77" text-anchor="middle" class="sub">k too slow, h hours are not enough</text>
 
 <rect x="280" y="40" width="330" height="44" rx="6" class="box hi"/>
 <text x="445" y="60" text-anchor="middle" class="lbl">true</text>
-<text x="445" y="77" text-anchor="middle" class="sub">ye speed kaam kar jaati hai</text>
+<text x="445" y="77" text-anchor="middle" class="sub">this speed gets the job done</text>
 
 <line x1="20" y1="100" x2="610" y2="100" class="arr" marker-end="url(#ah-bsa-idea)"/>
 <text x="24" y="118" class="sub">k = 1</text>
@@ -100,103 +100,103 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
 
 <line x1="280" y1="34" x2="280" y2="108" class="arr warnline"/>
 <text x="280" y="134" text-anchor="middle" class="lbl">answer</text>
-<text x="280" y="152" text-anchor="middle" class="sub">pehla true</text>
+<text x="280" y="152" text-anchor="middle" class="sub">the first true</text>
 
-<text x="320" y="180" text-anchor="middle" class="sub">boundary dhoondhni hai, isliye array sorted na hone se koi farak nahi padta</text>
+<text x="320" y="180" text-anchor="middle" class="sub">we are looking for the boundary, so it does not matter that the array is unsorted</text>
 </svg>
 </div>
 
-<p>Bas &mdash; yahan ek <strong>sorted boolean array</strong> hai, bhale hi hum usse banate nahi. Aur sorted cheez pe binary search chalta hai. Har step me range aadhi ho jaati hai, to <code>10^9</code> bhi sirf ~30 steps hai.</p>
+<p>That is it &mdash; there is a <strong>sorted boolean array</strong> here, even though we never build it. And binary search works on sorted things. Each step halves the range, so even <code>10^9</code> is only about 30 steps.</p>
 
-<p>Template teen hisson ka hai, aur teeno problems me yahi rehta hai:</p>
+<p>The template has three parts, and they stay the same in every one of these problems:</p>
 
 <ol>
-<li><strong>Range decide karo</strong> &mdash; sabse chhota aur sabse bada jawab jo possible hai.</li>
-<li><strong><code>canDo(x)</code> likho</strong> &mdash; ek seedha loop jo <code>true</code>/<code>false</code> deta hai.</li>
-<li><strong>Pehla <code>true</code> dhoondho</strong> &mdash; <code>canDo(mid)</code> true ho to <code>hi = mid</code> (ye bhi answer ho sakta hai), warna <code>lo = mid + 1</code>.</li>
+<li><strong>Decide the range</strong> &mdash; the smallest and largest answers that are possible.</li>
+<li><strong>Write <code>canDo(x)</code></strong> &mdash; a plain loop returning <code>true</code> or <code>false</code>.</li>
+<li><strong>Find the first <code>true</code></strong> &mdash; if <code>canDo(mid)</code> is true set <code>hi = mid</code> (this could be the answer), otherwise <code>lo = mid + 1</code>.</li>
 </ol>
 
 <!-- section: walkthrough -->
-<p><code>piles = [3, 6, 7, 11]</code>, <code>h = 8</code>. Range: <code>lo = 1</code>, <code>hi = 11</code>.</p>
+<p><code>piles = [3, 6, 7, 11]</code>, <code>h = 8</code>. The range is <code>lo = 1</code>, <code>hi = 11</code>.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Step</th><th>lo</th><th>hi</th><th>mid</th><th>hours(mid)</th><th>Faisla</th></tr>
-<tr><td>1</td><td>1</td><td>11</td><td>6</td><td>1+1+2+2 = 6 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 6</code></td></tr>
-<tr><td>2</td><td>1</td><td>6</td><td>3</td><td>1+2+3+4 = 10 &gt; 8</td><td>slow hai &rarr; <code>lo = 4</code></td></tr>
-<tr><td>3</td><td>4</td><td>6</td><td>5</td><td>1+2+2+3 = 8 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 5</code></td></tr>
-<tr><td>4</td><td>4</td><td>5</td><td>4</td><td>1+2+2+3 = 8 &le; 8</td><td>Ho jaata hai &rarr; <code>hi = 4</code></td></tr>
-<tr><td>&mdash;</td><td>4</td><td>4</td><td>&mdash;</td><td>&mdash;</td><td><code>lo === hi</code>, loop khatam. Answer <strong>4</strong>.</td></tr>
+<tr><th>Step</th><th>lo</th><th>hi</th><th>mid</th><th>hours(mid)</th><th>Decision</th></tr>
+<tr><td>1</td><td>1</td><td>11</td><td>6</td><td>1+1+2+2 = 6 &le; 8</td><td>Works &rarr; <code>hi = 6</code></td></tr>
+<tr><td>2</td><td>1</td><td>6</td><td>3</td><td>1+2+3+4 = 10 &gt; 8</td><td>Too slow &rarr; <code>lo = 4</code></td></tr>
+<tr><td>3</td><td>4</td><td>6</td><td>5</td><td>1+2+2+3 = 8 &le; 8</td><td>Works &rarr; <code>hi = 5</code></td></tr>
+<tr><td>4</td><td>4</td><td>5</td><td>4</td><td>1+2+2+3 = 8 &le; 8</td><td>Works &rarr; <code>hi = 4</code></td></tr>
+<tr><td>&mdash;</td><td>4</td><td>4</td><td>&mdash;</td><td>&mdash;</td><td><code>lo === hi</code>, the loop ends. The answer is <strong>4</strong>.</td></tr>
 </table></div>
 
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="Four steps of binary search narrowing the range from 1 to 11 down to 4, each row showing the live window and the midpoint tested">
 <defs><marker id="ah-bsa-walk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="20" class="sub">step 1 &nbsp; lo=1 hi=11 &nbsp; mid=6 → ho gaya</text>
+<text x="20" y="20" class="sub">step 1 &nbsp; lo=1 hi=11 &nbsp; mid=6 → works</text>
 <rect x="20" y="28" width="550" height="22" rx="4" class="box"/>
 <rect x="295" y="28" width="50" height="22" rx="4" class="box hi"/>
 <text x="320" y="44" text-anchor="middle" class="sub">6</text>
 
-<text x="20" y="76" class="sub">step 2 &nbsp; lo=1 hi=6 &nbsp; mid=3 → bahut slow</text>
+<text x="20" y="76" class="sub">step 2 &nbsp; lo=1 hi=6 &nbsp; mid=3 → too slow</text>
 <rect x="20" y="84" width="300" height="22" rx="4" class="box"/>
 <rect x="145" y="84" width="50" height="22" rx="4" class="box warn"/>
 <text x="170" y="100" text-anchor="middle" class="sub">3</text>
 
-<text x="20" y="132" class="sub">step 3 &nbsp; lo=4 hi=6 &nbsp; mid=5 → ho gaya</text>
+<text x="20" y="132" class="sub">step 3 &nbsp; lo=4 hi=6 &nbsp; mid=5 → works</text>
 <rect x="195" y="140" width="125" height="22" rx="4" class="box"/>
 <rect x="245" y="140" width="50" height="22" rx="4" class="box hi"/>
 <text x="270" y="156" text-anchor="middle" class="sub">5</text>
 
-<text x="20" y="188" class="sub">step 4 &nbsp; lo=4 hi=5 &nbsp; mid=4 → ho gaya</text>
+<text x="20" y="188" class="sub">step 4 &nbsp; lo=4 hi=5 &nbsp; mid=4 → works</text>
 <rect x="195" y="196" width="100" height="22" rx="4" class="box"/>
 <rect x="195" y="196" width="50" height="22" rx="4" class="box hi"/>
 <text x="220" y="212" text-anchor="middle" class="sub">4</text>
 
 <line x1="580" y1="39" x2="580" y2="200" class="arr" marker-end="url(#ah-bsa-walk)"/>
 <text x="608" y="120" text-anchor="middle" class="sub">window</text>
-<text x="608" y="136" text-anchor="middle" class="sub">har baar</text>
-<text x="608" y="152" text-anchor="middle" class="sub">aadhi</text>
+<text x="608" y="136" text-anchor="middle" class="sub">halves</text>
+<text x="608" y="152" text-anchor="middle" class="sub">each time</text>
 </svg>
 </div>
 
-<p>Dhyaan de step 4 pe: <code>mid</code> khud answer tha, aur humne <code>hi = mid</code> kiya, <code>hi = mid - 1</code> nahi. Isiliye wo window se bahar nahi gaya. Yahi is template ka sabse zaroori detail hai.</p>
+<p>Look at step 4: <code>mid</code> was the answer itself, and we wrote <code>hi = mid</code>, not <code>hi = mid - 1</code>. That is what kept it inside the window, and it is the most important detail in this template.</p>
 
 <!-- section: code -->
 <pre><code>// koko.ts
 function hoursNeeded(piles: number[], k: number): number {
   let hours = 0;
-  for (const p of piles) hours += Math.ceil(p / k);   // aadha ghanta bhi poora
+  for (const p of piles) hours += Math.ceil(p / k);   // half an hour still counts as one
   return hours;
 }
 
 function minEatingSpeed(piles: number[], h: number): number {
-  let lo = 1;                                 // sabse chhota possible jawab
-  let hi = Math.max(...piles);                // sabse bada jo kabhi chahiye
+  let lo = 1;                                 // smallest possible answer
+  let hi = Math.max(...piles);                // largest we could ever need
 
-  while (lo &lt; hi) {                           // &lt; hai, &lt;= nahi
-    const mid = lo + Math.floor((hi - lo) / 2);   // overflow-safe aadat
+  while (lo &lt; hi) {                           // it is &lt;, not &lt;=
+    const mid = lo + Math.floor((hi - lo) / 2);   // overflow-safe habit
 
     if (hoursNeeded(piles, mid) &lt;= h) {
-      hi = mid;          // ye chal gaya; ho sakta hai yahi answer ho
+      hi = mid;          // this works; it might be the answer itself
     } else {
-      lo = mid + 1;      // ye slow hai; isse neeche sab slow hain
+      lo = mid + 1;      // too slow; everything below is too slow as well
     }
   }
-  return lo;             // lo === hi, aur wahi pehla true hai
+  return lo;             // lo === hi, and that is the first true
 }</code></pre>
 
-<p>Chaar lines jo poora template hain:</p>
+<p>Four lines are the whole template:</p>
 
 <ul>
-<li><code>while (lo &lt; hi)</code> &mdash; jab dono mil jaate hain, answer mil gaya. Yahan koi alag &ldquo;found&rdquo; check nahi.</li>
-<li><code>hi = mid</code> &mdash; <code>mid - 1</code> nahi. Jo chal gaya, wo answer ho sakta hai, usse chhodo mat.</li>
-<li><code>lo = mid + 1</code> &mdash; <code>mid</code> fail hua, to wo answer nahi hai. Yahan <code>+1</code> zaroori hai, warna loop kabhi khatam nahi hoga.</li>
-<li><code>return lo</code> &mdash; loop isi tarah likha hai ki <code>lo</code> hamesha pehle <code>true</code> pe rukta hai.</li>
+<li><code>while (lo &lt; hi)</code> &mdash; when the two meet you have the answer. There is no separate &ldquo;found&rdquo; check.</li>
+<li><code>hi = mid</code> &mdash; not <code>mid - 1</code>. Something that worked might itself be the answer, so do not throw it away.</li>
+<li><code>lo = mid + 1</code> &mdash; <code>mid</code> failed, so it is not the answer. The <code>+1</code> is required, or the loop never ends.</li>
+<li><code>return lo</code> &mdash; the loop is written so <code>lo</code> always lands on the first <code>true</code>.</li>
 </ul>
 
-<h4>Wahi template, doosra problem: minimum batch size</h4>
+<h4>The same template, a different problem: minimum batch size</h4>
 
-<p>&ldquo;<code>jobs</code> ko batches me process karna hai. Ek batch me zyada se zyada <code>k</code> jobs ja sakti hain. Sabse chhota <code>k</code> dhoondho jisse total batches <code>maxBatches</code> se zyada na ho.&rdquo; Sirf <code>canDo</code> badla hai:</p>
+<p>&ldquo;Process <code>jobs</code> in batches. A batch holds at most <code>k</code> jobs. Find the smallest <code>k</code> so the total number of batches stays within <code>maxBatches</code>.&rdquo; Only <code>canDo</code> changed:</p>
 
 <pre><code>// min-batch-size.ts
 function minBatchSize(jobs: number[], maxBatches: number): number {
@@ -212,63 +212,63 @@ function minBatchSize(jobs: number[], maxBatches: number): number {
   return lo;
 }</code></pre>
 
-<p>Bilkul wahi dhancha. Ye is pattern ki asli baat hai: <strong>tu ek hi template yaad rakhta hai, aur har problem me sirf <code>canDo</code> likhta hai.</strong></p>
+<p>Exactly the same shape. That is the real point of this pattern: <strong>you remember one template and write only the <code>canDo</code> each time.</strong></p>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>
-<tr><th></th><th>Simple way</th><th>Binary search on answer</th></tr>
+<tr><th></th><th>Simple way</th><th>Binary search on the answer</th></tr>
 <tr><td>Time</td><td><code>O(n &times; maxPile)</code></td><td><code>O(n &times; log maxPile)</code></td></tr>
 <tr><td>Space</td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
-<tr><td>Worst case steps</td><td>10<sup>13</sup></td><td>~3 &times; 10<sup>5</sup></td></tr>
+<tr><td>Worst-case steps</td><td>10<sup>13</sup></td><td>about 3 &times; 10<sup>5</sup></td></tr>
 </table></div>
 
 <ul>
-<li><strong>Time <code>O(n log maxPile)</code></strong>: har step me range aadhi hoti hai, to <code>log2(10^9) &asymp; 30</code> steps. Har step me <code>canDo</code> poore array pe chalta hai, <code>O(n)</code>.</li>
-<li><strong>Space <code>O(1)</code></strong>: sirf <code>lo</code>, <code>hi</code>, <code>mid</code> aur ek counter. Kuch store nahi hota.</li>
+<li><strong>Time <code>O(n log maxPile)</code></strong>: each step halves the range, so <code>log2(10^9)</code> is about 30 steps, and each step runs <code>canDo</code> over the whole array, which is <code>O(n)</code>.</li>
+<li><strong>Space <code>O(1)</code></strong>: just <code>lo</code>, <code>hi</code>, <code>mid</code> and a counter. Nothing is stored.</li>
 </ul>
 
-<p>10<sup>13</sup> se 3 &times; 10<sup>5</sup> &mdash; lagbhag 3 crore guna fast, aur code sirf chaar line lamba hai.</p>
+<p>From 10<sup>13</sup> down to 3 &times; 10<sup>5</sup> &mdash; around thirty million times faster, with four lines of code.</p>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>piles = [1]</code>, <code>h = 1</code></td><td>1</td><td><code>lo === hi</code> shuru se, loop chalta hi nahi. <code>while (lo &lt;= hi)</code> likha ho to infinite loop.</td></tr>
-<tr><td><code>h === piles.length</code></td><td><code>max(piles)</code></td><td>Upper bound galat (jaise <code>sum(piles)</code>) lene pe bhi jawab sahi aayega, bas thoda slow. <code>max - 1</code> lene pe galat aayega.</td></tr>
-<tr><td><code>piles = [1,1,1,1]</code>, <code>h = 4</code></td><td>1</td><td>Agar <code>lo = 0</code> se shuru kiya to <code>Math.ceil(p / 0) = Infinity</code>, aur sab toot jaata hai.</td></tr>
-<tr><td><code>piles = [10^9]</code>, <code>h = 2</code></td><td>500000000</td><td>Java/C++ me <code>(lo + hi) / 2</code> overflow kar sakta hai. <code>lo + (hi - lo) / 2</code> likho.</td></tr>
-<tr><td>Saare dher barabar</td><td><code>ceil(pile &times; n / h)</code></td><td>Kuch nahi tootta &mdash; ye bas check hai ki <code>ceil</code> sahi lagaya hai, <code>Math.floor</code> nahi.</td></tr>
+<tr><th>Input</th><th>Should give</th><th>Why it goes wrong</th></tr>
+<tr><td><code>piles = [1]</code>, <code>h = 1</code></td><td>1</td><td><code>lo === hi</code> from the start, so the loop never runs. Written as <code>while (lo &lt;= hi)</code> it loops forever.</td></tr>
+<tr><td><code>h === piles.length</code></td><td><code>max(piles)</code></td><td>A wrong upper bound like <code>sum(piles)</code> still gives the right answer, just slower. <code>max - 1</code> gives the wrong one.</td></tr>
+<tr><td><code>piles = [1,1,1,1]</code>, <code>h = 4</code></td><td>1</td><td>Start at <code>lo = 0</code> and <code>Math.ceil(p / 0)</code> is <code>Infinity</code>, and everything breaks.</td></tr>
+<tr><td><code>piles = [10^9]</code>, <code>h = 2</code></td><td>500000000</td><td>In Java or C++, <code>(lo + hi) / 2</code> can overflow. Write <code>lo + (hi - lo) / 2</code>.</td></tr>
+<tr><td>All piles equal</td><td><code>ceil(pile &times; n / h)</code></td><td>Nothing breaks &mdash; it just checks you used <code>ceil</code> and not <code>Math.floor</code>.</td></tr>
 </table></div>
 
-<p>Sabse common bug: <code>lo = 0</code> se shuru karna. Speed 0 ka koi matlab nahi, aur wo division ko <code>Infinity</code> bana deta hai.</p>
+<p>The most common bug: starting at <code>lo = 0</code>. A speed of zero means nothing, and it turns the division into <code>Infinity</code>.</p>
 
 <!-- section: pattern -->
-<p><strong>Pattern ka naam:</strong> binary search on the answer (ya &ldquo;parametric search&rdquo;).</p>
+<p><strong>The pattern:</strong> binary search on the answer, sometimes called parametric search.</p>
 
-<h4>Problem statement me signals</h4>
+<h4>Signals in the problem statement</h4>
 
 <ul>
-<li>&ldquo;<strong>Minimum</strong> X dhoondho jisse Y ho jaaye&rdquo; ya &ldquo;<strong>maximum</strong> X jisse Y abhi bhi ho&rdquo;.</li>
-<li>Jawab ki ek saaf range hai, aur wo range <strong>badi</strong> hai (10<sup>9</sup> type ki).</li>
-<li>Ek diya hua <code>k</code> check karna aasaan hai &mdash; ek loop me.</li>
-<li>Check <strong>monotonic</strong> hai: ek baar true, phir hamesha true (ya ulta).</li>
+<li>&ldquo;Find the <strong>minimum</strong> X such that Y&rdquo;, or &ldquo;the <strong>maximum</strong> X that still Y&rdquo;.</li>
+<li>The answer has a clear range, and that range is <strong>large</strong> (10<sup>9</sup> sort of size).</li>
+<li>Checking one given <code>k</code> is easy &mdash; a single loop.</li>
+<li>The check is <strong>monotonic</strong>: once true, always true (or the reverse).</li>
 </ul>
 
-<p>Teesri aur chauthi baat sabse zaroori hai. Agar <code>canDo</code> monotonic nahi hai, binary search galat jawab dega &mdash; crash nahi karega, bas galat hoga.</p>
+<p>The last two matter most. If <code>canDo</code> is not monotonic, binary search gives a wrong answer &mdash; it will not crash, it will just be wrong.</p>
 
-<h4>Template</h4>
+<h4>The template</h4>
 
-<pre><code>// jo bhi "sabse chhota x" wala problem ho
-let lo = &lt;sabse chhota possible&gt;, hi = &lt;sabse bada possible&gt;;
+<pre><code>// for any "smallest x" problem
+let lo = &lt;smallest possible&gt;, hi = &lt;largest possible&gt;;
 while (lo &lt; hi) {
   const mid = lo + Math.floor((hi - lo) / 2);
-  if (canDo(mid)) hi = mid;      // "sabse bada" chahiye to yahan lo = mid
-  else lo = mid + 1;             // aur mid ko upar ki taraf round karo
+  if (canDo(mid)) hi = mid;      // for "largest", use lo = mid here
+  else lo = mid + 1;             // and round mid upwards
 }
 return lo;</code></pre>
 
-<p><strong>Dhyaan:</strong> &ldquo;sabse bada x&rdquo; wale version me <code>mid = lo + Math.ceil((hi - lo) / 2)</code> likhna padta hai, warna <code>lo = mid</code> infinite loop bana deta hai.</p>
+<p><strong>Careful:</strong> in the &ldquo;largest x&rdquo; version you must write <code>mid = lo + Math.ceil((hi - lo) / 2)</code>, or <code>lo = mid</code> turns into an infinite loop.</p>
 
-<h4>Isi pattern ke aur problems</h4>
+<h4>Other problems with this pattern</h4>
 
 <ul>
 <li><strong>Capacity To Ship Packages Within D Days</strong> (LeetCode 1011)</li>
@@ -281,45 +281,46 @@ return lo;</code></pre>
 <h4>How to talk through it</h4>
 
 <ol>
-<li>&ldquo;What is the range of the answer?&rdquo; se shuru karo. <code>1</code> se <code>max(piles)</code>. Dono bounds ki wajah bolo.</li>
-<li>Phir bolo: &ldquo;jawab dhoondhna mushkil hai, par ek diya hua <code>k</code> check karna <code>O(n)</code> hai.&rdquo; Ye wo line hai jisse interviewer samajh jaata hai ki tune pattern pehchan liya.</li>
-<li>Monotonicity prove karo, ek line me: &ldquo;zyada speed kabhi zyada waqt nahi legi.&rdquo;</li>
-<li>Brute force ki cost bolo (10<sup>13</sup>) aur <code>log</code> wali cost (3 &times; 10<sup>5</sup>), taaki wajah numbers me dikhe.</li>
-<li>Phir code likho. Likhte waqt bolo ki <code>hi = mid</code> kyun hai, <code>mid - 1</code> kyun nahi.</li>
+<li>Start with &ldquo;what is the range of the answer?&rdquo; &mdash; 1 to <code>max(piles)</code>. Say why each bound is what it is.</li>
+<li>Then say: &ldquo;finding the answer is hard, but checking a given <code>k</code> is <code>O(n)</code>.&rdquo; That is the line that tells the interviewer you have seen the pattern.</li>
+<li>Prove monotonicity in one sentence: &ldquo;more speed never takes more time.&rdquo;</li>
+<li>Give the brute-force cost (10<sup>13</sup>) and the log cost (3 &times; 10<sup>5</sup>), so the reason is in numbers.</li>
+<li>Then write the code, saying out loud why it is <code>hi = mid</code> and not <code>mid - 1</code>.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Agar <code>k</code> integer na ho to?&rdquo; &mdash; Range real numbers pe chalao, aur loop <code>while (hi - lo &gt; 1e-6)</code> tak, fixed iteration count ke saath (100 iterations kaafi hain).</li>
-<li>&ldquo;Agar wo ek ghante me kai dher kha sakti ho?&rdquo; &mdash; Tab <code>ceil</code> hat jaata hai aur jawab <code>ceil(sum / h)</code> ban jaata hai. Binary search ki zaroorat hi nahi.</li>
-<li>&ldquo;What if you need the <em>largest</em> speed that still takes exactly <code>h</code> hours?&rdquo; &mdash; Monotonicity ulti ho gayi; <code>lo = mid</code> wala variant use karo aur <code>mid</code> ko upar round karo.</li>
-<li>&ldquo;<code>n</code> 10<sup>6</sup> ho jaaye to?&rdquo; &mdash; <code>O(n log maxPile)</code> ab bhi theek hai: 10<sup>6</sup> &times; 30 = 3 &times; 10<sup>7</sup>.</li>
-<li>&ldquo;How do you know the check is monotonic?&rdquo; &mdash; <code>ceil(p/k)</code> <code>k</code> ke saath kabhi badhta nahi. To total ghante bhi kabhi badhte nahi.</li>
+<li>&ldquo;What if <code>k</code> is not an integer?&rdquo; &mdash; Search over real numbers with a fixed iteration count; about 100 iterations is plenty.</li>
+<li>&ldquo;What if she can eat from several piles in one hour?&rdquo; &mdash; The <code>ceil</code> disappears and the answer is <code>ceil(sum / h)</code>. No binary search needed.</li>
+<li>&ldquo;What if you need the <em>largest</em> speed that still takes exactly <code>h</code> hours?&rdquo; &mdash; Monotonicity flips; use the <code>lo = mid</code> variant and round <code>mid</code> up.</li>
+<li>&ldquo;What if <code>n</code> is 10<sup>6</sup>?&rdquo; &mdash; <code>O(n log maxPile)</code> is still fine: 10<sup>6</sup> &times; 30 = 3 &times; 10<sup>7</sup>.</li>
+<li>&ldquo;How do you know it is monotonic?&rdquo; &mdash; <code>ceil(p/k)</code> never grows as <code>k</code> grows, so neither does the total.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
-<li><code>lo = 0</code> se shuru karna. Division <code>Infinity</code> ban jaata hai.</li>
-<li><code>hi = mid - 1</code> likhna. Sahi answer window se bahar nikal jaata hai.</li>
-<li><code>while (lo &lt;= hi)</code> is template ke saath. Ek-element case me infinite loop.</li>
-<li><code>Math.floor</code> use karna jahan <code>Math.ceil</code> chahiye. Yahan aadha ghanta poora ghanta hai.</li>
-<li>Monotonicity check na karna. Binary search bina monotonic predicate ke chupchaap galat jawab deta hai.</li>
-<li>Java/C++ me <code>(lo + hi) / 2</code> likhna. Bade numbers pe overflow.</li>
+<li>Starting at <code>lo = 0</code>, which makes the division <code>Infinity</code>.</li>
+<li>Writing <code>hi = mid - 1</code>, which throws the right answer out of the window.</li>
+<li>Using <code>while (lo &lt;= hi)</code> with this template, which loops forever on a single element.</li>
+<li>Using <code>Math.floor</code> where <code>ceil</code> belongs &mdash; half an hour is a whole hour here.</li>
+<li>Not checking monotonicity. Without it binary search is quietly wrong.</li>
+<li>Writing <code>(lo + hi) / 2</code> in Java or C++, which overflows on large numbers.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Binary search on the answer tab chalta hai jab &ldquo;sabse chhota/bada k&rdquo; poochha jaaye aur ek diya hua <code>k</code> check karna aasaan ho.</li>
-<li>Shart ek hi hai: <code>canDo(k)</code> monotonic ho &mdash; ek baar true, phir hamesha true.</li>
-<li>Input array sorted hone ki zaroorat nahi. Search <em>answer range</em> pe chalti hai, array pe nahi.</li>
-<li>Teen steps: range decide karo, <code>canDo(x)</code> likho, pehla <code>true</code> dhoondho.</li>
-<li>Koko me range <code>[1, max(piles)]</code> hai, aur <code>canDo(k)</code> hai <code>sum(ceil(p/k)) &lt;= h</code>.</li>
-<li>Template: <code>while (lo &lt; hi)</code>, true pe <code>hi = mid</code>, false pe <code>lo = mid + 1</code>, aakhir me <code>lo</code> return.</li>
-<li><code>hi = mid</code> hota hai, <code>mid - 1</code> nahi &mdash; jo chal gaya wo khud answer ho sakta hai.</li>
-<li>&ldquo;Sabse bada x&rdquo; wale version me <code>lo = mid</code> hota hai, aur tab <code>mid</code> ko upar round karna padta hai warna infinite loop.</li>
-<li>Cost <code>O(n log range)</code> hai, space <code>O(1)</code>. 10<sup>9</sup> ki range sirf ~30 steps hai.</li>
-<li><code>lo = 0</code> se mat shuru karo jab division hota ho, aur <code>ceil</code> vs <code>floor</code> dhyaan se chuno.</li>
-<li>Minimum batch size, ship packages in D days, split array largest sum &mdash; sab exactly yahi template hain, bas <code>canDo</code> badalta hai.</li>
+<li>Binary search on the answer works when you are asked for the smallest or largest k and checking one k is easy.</li>
+<li>The one condition is that <code>canDo(k)</code> is monotonic &mdash; once true, true from then on.</li>
+<li>The input array does not need to be sorted. The search runs over the <em>answer range</em>, not the array.</li>
+<li>Three steps: decide the range, write <code>canDo(x)</code>, find the first <code>true</code>.</li>
+<li>In Koko the range is <code>[1, max(piles)]</code> and <code>canDo(k)</code> is <code>sum(ceil(p/k)) &lt;= h</code>.</li>
+<li>The template: <code>while (lo &lt; hi)</code>, on true <code>hi = mid</code>, on false <code>lo = mid + 1</code>, return <code>lo</code>.</li>
+<li>It is <code>hi = mid</code>, not <code>mid - 1</code>, because something that worked could be the answer itself.</li>
+<li>The &ldquo;largest x&rdquo; version uses <code>lo = mid</code>, and then <code>mid</code> must be rounded up or the loop never ends.</li>
+<li>Cost is <code>O(n log range)</code> time and <code>O(1)</code> space. A range of 10<sup>9</sup> is only about 30 steps.</li>
+<li>Do not start at <code>lo = 0</code> when there is a division, and choose <code>ceil</code> or <code>floor</code> carefully.</li>
+<li>Minimum batch size, ship packages in D days and split array largest sum are all this exact template with a different <code>canDo</code>.</li>
 </ul>
+

@@ -1,6 +1,6 @@
 <!--
 title: The Sliding Window Pattern
-summary: Ek window jo aage badhti hai aur zarurat pade to sikudti hai. Fruits Into Baskets, Max Consecutive Ones III, Maximum Erasure Value aur Grumpy Bookstore Owner — chaaron ek hi template ke roop hain.
+summary: A window that moves forward and shrinks when it has to. Fruits Into Baskets, Max Consecutive Ones III, Maximum Erasure Value and Grumpy Bookstore Owner are four shapes of one template.
 category: Sliding Window
 order: 50
 related: longest-subarray-sum-k, two-sum, binary-search-on-answer
@@ -8,50 +8,50 @@ tags: concept/Sliding Window, concept/Arrays, concept/Hash Map, role/LeetCode, r
 -->
 
 <!-- section: problem -->
-<p><strong>Sliding window</strong> ek hi idea hai: array pe ek contiguous window rakho, uska right edge ek-ek karke aage badhao, aur jab window &ldquo;invalid&rdquo; ho jaaye to left edge ko aage khisaka kar usse wapas valid banao. Har element zyada se zyada do baar chhua jaata hai &mdash; ek baar andar aate waqt, ek baar bahar jaate waqt.</p>
+<p>A <strong>sliding window</strong> is one idea: keep a contiguous window over the array, move its right edge forward one step at a time, and whenever the window becomes &ldquo;invalid&rdquo;, move the left edge up until it is valid again. Each element is touched at most twice &mdash; once going in, once coming out.</p>
 
-<h4>Main problem: Fruits Into Baskets (LeetCode 904)</h4>
+<h4>The main problem: Fruits Into Baskets (LeetCode 904)</h4>
 
-<p>Ek kataar me ped hain, <code>fruits[i]</code> us ped ke phal ka type hai. Tere paas do tokriyan hain, aur <strong>ek tokri me sirf ek type</strong> aa sakta hai. Tu kisi bhi ped se shuru kar sakta hai, par uske baad rukna nahi &mdash; har agle ped se ek phal lena hi hoga, jab tak koi phal tokri me fit na ho.</p>
+<p>There is a row of trees, and <code>fruits[i]</code> is the fruit type on that tree. You have two baskets, and <strong>each basket holds one type only</strong>. You may start at any tree, but once you start you cannot skip: you take one fruit from every tree you pass until a fruit does not fit in a basket.</p>
 
-<p>Seedhe shabdon me: <strong>sabse lamba contiguous subarray dhoondho jisme zyada se zyada 2 alag values hon.</strong></p>
+<p>In plain terms: <strong>find the longest contiguous subarray with at most 2 distinct values.</strong></p>
 
 <ul>
-<li><strong>Input:</strong> <code>fruits</code>, numbers ka array.</li>
-<li><strong>Output:</strong> us sabse lambe subarray ki length.</li>
+<li><strong>Input:</strong> <code>fruits</code>, an array of numbers.</li>
+<li><strong>Output:</strong> the length of that longest subarray.</li>
 <li><strong>Limits:</strong> <code>1 &lt;= fruits.length &lt;= 10^5</code>, <code>0 &lt;= fruits[i] &lt; fruits.length</code>.</li>
 </ul>
 
-<p class="note">One-line version: contiguous subarray wala sawaal + ek condition jo window badhne pe tootti hai aur sikudne pe sudharti hai = sliding window.</p>
+<p class="note">One-line version: a question about a contiguous subarray, plus a condition that breaks when the window grows and improves when it shrinks, means sliding window.</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
-<tr><th>fruits</th><th>Output</th><th>Kyun</th></tr>
-<tr><td><code>[1, 2, 1]</code></td><td>3</td><td>Sirf do types hain, poora array le lo.</td></tr>
-<tr><td><code>[0, 1, 2, 2]</code></td><td>3</td><td><code>[1, 2, 2]</code>. <code>0</code> ko lene se teen types ho jaate.</td></tr>
-<tr><td><code>[1, 2, 1, 2, 3, 3, 3]</code></td><td>4</td><td><code>[1,2,1,2]</code> ki length 4 hai. <code>3</code> aate hi window <code>[3,3,3]</code> pe sikud jaati hai, jo sirf 3 hai.</td></tr>
+<tr><th>fruits</th><th>Output</th><th>Why</th></tr>
+<tr><td><code>[1, 2, 1]</code></td><td>3</td><td>Only two types, so take the whole array.</td></tr>
+<tr><td><code>[0, 1, 2, 2]</code></td><td>3</td><td><code>[1, 2, 2]</code>. Taking the <code>0</code> would make three types.</td></tr>
+<tr><td><code>[1, 2, 1, 2, 3, 3, 3]</code></td><td>4</td><td><code>[1,2,1,2]</code> has length 4. As soon as the <code>3</code> arrives the window shrinks to <code>[3,3,3]</code>, which is only 3.</td></tr>
 </table></div>
 
-<p>Teesra row dikhata hai ki window ka <em>sabse bada</em> roop beech me aa sakta hai, aakhir me nahi. Isiliye har step pe <code>best</code> update karna padta hai.</p>
+<p>The third row shows that the <em>best</em> window can appear in the middle, not at the end. That is why you update <code>best</code> at every step.</p>
 
 <!-- section: think -->
-<p>Code se pehle teen cheezein.</p>
+<p>Three things before any code.</p>
 
 <ul>
-<li><strong>&ldquo;Contiguous&rdquo; shabd dhoondho.</strong> Subarray (contiguous) &mdash; sliding window. Subsequence (gaps allowed) &mdash; nahi, wahan DP chahiye.</li>
-<li><strong>Window badhne pe condition kaise badalti hai?</strong> Yahan right badhane se distinct types <em>badh</em> sakte hain (bigad sakte hain), aur left badhane se <em>ghat</em> sakte hain (sudhar sakte hain). Yahi do-tarfa behaviour window ke chalne ki shart hai.</li>
-<li><strong>Window ke andar ka state kaise track karoge?</strong> Yahan ek <code>Map</code> chahiye: type &rarr; kitne. Sirf <code>Set</code> kaam nahi karega, kyunki <code>1</code> do baar window me ho sakta hai, aur ek hatane pe type gone nahi hota.</li>
+<li><strong>Look for the word &ldquo;contiguous&rdquo;.</strong> Subarray means contiguous, which means sliding window. Subsequence allows gaps, and that needs dynamic programming instead.</li>
+<li><strong>How does the condition change as the window grows?</strong> Here moving right can <em>increase</em> the distinct count (make it worse), and moving left can <em>decrease</em> it (make it better). That two-way behaviour is exactly what a window needs.</li>
+<li><strong>How will you track the window's state?</strong> You need a <code>Map</code> of type to count. A <code>Set</code> is not enough, because <code>1</code> can appear twice in the window and removing one copy does not remove the type.</li>
 </ul>
 
-<p>Interviewer se poochhne wale sawaal:</p>
+<p>Questions worth asking the interviewer:</p>
 <ul>
-<li>&ldquo;Kya khaali array aa sakta hai?&rdquo;</li>
-<li>&ldquo;Values ki range kya hai?&rdquo; &mdash; chhoti ho to <code>Map</code> ki jagah array se counting ho sakti hai.</li>
-<li>&ldquo;Mujhe length chahiye ya window khud?&rdquo; &mdash; window chahiye to <code>bestLeft</code> bhi yaad rakhna padega.</li>
+<li>&ldquo;Can the array be empty?&rdquo;</li>
+<li>&ldquo;What is the range of the values?&rdquo; &mdash; if it is small, you can count with an array instead of a <code>Map</code>.</li>
+<li>&ldquo;Do you want the length or the window itself?&rdquo; &mdash; for the window you also have to remember <code>bestLeft</code>.</li>
 </ul>
 
 <!-- section: brute -->
-<p>Har possible shuruaat se aage badhte jao, jab tak teesra type na aa jaaye.</p>
+<p>Start at every possible position and walk forward until a third type appears.</p>
 
 <pre><code>// fruits-slow.ts
 function totalFruitSlow(fruits: number[]): number {
@@ -60,31 +60,31 @@ function totalFruitSlow(fruits: number[]): number {
     const types = new Set&lt;number&gt;();
     for (let j = i; j &lt; fruits.length; j++) {
       types.add(fruits[j]);
-      if (types.size &gt; 2) break;          // yahan se aage nahi
+      if (types.size &gt; 2) break;          // no further from here
       best = Math.max(best, j - i + 1);
     }
   }
   return best;
 }</code></pre>
 
-<p>Sahi hai, par cost dekho:</p>
+<p>Correct, but look at the cost:</p>
 
 <ul>
-<li>Worst case me andar wala loop har <code>i</code> ke liye poore array tak jaata hai: <code>O(n&sup2;)</code>.</li>
-<li><code>n = 10^5</code> pe ye <code>10^10</code> operations hai.</li>
-<li>10<sup>8</sup> operations/second pe lagbhag <strong>100 second</strong>. Limit 1&ndash;2 second ki hoti hai.</li>
+<li>In the worst case the inner loop runs to the end of the array for every <code>i</code>: <code>O(n&sup2;)</code>.</li>
+<li>At <code>n = 10^5</code> that is <code>10^10</code> operations.</li>
+<li>At 10<sup>8</sup> operations a second, roughly <strong>100 seconds</strong>. The limit is one or two.</li>
 </ul>
 
-<p>Asli bekaar kaam ye hai: <code>i = 0</code> aur <code>i = 1</code> ka scan lagbhag poora same hai. Hum ek hi cheez baar-baar gin rahe hain.</p>
+<p>The wasted work is clear: the scan from <code>i = 0</code> and the scan from <code>i = 1</code> are nearly identical. We are counting the same things again and again.</p>
 
 <!-- section: idea -->
-<p>Observation: jab <code>i</code> se shuru karke window <code>j</code> pe toot gayi, to <code>i+1</code> se shuru karke phir se <code>0</code> se ginne ki zaroorat nahi. <strong>Left ko utna hi khisko jitna zaroori hai, aur right ko wahin chhod do.</strong></p>
+<p>The observation: when the window starting at <code>i</code> breaks at <code>j</code>, you do not have to start counting from scratch at <code>i+1</code>. <strong>Move left just far enough, and leave right where it is.</strong></p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 230" role="img" aria-label="A window over an array grows by moving the right edge; when a third fruit type enters, the left edge moves right until only two types remain, and the right edge never moves backwards">
 <defs><marker id="ah-sw-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="22" class="sub">right badhao — window bada hota hai</text>
+<text x="20" y="22" class="sub">move right — the window grows</text>
 <rect x="20" y="32" width="70" height="34" rx="5" class="box hi"/><text x="55" y="54" text-anchor="middle" class="lbl">1</text>
 <rect x="95" y="32" width="70" height="34" rx="5" class="box hi"/><text x="130" y="54" text-anchor="middle" class="lbl">2</text>
 <rect x="170" y="32" width="70" height="34" rx="5" class="box hi"/><text x="205" y="54" text-anchor="middle" class="lbl">1</text>
@@ -95,7 +95,7 @@ function totalFruitSlow(fruits: number[]): number {
 <text x="280" y="86" text-anchor="middle" class="sub">right</text>
 <text x="520" y="54" class="sub">2 types — valid</text>
 
-<text x="20" y="128" class="sub">3 andar aaya — ab 3 types, invalid</text>
+<text x="20" y="128" class="sub">a 3 came in — now 3 types, invalid</text>
 <rect x="20" y="138" width="70" height="34" rx="5" class="box faintbox"/><text x="55" y="160" text-anchor="middle" class="lbl">1</text>
 <rect x="95" y="138" width="70" height="34" rx="5" class="box faintbox"/><text x="130" y="160" text-anchor="middle" class="lbl">2</text>
 <rect x="170" y="138" width="70" height="34" rx="5" class="box faintbox"/><text x="205" y="160" text-anchor="middle" class="lbl">1</text>
@@ -103,36 +103,36 @@ function totalFruitSlow(fruits: number[]): number {
 <rect x="320" y="138" width="70" height="34" rx="5" class="box hi"/><text x="355" y="160" text-anchor="middle" class="lbl">3</text>
 <rect x="395" y="138" width="70" height="34" rx="5" class="box"/><text x="430" y="160" text-anchor="middle" class="lbl">3</text>
 <line x1="60" y1="192" x2="345" y2="192" class="arr" marker-end="url(#ah-sw-idea)"/>
-<text x="200" y="210" text-anchor="middle" class="sub">left khiska, jab tak sirf 2 types na bache</text>
-<text x="520" y="160" class="sub">right peeche nahi jaata</text>
+<text x="200" y="210" text-anchor="middle" class="sub">left moves up until only 2 types are left</text>
+<text x="520" y="160" class="sub">right never moves back</text>
 </svg>
 </div>
 
-<p>Yahi poora trick hai. <code>left</code> aur <code>right</code> dono sirf aage badhte hain, kabhi peeche nahi. To dono milkar <code>2n</code> steps lete hain &mdash; <code>O(n)</code>.</p>
+<p>That is the whole trick. Both pointers only ever move forward, never back. Together they take <code>2n</code> steps &mdash; <code>O(n)</code>.</p>
 
-<p>Template teen hisson ka hai, aur chaaron problems me yahi rehta hai:</p>
+<p>The template has three parts, and they stay the same across all four problems:</p>
 
 <ol>
-<li><strong>Grow:</strong> <code>right</code> ko aage badhao aur naye element ko window ke state me jodo.</li>
-<li><strong>Shrink:</strong> jab tak window invalid hai, <code>left</code> wale element ko state se hatao aur <code>left++</code>.</li>
-<li><strong>Record:</strong> ab window valid hai, to answer update karo.</li>
+<li><strong>Grow:</strong> move <code>right</code> forward and add that element to the window's state.</li>
+<li><strong>Shrink:</strong> while the window is invalid, remove the element at <code>left</code> and move <code>left</code> forward.</li>
+<li><strong>Record:</strong> the window is valid now, so update the answer.</li>
 </ol>
 
 <!-- section: walkthrough -->
-<p><code>fruits = [1, 2, 1, 2, 3, 3, 3]</code>. <code>count</code> ek Map hai: type &rarr; kitne.</p>
+<p><code>fruits = [1, 2, 1, 2, 3, 3, 3]</code>. <code>count</code> is a Map of type to how many are in the window.</p>
 
 <div class="table-wrap"><table>
-<tr><th>right</th><th>value</th><th>count ke baad</th><th>Shrink?</th><th>window</th><th>len</th><th>best</th></tr>
-<tr><td>0</td><td>1</td><td><code>{1:1}</code></td><td>Nahi</td><td>[0, 0]</td><td>1</td><td>1</td></tr>
-<tr><td>1</td><td>2</td><td><code>{1:1, 2:1}</code></td><td>Nahi</td><td>[0, 1]</td><td>2</td><td>2</td></tr>
-<tr><td>2</td><td>1</td><td><code>{1:2, 2:1}</code></td><td>Nahi</td><td>[0, 2]</td><td>3</td><td>3</td></tr>
-<tr><td>3</td><td>2</td><td><code>{1:2, 2:2}</code></td><td>Nahi</td><td>[0, 3]</td><td>4</td><td><strong>4</strong></td></tr>
-<tr><td>4</td><td>3</td><td><code>{1:2, 2:2, 3:1}</code> &mdash; 3 types</td><td>Haan, left 0&rarr;3</td><td>[3, 4]</td><td>2</td><td>4</td></tr>
-<tr><td>5</td><td>3</td><td><code>{2:1, 3:2}</code></td><td>Nahi</td><td>[3, 5]</td><td>3</td><td>4</td></tr>
-<tr><td>6</td><td>3</td><td><code>{2:1, 3:3}</code></td><td>Nahi</td><td>[3, 6]</td><td>4</td><td>4</td></tr>
+<tr><th>right</th><th>value</th><th>count after</th><th>Shrink?</th><th>window</th><th>len</th><th>best</th></tr>
+<tr><td>0</td><td>1</td><td><code>{1:1}</code></td><td>No</td><td>[0, 0]</td><td>1</td><td>1</td></tr>
+<tr><td>1</td><td>2</td><td><code>{1:1, 2:1}</code></td><td>No</td><td>[0, 1]</td><td>2</td><td>2</td></tr>
+<tr><td>2</td><td>1</td><td><code>{1:2, 2:1}</code></td><td>No</td><td>[0, 2]</td><td>3</td><td>3</td></tr>
+<tr><td>3</td><td>2</td><td><code>{1:2, 2:2}</code></td><td>No</td><td>[0, 3]</td><td>4</td><td><strong>4</strong></td></tr>
+<tr><td>4</td><td>3</td><td><code>{1:2, 2:2, 3:1}</code> &mdash; 3 types</td><td>Yes, left 0&rarr;3</td><td>[3, 4]</td><td>2</td><td>4</td></tr>
+<tr><td>5</td><td>3</td><td><code>{2:1, 3:2}</code></td><td>No</td><td>[3, 5]</td><td>3</td><td>4</td></tr>
+<tr><td>6</td><td>3</td><td><code>{2:1, 3:3}</code></td><td>No</td><td>[3, 6]</td><td>4</td><td>4</td></tr>
 </table></div>
 
-<p><code>right = 4</code> wali row dhyaan se dekh. Shrink loop teen baar chala: <code>1</code> hataya (count 1 bacha), phir <code>2</code> hataya (count 1 bacha), phir <code>1</code> hataya (ab count 0, to Map se delete) &mdash; ab sirf 2 types bache. Yahi wajah hai ki <strong><code>Set</code> nahi, <code>Map</code> chahiye</strong>: pehli baar <code>1</code> hatane pe type abhi bhi window me tha.</p>
+<p>Look closely at the <code>right = 4</code> row. The shrink loop ran three times: removed a <code>1</code> (count 1 left), removed a <code>2</code> (count 1 left), removed the other <code>1</code> (count 0, so delete the key) &mdash; now only 2 types remain. This is exactly why you need a <strong><code>Map</code>, not a <code>Set</code></strong>: after removing the first <code>1</code> the type was still in the window.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 170" role="img" aria-label="Pointer positions at four steps: left stays at zero while right moves to three, then left jumps to three when right reaches four, then both stay while right moves on">
@@ -156,7 +156,7 @@ function totalFruitSlow(fruits: number[]): number {
 
 <text x="20" y="132" class="sub">right=6</text>
 <rect x="280" y="116" width="276" height="22" rx="4" class="box hi"/>
-<text x="560" y="150" class="sub">len 4, best abhi bhi 4</text>
+<text x="560" y="150" class="sub">len 4, best still 4</text>
 
 <line x1="70" y1="160" x2="560" y2="160" class="arr" marker-end="url(#ah-sw-walk)"/>
 </svg>
@@ -165,7 +165,7 @@ function totalFruitSlow(fruits: number[]): number {
 <!-- section: code -->
 <pre><code>// fruits.ts
 function totalFruit(fruits: number[]): number {
-  const count = new Map&lt;number, number&gt;();   // type -&gt; kitne window me
+  const count = new Map&lt;number, number&gt;();   // type -&gt; how many in the window
   let left = 0;
   let best = 0;
 
@@ -174,34 +174,34 @@ function totalFruit(fruits: number[]): number {
     const inVal = fruits[right];
     count.set(inVal, (count.get(inVal) ?? 0) + 1);
 
-    // 2. shrink — jab tak window invalid hai
+    // 2. shrink — while the window is invalid
     while (count.size &gt; 2) {
       const outVal = fruits[left];
       const left1 = count.get(outVal)! - 1;
-      if (left1 === 0) count.delete(outVal);   // type window se gaya
+      if (left1 === 0) count.delete(outVal);   // that type left the window
       else count.set(outVal, left1);
       left++;
     }
 
-    // 3. record — ab window valid hai
+    // 3. record — the window is valid now
     best = Math.max(best, right - left + 1);
   }
   return best;
 }</code></pre>
 
-<p>Chaar lines jo poora template hain:</p>
+<p>Four lines are the whole template:</p>
 
 <ul>
-<li><code>count.set(inVal, ...)</code> &mdash; grow. Naya element hamesha pehle andar aata hai.</li>
-<li><code>while (count.size &gt; 2)</code> &mdash; shrink. <code>while</code> hai, <code>if</code> nahi; kuch problems me ek step me kai elements nikalne padte hain.</li>
-<li><code>if (left1 === 0) count.delete(...)</code> &mdash; count zero ho jaaye to key <em>hatani</em> padti hai, warna <code>count.size</code> galat value deta rahega.</li>
-<li><code>best = Math.max(best, right - left + 1)</code> &mdash; record. Shrink ke <em>baad</em>, kyunki tabhi window valid hai.</li>
+<li><code>count.set(inVal, ...)</code> &mdash; grow. The new element always goes in first.</li>
+<li><code>while (count.size &gt; 2)</code> &mdash; shrink. It is a <code>while</code>, not an <code>if</code>; some problems need several elements removed in one step.</li>
+<li><code>if (left1 === 0) count.delete(...)</code> &mdash; when a count hits zero the key must be <em>removed</em>, or <code>count.size</code> keeps lying to you.</li>
+<li><code>best = Math.max(best, right - left + 1)</code> &mdash; record, <em>after</em> shrinking, because only then is the window valid.</li>
 </ul>
 
-<h4>Wahi template, teen aur problems</h4>
+<h4>The same template, three more problems</h4>
 
 <pre><code>// max-consecutive-ones-iii.ts  (LeetCode 1004)
-// zyada se zyada k zeroes ko 1 bana sakte ho; sabse lamba 1s ka block?
+// you may flip at most k zeroes to 1; longest block of 1s?
 function longestOnes(nums: number[], k: number): number {
   let left = 0, zeros = 0, best = 0;
   for (let right = 0; right &lt; nums.length; right++) {
@@ -216,37 +216,37 @@ function longestOnes(nums: number[], k: number): number {
 }</code></pre>
 
 <pre><code>// maximum-erasure-value.ts  (LeetCode 1695)
-// sabse bada sum, us subarray ka jisme saare elements unique hon
+// largest sum of a subarray whose elements are all unique
 function maximumUniqueSubarray(nums: number[]): number {
   const seen = new Set&lt;number&gt;();
   let left = 0, sum = 0, best = 0;
   for (let right = 0; right &lt; nums.length; right++) {
-    while (seen.has(nums[right])) {              // shrink pehle
+    while (seen.has(nums[right])) {              // shrink first
       seen.delete(nums[left]);
       sum -= nums[left];
       left++;
     }
-    seen.add(nums[right]);                       // phir grow
+    seen.add(nums[right]);                       // then grow
     sum += nums[right];
     best = Math.max(best, sum);                  // record
   }
   return best;
 }</code></pre>
 
-<p>Dhyaan de: yahan shrink <em>pehle</em> hai. Kyunki condition &ldquo;duplicate nahi hona chahiye&rdquo; hai, aur duplicate ko andar laakar phir hatana galat count de deta. Aur yahan <code>Set</code> theek hai, kyunki window me har value zyada se zyada ek baar hai &mdash; yahi is problem ka invariant hai.</p>
+<p>Notice the order here: shrink comes <em>first</em>. The condition is &ldquo;no duplicates&rdquo;, and letting a duplicate in before removing it would corrupt the running sum. A <code>Set</code> is fine here, because each value appears at most once in the window &mdash; that is this problem's invariant.</p>
 
 <pre><code>// grumpy-bookstore-owner.ts  (LeetCode 1052)
-// window FIXED size ki hai — isliye shrink loop ki jagah ek hi line
+// the window is FIXED size — so one line instead of a shrink loop
 function maxSatisfied(customers: number[], grumpy: number[],
                       minutes: number): number {
-  let base = 0;                                  // jo already khush hain
+  let base = 0;                                  // those already happy
   for (let i = 0; i &lt; customers.length; i++) {
     if (grumpy[i] === 0) base += customers[i];
   }
 
-  let gain = 0, best = 0;                        // secret technique se kitna extra
+  let gain = 0, best = 0;                        // how much extra the secret technique buys
   for (let right = 0; right &lt; customers.length; right++) {
-    if (grumpy[right] === 1) gain += customers[right];           // andar
+    if (grumpy[right] === 1) gain += customers[right];           // in
     if (right &gt;= minutes &amp;&amp; grumpy[right - minutes] === 1) {
       gain -= customers[right - minutes];                        // bahar
     }
@@ -259,104 +259,105 @@ function maxSatisfied(customers: number[], grumpy: number[],
 <div class="table-wrap"><table>
 <tr><th></th><th>Simple way</th><th>Sliding window</th></tr>
 <tr><td>Time</td><td><code>O(n&sup2;)</code></td><td><code>O(n)</code></td></tr>
-<tr><td>Space</td><td><code>O(k)</code> &mdash; har start pe naya Set</td><td><code>O(k)</code> &mdash; ek Map, zyada se zyada k+1 keys</td></tr>
-<tr><td><code>n = 10^5</code> pe steps</td><td>~10<sup>10</sup></td><td>~2 &times; 10<sup>5</sup></td></tr>
+<tr><td>Space</td><td><code>O(k)</code> &mdash; a new Set per start</td><td><code>O(k)</code> &mdash; one Map, at most k+1 keys</td></tr>
+<tr><td>Steps at <code>n = 10^5</code></td><td>about 10<sup>10</sup></td><td>about 2 &times; 10<sup>5</sup></td></tr>
 </table></div>
 
 <ul>
-<li><strong>Time <code>O(n)</code></strong>: <code>right</code> poore array pe ek baar chalta hai. <code>left</code> bhi zyada se zyada <code>n</code> baar aage badhta hai, kyunki wo kabhi peeche nahi jaata. Total <code>2n</code> moves. Shrink ke andar wala <code>while</code> dekh kar <code>O(n&sup2;)</code> lagta hai, par wo <strong>amortized</strong> <code>O(n)</code> hai.</li>
-<li><strong>Space <code>O(k)</code></strong>: Map me zyada se zyada <code>k+1</code> keys hoti hain (yahan 3). Grumpy wale me space <code>O(1)</code> hai, kyunki wahan koi Map hi nahi.</li>
+<li><strong>Time <code>O(n)</code></strong>: <code>right</code> crosses the array once. <code>left</code> also moves forward at most <code>n</code> times, because it never goes back. That is <code>2n</code> moves in total. The inner <code>while</code> makes it look like <code>O(n&sup2;)</code>, but it is <strong>amortised</strong> <code>O(n)</code>.</li>
+<li><strong>Space <code>O(k)</code></strong>: the Map holds at most <code>k+1</code> keys (three here). The Grumpy version is <code>O(1)</code>, because it has no Map at all.</li>
 </ul>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>[]</code></td><td>0</td><td>Loop chalta hi nahi, <code>best</code> 0 hi rehta hai. Par <code>best</code> ko <code>-Infinity</code> se initialise kiya ho to galat.</td></tr>
-<tr><td><code>[5]</code></td><td>1</td><td>Shrink kabhi chalta hi nahi. <code>right - left + 1</code> me <code>+1</code> bhool jao to 0 aayega.</td></tr>
-<tr><td><code>[7, 7, 7, 7]</code></td><td>4</td><td>Agar count zero hone pe key delete na ki, to <code>count.size</code> galat ho jaata hai. Yahan nahi dikhta, par next row me dikhta hai.</td></tr>
-<tr><td><code>[1, 2, 1, 2, 3]</code></td><td>4</td><td>Yahi wo case hai jahan <code>Set</code> fail karta hai: pehla <code>1</code> hatane pe type abhi bhi window me hai.</td></tr>
-<tr><td><code>[1,2,3,4,5]</code> (sab alag)</td><td>2</td><td>Har step pe shrink chalta hai. Agar shrink <code>if</code> hai <code>while</code> nahi, to window invalid reh jaati hai.</td></tr>
+<tr><th>Input</th><th>Should give</th><th>Why it goes wrong</th></tr>
+<tr><td><code>[]</code></td><td>0</td><td>The loop never runs and <code>best</code> stays 0. But if you started <code>best</code> at <code>-Infinity</code> it is wrong.</td></tr>
+<tr><td><code>[5]</code></td><td>1</td><td>Shrink never runs. Forget the <code>+1</code> in <code>right - left + 1</code> and you get 0.</td></tr>
+<tr><td><code>[7, 7, 7, 7]</code></td><td>4</td><td>If you never delete a key at count zero, <code>count.size</code> goes wrong. It does not show here, but it does in the next row.</td></tr>
+<tr><td><code>[1, 2, 1, 2, 3]</code></td><td>4</td><td>This is where a <code>Set</code> fails: after removing the first <code>1</code> the type is still in the window.</td></tr>
+<tr><td><code>[1,2,3,4,5]</code> (all different)</td><td>2</td><td>Shrink runs every step. With an <code>if</code> instead of a <code>while</code>, the window stays invalid.</td></tr>
 </table></div>
 
-<p>Grumpy wale ke liye ek aur: <code>minutes &gt;= customers.length</code>. Tab <code>right - minutes</code> kabhi valid index nahi banta, aur jawab <code>sum(customers)</code> aa jaata hai &mdash; jo sahi hai.</p>
+<p>One more for the Grumpy version: <code>minutes &gt;= customers.length</code>. Then <code>right - minutes</code> is never a valid index and the answer is <code>sum(customers)</code> &mdash; which is right.</p>
 
 <!-- section: pattern -->
-<p><strong>Pattern ka naam:</strong> sliding window (two pointers, ek hi direction me).</p>
+<p><strong>The pattern:</strong> sliding window &mdash; two pointers moving in the same direction.</p>
 
-<h4>Problem statement me signals</h4>
+<h4>Signals in the problem statement</h4>
 
 <ul>
-<li>Shabd <strong>&ldquo;subarray&rdquo;</strong> ya <strong>&ldquo;substring&rdquo;</strong> &mdash; matlab contiguous.</li>
-<li>&ldquo;Longest&rdquo;, &ldquo;shortest&rdquo;, &ldquo;maximum sum&rdquo; + ek condition.</li>
-<li>Condition aisi ho jo window <strong>badhne pe bigde</strong> aur <strong>sikudne pe sudhre</strong>. Yahi asli shart hai.</li>
-<li>Ya ek <strong>fixed size</strong> window di gayi ho (&ldquo;k consecutive minutes&rdquo;).</li>
+<li>The word <strong>&ldquo;subarray&rdquo;</strong> or <strong>&ldquo;substring&rdquo;</strong>, meaning contiguous.</li>
+<li>&ldquo;Longest&rdquo;, &ldquo;shortest&rdquo; or &ldquo;maximum sum&rdquo;, plus a condition.</li>
+<li>A condition that <strong>breaks as the window grows</strong> and <strong>improves as it shrinks</strong>. That is the real requirement.</li>
+<li>Or a <strong>fixed size</strong> window given to you (&ldquo;k consecutive minutes&rdquo;).</li>
 </ul>
 
-<p>Jahan ye kaam <em>nahi</em> karta: agar array me negative numbers hain aur condition &ldquo;sum &ge; target&rdquo; hai. Element andar laane se sum ghat bhi sakta hai, to monotonic behaviour toot jaata hai. Wahan <a href="longest-subarray-sum-k.html">prefix sum + hash map</a> chahiye.</p>
+<p>Where it does <em>not</em> work: if the array has negative numbers and the condition is &ldquo;sum &ge; target&rdquo;. Adding an element can lower the sum, so the monotonic behaviour is gone. There you need <a href="longest-subarray-sum-k.html">prefix sums with a hash map</a>.</p>
 
-<h4>Do roop</h4>
+<h4>Two forms</h4>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Variable size</th><th>Fixed size</th></tr>
-<tr><td>Kab</td><td>&ldquo;Sabse lamba/chhota jo condition maane&rdquo;</td><td>&ldquo;Har k ke block me best&rdquo;</td></tr>
-<tr><td>Shrink</td><td><code>while</code> loop</td><td>Ek line: <code>right &gt;= k</code> pe ek element bahar</td></tr>
+<tr><td>When</td><td>&ldquo;Longest or shortest that satisfies X&rdquo;</td><td>&ldquo;Best over every block of k&rdquo;</td></tr>
+<tr><td>Shrink</td><td>A <code>while</code> loop</td><td>One line: drop one element once <code>right &gt;= k</code></td></tr>
 <tr><td>Example</td><td>Fruits, Max Consecutive Ones III, Max Erasure Value</td><td>Grumpy Bookstore Owner</td></tr>
 </table></div>
 
-<h4>Isi pattern ke aur problems</h4>
+<h4>Other problems with this pattern</h4>
 
 <ul>
 <li><strong>Longest Substring Without Repeating Characters</strong> (LeetCode 3)</li>
 <li><strong>Minimum Size Subarray Sum</strong> (LeetCode 209)</li>
 <li><strong>Permutation in String</strong> (LeetCode 567)</li>
-<li><strong>Minimum Window Substring</strong> (LeetCode 76) &mdash; sabse mushkil wala variant</li>
+<li><strong>Minimum Window Substring</strong> (LeetCode 76) &mdash; the hardest variant</li>
 </ul>
 
 <!-- section: interview -->
 <h4>How to talk through it</h4>
 
 <ol>
-<li>Pehle problem ko dobara bolo apne shabdon me: &ldquo;matlab sabse lamba contiguous subarray jisme zyada se zyada 2 distinct values hon.&rdquo; Isse interviewer ko pata chalta hai ki tune samajh liya.</li>
-<li>Brute force bolo aur uski cost: <code>O(n&sup2;)</code>, <code>n = 10^5</code> pe 10<sup>10</sup>.</li>
-<li>Key observation bolo: &ldquo;window toot-ne pe left ko sirf utna khiskana hai jitna zaroori hai; right kabhi peeche nahi jaata.&rdquo;</li>
-<li>Grow / shrink / record teeno naam se bolte hue code likho.</li>
-<li>Amortized <code>O(n)</code> ki wajah bolo &mdash; interviewer aksar yahi poochhta hai: &ldquo;There is a nested <code>while</code>, so how is this <code>O(n)</code>?&rdquo;</li>
+<li>Restate the problem in your own words first: &ldquo;so, the longest contiguous subarray with at most two distinct values.&rdquo; That shows the interviewer you understood it.</li>
+<li>Give the brute force and its cost: <code>O(n&sup2;)</code>, about 10<sup>10</sup> at <code>n = 10^5</code>.</li>
+<li>State the key observation: &ldquo;when the window breaks, left only has to move as far as necessary, and right never goes back.&rdquo;</li>
+<li>Write the code naming grow, shrink and record out loud.</li>
+<li>Explain the amortised <code>O(n)</code>, because the interviewer usually asks: &ldquo;there is a nested <code>while</code>, so how is it <code>O(n)</code>?&rdquo;</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Do ki jagah <code>k</code> baskets ho to?&rdquo; &mdash; <code>count.size &gt; 2</code> ko <code>count.size &gt; k</code> kar do. Bas.</li>
-<li>&ldquo;What if you need the subarray itself, not just its length?&rdquo; &mdash; Jab <code>best</code> update ho, tab <code>bestLeft = left</code> bhi store kar lo.</li>
-<li>&ldquo;What if you need the <em>smallest</em> window that satisfies the condition?&rdquo; &mdash; Loop ulta ho jaata hai: valid hone ke baad jitna sikud sakte ho sikudo, aur har sikudne pe <code>best</code> update karo.</li>
-<li>&ldquo;Negative numbers ho to sum wala version?&rdquo; &mdash; Sliding window nahi chalega; prefix sum + hash map chahiye.</li>
-<li>&ldquo;Values chhoti range me hon (0&ndash;25)?&rdquo; &mdash; <code>Map</code> ki jagah 26 size ka array; thoda fast aur allocation kam.</li>
+<li>&ldquo;What if there are <code>k</code> baskets instead of two?&rdquo; &mdash; Change <code>count.size &gt; 2</code> to <code>count.size &gt; k</code>. That is all.</li>
+<li>&ldquo;What if you need the subarray itself, not just its length?&rdquo; &mdash; Store <code>bestLeft = left</code> whenever <code>best</code> updates.</li>
+<li>&ldquo;What about the <em>smallest</em> window that satisfies the condition?&rdquo; &mdash; The loop inverts: once valid, shrink as far as you can and update <code>best</code> on every shrink.</li>
+<li>&ldquo;What if there are negative numbers in a sum version?&rdquo; &mdash; A sliding window will not work; use prefix sums with a hash map.</li>
+<li>&ldquo;What if values are in a small range, 0&ndash;25?&rdquo; &mdash; Use a 26-element array instead of a <code>Map</code>: slightly faster, fewer allocations.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
-<li><code>Map</code> ki jagah <code>Set</code> use karna, jab window me duplicates aa sakte hain.</li>
-<li>Count zero hone pe key delete na karna &mdash; <code>count.size</code> phir galat value deta hai.</li>
-<li>Shrink me <code>if</code> likhna jahan <code>while</code> chahiye.</li>
-<li><code>best</code> ko shrink se <em>pehle</em> update karna, jab window abhi invalid hai.</li>
-<li><code>right - left + 1</code> me <code>+1</code> bhoolna.</li>
-<li>Erasure Value me grow pehle karna &mdash; wahan shrink pehle hona chahiye, warna sum me duplicate add ho jaata hai.</li>
-<li>Negative numbers wale problem pe window laga dena.</li>
+<li>Using a <code>Set</code> where the window can hold duplicates.</li>
+<li>Not deleting a key when its count reaches zero, so <code>count.size</code> lies.</li>
+<li>Writing <code>if</code> where the shrink needs a <code>while</code>.</li>
+<li>Updating <code>best</code> <em>before</em> shrinking, while the window is still invalid.</li>
+<li>Forgetting the <code>+1</code> in <code>right - left + 1</code>.</li>
+<li>Growing first in Max Erasure Value &mdash; there the shrink has to come first, or a duplicate is added to the sum.</li>
+<li>Reaching for a window on a problem with negative numbers.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Sliding window ek contiguous window hai jisme <code>right</code> hamesha aage badhta hai aur <code>left</code> sirf tab badhta hai jab window invalid ho.</li>
-<li>Dono pointers kabhi peeche nahi jaate, isliye total moves <code>2n</code> hain &mdash; amortized <code>O(n)</code>.</li>
-<li>Template teen step ka hai: grow (right wala element andar), shrink (<code>while</code> invalid), record (answer update).</li>
-<li>Record hamesha shrink ke <em>baad</em>, kyunki tabhi window valid hoti hai.</li>
-<li>Shart ye hai ki condition window badhne pe bigde aur sikudne pe sudhre. Warna window kaam nahi karegi.</li>
-<li>Window ke andar counts ke liye <code>Map</code> chahiye, <code>Set</code> nahi &mdash; ek copy hatane se type window se nahi jaata.</li>
-<li>Count zero hone pe key <code>delete</code> karni padti hai, warna <code>size</code> galat rehta hai.</li>
-<li>Fruits Into Baskets = &ldquo;zyada se zyada 2 distinct values wala sabse lamba subarray&rdquo;.</li>
-<li>Max Consecutive Ones III wahi hai, bas state me ek <code>zeros</code> counter hai.</li>
-<li>Maximum Erasure Value me shrink pehle hota hai, grow baad me, kyunki duplicate andar aana hi nahi chahiye.</li>
-<li>Grumpy Bookstore Owner fixed-size window hai: shrink loop ki jagah ek line se purana element bahar.</li>
-<li>Negative numbers ke saath sum-based condition pe window nahi chalti; wahan prefix sum + hash map chahiye.</li>
+<li>A sliding window is a contiguous window where <code>right</code> always moves forward and <code>left</code> moves only when the window is invalid.</li>
+<li>Neither pointer ever moves back, so there are <code>2n</code> moves in total &mdash; amortised <code>O(n)</code>.</li>
+<li>The template has three steps: grow (take in the right element), shrink (<code>while</code> invalid), record (update the answer).</li>
+<li>Always record <em>after</em> shrinking, because only then is the window valid.</li>
+<li>The requirement is that the condition breaks as the window grows and improves as it shrinks. Without that a window does not work.</li>
+<li>Counting inside the window needs a <code>Map</code>, not a <code>Set</code> &mdash; removing one copy does not remove the type.</li>
+<li>Delete a key when its count hits zero, or <code>size</code> stays wrong.</li>
+<li>Fruits Into Baskets is &ldquo;the longest subarray with at most 2 distinct values&rdquo;.</li>
+<li>Max Consecutive Ones III is the same thing with a single <code>zeros</code> counter as the state.</li>
+<li>In Maximum Erasure Value the shrink comes first and the grow second, because a duplicate must never get in.</li>
+<li>Grumpy Bookstore Owner is a fixed-size window: one line drops the old element instead of a shrink loop.</li>
+<li>A sum condition with negative numbers needs prefix sums and a hash map, not a window.</li>
 </ul>
+

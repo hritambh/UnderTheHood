@@ -61,7 +61,7 @@ function nthUglySlow(n: number): number {
     for (const p of [2, 3, 5]) {
       while (v % p === 0) v /= p;      // us prime ko nichod do
     }
-    return v === 1;                     // kuch aur bacha to ugly nahi
+    return v === 1;                     // anything left over means not ugly
   };
 
   let count = 0, x = 0;
@@ -91,7 +91,7 @@ function nthUglySlow(n: number): number {
 <svg viewBox="0 0 640 250" role="img" aria-label="Three pointers walk the growing ugly list; each produces a candidate by multiplying by two, three or five, the smallest candidate becomes the next ugly number, and every pointer that produced it moves forward">
 <defs><marker id="ah-ugly-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="22" class="sub">ugly list (ban rahi hai)</text>
+<text x="20" y="22" class="sub">the ugly list, being built</text>
 <rect x="20" y="32" width="52" height="30" rx="4" class="box hi"/><text x="46" y="52" text-anchor="middle" class="lbl">1</text>
 <rect x="76" y="32" width="52" height="30" rx="4" class="box hi"/><text x="102" y="52" text-anchor="middle" class="lbl">2</text>
 <rect x="132" y="32" width="52" height="30" rx="4" class="box hi"/><text x="158" y="52" text-anchor="middle" class="lbl">3</text>
@@ -114,9 +114,9 @@ function nthUglySlow(n: number): number {
 <line x1="330" y1="68" x2="398" y2="90" class="arr dim" marker-end="url(#ah-ugly-idea)"/>
 <line x1="80" y1="92" x2="398" y2="125" class="arr dim" marker-end="url(#ah-ugly-idea)"/>
 
-<text x="320" y="180" text-anchor="middle" class="lbl">sabse chhota candidate = agla ugly number</text>
-<text x="320" y="202" text-anchor="middle" class="sub">jis-jis pointer ne wo candidate banaya tha, wo sab aage badhte hain</text>
-<text x="320" y="226" text-anchor="middle" class="sub">“sab” isliye, kyunki 2×3 aur 3×2 dono 6 dete hain — warna 6 do baar list me aa jaata</text>
+<text x="320" y="180" text-anchor="middle" class="lbl">the smallest candidate = agla ugly number</text>
+<text x="320" y="202" text-anchor="middle" class="sub">jis-jis pointer ne wo candidate banaya tha, wo all of them move</text>
+<text x="320" y="226" text-anchor="middle" class="sub">“every” because 2×3 and 3×2 both give 6 — otherwise 6 enters the list twice</text>
 </svg>
 </div>
 
@@ -174,7 +174,7 @@ function nthUglySlow(n: number): number {
 <line x1="250" y1="90" x2="250" y2="68" class="arr" marker-end="url(#ah-ugly-walk)"/>
 <text x="250" y="106" text-anchor="middle" class="lbl">i5 = 3</text>
 
-<text x="320" y="162" text-anchor="middle" class="sub">i5 sabse peeche hai, kyunki ×5 jaldi bade numbers de deta hai</text>
+<text x="320" y="162" text-anchor="middle" class="sub">i5 lags furthest behind, because ×5 reaches big numbers fastest</text>
 </svg>
 </div>
 
@@ -184,19 +184,19 @@ function nthUgly(n: number): number {
   const ugly = new Array&lt;number&gt;(n);
   ugly[0] = 1;                          // pehla ugly number
 
-  let i2 = 0, i3 = 0, i5 = 0;           // teen pointers, teeno isi list me
+  let i2 = 0, i3 = 0, i5 = 0;           // three pointers, all into this same list
 
   for (let i = 1; i &lt; n; i++) {
     const n2 = ugly[i2] * 2;
     const n3 = ugly[i3] * 3;
     const n5 = ugly[i5] * 5;
 
-    const next = Math.min(n2, n3, n5);  // sabse chhota candidate
+    const next = Math.min(n2, n3, n5);  // the smallest candidate
     ugly[i] = next;
 
-    if (next === n2) i2++;              // if, else if NAHI
-    if (next === n3) i3++;              // duplicate rokne ke liye
-    if (next === n5) i5++;              // sab aage badhte hain
+    if (next === n2) i2++;              // if, NOT else if
+    if (next === n3) i3++;              // to stop duplicates
+    if (next === n5) i5++;              // all of them move
   }
   return ugly[n - 1];
 }</code></pre>
@@ -217,7 +217,7 @@ function nthUgly(n: number): number {
 function nthSuperUgly(n: number, primes: number[]): number {
   const ugly = new Array&lt;number&gt;(n);
   ugly[0] = 1;
-  const idx = new Array(primes.length).fill(0);   // har prime ka apna pointer
+  const idx = new Array(primes.length).fill(0);   // one pointer per prime
 
   for (let i = 1; i &lt; n; i++) {
     let next = Infinity;
@@ -226,7 +226,7 @@ function nthSuperUgly(n: number, primes: number[]): number {
     }
     ugly[i] = next;
     for (let p = 0; p &lt; primes.length; p++) {
-      if (ugly[idx[p]] * primes[p] === next) idx[p]++;   // phir se: sab
+      if (ugly[idx[p]] * primes[p] === next) idx[p]++;   // again: all of them
     }
   }
   return ugly[n - 1];

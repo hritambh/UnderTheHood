@@ -1,6 +1,6 @@
 <!--
 title: Symmetric vs Asymmetric Encryption
-summary: Ek taala jiski ek hi chaabi hai, aur ek jiski do. Symmetric fast hai par chaabi pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par slow hai — isliye asli duniya me dono saath chalte hain.
+summary: Ek taala jiski ek hi chaabi hai, aur ek jiski do. Symmetric fast hai par chaabi pahunchane ka problem deta hai; asymmetric wo problem solve karta hai par slow hai — isliye asli duniya me both together chalte hain.
 category: Cryptography
 order: 20
 related: hashing-vs-encryption, authentication-authorisation, cors
@@ -11,8 +11,8 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <p>Encryption ka matlab hai: data ko ek key ke saath aisa bana dena ki bina key ke koi padh na sake. Do families hain, aur farak sirf ek baat ka hai &mdash; <strong>band karne aur kholne wali key ek hi hai, ya do alag?</strong></p>
 
 <ul>
-<li><strong>Symmetric</strong>: ek hi secret key dono taraf. Jo band karta hai aur jo kholta hai, dono ke paas wahi key honi chahiye. Aaj ka standard <strong>AES-256-GCM</strong> hai.</li>
-<li><strong>Asymmetric</strong> (public-key): ek jodi &mdash; ek <strong>public key</strong> jo sab ko de sakte ho, aur ek <strong>private key</strong> jo kabhi kisi ko nahi. Public se band kiya hua sirf private se khulta hai. Aaj ke standards <strong>RSA</strong> aur <strong>ECC</strong> hain.</li>
+<li><strong>Symmetric</strong>: ek hi secret key dono taraf. Jo band karta hai aur jo kholta hai, dono ke paas wahi key honi chahiye. Aaj ka stind <strong>AES-256-GCM</strong> hai.</li>
+<li><strong>Asymmetric</strong> (public-key): ek jodi &mdash; ek <strong>public key</strong> jo sab ko de sakte ho, aur ek <strong>private key</strong> jo kabhi kisi ko nahi. Public se band kiya hua sirf private se khulta hai. Aaj ke stinds <strong>RSA</strong> aur <strong>ECC</strong> hain.</li>
 </ul>
 
 <p>Asymmetric ulta bhi chalta hai, aur wahi usse itna kaam ka banata hai: private key se band kiya hua har koi public key se khol sakta hai. Wo chhupane ke liye nahi, <em>sabit karne</em> ke liye hai &mdash; yahi <strong>digital signature</strong> hai.</p>
@@ -37,7 +37,7 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <p>Do taale, do kahaniyan.</p>
 
 <ul>
-<li><strong>Symmetric = ghar ka taala.</strong> Ek chaabi, jo band bhi karti hai aur kholti bhi. fast, cheap, roz ka kaam. Par agar tujhe apne dost ko andar aane dena hai, to chaabi uske paas pahunchani padegi &mdash; aur raaste me chaabi churai ja sakti hai. <strong>Yahi key distribution problem hai.</strong></li>
+<li><strong>Symmetric = ghar ka taala.</strong> Ek chaabi, jo band bhi karti hai aur kholti bhi. fast, cheap, roz ka kaam. Par agar tujhe apne dost ko in aane dena hai, to chaabi uske paas pahunchani padegi &mdash; aur raaste me chaabi churai ja sakti hai. <strong>Yahi key distribution problem hai.</strong></li>
 <li><strong>Asymmetric = letterbox wala taala.</strong> Tera letterbox gali me laga hai aur usme slot khula hai &mdash; koi bhi usme chitthi daal sakta hai (public key). Par khol sirf tu sakta hai, apni chaabi se (private key). Chitthi daalne wale ko tujhse pehle milne ki zaroorat hi nahi.</li>
 <li><strong>Signature = mohar.</strong> Tu apni mohar se kaagaz pe nishaan laga deta hai. Mohar banane wala sirf tu hai, par pehchan koi bhi sakta hai. Isse kaagaz chhupta nahi &mdash; isse sabit hota hai ki kaagaz tere paas se aaya.</li>
 <li><strong>Hybrid = letterbox se ghar ki chaabi bhejna.</strong> Dost teri letterbox me ghar ki nayi chaabi daal deta hai. Uske baad tum dono us fast wale taale se kaam chalate ho.</li>
@@ -64,28 +64,28 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 <defs><marker id="ah-sae-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-sae-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
 
-<text x="20" y="20" class="sub">bina certificate ke</text>
+<text x="20" y="20" class="sub">without a certificate</text>
 <rect x="20" y="30" width="110" height="44" rx="7" class="box"/>
 <text x="75" y="58" text-anchor="middle" class="lbl">Client</text>
 
 <rect x="240" y="30" width="150" height="44" rx="7" class="box warn"/>
 <text x="315" y="48" text-anchor="middle" class="lbl">Attacker</text>
-<text x="315" y="65" text-anchor="middle" class="sub">apni public key deta hai</text>
+<text x="315" y="65" text-anchor="middle" class="sub">hands over his own public key</text>
 
 <rect x="500" y="30" width="120" height="44" rx="7" class="box"/>
 <text x="560" y="58" text-anchor="middle" class="lbl">Server</text>
 
 <line x1="130" y1="52" x2="238" y2="52" class="arr warnline" marker-end="url(#ah-sae-warn)"/>
 <line x1="390" y1="52" x2="498" y2="52" class="arr warnline" marker-end="url(#ah-sae-warn)"/>
-<text x="315" y="92" text-anchor="middle" class="sub">beech me sab padh leta hai, dono taraf sab normal lagta hai</text>
+<text x="315" y="92" text-anchor="middle" class="sub">reads everything in the middle, and both sides see nothing odd</text>
 
-<text x="20" y="140" class="sub">certificate ke saath</text>
+<text x="20" y="140" class="sub">with a certificate</text>
 <rect x="20" y="150" width="110" height="44" rx="7" class="box"/>
 <text x="75" y="178" text-anchor="middle" class="lbl">Client</text>
 
 <rect x="240" y="150" width="150" height="44" rx="7" class="box warn"/>
 <text x="315" y="168" text-anchor="middle" class="lbl">Attacker</text>
-<text x="315" y="185" text-anchor="middle" class="sub">signature nakli nahi bana sakta</text>
+<text x="315" y="185" text-anchor="middle" class="sub">cannot forge the signature</text>
 
 <rect x="500" y="150" width="120" height="44" rx="7" class="box hi"/>
 <text x="560" y="168" text-anchor="middle" class="lbl">Server</text>
@@ -93,8 +93,8 @@ tags: concept/Cryptography, concept/Encryption, concept/Key Management, role/Int
 
 <line x1="130" y1="172" x2="238" y2="172" class="arr" marker-end="url(#ah-sae-attack)"/>
 <line x1="390" y1="172" x2="498" y2="172" class="arr faint"/>
-<text x="315" y="216" text-anchor="middle" class="sub">client CA ki public key pehle se jaanta hai → fake cert reject</text>
-<text x="320" y="240" text-anchor="middle" class="sub">asli sawaal “kaise chhupaun” nahi, “ye key sach me kiski hai” hai</text>
+<text x="315" y="216" text-anchor="middle" class="sub">the client already knows the CA's public key → a fake cert is rejected</text>
+<text x="320" y="240" text-anchor="middle" class="sub">the real question is not “how do I hide it” but “whose key is this really”</text>
 </svg>
 </div>
 
@@ -111,7 +111,7 @@ export class CryptoService {
     const cipher = crypto.createCipheriv(
       'aes-256-ecb',                               // 2. ECB mode
       KEY,
-      null,                                        // 3. koi IV nahi
+      null,                                        // 3. no IV
     );
     return cipher.update(text, 'utf8', 'hex') + cipher.final('hex');
   }
@@ -129,7 +129,7 @@ export class CryptoService {
 
 <pre><code>// MAT likho — asymmetric ko bulk data pe lagana
 const encrypted = crypto.publicEncrypt(publicKey, Buffer.from(bigPayload));
-// 190 bytes se bada -&gt; error; aur AES se hazaaron guna slow</code></pre>
+// over 190 bytes -&gt; error; and thousands of times slower than AES</code></pre>
 
 <!-- section: defence -->
 <p>Teen cheezein theek karni hain: mode, key ka ghar, aur integrity.</p>
@@ -138,18 +138,18 @@ const encrypted = crypto.publicEncrypt(publicKey, Buffer.from(bigPayload));
 import * as crypto from 'crypto';
 
 export class CryptoService {
-  // key KMS/secret manager se aati hai, code se nahi
+  // the key comes from KMS or a secret manager, not from code
   constructor(private readonly key: Buffer) {}   // 32 bytes
 
   encrypt(text: string) {
-    const iv = crypto.randomBytes(12);           // har baar naya
+    const iv = crypto.randomBytes(12);           // a new one each time
     const cipher = crypto.createCipheriv('aes-256-gcm', this.key, iv);
 
     const data = Buffer.concat([
       cipher.update(text, 'utf8'),
       cipher.final(),
     ]);
-    const tag = cipher.getAuthTag();             // tampering pakadta hai
+    const tag = cipher.getAuthTag();             // catches tampering
 
     return { iv: iv.toString('base64'),
              tag: tag.toString('base64'),
@@ -159,7 +159,7 @@ export class CryptoService {
   decrypt(p: { iv: string; tag: string; data: string }): string {
     const d = crypto.createDecipheriv(
       'aes-256-gcm', this.key, Buffer.from(p.iv, 'base64'));
-    d.setAuthTag(Buffer.from(p.tag, 'base64'));  // galat tag -&gt; throw
+    d.setAuthTag(Buffer.from(p.tag, 'base64'));  // a wrong tag -&gt; throws
     return Buffer.concat([
       d.update(Buffer.from(p.data, 'base64')),
       d.final(),
@@ -183,7 +183,7 @@ export class CryptoService {
 <defs><marker id="ah-sae-hybrid" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="20" y="30" width="130" height="50" rx="7" class="box"/>
-<text x="85" y="52" text-anchor="middle" class="lbl">Bada payload</text>
+<text x="85" y="52" text-anchor="middle" class="lbl">Large payload</text>
 <text x="85" y="69" text-anchor="middle" class="sub">10 MB</text>
 
 <rect x="190" y="30" width="140" height="50" rx="7" class="box hi"/>
@@ -191,16 +191,16 @@ export class CryptoService {
 <text x="260" y="69" text-anchor="middle" class="sub">naya random key, fast</text>
 
 <rect x="190" y="110" width="140" height="50" rx="7" class="box hi"/>
-<text x="260" y="132" text-anchor="middle" class="lbl">wo AES key</text>
-<text x="260" y="149" text-anchor="middle" class="sub">sirf 32 bytes</text>
+<text x="260" y="132" text-anchor="middle" class="lbl">that AES key</text>
+<text x="260" y="149" text-anchor="middle" class="sub">only 32 bytes</text>
 
 <rect x="370" y="110" width="140" height="50" rx="7" class="box"/>
 <text x="440" y="132" text-anchor="middle" class="lbl">RSA / ECC</text>
-<text x="440" y="149" text-anchor="middle" class="sub">public key se band</text>
+<text x="440" y="149" text-anchor="middle" class="sub">locked with the public key</text>
 
 <rect x="540" y="60" width="80" height="70" rx="7" class="box"/>
 <text x="580" y="90" text-anchor="middle" class="lbl">bhejo</text>
-<text x="580" y="108" text-anchor="middle" class="sub">dono saath</text>
+<text x="580" y="108" text-anchor="middle" class="sub">both together</text>
 
 <line x1="150" y1="55" x2="188" y2="55" class="arr" marker-end="url(#ah-sae-hybrid)"/>
 <line x1="260" y1="82" x2="260" y2="108" class="arr dim" marker-end="url(#ah-sae-hybrid)"/>
@@ -208,7 +208,7 @@ export class CryptoService {
 <line x1="330" y1="55" x2="538" y2="80" class="arr" marker-end="url(#ah-sae-hybrid)"/>
 <line x1="510" y1="135" x2="538" y2="115" class="arr" marker-end="url(#ah-sae-hybrid)"/>
 
-<text x="320" y="192" text-anchor="middle" class="sub">slow asymmetric sirf 32 bytes pe chala; 10 MB fast symmetric se gaya</text>
+<text x="320" y="192" text-anchor="middle" class="sub">slow asymmetric only 32 bytes pe chala; 10 MB fast symmetric se gaya</text>
 </svg>
 </div>
 
@@ -218,7 +218,7 @@ export class CryptoService {
 <li><strong>Envelope encryption.</strong> Har record ka apna data key, aur wo data key ek master key se encrypted. Rotate karna cheap ho jaata hai: master badlo, saara data dobara encrypt mat karo.</li>
 <li><strong>Key rotation ki aadat.</strong> Har key me ek version id rakho aur usse ciphertext ke saath store karo, taaki purana data abhi bhi khul sake. Ye din 1 pe banana padta hai; baad me retrofit karna dard hai.</li>
 <li><strong>TLS har jagah.</strong> At-rest encryption tab bekaar hai jab wahi data network pe plaintext jaa raha ho.</li>
-<li><strong>Private keys HSM me</strong> ya KMS ke andar, jahan se wo nikal hi nahi sakti &mdash; sign karne ka kaam wahin hota hai.</li>
+<li><strong>Private keys HSM me</strong> ya KMS ke in, jahan se wo nikal hi nahi sakti &mdash; sign karne ka kaam wahin hota hai.</li>
 <li><strong>Short-lived certificates.</strong> 90 din ke certs, automatic renewal ke saath. Leak hone ki window chhoti rehti hai.</li>
 <li><strong>Kya encrypt karna hai, soch ke chuno.</strong> Sab kuch encrypt karna sab kuch slow aur un-queryable bana deta hai. PII aur credentials pe focus karo.</li>
 </ul>
@@ -260,7 +260,7 @@ export class CryptoService {
 <li><strong>&ldquo;Sab kuch asymmetric se encrypt kar dete hain.&rdquo;</strong> Size limit aur speed dono rok dete hain. Hybrid hi sahi design hai, shortcut nahi.</li>
 <li><strong>&ldquo;IV secret rakhna chahiye.&rdquo;</strong> IV secret nahi hai, wo ciphertext ke saath jaata hai. Shart sirf itni hai ki ek key ke saath wahi IV dobara use na ho &mdash; GCM me IV reuse key ko hi khatam kar deta hai.</li>
 <li><strong>&ldquo;Encryption se tampering bhi ruk jaata hai.&rdquo;</strong> Nahi. ECB/CBC me attacker bytes badal sakta hai. GCM jaisa authenticated mode, ya alag se HMAC chahiye.</li>
-<li><strong>&ldquo;Apna encryption likh lete hain.&rdquo;</strong> Kabhi nahi. Library use karo, standard mode use karo, aur defaults pe trust karo.</li>
+<li><strong>&ldquo;Apna encryption likh lete hain.&rdquo;</strong> Kabhi nahi. Library use karo, stind mode use karo, aur defaults pe trust karo.</li>
 <li><strong>&ldquo;Private key se encrypt karna extra secure hai.&rdquo;</strong> Private key se band kiya hua har koi khol sakta hai &mdash; wo signing hai, secrecy nahi.</li>
 <li><strong>&ldquo;Key env variable me hai, to secure hai.&rdquo;</strong> Env variables crash dumps, process listings aur logs me aa jaate hain. KMS behtar hai.</li>
 <li><strong>&ldquo;Certificate hai matlab connection secure hai.&rdquo;</strong> Sirf tab, jab client usse <em>verify</em> kar raha ho. HTTP client me <code>rejectUnauthorized: false</code> likhna poora point khatam kar deta hai.</li>
@@ -271,7 +271,7 @@ export class CryptoService {
 
 <p><strong>&ldquo;What is the difference between symmetric and asymmetric encryption?&rdquo;</strong> &mdash; &ldquo;Symmetric me ek hi key band aur khol dono karti hai &mdash; AES. Wo bahut fast hai, par dono taraf wahi key honi chahiye, aur usse safely pahunchana hi asli problem hai. Asymmetric me ek jodi hoti hai: public key sab ko di ja sakti hai, private key kabhi nahi. Public se band kiya hua sirf private se khulta hai, to key pehle se share karne ki zaroorat nahi. Par wo hazaaron guna slow hai aur ek baar me chhota data hi le sakta hai. Isliye asli systems hybrid chalate hain.&rdquo;</p>
 
-<p><strong>&ldquo;How does hybrid encryption work?&rdquo;</strong> &mdash; &ldquo;Ek random AES key banao, usse poora payload encrypt karo, phir usi AES key ko receiver ki public key se encrypt karo, aur dono saath bhej do. Receiver apni private key se AES key kholta hai aur usse payload. slow asymmetric sirf 32 bytes pe chala. HTTPS yahi karta hai.&rdquo;</p>
+<p><strong>&ldquo;How does hybrid encryption work?&rdquo;</strong> &mdash; &ldquo;Ek random AES key banao, usse poora payload encrypt karo, phir usi AES key ko receiver ki public key se encrypt karo, aur both together bhej do. Receiver apni private key se AES key kholta hai aur usse payload. slow asymmetric only 32 bytes pe chala. HTTPS yahi karta hai.&rdquo;</p>
 
 <p><strong>&ldquo;What is a digital signature?&rdquo;</strong> &mdash; &ldquo;Ulta istemaal. Data ka hash lo aur usse apni private key se sign karo. Koi bhi tumhari public key se verify kar sakta hai ki wo tumse aaya hai aur badla nahi gaya. Ye chhupata kuch nahi &mdash; ye authenticity aur integrity deta hai. JWT ka RS256 yahi hai.&rdquo;</p>
 
@@ -292,7 +292,7 @@ export class CryptoService {
 
 <!-- section: revision -->
 <ul>
-<li>Symmetric encryption me ek hi key band aur khol dono karti hai &mdash; AES-256-GCM aaj ka standard hai.</li>
+<li>Symmetric encryption me ek hi key band aur khol dono karti hai &mdash; AES-256-GCM aaj ka stind hai.</li>
 <li>Asymmetric me ek jodi hoti hai: public key sab ko di ja sakti hai, private key kabhi nahi.</li>
 <li>Public key se band kiya hua sirf private se khulta hai &mdash; isliye key pehle se share karne ki zaroorat nahi.</li>
 <li>Private key se band kiya hua har koi khol sakta hai &mdash; wo chhupana nahi, signature hai.</li>

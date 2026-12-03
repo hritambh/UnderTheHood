@@ -1,6 +1,6 @@
 <!--
 title: How Kafka Stores and Delivers a Message
-summary: Kafka andar se ek queue nahi, ek append-only log hai jo disk pe padi rehti hai. Partitions, offsets, consumer groups aur wo ek baat jo sab samjha deti hai — Kafka message delete nahi karta, consumer apni jagah yaad rakhta hai.
+summary: Kafka in se ek queue nahi, ek append-only log hai jo disk pe padi rehti hai. Partitions, offsets, consumer groups aur wo ek baat jo sab samjha deti hai — Kafka message delete nahi karta, consumer apni jagah yaad rakhta hai.
 category: Kafka
 order: 50
 related: rabbitmq-routing, notification-service, redis-persistence, hook-orchestrator
@@ -28,7 +28,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <p>Andar dekhne ke baad ye cheezein apne aap samajh aati hain:</p>
 
 <ul>
-<li><strong>&ldquo;Order guarantee&rdquo; ka asli matlab.</strong> Kafka order sirf <em>ek partition</em> ke andar deta hai, topic ke andar nahi. Isliye &ldquo;ek user ke saare events in order&rdquo; chahiye to user id ko key banana padta hai. Ye aadhe production bugs ki jadd hai.</li>
+<li><strong>&ldquo;Order guarantee&rdquo; ka asli matlab.</strong> Kafka order sirf <em>ek partition</em> ke in deta hai, topic ke in nahi. Isliye &ldquo;ek user ke saare events in order&rdquo; chahiye to user id ko key banana padta hai. Ye aadhe production bugs ki jadd hai.</li>
 <li><strong>Consumer lag kyun badhta hai, aur usme kya dekhna hai.</strong> Lag = latest offset &minus; committed offset. Wo ek number hai, aur usko dekhna seekh lo to debugging aadhi ho jaati hai.</li>
 <li><strong>Rebalance kyun dard deta hai.</strong> Ek consumer add ya remove hone pe poora group thodi der ruk jaata hai. Wajah partition assignment hai.</li>
 <li><strong>Duplicate messages kyun aate hain.</strong> Default delivery at-least-once hai. Consumer idempotent na ho to wo bug hai, Kafka ki galti nahi.</li>
@@ -44,7 +44,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 
 <rect x="20" y="110" width="100" height="50" rx="8" class="box"/>
 <text x="70" y="132" text-anchor="middle" class="lbl">Producer</text>
-<text x="70" y="149" text-anchor="middle" class="sub">key tay karta hai</text>
+<text x="70" y="149" text-anchor="middle" class="sub">the key decides</text>
 
 <rect x="165" y="20" width="230" height="230" rx="10" class="box faintbox"/>
 <text x="280" y="40" text-anchor="middle" class="sub">topic “orders”</text>
@@ -78,7 +78,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <line x1="380" y1="145" x2="453" y2="145" class="arr dim" marker-end="url(#ah-kafka-big)"/>
 <line x1="380" y1="211" x2="453" y2="211" class="arr dim" marker-end="url(#ah-kafka-big)"/>
 
-<text x="320" y="272" text-anchor="middle" class="sub">ek partition ko ek hi consumer milta hai — isiliye parallelism ki limit partition count hai</text>
+<text x="320" y="272" text-anchor="middle" class="sub">one partition goes to one consumer — so partition count caps parallelism</text>
 </svg>
 </div>
 
@@ -86,7 +86,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <li><strong>Topic</strong> &mdash; ek naam, jaise <code>orders</code>. Wo khud kuch store nahi karta.</li>
 <li><strong>Partition</strong> &mdash; asli log. Ek topic kai partitions me bata hota hai, aur har partition ek alag file-set hai, ek alag broker pe. <strong>Order sirf yahan guarantee hai.</strong></li>
 <li><strong>Broker</strong> &mdash; ek Kafka server. Har partition ka ek <em>leader</em> broker hota hai jo reads aur writes handle karta hai, aur kuch <em>followers</em> jo usse copy karte hain.</li>
-<li><strong>Consumer group</strong> &mdash; consumers ka ek jhund jo kaam baant lete hain. Har partition group ke andar exactly ek consumer ko milta hai. Do alag groups wahi data alag-alag padh sakte hain.</li>
+<li><strong>Consumer group</strong> &mdash; consumers ka ek jhund jo kaam baant lete hain. Har partition group ke in exactly ek consumer ko milta hai. Do alag groups wahi data alag-alag padh sakte hain.</li>
 </ul>
 
 <!-- section: walkthrough -->
@@ -96,7 +96,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <li><strong>Producer partition chunta hai.</strong> Agar message me key hai (jaise <code>customer_id</code>), to <code>hash(key) % partitions</code>. Key nahi hai to batches round-robin jaate hain. <strong>Yahi wo jagah hai jahan ordering tay hoti hai.</strong></li>
 <li><strong>Producer batch banata hai.</strong> Wo message ko turant nahi bhejta; <code>linger.ms</code> tak rukta hai aur usi partition ke aur messages ikatthe karta hai, phir ek saath, compressed bhejta hai.</li>
 <li><strong>Request leader broker ko jaati hai.</strong> Producer ko metadata se pata hai ki us partition ka leader kaun hai.</li>
-<li><strong>Leader log ke end me append karta hai.</strong> Message ko ek <strong>offset</strong> milta hai &mdash; ek badhta hua number, us partition ke andar. Append hamesha file ke end me hota hai, to disk seek nahi hoti &mdash; ye sequential write hai, aur isiliye itna fast hai.</li>
+<li><strong>Leader log ke end me append karta hai.</strong> Message ko ek <strong>offset</strong> milta hai &mdash; ek badhta hua number, us partition ke in. Append hamesha file ke end me hota hai, to disk seek nahi hoti &mdash; ye sequential write hai, aur isiliye itna fast hai.</li>
 <li><strong>Followers pull karte hain.</strong> Jo followers leader ke saath chal rahe hain, unhe <strong>ISR</strong> (in-sync replicas) kehte hain.</li>
 <li><strong>Ack wapas jaata hai.</strong> <code>acks=1</code> pe leader ke likhte hi; <code>acks=all</code> pe jab saare ISR likh chuke hon. Ye durability ka asli knob hai.</li>
 <li><strong>Consumer poll karta hai.</strong> Kafka push nahi karta &mdash; consumer apne offset se aage ka data maangta hai. Isiliye slow consumer broker ko nahi dubota.</li>
@@ -142,8 +142,8 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <line x1="378" y1="147" x2="458" y2="80" class="arr" marker-end="url(#ah-kafka-walk)"/>
 <line x1="540" y1="88" x2="540" y2="118" class="arr" marker-end="url(#ah-kafka-walk)"/>
 
-<text x="320" y="202" text-anchor="middle" class="sub">commit sirf ek bookmark hai — offset 49 wali message log me padi rehti hai</text>
-<text x="320" y="224" text-anchor="middle" class="sub">process pehle, commit baad me → crash pe wahi message dobara aata hai (at-least-once)</text>
+<text x="320" y="202" text-anchor="middle" class="sub">the commit is only a bookmark — the message at offset 49 stays in the log</text>
+<text x="320" y="224" text-anchor="middle" class="sub">process first, commit after → a crash replays the message (at-least-once)</text>
 </svg>
 </div>
 
@@ -169,10 +169,10 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <h4>Jo tu trust kar sakta hai</h4>
 
 <ul>
-<li><strong>Ek partition ke andar order.</strong> Jo pehle likha gaya, wo pehle padha jaayega, hamesha.</li>
+<li><strong>Ek partition ke in order.</strong> Jo pehle likha gaya, wo pehle padha jaayega, hamesha.</li>
 <li><strong>Durability, <code>acks=all</code> ke saath.</strong> Message tab tak acknowledged nahi hota jab tak saare in-sync replicas usse likh na lein.</li>
 <li><strong>At-least-once delivery</strong> default setup me.</li>
-<li><strong>Replay.</strong> Retention ke andar ka data kisi bhi offset ya timestamp se dobara padha ja sakta hai.</li>
+<li><strong>Replay.</strong> Retention ke in ka data kisi bhi offset ya timestamp se dobara padha ja sakta hai.</li>
 <li><strong>Consumer isolation.</strong> Ek group ka slow hona doosre group ko affect nahi karta.</li>
 </ul>
 
@@ -180,7 +180,7 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 
 <ul>
 <li><strong>&ldquo;Topic me order guarantee hai.&rdquo;</strong> Nahi &mdash; sirf partition me. Teen partitions matlab teen alag timelines.</li>
-<li><strong>&ldquo;Exactly-once by default hai.&rdquo;</strong> Nahi. Wo transactions aur idempotent producer ke saath aata hai, aur sirf Kafka ke andar (read-process-write). Tera external DB write usme nahi aata.</li>
+<li><strong>&ldquo;Exactly-once by default hai.&rdquo;</strong> Nahi. Wo transactions aur idempotent producer ke saath aata hai, aur sirf Kafka ke in (read-process-write). Tera external DB write usme nahi aata.</li>
 <li><strong>&ldquo;Consumer ke padhte hi message delete ho jaata hai.&rdquo;</strong> Nahi &mdash; sirf offset aage badhta hai. Data retention tak wahi padi rehti hai.</li>
 <li><strong>&ldquo;<code>acks=all</code> matlab data disk pe hai.&rdquo;</strong> Nahi &mdash; wo replicas ke page cache me ho sakta hai. <code>fsync</code> alag setting hai, aur Kafka durability ke liye replication pe tikta hai, disk flush pe nahi.</li>
 <li><strong>&ldquo;Zyada consumers matlab zyada throughput.&rdquo;</strong> Partitions se zyada consumers bekaar baithte hain. Limit partition count hai.</li>
@@ -235,17 +235,17 @@ tags: tech/Kafka, concept/Messaging, concept/Queues, concept/Durability, role/In
 <!-- section: tryIt -->
 <p>Ye saare commands Kafka ke apne <code>bin/</code> folder se chalte hain, ek default install pe.</p>
 
-<pre><code># 3 partitions ka topic banao
+<pre><code># create a topic with 3 partitions
 bin/kafka-topics.sh --create --topic orders \
   --bootstrap-server localhost:9092 --partitions 3 --replication-factor 1
 
-# leader aur ISR dekho
+# look at the leader and ISR
 bin/kafka-topics.sh --describe --topic orders \
   --bootstrap-server localhost:9092</code></pre>
 
 <p>Output me har partition ki <code>Leader</code>, <code>Replicas</code> aur <code>Isr</code> list dikhti hai. ISR replicas se chhoti ho, to koi follower peeche chal raha hai.</p>
 
-<pre><code># key ke saath likho — dekho ki ek key hamesha ek partition me jaati hai
+<pre><code># write with a key — watch one key always land in one partition
 bin/kafka-console-producer.sh --topic orders \
   --bootstrap-server localhost:9092 \
   --property "parse.key=true" --property "key.separator=:"
@@ -253,14 +253,14 @@ bin/kafka-console-producer.sh --topic orders \
 &gt; cust-2:order placed
 &gt; cust-1:order paid
 
-# shuru se padho, partition ke saath
+# read from the beginning, with the partition
 bin/kafka-console-consumer.sh --topic orders \
   --bootstrap-server localhost:9092 --from-beginning \
   --property print.partition=true --property print.key=true</code></pre>
 
 <p><code>cust-1</code> ke dono messages ek hi partition me dikhenge, aur usi order me. <code>cust-2</code> shayad kisi aur partition me. <strong>Yahi &ldquo;order per key&rdquo; ka matlab hai.</strong></p>
 
-<pre><code># consumer lag — production me sabse zyada dekha jaane wala command
+<pre><code># consumer lag — the most-run command in production
 bin/kafka-consumer-groups.sh --describe --group billing \
   --bootstrap-server localhost:9092</code></pre>
 
@@ -272,7 +272,7 @@ bin/kafka-consumer-groups.sh --describe --group billing \
 <li><strong>&ldquo;Kafka fast hai kyunki wo in-memory hai.&rdquo;</strong> Kafka sab kuch disk pe likhta hai. Wo fast hai kyunki likhna sequential hai aur padhna page cache se seedha socket pe jaata hai.</li>
 <li><strong>&ldquo;Zyada partitions matlab zyada fast.&rdquo;</strong> Ek had tak. Uske aage har partition ka apna overhead hai, aur rebalance slow ho jaata hai.</li>
 <li><strong>&ldquo;Consumer group ka matlab load balancing hai.&rdquo;</strong> Aadha sach. Partition assignment ki wajah se ek partition ko ek hi consumer milta hai &mdash; to ek &ldquo;heavy&rdquo; key wala partition ek consumer ko hi busy rakhta hai, chahe baaki khaali baithe hon.</li>
-<li><strong>&ldquo;Kafka transactions mere database write ko bhi cover karte hain.&rdquo;</strong> Nahi. Wo sirf Kafka ke andar hain. DB aur Kafka ko ek saath atomic karne ke liye outbox pattern chahiye.</li>
+<li><strong>&ldquo;Kafka transactions mere database write ko bhi cover karte hain.&rdquo;</strong> Nahi. Wo sirf Kafka ke in hain. DB aur Kafka ko ek saath atomic karne ke liye outbox pattern chahiye.</li>
 <li><strong>&ldquo;Offset commit karna message ko delete kar deta hai.&rdquo;</strong> Offset ek alag topic me likha ek bookmark hai. Asli message ko usse koi lena-dena nahi.</li>
 <li><strong>&ldquo;<code>acks=all</code> data ko disk pe fsync karta hai.&rdquo;</strong> Nahi &mdash; wo replicas tak pahunchne ka wait karta hai. Durability replication se aati hai, flush se nahi.</li>
 </ul>
@@ -280,7 +280,7 @@ bin/kafka-consumer-groups.sh --describe --group billing \
 <!-- section: revision -->
 <ul>
 <li>Kafka ek partitioned, append-only log hai &mdash; message delete nahi hota, consumer apna offset yaad rakhta hai.</li>
-<li>Topic sirf ek naam hai; asli log partition hai, aur order sirf ek partition ke andar guarantee hai.</li>
+<li>Topic sirf ek naam hai; asli log partition hai, aur order sirf ek partition ke in guarantee hai.</li>
 <li>Producer key se partition chunta hai (<code>hash(key) % partitions</code>), isliye &ldquo;per user order&rdquo; ke liye user id ko key banao.</li>
 <li>Har partition ka ek leader broker hota hai jo reads aur writes handle karta hai; followers usse copy karte hain aur ISR kehlate hain.</li>
 <li>Consumer group me har partition exactly ek consumer ko milta hai &mdash; isliye parallelism ki limit partition count hai.</li>
@@ -291,5 +291,5 @@ bin/kafka-consumer-groups.sh --describe --group billing \
 <li><code>enable.idempotence=true</code> producer retry se bante duplicates rokta hai.</li>
 <li>Purana data segment file ke level pe delete hota hai; <code>compact</code> policy har key ki sirf aakhri value rakhti hai.</li>
 <li>Consumer lag = log end offset &minus; committed offset; yahi pehla number hai jo production me dekha jaata hai.</li>
-<li>Kafka transactions sirf Kafka ke andar hain &mdash; DB ke saath atomicity ke liye outbox pattern chahiye.</li>
+<li>Kafka transactions sirf Kafka ke in hain &mdash; DB ke saath atomicity ke liye outbox pattern chahiye.</li>
 </ul>

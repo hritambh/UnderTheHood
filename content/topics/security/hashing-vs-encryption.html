@@ -66,7 +66,7 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 
 <rect x="20" y="100" width="120" height="56" rx="8" class="box warn"/>
 <text x="80" y="124" text-anchor="middle" class="lbl">DB dump</text>
-<text x="80" y="142" text-anchor="middle" class="sub">attacker ke paas</text>
+<text x="80" y="142" text-anchor="middle" class="sub">in the attacker's hands</text>
 
 <rect x="230" y="20" width="180" height="50" rx="8" class="box warn"/>
 <text x="320" y="40" text-anchor="middle" class="lbl">Base64 / encrypted</text>
@@ -90,13 +90,13 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 <text x="545" y="130" text-anchor="middle" class="lbl">minutes</text>
 <rect x="470" y="180" width="150" height="50" rx="8" class="box hi"/>
 <text x="545" y="204" text-anchor="middle" class="lbl">saal</text>
-<text x="545" y="221" text-anchor="middle" class="sub">har user ke liye alag</text>
+<text x="545" y="221" text-anchor="middle" class="sub">different for every user</text>
 
 <line x1="410" y1="45" x2="468" y2="45" class="arr warnline" marker-end="url(#ah-hve-warn)"/>
 <line x1="410" y1="125" x2="468" y2="125" class="arr warnline" marker-end="url(#ah-hve-warn)"/>
 <line x1="410" y1="205" x2="468" y2="205" class="arr" marker-end="url(#ah-hve-attack)"/>
 
-<text x="320" y="254" text-anchor="middle" class="sub">salt pre-computed tables kaatta hai; slow hash har guess ko expensive banata hai</text>
+<text x="320" y="254" text-anchor="middle" class="sub">the salt kills pre-computed tables; a slow hash makes every guess expensive</text>
 </svg>
 </div>
 
@@ -110,7 +110,7 @@ import * as crypto from 'crypto';
 export class UsersService {
   async register(email: string, password: string) {
     const hash = crypto
-      .createHash('sha256')          // &lt;- yahi galat line hai
+      .createHash('sha256')          // &lt;- this is the wrong line
       .update(password)
       .digest('hex');
 
@@ -130,22 +130,22 @@ export class UsersService {
 
 <p>Aur ye wala usse bhi bura hai:</p>
 
-<pre><code>// MAT likho — ye hashing hai hi nahi
+<pre><code>// DO NOT write this — it is not hashing at all
 const stored = Buffer.from(password).toString('base64');
-// "123456" -&gt; "MTIzNDU2"  — ek line me wapas plaintext</code></pre>
+// "123456" -&gt; "MTIzNDU2"  — back to plaintext in one line</code></pre>
 
 <!-- section: defence -->
-<p>Ek <strong>slow, salted</strong> password hash use karo. Library khud salt banati hai aur usse hash ke andar hi rakh leti hai.</p>
+<p>Ek <strong>slow, salted</strong> password hash use karo. Library khud salt banati hai aur usse hash ke in hi rakh leti hai.</p>
 
 <pre><code>// users.service.ts  —  theek tareeka
 import * as bcrypt from 'bcrypt';
 
-const COST = 12;   // 2^12 rounds; hardware ke saath badhao
+const COST = 12;   // 2^12 rounds; raise it as hardware improves
 
 @Injectable()
 export class UsersService {
   async register(email: string, password: string) {
-    const hash = await bcrypt.hash(password, COST);  // salt andar hi hai
+    const hash = await bcrypt.hash(password, COST);  // salt in hi hai
     return this.repo.save({ email, password: hash });
   }
 
@@ -193,7 +193,7 @@ export class UsersService {
 <text x="370" y="65" text-anchor="middle" class="sub">cost 12 — slow</text>
 
 <rect x="460" y="30" width="160" height="44" rx="7" class="box"/>
-<text x="540" y="48" text-anchor="middle" class="lbl">DB me ek string</text>
+<text x="540" y="48" text-anchor="middle" class="lbl">one string in the DB</text>
 <text x="540" y="65" text-anchor="middle" class="sub">$2b$12$salt+hash</text>
 
 <line x1="140" y1="52" x2="168" y2="52" class="arr" marker-end="url(#ah-hve-fix)"/>
@@ -207,7 +207,7 @@ export class UsersService {
 
 <rect x="170" y="136" width="110" height="44" rx="7" class="box hi"/>
 <text x="225" y="154" text-anchor="middle" class="lbl">wahi salt</text>
-<text x="225" y="171" text-anchor="middle" class="sub">string se padha</text>
+<text x="225" y="171" text-anchor="middle" class="sub">read out of the string</text>
 
 <rect x="310" y="136" width="120" height="44" rx="7" class="box hi"/>
 <text x="370" y="154" text-anchor="middle" class="lbl">bcrypt</text>
@@ -222,7 +222,7 @@ export class UsersService {
 <line x1="430" y1="158" x2="458" y2="158" class="arr" marker-end="url(#ah-hve-fix)"/>
 <line x1="540" y1="80" x2="540" y2="134" class="arr dim" marker-end="url(#ah-hve-fix)"/>
 
-<text x="320" y="210" text-anchor="middle" class="sub">plaintext password kabhi store nahi hota, aur kahin se wapas nahi nikalta</text>
+<text x="320" y="210" text-anchor="middle" class="sub">the plaintext password is never stored, and never comes back out</text>
 </svg>
 </div>
 
@@ -304,7 +304,7 @@ export class UsersService {
 
 <h4>Where it fits in a design</h4>
 
-<p>Kisi bhi design me jahan login hai, password hashing authentication service ke andar baithti hai &mdash; ek <code>hash()</code> aur ek <code>verify()</code>, aur bas. Uske aas-paas teen cheezein lagti hain: login endpoint pe rate limiting, MFA, aur login events ka log. Jo fields wapas padhni hain wo column-level encryption me jaati hain, key KMS me. Interview me yahi line bolni hoti hai: <strong>&ldquo;credentials hashed, PII encrypted, keys KMS me, aur dono kabhi aapas me badle nahi jaate.&rdquo;</strong> Iske aage <a href="authentication-authorisation.html">Authentication aur Authorisation</a> wala topic banta hai.</p>
+<p>Kisi bhi design me jahan login hai, password hashing authentication service ke in baithti hai &mdash; ek <code>hash()</code> aur ek <code>verify()</code>, aur bas. Uske aas-paas teen cheezein lagti hain: login endpoint pe rate limiting, MFA, aur login events ka log. Jo fields wapas padhni hain wo column-level encryption me jaati hain, key KMS me. Interview me yahi line bolni hoti hai: <strong>&ldquo;credentials hashed, PII encrypted, keys KMS me, aur dono kabhi aapas me badle nahi jaate.&rdquo;</strong> Iske aage <a href="authentication-authorisation.html">Authentication aur Authorisation</a> wala topic banta hai.</p>
 
 <!-- section: revision -->
 <ul>
@@ -315,7 +315,7 @@ export class UsersService {
 <li>MD5, SHA-1 aur SHA-256 passwords ke liye galat hain, kyunki wo fast hain &mdash; GPU arbon guesses per second karta hai.</li>
 <li>bcrypt, Argon2id ya scrypt use karo: ye jaan-boojh kar slow hain, aur unka cost parameter badhaya ja sakta hai.</li>
 <li>Salt ek per-user random value hai jo hash se pehle milti hai; wo do same passwords ke hash alag karti hai aur rainbow tables todti hai.</li>
-<li>Salt secret nahi hota &mdash; wo hash string ke andar hi stored rehta hai. Pepper secret hota hai aur DB se bahar.</li>
+<li>Salt secret nahi hota &mdash; wo hash string ke in hi stored rehta hai. Pepper secret hota hai aur DB se bahar.</li>
 <li>Hash compare karne ke liye library ka constant-time <code>compare</code> use karo, <code>===</code> nahi.</li>
 <li>User na mile tab bhi ek dummy hash chalao, warna response time bata deta hai ki email registered hai.</li>
 <li>bcrypt cost 12 lagbhag 250&nbsp;ms leta hai &mdash; ye asli CPU cost hai aur capacity planning me aata hai.</li>

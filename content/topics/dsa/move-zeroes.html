@@ -1,6 +1,6 @@
 <!--
 title: Move Zeroes, and the Write-Pointer Trick
-summary: Array ko jagah pe filter karna, bina nayi memory ke. Ek read pointer jo sab padhta hai, ek write pointer jo sirf rakhne laayak cheezein likhta hai — Move Zeroes se Remove Duplicates tak ek hi aadat.
+summary: Filtering an array in place, with no new memory. One read pointer that looks at everything, one write pointer that only places the keepers — the same habit from Move Zeroes to Remove Duplicates.
 category: Two Pointers
 order: 70
 related: two-sum, sliding-window, longest-subarray-sum-k
@@ -8,48 +8,48 @@ tags: concept/Two Pointers, concept/Arrays, role/LeetCode, role/Interview, compa
 -->
 
 <!-- section: problem -->
-<p>Ek array diya hai. Saare zeroes ko end me bhej do, aur baaki numbers ka <strong>aapas ka order waisa hi rehna chahiye</strong>. Kaam <strong>in place</strong> karna hai &mdash; nayi array nahi bana sakte.</p>
+<p>You are given an array. Move every zero to the end, and <strong>keep the other numbers in their original order</strong>. Do it <strong>in place</strong> &mdash; you cannot build a new array.</p>
 
-<h4>Problem: Move Zeroes (LeetCode 283)</h4>
+<h4>The problem: Move Zeroes (LeetCode 283)</h4>
 
 <ul>
-<li><strong>Input:</strong> <code>nums</code>, numbers ka array. Function kuch return nahi karta, array ko hi badalta hai.</li>
-<li><strong>Output:</strong> wahi array, non-zero elements apne order me aage, zeroes peeche.</li>
+<li><strong>Input:</strong> <code>nums</code>, an array of numbers. The function returns nothing; it changes the array.</li>
+<li><strong>Output:</strong> the same array, with the non-zero values in order at the front and the zeroes behind them.</li>
 <li><strong>Limits:</strong> <code>1 &lt;= nums.length &lt;= 10^4</code>, <code>-2^31 &lt;= nums[i] &lt;= 2^31 - 1</code>.</li>
 </ul>
 
-<p>Do shabd dhyaan se padho. <strong>&ldquo;In place&rdquo;</strong> matlab extra array nahi. <strong>&ldquo;Relative order&rdquo;</strong> matlab tu bas do ends se swap karke zeroes peeche nahi dhakel sakta &mdash; usse baaki numbers ka order bigad jaayega.</p>
+<p>Read two phrases carefully. <strong>&ldquo;In place&rdquo;</strong> means no extra array. <strong>&ldquo;Relative order&rdquo;</strong> means you cannot just swap from both ends to push zeroes back &mdash; that would scramble the rest.</p>
 
-<p class="note">One-line version: ek read pointer rakho jo har element dekhe, aur ek write pointer jo sirf rakhne wale elements likhe &mdash; aakhir me write pointer ke baad jo bacha, wahi phenkne laayak tha.</p>
+<p class="note">One-line version: keep a read pointer that looks at everything and a write pointer that only writes the keepers &mdash; whatever is left past the write pointer was the stuff you were throwing away.</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Output</th><th>Kyun</th></tr>
-<tr><td><code>[0, 1, 0, 3, 12]</code></td><td><code>[1, 3, 12, 0, 0]</code></td><td>Non-zeroes <code>1, 3, 12</code> usi order me aage; do zeroes peeche.</td></tr>
-<tr><td><code>[0]</code></td><td><code>[0]</code></td><td>Ek hi element, aur wo zero. Kuch nahi badalta.</td></tr>
-<tr><td><code>[0, 0, 1]</code></td><td><code>[1, 0, 0]</code></td><td>Ye tricky wala hai: pehla non-zero bahut peeche hai, to write pointer bahut der tak 0 pe khada rehta hai.</td></tr>
+<tr><th>Input</th><th>Output</th><th>Why</th></tr>
+<tr><td><code>[0, 1, 0, 3, 12]</code></td><td><code>[1, 3, 12, 0, 0]</code></td><td>The non-zeroes <code>1, 3, 12</code> keep their order at the front; two zeroes go behind.</td></tr>
+<tr><td><code>[0]</code></td><td><code>[0]</code></td><td>One element, and it is zero. Nothing changes.</td></tr>
+<tr><td><code>[0, 0, 1]</code></td><td><code>[1, 0, 0]</code></td><td>The tricky one: the first non-zero is far back, so the write pointer sits at 0 for a long time.</td></tr>
 </table></div>
 
-<p>Teesra case ek galat solution ko pakad leta hai: &ldquo;do pointers, ek start se ek end se, swap karo&rdquo; wala tareeka <code>[1, 0, 0]</code> to de dega, par <code>[0, 1, 0, 3, 12]</code> pe wo order tod deta hai.</p>
+<p>The third case catches a wrong solution. Two pointers from opposite ends would give <code>[1, 0, 0]</code> here, but it breaks the order on <code>[0, 1, 0, 3, 12]</code>.</p>
 
 <!-- section: think -->
-<p>Code se pehle teen cheezein.</p>
+<p>Three things before any code.</p>
 
 <ul>
-<li><strong>Sawaal ko ulta kar ke dekho.</strong> &ldquo;Zeroes ko peeche bhejo&rdquo; mushkil lagta hai. &ldquo;Non-zeroes ko aage le aao&rdquo; aasaan hai &mdash; aur ek hi cheez hai. Baaki jagah apne aap zero se bharni hai.</li>
-<li><strong>Jab tu copy kar raha hai, tab do index chahiye.</strong> Ek wo jahan se padh raha hai, ek wo jahan likh raha hai. Write pointer hamesha read pointer se peeche ya barabar rehta hai, kyunki tu kuch elements skip karta hai.</li>
-<li><strong>Order kaise bachta hai?</strong> Kyunki tu left se right chal raha hai aur usi order me likh raha hai. Ye &ldquo;stable&rdquo; filter hai.</li>
+<li><strong>Turn the question around.</strong> &ldquo;Push the zeroes back&rdquo; sounds hard. &ldquo;Pull the non-zeroes forward&rdquo; is easy &mdash; and it is the same thing. Whatever space is left over must be zeroes.</li>
+<li><strong>Copying needs two indexes.</strong> One for where you are reading, one for where you are writing. The write pointer always trails the read pointer, because you skip some elements.</li>
+<li><strong>Why does the order survive?</strong> Because you walk left to right and write in that same order. This is a <em>stable</em> filter.</li>
 </ul>
 
-<p>Interviewer se poochhne wale sawaal:</p>
+<p>Questions worth asking the interviewer:</p>
 <ul>
-<li>&ldquo;Extra array bana sakta hoon?&rdquo; &mdash; agar haan, problem trivial ho jaata hai. Poochhna hi iss sawaal ka aadha point hai.</li>
-<li>&ldquo;Writes kam karne hain, ya sirf <code>O(n)</code> time chahiye?&rdquo; &mdash; follow-up me yahi aata hai.</li>
-<li>&ldquo;Zeroes ka order matter karta hai?&rdquo; &mdash; nahi, sab zero ek jaise hain.</li>
+<li>&ldquo;May I use an extra array?&rdquo; &mdash; if yes, the problem is trivial. Asking is half the point of the question.</li>
+<li>&ldquo;Do you want the fewest writes, or just <code>O(n)</code> time?&rdquo; &mdash; this comes back as a follow-up.</li>
+<li>&ldquo;Does the order of the zeroes matter?&rdquo; &mdash; no, all zeroes are alike.</li>
 </ul>
 
 <!-- section: brute -->
-<p>Sabse seedha tareeka: non-zeroes nikalo, nayi list banao, phir wapas copy karo.</p>
+<p>The obvious way: pull out the non-zeroes, build a new list, then copy it back.</p>
 
 <pre><code>// move-zeroes-slow.ts
 function moveZeroesSlow(nums: number[]): void {
@@ -59,14 +59,14 @@ function moveZeroesSlow(nums: number[]): void {
 }</code></pre>
 
 <ul>
-<li><strong>Time <code>O(n)</code></strong> &mdash; ye theek hai.</li>
-<li><strong>Space <code>O(n)</code></strong> &mdash; yahi problem hai. Problem ne kaha tha in place.</li>
+<li><strong>Time <code>O(n)</code></strong> &mdash; that part is fine.</li>
+<li><strong>Space <code>O(n)</code></strong> &mdash; that is the problem. The question said in place.</li>
 </ul>
 
-<p>Ek aur &ldquo;obvious&rdquo; tareeka hai jo <em>galat</em> hai, aur interview me log likh dete hain: har zero ko dhoondo aur usse end tak shift karte jao. Wo <code>O(n&sup2;)</code> hai, <code>[0,0,0,…,1]</code> pe 10<sup>8</sup> operations, aur in place hone ke bawajood slow.</p>
+<p>There is another &ldquo;obvious&rdquo; way that is actually <em>wrong</em>, and people write it in interviews: find each zero and shift it to the end. That is <code>O(n&sup2;)</code>, about 10<sup>8</sup> operations on <code>[0,0,0,…,1]</code>, and slow despite being in place.</p>
 
 <!-- section: idea -->
-<p>Observation: <strong>array ko do hisson me socho.</strong> Jahan tak tu likh chuka hai, wo hissa final hai. Uske aage sab abhi bhi bikhra hua hai.</p>
+<p>The observation: <strong>think of the array as two parts.</strong> Everything you have already written is final. Everything after it is still unsorted.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 220" role="img" aria-label="The array is split into a settled prefix before the write pointer, a scanned middle section, and an unseen suffix after the read pointer; non-zero values are swapped from read into write">
@@ -74,50 +74,50 @@ function moveZeroesSlow(nums: number[]): void {
 
 <rect x="20" y="50" width="190" height="40" rx="6" class="box hi"/>
 <text x="115" y="70" text-anchor="middle" class="lbl">pakka ho chuka</text>
-<text x="115" y="86" text-anchor="middle" class="sub">saare non-zero, sahi order me</text>
+<text x="115" y="86" text-anchor="middle" class="sub">every non-zero, in order</text>
 
 <rect x="210" y="50" width="200" height="40" rx="6" class="box"/>
 <text x="310" y="70" text-anchor="middle" class="lbl">dekh liya, chhod diya</text>
-<text x="310" y="86" text-anchor="middle" class="sub">yahan ab zeroes hain</text>
+<text x="310" y="86" text-anchor="middle" class="sub">zeroes live here now</text>
 
 <rect x="410" y="50" width="200" height="40" rx="6" class="box faintbox"/>
-<text x="510" y="70" text-anchor="middle" class="lbl">abhi dekha nahi</text>
-<text x="510" y="86" text-anchor="middle" class="sub">kuch bhi ho sakta hai</text>
+<text x="510" y="70" text-anchor="middle" class="lbl">not seen yet</text>
+<text x="510" y="86" text-anchor="middle" class="sub">could be anything</text>
 
 <line x1="210" y1="110" x2="210" y2="135" class="arr"/>
 <text x="210" y="152" text-anchor="middle" class="lbl">write</text>
-<text x="210" y="168" text-anchor="middle" class="sub">agli jagah jahan likhna hai</text>
+<text x="210" y="168" text-anchor="middle" class="sub">the next slot to write to</text>
 
 <line x1="410" y1="110" x2="410" y2="135" class="arr"/>
 <text x="410" y="152" text-anchor="middle" class="lbl">read</text>
-<text x="410" y="168" text-anchor="middle" class="sub">abhi jo dekh raha hoon</text>
+<text x="410" y="168" text-anchor="middle" class="sub">what I am looking at now</text>
 
-<text x="320" y="202" text-anchor="middle" class="sub">read aage badhta hai har step me; write tab badhta hai jab element rakhne laayak ho</text>
+<text x="320" y="202" text-anchor="middle" class="sub">read moves every step; write moves only when the element is worth keeping</text>
 </svg>
 </div>
 
-<p>Do rule, bas:</p>
+<p>Two rules, and that is all:</p>
 
 <ol>
-<li><code>read</code> har step me aage badhta hai.</li>
-<li>Agar <code>nums[read]</code> rakhne laayak hai (non-zero), to usse <code>nums[write]</code> se <strong>swap</strong> karo aur <code>write</code> ko aage badhao.</li>
+<li><code>read</code> moves forward every step.</li>
+<li>If <code>nums[read]</code> is worth keeping (non-zero), <strong>swap</strong> it with <code>nums[write]</code> and move <code>write</code> forward.</li>
 </ol>
 
-<p>Swap kyun, seedha assign kyun nahi? Kyunki assign karne se <code>nums[write]</code> ki purani value gum ho jaati. Swap us purani value (jo hamesha zero hoti hai) ko <code>read</code> wali jagah par rakh deta hai &mdash; aur wahi to hum wahan chahte the. Isiliye end me alag se zeroes bharne ki zaroorat nahi padti.</p>
+<p>Why swap instead of just assigning? Because assigning would lose whatever was at <code>nums[write]</code>. The swap puts that old value (always a zero) at the read position &mdash; which is exactly where we wanted a zero. So there is no separate pass at the end to fill in zeroes.</p>
 
 <!-- section: walkthrough -->
-<p><code>nums = [0, 1, 0, 3, 12]</code>. Shuru me <code>write = 0</code>.</p>
+<p><code>nums = [0, 1, 0, 3, 12]</code>, starting with <code>write = 0</code>.</p>
 
 <div class="table-wrap"><table>
-<tr><th>read</th><th>nums[read]</th><th>Pehle</th><th>Kya kiya</th><th>Baad me</th><th>write</th></tr>
-<tr><td>0</td><td>0</td><td><code>[0,1,0,3,12]</code></td><td>Zero hai &rarr; skip</td><td><code>[0,1,0,3,12]</code></td><td>0</td></tr>
-<tr><td>1</td><td>1</td><td><code>[0,1,0,3,12]</code></td><td>Swap index 1 &harr; 0</td><td><code>[1,0,0,3,12]</code></td><td>1</td></tr>
-<tr><td>2</td><td>0</td><td><code>[1,0,0,3,12]</code></td><td>Zero hai &rarr; skip</td><td><code>[1,0,0,3,12]</code></td><td>1</td></tr>
-<tr><td>3</td><td>3</td><td><code>[1,0,0,3,12]</code></td><td>Swap index 3 &harr; 1</td><td><code>[1,3,0,0,12]</code></td><td>2</td></tr>
-<tr><td>4</td><td>12</td><td><code>[1,3,0,0,12]</code></td><td>Swap index 4 &harr; 2</td><td><code>[1,3,12,0,0]</code></td><td>3</td></tr>
+<tr><th>read</th><th>nums[read]</th><th>Before</th><th>Action</th><th>After</th><th>write</th></tr>
+<tr><td>0</td><td>0</td><td><code>[0,1,0,3,12]</code></td><td>Zero, so skip</td><td><code>[0,1,0,3,12]</code></td><td>0</td></tr>
+<tr><td>1</td><td>1</td><td><code>[0,1,0,3,12]</code></td><td>Swap index 1 with 0</td><td><code>[1,0,0,3,12]</code></td><td>1</td></tr>
+<tr><td>2</td><td>0</td><td><code>[1,0,0,3,12]</code></td><td>Zero, so skip</td><td><code>[1,0,0,3,12]</code></td><td>1</td></tr>
+<tr><td>3</td><td>3</td><td><code>[1,0,0,3,12]</code></td><td>Swap index 3 with 1</td><td><code>[1,3,0,0,12]</code></td><td>2</td></tr>
+<tr><td>4</td><td>12</td><td><code>[1,3,0,0,12]</code></td><td>Swap index 4 with 2</td><td><code>[1,3,12,0,0]</code></td><td>3</td></tr>
 </table></div>
 
-<p>Dekho kya hua: humne kabhi zero likha hi nahi. Zeroes apne aap peeche chale gaye, kyunki har swap ne ek zero ko aage ki taraf phenk diya.</p>
+<p>Notice what happened: we never wrote a zero. The zeroes ended up at the back on their own, because every swap threw one forward.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 210" role="img" aria-label="Three snapshots of the array as the write pointer moves from zero to three, showing non-zero values filling the front while zeroes collect at the back">
@@ -130,7 +130,7 @@ function moveZeroesSlow(nums: number[]): void {
 <rect x="335" y="8" width="70" height="26" rx="4" class="box"/><text x="370" y="26" text-anchor="middle" class="lbl">3</text>
 <rect x="410" y="8" width="70" height="26" rx="4" class="box"/><text x="445" y="26" text-anchor="middle" class="lbl">12</text>
 
-<text x="20" y="92" class="sub">read=3 ke baad</text>
+<text x="20" y="92" class="sub">after read=3</text>
 <rect x="110" y="78" width="70" height="26" rx="4" class="box hi"/><text x="145" y="96" text-anchor="middle" class="lbl">1</text>
 <rect x="185" y="78" width="70" height="26" rx="4" class="box hi"/><text x="220" y="96" text-anchor="middle" class="lbl">3</text>
 <rect x="260" y="78" width="70" height="26" rx="4" class="box"/><text x="295" y="96" text-anchor="middle" class="lbl">0</text>
@@ -147,18 +147,18 @@ function moveZeroesSlow(nums: number[]): void {
 <text x="520" y="166" class="sub">write = 3</text>
 
 <line x1="145" y1="118" x2="310" y2="118" class="arr" marker-end="url(#ah-mz-walk)"/>
-<text x="320" y="202" text-anchor="middle" class="sub">write ke aage ka hissa hamesha final hai; uske peeche zeroes jama hote jaate hain</text>
+<text x="320" y="202" text-anchor="middle" class="sub">everything before write is final; zeroes pile up behind it</text>
 </svg>
 </div>
 
 <!-- section: code -->
 <pre><code>// move-zeroes.ts
 function moveZeroes(nums: number[]): void {
-  let write = 0;                       // agli jagah jahan likhna hai
+  let write = 0;                       // the next slot to write to
 
   for (let read = 0; read &lt; nums.length; read++) {
-    if (nums[read] !== 0) {            // rakhne laayak hai?
-      const tmp = nums[write];         // ye hamesha 0 hota hai (ya khud read)
+    if (nums[read] !== 0) {            // is it worth keeping?
+      const tmp = nums[write];         // this is always 0 (or read itself)
       nums[write] = nums[read];
       nums[read] = tmp;                // zero ko peeche phenk diya
       write++;
@@ -166,25 +166,25 @@ function moveZeroes(nums: number[]): void {
   }
 }</code></pre>
 
-<p>Teen lines jo poora idea hain:</p>
+<p>Three lines are the whole idea:</p>
 
 <ul>
-<li><code>let write = 0</code> &mdash; ek hi extra variable. Space <code>O(1)</code> yahin se aata hai.</li>
-<li><code>if (nums[read] !== 0)</code> &mdash; ye &ldquo;rakhna hai ya nahi&rdquo; wala test hai. Isko badal do, aur yahi code doosre problems pe chal jaata hai.</li>
-<li>Swap &mdash; assign nahi. Assign se <code>nums[write]</code> ki value gum ho jaati, aur aakhir me zeroes bharne padte.</li>
+<li><code>let write = 0</code> &mdash; one extra variable. That is where the <code>O(1)</code> space comes from.</li>
+<li><code>if (nums[read] !== 0)</code> &mdash; this is the &ldquo;keep it or not&rdquo; test. Change it and the same code solves other problems.</li>
+<li>The swap, not an assignment. Assigning would lose the value at <code>nums[write]</code> and leave you filling in zeroes afterwards.</li>
 </ul>
 
-<p>Ek baat jo interviewer pakadta hai: jab <code>write === read</code> (matlab abhi tak koi zero mila hi nahi), swap element ko khud se swap karta hai &mdash; ek bekaar write. Isko bachana ho to:</p>
+<p>One thing interviewers pick up on: when <code>write === read</code> (no zero seen yet), the swap swaps an element with itself &mdash; a pointless write. To avoid that:</p>
 
 <pre><code>if (nums[read] !== 0) {
-  if (write !== read) {            // bekaar swap se bacho
+  if (write !== read) {            // skip the pointless swap
     nums[write] = nums[read];
     nums[read] = 0;
   }
   write++;
 }</code></pre>
 
-<h4>Wahi template, doosre problems</h4>
+<h4>The same template, other problems</h4>
 
 <pre><code>// remove-element.ts  (LeetCode 27) — ek value hata do
 function removeElement(nums: number[], val: number): number {
@@ -198,117 +198,118 @@ function removeElement(nums: number[], val: number): number {
 <pre><code>// remove-duplicates.ts  (LeetCode 26) — sorted array, duplicates hata do
 function removeDuplicates(nums: number[]): number {
   if (nums.length === 0) return 0;
-  let write = 1;                    // pehla element hamesha rehta hai
+  let write = 1;                    // the first element always stays
   for (let read = 1; read &lt; nums.length; read++) {
     if (nums[read] !== nums[write - 1]) nums[write++] = nums[read];
   }
   return write;
 }</code></pre>
 
-<p>Teeno me sirf ek line badli &mdash; wo <code>if</code> jo poochhta hai &ldquo;ise rakhna hai?&rdquo;. <strong>Yahi is pattern ki asli baat hai.</strong></p>
+<p>Only one line changed in all three &mdash; the <code>if</code> that asks &ldquo;do I keep this?&rdquo;. <strong>That is the real point of this pattern.</strong></p>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>
-<tr><th></th><th>Nayi array</th><th>Har zero ko shift</th><th>Write pointer</th></tr>
+<tr><th></th><th>New array</th><th>Shift each zero</th><th>Write pointer</th></tr>
 <tr><td>Time</td><td><code>O(n)</code></td><td><code>O(n&sup2;)</code></td><td><code>O(n)</code></td></tr>
 <tr><td>Space</td><td><code>O(n)</code></td><td><code>O(1)</code></td><td><code>O(1)</code></td></tr>
-<tr><td>In place?</td><td>Nahi</td><td>Haan</td><td>Haan</td></tr>
-<tr><td>Writes</td><td>2n</td><td>Worst case <code>O(n&sup2;)</code></td><td>Zyada se zyada 2 &times; (non-zero count)</td></tr>
+<tr><td>In place?</td><td>No</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Writes</td><td>2n</td><td><code>O(n&sup2;)</code> worst case</td><td>At most 2 &times; (number of non-zeroes)</td></tr>
 </table></div>
 
 <ul>
-<li><strong>Time <code>O(n)</code></strong>: <code>read</code> array pe ek hi baar chalta hai. <code>write</code> usse peeche hi rehta hai, to kuch dobara nahi hota.</li>
-<li><strong>Space <code>O(1)</code></strong>: sirf <code>read</code>, <code>write</code> aur ek <code>tmp</code>. Input ke size se koi lena-dena nahi.</li>
+<li><strong>Time <code>O(n)</code></strong>: <code>read</code> crosses the array once. <code>write</code> only trails behind it, so nothing is revisited.</li>
+<li><strong>Space <code>O(1)</code></strong>: just <code>read</code>, <code>write</code> and a temporary. Nothing that grows with the input.</li>
 </ul>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>[1, 2, 3]</code> (koi zero nahi)</td><td><code>[1, 2, 3]</code></td><td>Har step pe <code>write === read</code>, to element khud se swap hota hai. Sahi hai, bas n bekaar writes.</td></tr>
-<tr><td><code>[0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td><td><code>write</code> 0 hi rehta hai. Agar end me &ldquo;<code>write</code> se aage zeroes bharo&rdquo; likha ho to wo bhi theek chalega.</td></tr>
-<tr><td><code>[0, 0, 1]</code></td><td><code>[1, 0, 0]</code></td><td><code>write</code> bahut peeche hai. Swap ki jagah assign likha ho to <code>1</code> ki copy do jagah reh jaati hai.</td></tr>
-<tr><td><code>[1, 0]</code></td><td><code>[1, 0]</code></td><td>Do-element case: ek swap khud se, ek skip. Loop bound galat ho to yahan dikh jaata hai.</td></tr>
-<tr><td><code>[1]</code></td><td><code>[1]</code></td><td>Sabse chhota case. Agar <code>read</code> 1 se shuru kiya (duplicates wale version ki aadat) to ye toot jaata hai.</td></tr>
+<tr><th>Input</th><th>Should give</th><th>Why it goes wrong</th></tr>
+<tr><td><code>[1, 2, 3]</code> (no zeroes)</td><td><code>[1, 2, 3]</code></td><td><code>write === read</code> every step, so each element swaps with itself. Correct, but n pointless writes.</td></tr>
+<tr><td><code>[0, 0, 0]</code></td><td><code>[0, 0, 0]</code></td><td><code>write</code> stays at 0. A version that fills zeroes from <code>write</code> onward also works here.</td></tr>
+<tr><td><code>[0, 0, 1]</code></td><td><code>[1, 0, 0]</code></td><td><code>write</code> is far behind. With an assignment instead of a swap, a copy of <code>1</code> is left in two places.</td></tr>
+<tr><td><code>[1, 0]</code></td><td><code>[1, 0]</code></td><td>Two elements: one self-swap, one skip. A wrong loop bound shows up here.</td></tr>
+<tr><td><code>[1]</code></td><td><code>[1]</code></td><td>The smallest case. Starting <code>read</code> at 1, out of habit from the duplicates version, breaks it.</td></tr>
 </table></div>
 
-<p>Sabse common bug: swap ki jagah <code>nums[write] = nums[read]</code> likhna aur end me zeroes bharna bhool jaana. Tab array me values duplicate ho jaati hain.</p>
+<p>The most common bug: assigning instead of swapping, then forgetting to fill zeroes at the end. The array ends up with duplicated values.</p>
 
 <!-- section: pattern -->
-<p><strong>Pattern ka naam:</strong> fast/slow pointers &mdash; ya seedhe shabdon me, <strong>in-place stable filter</strong>.</p>
+<p><strong>The pattern:</strong> fast and slow pointers &mdash; or in plain terms, an <strong>in-place stable filter</strong>.</p>
 
-<h4>Problem statement me signals</h4>
+<h4>Signals in the problem statement</h4>
 
 <ul>
-<li>&ldquo;<strong>In place</strong>&rdquo;, &ldquo;<strong><code>O(1)</code> extra space</strong>&rdquo;, &ldquo;array ko hi badlo&rdquo;.</li>
-<li>&ldquo;Relative order <strong>banaye rakho</strong>&rdquo;.</li>
-<li>&ldquo;X hata do&rdquo;, &ldquo;X ko end me bhej do&rdquo;, &ldquo;duplicates hata do&rdquo;.</li>
-<li>Return value me &ldquo;nayi length&rdquo; maangi gayi ho &mdash; wo seedha <code>write</code> hi hai.</li>
+<li>&ldquo;<strong>In place</strong>&rdquo;, &ldquo;<strong><code>O(1)</code> extra space</strong>&rdquo;, &ldquo;modify the array itself&rdquo;.</li>
+<li>&ldquo;<strong>Keep</strong> the relative order&rdquo;.</li>
+<li>&ldquo;Remove X&rdquo;, &ldquo;move X to the end&rdquo;, &ldquo;remove duplicates&rdquo;.</li>
+<li>A return value described as &ldquo;the new length&rdquo; &mdash; that is simply <code>write</code>.</li>
 </ul>
 
-<h4>Do roop</h4>
+<h4>Two forms</h4>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Same direction (ye wala)</th><th>Opposite ends</th></tr>
-<tr><td>Pointers</td><td>Dono left se, alag speed pe</td><td>Ek left se, ek right se, milte hue</td></tr>
-<tr><td>Order bachta hai?</td><td>Haan</td><td>Nahi</td></tr>
-<tr><td>Kab</td><td>Filter karna, duplicates hatana</td><td>Sorted array me pair dhoondhna, palindrome check</td></tr>
+<tr><th></th><th>Same direction (this one)</th><th>Opposite ends</th></tr>
+<tr><td>Pointers</td><td>Both from the left, at different speeds</td><td>One from each end, meeting</td></tr>
+<tr><td>Order kept?</td><td>Yes</td><td>No</td></tr>
+<tr><td>When</td><td>Filtering, removing duplicates</td><td>Finding a pair in a sorted array, palindrome checks</td></tr>
 <tr><td>Example</td><td>Move Zeroes, Remove Duplicates</td><td>Two Sum II, Container With Most Water</td></tr>
 </table></div>
 
-<p>Dono ko &ldquo;two pointers&rdquo; kehte hain, par ye alag cheezein hain. Move Zeroes pe opposite-ends wala lagane se order toot jaata hai &mdash; yahi sabse common galti hai.</p>
+<p>Both are called &ldquo;two pointers&rdquo;, but they are different things. Using the opposite-ends version on Move Zeroes breaks the order &mdash; the single most common mistake here.</p>
 
-<h4>Isi pattern ke aur problems</h4>
+<h4>Other problems with this pattern</h4>
 
 <ul>
 <li><strong>Remove Element</strong> (LeetCode 27)</li>
 <li><strong>Remove Duplicates from Sorted Array</strong> (LeetCode 26)</li>
-<li><strong>Sort Colors</strong> (LeetCode 75) &mdash; teen pointers wala version</li>
-<li><strong>Partition List</strong> (LeetCode 86) &mdash; linked list pe wahi idea</li>
+<li><strong>Sort Colors</strong> (LeetCode 75) &mdash; the three-pointer version</li>
+<li><strong>Partition List</strong> (LeetCode 86) &mdash; the same idea on a linked list</li>
 </ul>
 
 <!-- section: interview -->
 <h4>How to talk through it</h4>
 
 <ol>
-<li>Pehle constraints dohrao: &ldquo;in place, aur order bachna chahiye.&rdquo; Ye dono shabd hi solution tay kar dete hain.</li>
-<li>Bolo ki sawaal ko ulta dekhna hai: &ldquo;zeroes peeche bhejna&rdquo; = &ldquo;non-zeroes aage le aana&rdquo;.</li>
-<li>Do pointers ka role bolo: read sab dekhta hai, write sirf rakhne laayak cheezein rakhta hai.</li>
-<li>Code likho, aur swap vs assign ki baat <em>khud</em> uthao. Wo aadha follow-up hai.</li>
-<li>Last me write count bolo &mdash; interviewer aksar &ldquo;minimum operations&rdquo; wala follow-up deta hai.</li>
+<li>Repeat the constraints first: &ldquo;in place, and the order has to survive.&rdquo; Those two phrases decide the solution.</li>
+<li>Say you will turn it around: &ldquo;moving zeroes back&rdquo; is &ldquo;pulling non-zeroes forward&rdquo;.</li>
+<li>Name the two roles: read looks at everything, write only places the keepers.</li>
+<li>Write the code, and raise the swap-versus-assign point <em>yourself</em>. It is half the follow-up.</li>
+<li>Finish with the number of writes &mdash; interviewers often ask about minimising operations.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;What if you have to minimise the number of writes?&rdquo; &mdash; <code>write !== read</code> wala check lagao, taaki bekaar self-swap na ho.</li>
-<li>&ldquo;Zeroes ko <em>shuru</em> me bhejna ho?&rdquo; &mdash; Wahi loop, par right se left chalo aur <code>write</code> end se shuru karo.</li>
-<li>&ldquo;What if you have to move all negative numbers to the end instead of zeroes?&rdquo; &mdash; Bas <code>if</code> badlo. Yahi pattern ki taqat hai.</li>
-<li>&ldquo;Teen groups me baantna ho (red, white, blue)?&rdquo; &mdash; Sort Colors; teen pointers chahiye, aur wo order nahi bachata.</li>
-<li>&ldquo;Ye linked list pe ho to?&rdquo; &mdash; Wahi idea, par swap ki jagah do alag lists banakar jod do.</li>
+<li>&ldquo;What if you have to minimise writes?&rdquo; &mdash; Add the <code>write !== read</code> check so nothing swaps with itself.</li>
+<li>&ldquo;What if zeroes go to the <em>front</em>?&rdquo; &mdash; Same loop, but walk right to left and start <code>write</code> at the end.</li>
+<li>&ldquo;What if you move all negative numbers back instead?&rdquo; &mdash; Change the <code>if</code>. That is the strength of the pattern.</li>
+<li>&ldquo;What about three groups, red white blue?&rdquo; &mdash; That is Sort Colors; it needs three pointers and does not keep order.</li>
+<li>&ldquo;What about a linked list?&rdquo; &mdash; Same idea, but build two lists and join them instead of swapping.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
-<li>Opposite-ends wale two pointers lagana. Order toot jaata hai.</li>
-<li>Swap ki jagah assign karna aur end me zeroes bharna bhool jaana &mdash; values duplicate ho jaati hain.</li>
-<li><code>write</code> ko tab bhi badhana jab element skip kiya gaya ho.</li>
-<li>Har zero ko ek-ek karke end tak shift karna &mdash; <code>O(n&sup2;)</code>.</li>
-<li>Nayi array bana lena, jabki problem ne mana kiya tha.</li>
-<li>Return value bhool jaana jab problem nayi length maangti ho.</li>
+<li>Using opposite-end two pointers, which breaks the order.</li>
+<li>Assigning instead of swapping and forgetting to fill the zeroes, so values get duplicated.</li>
+<li>Advancing <code>write</code> even when the element was skipped.</li>
+<li>Shifting each zero to the end one at a time &mdash; <code>O(n&sup2;)</code>.</li>
+<li>Building a new array when the problem forbade it.</li>
+<li>Forgetting the return value when the problem asks for the new length.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Move Zeroes ka asli kaam hai: non-zeroes ko aage laana, apne order me, bina nayi array banaye.</li>
-<li>Do pointers chahiye: <code>read</code> jo har element dekhta hai, aur <code>write</code> jo agli rakhne wali jagah batata hai.</li>
-<li><code>read</code> har step me badhta hai; <code>write</code> sirf tab badhta hai jab element rakhne laayak ho.</li>
-<li>Swap karo, assign nahi &mdash; swap purani value (zero) ko peeche phenk deta hai, to alag se zeroes bharne nahi padte.</li>
-<li><code>write</code> ke peeche ka hissa hamesha final hai; uske aage ka hissa abhi bikhra hua hai.</li>
-<li>Order isliye bachta hai kyunki hum left se right chalte hain aur usi order me likhte hain.</li>
-<li>Time <code>O(n)</code>, space <code>O(1)</code> &mdash; sirf do index variables.</li>
-<li>Sirf wo <code>if</code> badalna padta hai &mdash; Remove Element, Remove Duplicates, sab yahi code hain.</li>
-<li>Problem agar nayi length maangti hai, to wo seedha <code>write</code> hi hai.</li>
-<li>Opposite-ends wale two pointers alag pattern hai aur order nahi bachata &mdash; yahan wo galat jawab deta hai.</li>
-<li>Writes bachani ho to <code>write !== read</code> check lagao, taaki element khud se swap na ho.</li>
+<li>Move Zeroes is really about pulling the non-zeroes forward, in order, without a new array.</li>
+<li>You need two pointers: <code>read</code>, which looks at every element, and <code>write</code>, which marks the next slot to fill.</li>
+<li><code>read</code> moves every step; <code>write</code> moves only when the element is worth keeping.</li>
+<li>Swap rather than assign &mdash; the swap throws the old value (a zero) backwards, so no zero-filling pass is needed.</li>
+<li>Everything before <code>write</code> is final; everything after it is still unsorted.</li>
+<li>The order survives because you walk left to right and write in that same order.</li>
+<li>Time <code>O(n)</code>, space <code>O(1)</code> &mdash; just two index variables.</li>
+<li>Only the <code>if</code> changes between problems &mdash; Remove Element and Remove Duplicates are the same code.</li>
+<li>If the problem asks for a new length, that is simply <code>write</code>.</li>
+<li>Opposite-end two pointers are a different pattern and do not keep order, so they are wrong here.</li>
+<li>To save writes, add a <code>write !== read</code> check so an element never swaps with itself.</li>
 </ul>
+
