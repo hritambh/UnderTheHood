@@ -310,7 +310,7 @@ A topic exists so the reader can **understand the idea, explain it to someone el
 
 `npm run build` prints a `Note:` when a topic or a section goes over the hard limit. The reading time is shown on the card and under the page title.
 
-Two tracks sit above that on purpose, because one topic there answers a whole cluster of questions: `languages` aims at **about 3,500 words** (noted past 5,200) and `dsa` at **about 3,000** (noted past 5,000) for a pattern topic that works through several problems. Everything else is noted past 3,600.
+Two tracks sit above that on purpose, because one topic there answers a whole cluster of questions: `languages` aims at **about 3,500 words** (noted past 5,200) and `dsa` at **about 3,000** (noted past 5,000) for a pattern topic that works through several problems. `security` sits at **about 2,800** (noted past 4,000), because its `interview` section carries three sub-parts. Everything else is noted past 3,600.
 
 **2,500 is a suggestion, not a limit.** It never blocks anything, and writing is never trimmed just to land under it. What is never acceptable is padding: a long topic has to be long because every part of it earns its place, not because the cutting pass was skipped. `system-design` usually lands at the top of the range, because its format carries an estimates table, an endpoint table, a schema, a failure table, a scaling table and an interview plan on top of the prose. Tables and schemas are scanned, not read line by line, so the same word count is a shorter sitting. Its `deepDives` section holds 2 to 4 sub-dives, so that one section is allowed 500 words instead of 300.
 

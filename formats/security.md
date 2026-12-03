@@ -31,7 +31,7 @@ Two kinds of topic, same format:
 
 The same budget as every other track (`TOPIC_STYLE.md` part 7). A topic is for learning, not for reference.
 
-- **About 2,500 words** for the whole topic: a 12 to 13 minute read. The number is a suggestion and nothing more. It never fails a build and never has to be satisfied: a subject that needs more room takes it, and writing is never trimmed just to land under a count.
+- **About 2,800 words** for the whole topic. A little more than the other tracks, because `interview` here carries three sub-parts of its own. The number is a suggestion and nothing more. It never fails a build and never has to be satisfied: a subject that needs more room takes it, and writing is never trimmed just to land under a count.
 - **100 to 200 words** per section is usual. That is guidance, not a cap. All 12 sections are still written.
 - **At least two diagrams**: one in `attack` showing the attacker's path, one more in `defence` showing where the fix sits.
 - Reach for a diagram, a table or a numbered list before a paragraph. A diagram replaces prose; it is not added next to it.

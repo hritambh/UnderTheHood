@@ -1,0 +1,311 @@
+<!--
+title: The TLS Handshake
+summary: Browser aur server ke beech wo pehla half-second, jisme do ajnabi bina pehle mile ek shared secret bana lete hain aur ek doosre ko pehchante hain — aur jahan aadhe production TLS bugs chhupe hote hain.
+category: Cryptography
+order: 30
+related: symmetric-vs-asymmetric-encryption, hashing-vs-encryption, cors, load-balancer
+tags: concept/TLS, concept/Cryptography, tech/HTTP, concept/Networking, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p>Jab tu <code>https://example.com</code> kholta hai, data bhejne se <em>pehle</em> browser aur server ek chhoti si baat-cheet karte hain. Usse <strong>TLS handshake</strong> kehte hain, aur usme teen cheezein tay hoti hain:</p>
+
+<ol>
+<li><strong>Server kaun hai</strong> &mdash; certificate se verify hota hai ki wo sach me <code>example.com</code> hai.</li>
+<li><strong>Kaunsa crypto use hoga</strong> &mdash; dono mil kar ek cipher suite chunte hain.</li>
+<li><strong>Ek shared secret</strong> &mdash; dono ek hi symmetric key pe pahunch jaate hain, bina usse network pe bheje.</li>
+</ol>
+
+<p>Teesri baat hi jaadu hai. Do computers jo kabhi mile nahi, ek public network pe baat karke, ek aisa secret bana lete hain jo beech me baitha koi nahi jaan sakta. Uske baad poora data usi tez symmetric key se chalta hai.</p>
+
+<p>Ye <strong>TLS 1.3</strong> (RFC 8446, 2018) ki baat hai, jo aaj default hai. TLS 1.2 abhi bhi chalta hai aur uska handshake ek extra round trip leta hai. SSL ka naam aaj bhi chalta hai, par wo protocol 1999 me hi retire ho gaya &mdash; aaj jo chalta hai wo TLS hai.</p>
+
+<p class="note">One-line version: handshake me asymmetric crypto sirf server ko verify karne aur ek symmetric key pe pahunchne ke liye chalta hai; uske baad saara data us symmetric key se jaata hai.</p>
+
+<!-- section: impact -->
+<p>Handshake galat ho jaaye ya skip ho jaaye, to kya hota hai:</p>
+
+<ul>
+<li><strong>Certificate verify nahi kiya.</strong> Beech me baitha koi apna certificate de deta hai, poora traffic padh leta hai, aur app ko kuch pata nahi chalta. Ek line &mdash; <code>rejectUnauthorized: false</code> &mdash; poore TLS ko bekaar kar deti hai.</li>
+<li><strong>Purana protocol allow kiya.</strong> TLS 1.0 / 1.1 me jaane-maane attacks hain. Attacker connection ko un tak <em>neeche khinch</em> sakta hai agar server unhe support karta ho.</li>
+<li><strong>Certificate expire ho gaya.</strong> Har browser warning dikhata hai, har API client connection reject karta hai. Ye poora outage hai, aur ye har saal kisi na kisi ke saath hota hai.</li>
+<li><strong>Private key leak ho gayi.</strong> Attacker tere server ki nakal kar sakta hai. Aur agar forward secrecy nahi hai, to usne jo purana traffic record kiya tha wo bhi ab khul jaata hai.</li>
+<li><strong>Handshake har request pe ho raha hai.</strong> Connection reuse na ho to har call me 1&ndash;2 extra round trips lagte hain. Ek 50&nbsp;ms RTT pe ye har call pe 50&ndash;100&nbsp;ms hai, bina koi kaam kiye.</li>
+<li><strong>Certificate me SAN galat hai.</strong> Modern clients <code>CN</code> ko dekhte hi nahi, sirf SAN dekhte hain. Cert &ldquo;valid&rdquo; hota hai par us hostname ke liye nahi, aur client reject kar deta hai.</li>
+</ul>
+
+<!-- section: realWorld -->
+<p>Socho tujhe ek ajnabi ke saath, bheed bhari gali me khade ho kar, ek secret code tay karna hai &mdash; aur aas-paas sab sun rahe hain.</p>
+
+<ul>
+<li><strong>Pehchan.</strong> Wo apna ID card dikhata hai, jisme ek aisi sarkari mohar hai jiski nakal nahi ho sakti. Tu mohar pehchanta hai kyunki tu sarkar ko jaanta hai, us aadmi ko nahi. <em>Ye certificate aur CA hai.</em></li>
+<li><strong>Secret banana.</strong> Tum dono zor se ek-ek number bolte ho. Phir dono apne-apne chhupaye hue numbers ke saath ek hisaab karte hain, aur dono ka jawab <em>same</em> aata hai &mdash; par jo sun rahe the, wo usi jawab tak nahi pahunch sakte. <em>Ye Diffie-Hellman key exchange hai.</em></li>
+<li><strong>Kaam shuru.</strong> Uske baad tum dono us number ko code ki tarah use karte ho. <em>Ye symmetric encryption hai.</em></li>
+<li><strong>Har mulaqat naya number.</strong> Agle din tum naya secret banate ho. Koi aaj ka secret chura bhi le, to kal ki baat nahi khulegi. <em>Ye forward secrecy hai.</em></li>
+</ul>
+
+<p>Mapping: ID card &rarr; certificate, sarkari mohar &rarr; CA signature, zor se bole gaye numbers &rarr; key share, dono ka same jawab &rarr; shared secret, roz naya number &rarr; forward secrecy.</p>
+
+<!-- section: attack -->
+<p>TLS 1.3 ka handshake, step by step &mdash; aur har step pe attacker kya try karta hai.</p>
+
+<ol>
+<li><strong>ClientHello.</strong> Browser bhejta hai: supported TLS versions, cipher suites, ek random number, hostname (SNI), aur <em>pehle se</em> ek key share (DH public value). Ye aakhri cheez hi TLS 1.3 ko ek round trip bachati hai.</li>
+<li><strong>Attacker version neeche khinchne ki koshish karta hai</strong> &mdash; list badal kar TLS 1.0 kar deta hai. TLS 1.3 isko rokta hai: handshake ka poora transcript baad me verify hota hai, to chhed-chaad pakdi jaati hai.</li>
+<li><strong>ServerHello.</strong> Server chunta hai cipher suite, apna random bhejta hai, aur apna key share bhejta hai.</li>
+<li><strong>Dono shared secret nikal lete hain.</strong> Apni private value + doosre ki public value &rarr; dono ko <em>wahi</em> secret milta hai. Ye secret kabhi network pe nahi gaya, to sunne wale ke paas kuch nahi.</li>
+<li><strong>Yahin se sab encrypted hai.</strong> TLS 1.3 me certificate bhi encrypted jaata hai &mdash; TLS 1.2 me wo plaintext tha.</li>
+<li><strong>Certificate aur signature.</strong> Server apna certificate bhejta hai, aur ab tak ke poore transcript pe apni private key se signature bhi. Ye sabit karta hai ki wo sach me us certificate ka maalik hai, sirf uski copy rakhne wala nahi.</li>
+<li><strong>Attacker ka certificate swap yahan marta hai.</strong> Uske paas asli private key nahi hai, to wo signature bana hi nahi sakta.</li>
+<li><strong>Client verify karta hai:</strong> signature chain kisi trusted CA tak jaati hai? Cert expire to nahi? Hostname SAN me hai? Revoked to nahi? Ek bhi fail, to connection band.</li>
+<li><strong>Finished.</strong> Dono ek MAC bhejte hain jo poore transcript pe banta hai. Beech me ek bhi byte badla ho, ye mismatch kar jaata hai.</li>
+<li><strong>Application data.</strong> Ab HTTP request jaati hai, symmetric key ke saath.</li>
+</ol>
+
+<div class="diagram">
+<svg viewBox="0 0 640 300" role="img" aria-label="TLS 1.3 handshake: ClientHello with a key share, ServerHello with its key share, then both derive the same shared secret, the server sends its encrypted certificate and a transcript signature, the client verifies the chain, and application data flows under the symmetric key">
+<defs><marker id="ah-tls-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="20" y="20" width="110" height="34" rx="6" class="box"/>
+<text x="75" y="42" text-anchor="middle" class="lbl">Client</text>
+<rect x="510" y="20" width="110" height="34" rx="6" class="box"/>
+<text x="565" y="42" text-anchor="middle" class="lbl">Server</text>
+
+<line x1="75" y1="54" x2="75" y2="268" class="arr faint"/>
+<line x1="565" y1="54" x2="565" y2="268" class="arr faint"/>
+
+<line x1="80" y1="82" x2="558" y2="82" class="arr" marker-end="url(#ah-tls-flow)"/>
+<text x="320" y="74" text-anchor="middle" class="sub">1. ClientHello — versions, ciphers, random, SNI, key share</text>
+
+<line x1="560" y1="118" x2="82" y2="118" class="arr" marker-end="url(#ah-tls-flow)"/>
+<text x="320" y="110" text-anchor="middle" class="sub">2. ServerHello — chuna cipher, random, key share</text>
+
+<rect x="200" y="132" width="240" height="34" rx="6" class="box hi"/>
+<text x="320" y="154" text-anchor="middle" class="sub">3. dono wahi shared secret nikalte hain</text>
+
+<line x1="560" y1="192" x2="82" y2="192" class="arr" marker-end="url(#ah-tls-flow)"/>
+<text x="320" y="184" text-anchor="middle" class="sub">4. certificate + transcript signature (ab encrypted)</text>
+
+<rect x="200" y="206" width="240" height="34" rx="6" class="box hi"/>
+<text x="320" y="228" text-anchor="middle" class="sub">5. client chain, expiry, SAN verify karta hai</text>
+
+<line x1="80" y1="262" x2="558" y2="262" class="arr" marker-end="url(#ah-tls-flow)"/>
+<text x="320" y="254" text-anchor="middle" class="sub">6. Finished + application data — symmetric key se</text>
+
+<text x="320" y="290" text-anchor="middle" class="sub">TLS 1.3 me ek round trip; 1.2 me do, kyunki key share baad me aata tha</text>
+</svg>
+</div>
+
+<!-- section: vulnerable -->
+<p>Ye line har codebase me milti hai, aur ye poore TLS ko band kar deti hai.</p>
+
+<pre><code>// payments.client.ts  —  MAT likho
+import * as https from 'https';
+
+const agent = new https.Agent({
+  rejectUnauthorized: false,     // &lt;- yahi wo line hai
+});
+
+export async function charge(amount: number) {
+  return axios.post('https://payments.example.com/charge',
+                    { amount }, { httpsAgent: agent });
+}</code></pre>
+
+<p>Ye line kehti hai: &ldquo;certificate chahe jo bhi ho, chalne do.&rdquo; Matlab:</p>
+
+<ul>
+<li><strong>Koi bhi certificate chalega</strong> &mdash; self-signed, expired, kisi aur domain ka, ya attacker ka apna banaya hua.</li>
+<li><strong>Connection abhi bhi encrypted hai</strong>, par tujhe nahi pata <em>kiske saath</em>. Encryption bina identity ke bekaar hai.</li>
+<li><strong>Kuch toota hua nahi dikhta.</strong> Request chalti hai, response aata hai, tests pass hote hain. Isiliye ye line production tak pahunch jaati hai.</li>
+</ul>
+
+<p>Ye kahan se aati hai: dev ne local me self-signed cert lagaya, error aaya, ye flag lagaya, aur commit ho gaya. Yahi iska poora lifecycle hai.</p>
+
+<p>Ek aur, utna hi chup:</p>
+
+<pre><code># nginx.conf  —  MAT likho
+ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;   # purane bhi allowed
+ssl_ciphers ALL;                                # kamzor bhi allowed</code></pre>
+
+<!-- section: defence -->
+<p>Default chhodo. TLS ke defaults modern runtimes me sahi hain &mdash; asli kaam unhe band na karna hai.</p>
+
+<pre><code>// payments.client.ts  —  theek tareeka
+import * as https from 'https';
+import * as fs from 'fs';
+
+const agent = new https.Agent({
+  // rejectUnauthorized default me true hai — chhedo mat
+  minVersion: 'TLSv1.2',                   // purane protocols band
+  keepAlive: true,                         // handshake dobara mat karo
+  maxSockets: 50,
+});
+
+export async function charge(amount: number) {
+  return axios.post('https://payments.example.com/charge',
+                    { amount }, { httpsAgent: agent });
+}</code></pre>
+
+<p>Agar sach me ek private CA use karni hai (internal service), to usse <em>batao</em>, verification band mat karo:</p>
+
+<pre><code>const agent = new https.Agent({
+  ca: fs.readFileSync('/etc/ssl/internal-ca.pem'),  // isko trust karo
+  minVersion: 'TLSv1.2',                            // baaki sab waise hi
+});</code></pre>
+
+<p>Server side pe (nginx):</p>
+
+<pre><code># nginx.conf  —  theek tareeka
+ssl_protocols TLSv1.2 TLSv1.3;             # sirf ye do
+ssl_prefer_server_ciphers off;             # 1.3 me client ki pasand theek hai
+ssl_session_cache shared:SSL:10m;          # resumption, handshakes bachao
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains";</code></pre>
+
+<div class="diagram">
+<svg viewBox="0 0 640 200" role="img" aria-label="Without verification the client accepts any certificate and the handshake happens with whoever is in the middle; with verification on the client walks the chain to a trusted CA, checks expiry and the hostname in the SAN, and refuses anything that fails">
+<defs><marker id="ah-tls-fix" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
+<marker id="ah-tls-fixwarn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
+
+<text x="20" y="20" class="sub">rejectUnauthorized: false</text>
+<rect x="20" y="30" width="100" height="38" rx="6" class="box"/>
+<text x="70" y="54" text-anchor="middle" class="lbl">cert aaya</text>
+<rect x="170" y="30" width="180" height="38" rx="6" class="box warn"/>
+<text x="260" y="54" text-anchor="middle" class="sub">koi check nahi</text>
+<rect x="400" y="30" width="220" height="38" rx="6" class="box warn"/>
+<text x="510" y="48" text-anchor="middle" class="lbl">connected</text>
+<text x="510" y="63" text-anchor="middle" class="sub">encrypted — par kiske saath?</text>
+<line x1="120" y1="49" x2="168" y2="49" class="arr warnline" marker-end="url(#ah-tls-fixwarn)"/>
+<line x1="350" y1="49" x2="398" y2="49" class="arr warnline" marker-end="url(#ah-tls-fixwarn)"/>
+
+<text x="20" y="110" class="sub">verification on (default)</text>
+<rect x="20" y="120" width="100" height="38" rx="6" class="box"/>
+<text x="70" y="144" text-anchor="middle" class="lbl">cert aaya</text>
+
+<rect x="140" y="120" width="112" height="38" rx="6" class="box hi"/>
+<text x="196" y="138" text-anchor="middle" class="sub">chain trusted</text>
+<text x="196" y="153" text-anchor="middle" class="sub">CA tak jaati hai?</text>
+
+<rect x="262" y="120" width="92" height="38" rx="6" class="box hi"/>
+<text x="308" y="138" text-anchor="middle" class="sub">expire to</text>
+<text x="308" y="153" text-anchor="middle" class="sub">nahi hua?</text>
+
+<rect x="364" y="120" width="106" height="38" rx="6" class="box hi"/>
+<text x="417" y="138" text-anchor="middle" class="sub">hostname</text>
+<text x="417" y="153" text-anchor="middle" class="sub">SAN me hai?</text>
+
+<rect x="490" y="120" width="130" height="38" rx="6" class="box"/>
+<text x="555" y="138" text-anchor="middle" class="lbl">connected</text>
+<text x="555" y="153" text-anchor="middle" class="sub">sahi server se</text>
+
+<line x1="120" y1="139" x2="138" y2="139" class="arr" marker-end="url(#ah-tls-fix)"/>
+<line x1="252" y1="139" x2="260" y2="139" class="arr" marker-end="url(#ah-tls-fix)"/>
+<line x1="354" y1="139" x2="362" y2="139" class="arr" marker-end="url(#ah-tls-fix)"/>
+<line x1="470" y1="139" x2="488" y2="139" class="arr" marker-end="url(#ah-tls-fix)"/>
+
+<text x="320" y="190" text-anchor="middle" class="sub">teeno me se ek bhi fail — connection band. yahi ek cheez man-in-the-middle rokti hai.</text>
+</svg>
+</div>
+
+<p>Chaar cheezein yahan sahi ho rahi hain:</p>
+
+<ul>
+<li><strong>Verification on hai.</strong> Ye ek hi cheez hai jo man-in-the-middle rokti hai.</li>
+<li><strong>Purane protocols band.</strong> TLS 1.2 minimum. Downgrade ka raasta hi nahi bachta.</li>
+<li><strong><code>keepAlive</code> on.</strong> Handshake ek baar hota hai, phir connection reuse hota hai. Ye performance aur reliability dono hai.</li>
+<li><strong>HSTS header.</strong> Browser ko bolta hai: is domain pe aage se kabhi HTTP mat try karna. Pehli redirect wali window band ho jaati hai.</li>
+</ul>
+
+<!-- section: layers -->
+<ul>
+<li><strong>Certificate renewal automatic rakho.</strong> ACME / Let's Encrypt, 90-din certs, aur renewal fail hone pe alert. Manual renewal ek din bhoolta hi hai.</li>
+<li><strong>Expiry pe alert, 30 din pehle.</strong> Ye sabse sasta outage-prevention hai jo exist karta hai.</li>
+<li><strong>HSTS preload.</strong> Domain ko browsers ki preload list me daalo, to pehli request bhi kabhi HTTP pe nahi jaati.</li>
+<li><strong>mTLS internal services ke beech.</strong> Client bhi apna certificate deta hai, to dono taraf pehchan hoti hai. Service mesh ye apne aap karta hai.</li>
+<li><strong>TLS termination ek jagah.</strong> Load balancer pe terminate karo, phir andar mTLS. <a href="load-balancer.html">Load Balancer</a> me ye detail me hai.</li>
+<li><strong>Private key kabhi repo me nahi.</strong> KMS ya HSM me, jahan se wo nikal hi na sake.</li>
+<li><strong>Forward secrecy on rakho.</strong> TLS 1.3 me ye hamesha on hai. Recorded traffic baad me private key leak hone pe bhi nahi khulta.</li>
+<li><strong>Certificate Transparency monitor karo.</strong> Agar koi tere domain ke liye certificate issue kara le, tujhe pata chalna chahiye.</li>
+</ul>
+
+<!-- section: detect -->
+<h4>Bug ko pehle pakadna</h4>
+
+<ul>
+<li>Repo me grep: <code>rejectUnauthorized: false</code>, <code>verify=False</code>, <code>curl -k</code>, <code>InsecureSkipVerify</code>. Ye lines CI me block honi chahiye.</li>
+<li><code>NODE_TLS_REJECT_UNAUTHORIZED=0</code> kisi bhi env file ya Dockerfile me.</li>
+<li>TLS config me <code>TLSv1</code> ya <code>TLSv1.1</code>.</li>
+<li>Deploy ke baad check: <code>openssl s_client -connect example.com:443 -tls1_1</code> &mdash; ye fail hona chahiye.</li>
+<li>Certificate ki expiry dekho: <code>echo | openssl s_client -connect example.com:443 2&gt;/dev/null | openssl x509 -noout -dates</code>.</li>
+<li>Ek test likho jo expired ya galat-hostname cert ke against connect kare aur assert kare ki wo <em>fail</em> hota hai.</li>
+</ul>
+
+<h4>Attack ya problem ko chalte hue dekhna</h4>
+
+<ul>
+<li>Handshake failures ka spike &mdash; ya to cert expire hua, ya koi intercept kar raha hai.</li>
+<li>p99 latency me achanak ek RTT ka jump &mdash; connection reuse toot gaya, har call pe handshake ho raha hai.</li>
+<li>Certificate Transparency logs me tere domain ka koi anjaan certificate.</li>
+<li>Client ki taraf se TLS version ka girna.</li>
+</ul>
+
+<!-- section: tradeoffs -->
+<ul>
+<li><strong>Latency.</strong> TLS 1.3 ek extra round trip leta hai, 1.2 do. 50&nbsp;ms RTT pe wo 50 vs 100&nbsp;ms hai &mdash; pehli request pe. Isliye connection reuse itna matter karta hai.</li>
+<li><strong>CPU.</strong> Handshake ka asymmetric hissa mehnga hai; uske baad symmetric encryption hardware me lagbhag free hai. Matlab cost <em>connections</em> ki hai, bytes ki nahi.</li>
+<li><strong>Session resumption vs forward secrecy.</strong> Resumption handshake bachata hai par session ticket keys ko sambhalna padta hai; galat kiya to forward secrecy kamzor ho jaati hai.</li>
+<li><strong>mTLS vs operational bojh.</strong> Dono taraf pehchan milti hai, par ab har client ka certificate banana, baantna aur rotate karna padta hai.</li>
+<li><strong>Chhoti cert validity vs automation.</strong> 90-din certs ki window chhoti hai, par renewal automatic hona hi chahiye &mdash; warna ye outage ki guarantee hai.</li>
+<li><strong>Pinning vs flexibility.</strong> Certificate pinning compromised CA se bachata hai, par cert badalte hi app toot jaati hai. Mobile apps me kabhi-kabhi theek, web pe lagbhag kabhi nahi.</li>
+</ul>
+
+<!-- section: mistakes -->
+<ul>
+<li><strong>&ldquo;Dev me <code>rejectUnauthorized: false</code> kar lete hain.&rdquo;</strong> Wo line production me pahunch jaati hai, hamesha. Local CA cert ko trust karo &mdash; verification band mat karo.</li>
+<li><strong>&ldquo;HTTPS laga diya, to secure hai.&rdquo;</strong> HTTPS transit bachata hai. Uske aage auth, input validation, at-rest encryption &mdash; sab alag kaam hain.</li>
+<li><strong>&ldquo;SSL aur TLS ek hi cheez hai.&rdquo;</strong> SSL 1999 me retire ho gaya. Config me &ldquo;SSL&rdquo; likha hona purane copy-paste ka nishaan hai.</li>
+<li><strong>&ldquo;Self-signed certificate internal ke liye theek hai.&rdquo;</strong> Tab har client pe verification band karni padti hai &mdash; aur wahi asli khatra hai. Ek internal CA banao aur usse trust karo.</li>
+<li><strong>&ldquo;Certificate hi encryption key hai.&rdquo;</strong> Nahi. Certificate sirf public key + identity + CA signature hai. Encryption key handshake me banti hai, har connection pe nayi.</li>
+<li><strong>&ldquo;Expiry se pehle alert set kar denge.&rdquo;</strong> Alert kaafi nahi &mdash; renewal automatic chahiye. Alert tab bajta hai jab koi chhutti pe hota hai.</li>
+<li><strong>&ldquo;TLS bahut dheema hai, internal calls pe band kar dete hain.&rdquo;</strong> Symmetric hissa lagbhag free hai. Jo mehnga hai wo handshake hai, aur uska jawab connection reuse hai, TLS hatana nahi.</li>
+<li><strong>&ldquo;Wildcard cert sab jagah laga do.&rdquo;</strong> Ek private key har subdomain pe. Ek server compromise hua to sab gaye.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>Common questions</h4>
+
+<p><strong>&ldquo;TLS handshake me kya hota hai?&rdquo;</strong> &mdash; &ldquo;Client ClientHello bhejta hai: supported versions, cipher suites, ek random, hostname aur TLS 1.3 me apna key share bhi. Server ServerHello me cipher chunta hai aur apna key share bhejta hai. Ab dono apni private value aur doosre ki public value se <em>wahi</em> shared secret nikal lete hain &mdash; wo secret kabhi network pe nahi jaata. Phir server apna certificate aur ab tak ke transcript pe apna signature bhejta hai; client CA chain, expiry aur hostname verify karta hai. Dono Finished bhejte hain, aur uske baad saara data us symmetric key se jaata hai. TLS 1.3 me ye ek round trip me hota hai, 1.2 me do.&rdquo;</p>
+
+<p><strong>&ldquo;Asymmetric crypto kahan use hota hai yahan?&rdquo;</strong> &mdash; &ldquo;Sirf do jagah: server ko verify karne ke liye (certificate ka signature) aur shared secret pe pahunchne ke liye (Diffie-Hellman). Actual data hamesha symmetric se jaata hai, kyunki asymmetric hazaaron guna dheema hai.&rdquo;</p>
+
+<p><strong>&ldquo;Man-in-the-middle ko kya rokta hai?&rdquo;</strong> &mdash; &ldquo;Certificate. Attacker apni public key to bhej sakta hai, par uske paas asli private key nahi hai, to wo transcript pe signature nahi bana sakta &mdash; aur CA ke signature ki nakal bhi nahi kar sakta. Ye sab tabhi kaam karta hai jab client verification chala raha ho; <code>rejectUnauthorized: false</code> poora point khatam kar deta hai.&rdquo;</p>
+
+<h4>Follow-ups to expect</h4>
+
+<ul>
+<li>&ldquo;TLS 1.3 tez kyun hai?&rdquo; &mdash; Client pehli hi message me key share bhej deta hai, to ek round trip bachta hai. Aur purane kamzor cipher suites hata diye gaye.</li>
+<li>&ldquo;Forward secrecy kya hai?&rdquo; &mdash; Har session ka apna ephemeral key pair. Private key baad me leak ho bhi jaaye, purana recorded traffic nahi khulta.</li>
+<li>&ldquo;Session resumption?&rdquo; &mdash; Ek ticket ya pre-shared key se dobara poora handshake bachaya jaata hai. TLS 1.3 me ye 0-RTT bhi ho sakta hai, par wo replay-safe sirf idempotent requests pe hai.</li>
+<li>&ldquo;SNI kya hai?&rdquo; &mdash; ClientHello me hostname, taaki ek IP pe kai sites ho sakein. TLS 1.3 me ye abhi bhi plaintext hai, jab tak Encrypted Client Hello na ho.</li>
+<li>&ldquo;mTLS kab?&rdquo; &mdash; Jab client ko bhi sabit karna ho kaun hai &mdash; internal services, partner APIs.</li>
+<li>&ldquo;Load balancer pe terminate karoge ya backend pe?&rdquo; &mdash; Aam taur pe LB pe, phir andar mTLS. LB ko headers padhne aur route karne ke liye plaintext chahiye.</li>
+</ul>
+
+<h4>Where it fits in a design</h4>
+
+<p>Har design diagram me TLS wahan hai jahan do boxes ke beech ek line hai. Practically teen decisions hote hain. <strong>Terminate kahan</strong> &mdash; aam taur pe load balancer ya CDN pe, kyunki wahi cert aur ciphers ek jagah sambhalta hai. <strong>Andar kya</strong> &mdash; LB se service tak mTLS, taaki network pe bharosa na karna pade. <strong>Certs kaun sambhalta hai</strong> &mdash; ACME se automatic renewal, keys KMS me, aur expiry pe alert. Interview me ek line: <strong>&ldquo;TLS 1.3 edge pe, mTLS service-to-service, certs automated, keys KMS me.&rdquo;</strong> Crypto ka base <a href="symmetric-vs-asymmetric-encryption.html">Symmetric vs Asymmetric Encryption</a> me hai.</p>
+
+<!-- section: revision -->
+<ul>
+<li>TLS handshake teen cheezein tay karta hai: server kaun hai, kaunsa crypto chalega, aur ek shared symmetric key.</li>
+<li>Shared secret kabhi network pe nahi jaata &mdash; dono apni private value aur doosre ki public value se usse <em>nikalte</em> hain.</li>
+<li>Asymmetric crypto sirf do jagah hai: certificate verify karna aur shared secret pe pahunchna. Data hamesha symmetric se jaata hai.</li>
+<li>Certificate me public key, identity aur CA ka signature hota hai &mdash; wo khud encryption key nahi hai.</li>
+<li>Server transcript pe apni private key se signature karta hai, jo sabit karta hai ki wo certificate ka asli maalik hai.</li>
+<li>Man-in-the-middle isliye rukta hai kyunki attacker na CA ka signature bana sakta hai, na server ka.</li>
+<li><code>rejectUnauthorized: false</code> verification band kar deta hai aur poore TLS ko bekaar &mdash; connection encrypted rehta hai par kisi ke bhi saath.</li>
+<li>TLS 1.3 ek round trip leta hai (client pehli hi message me key share bhejta hai); TLS 1.2 do leta hai.</li>
+<li>TLS 1.0 aur 1.1 band rakho; minimum TLS 1.2 set karo.</li>
+<li>Asli cost handshake ki hai, bytes ki nahi &mdash; isliye connection reuse (<code>keepAlive</code>) sabse bada performance lever hai.</li>
+<li>Forward secrecy ka matlab: private key baad me leak ho jaaye to bhi purana recorded traffic nahi khulta. TLS 1.3 me ye hamesha on hai.</li>
+<li>Certificate renewal automatic hona chahiye, sirf alert kaafi nahi &mdash; expired cert ek poora outage hai.</li>
+</ul>
