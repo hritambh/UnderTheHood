@@ -179,7 +179,9 @@ const BUDGET = {
   'dsa': { target: 'about 3,000', max: 5000, sections: { walkthrough: 600, code: 700 } },
   /* security's interview section carries three sub-parts (questions,
      follow-ups, where it fits), so it needs more than one section's room. */
-  'security': { target: 'about 2,800', max: 4000, sections: { interview: 500 } },
+  'security': { target: 'about 2,800', max: 4000, sections: { interview: 560 } },
+  /* core-concepts' interview section also carries three sub-parts. */
+  'core-concepts': { target: 'about 2,500', max: 3600, sections: { interview: 560 } },
 };
 const DEFAULT_BUDGET = { target: 'about 2,500', max: 3600, sections: {} };
 const budgetFor = track => BUDGET[track] || DEFAULT_BUDGET;

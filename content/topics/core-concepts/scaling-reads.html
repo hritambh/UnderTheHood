@@ -1,0 +1,347 @@
+<!--
+title: Scaling Reads
+summary: Read traffic badh gaya aur database dheema pad raha hai. Chhe levers hain — index, connection pool, cache, replica, denormalise, CDN — aur unhe sahi order me lagana hi pura kaam hai.
+category: Performance
+order: 45
+related: caching-and-invalidation, indexing-strategies, connection-pooling, cqrs, database-sharding, table-partitioning
+tags: concept/Read Scaling, concept/Caching, concept/Databases, concept/Performance, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p>Tera app chal raha tha, ab nahi chal raha. Traffic 10&times; ho gaya, aur zyadatar traffic <em>padhne</em> ka hai &mdash; product page, feed, profile, dashboard. Database CPU 90% pe hai aur latency badh rahi hai.</p>
+
+<p><strong>Read scaling</strong> ka matlab hai: utna hi data, zyada logon ko, bina har baar poora kaam dobara kiye. Aur iska jawab kabhi ek cheez nahi hoti &mdash; chhe alag levers hain, aur har ek alag problem solve karta hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Lever</th><th>Kya theek karta hai</th><th>Kitna mehnga</th></tr>
+<tr><td>Index</td><td>Ek query jo bahut rows padh rahi hai</td><td>Lagbhag free</td></tr>
+<tr><td>Connection pool</td><td>Queries tez hain par queue lagi hai</td><td>Free, bas config</td></tr>
+<tr><td>Cache</td><td>Wahi answer baar-baar banaya ja raha hai</td><td>Staleness ka dard</td></tr>
+<tr><td>Read replica</td><td>DB ki read capacity khatam</td><td>Replication lag</td></tr>
+<tr><td>Denormalise / CQRS</td><td>Har read pe bhaari join ya aggregate</td><td>Write side mushkil</td></tr>
+<tr><td>CDN</td><td>Wahi bytes duniya bhar me jaa rahe hain</td><td>Invalidation</td></tr>
+</table></div>
+
+<div class="diagram">
+<svg viewBox="0 0 640 200" role="img" aria-label="The six read-scaling levers ordered from cheapest to most expensive: index and pool cost nothing and need no new system, cache and denormalising trade freshness and write work, replicas and CDN add infrastructure">
+<defs><marker id="ah-sr-what" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="20" y="40" width="96" height="60" rx="7" class="box hi"/>
+<text x="68" y="66" text-anchor="middle" class="lbl">Index</text>
+<text x="68" y="84" text-anchor="middle" class="sub">free</text>
+
+<rect x="124" y="40" width="96" height="60" rx="7" class="box hi"/>
+<text x="172" y="66" text-anchor="middle" class="lbl">Pool</text>
+<text x="172" y="84" text-anchor="middle" class="sub">config</text>
+
+<rect x="228" y="40" width="96" height="60" rx="7" class="box"/>
+<text x="276" y="66" text-anchor="middle" class="lbl">Cache</text>
+<text x="276" y="84" text-anchor="middle" class="sub">staleness</text>
+
+<rect x="332" y="40" width="96" height="60" rx="7" class="box"/>
+<text x="380" y="66" text-anchor="middle" class="lbl">Replica</text>
+<text x="380" y="84" text-anchor="middle" class="sub">lag</text>
+
+<rect x="436" y="40" width="96" height="60" rx="7" class="box"/>
+<text x="484" y="60" text-anchor="middle" class="lbl">Denorm</text>
+<text x="484" y="78" text-anchor="middle" class="sub">write side</text>
+<text x="484" y="94" text-anchor="middle" class="sub">mushkil</text>
+
+<rect x="540" y="40" width="80" height="60" rx="7" class="box"/>
+<text x="580" y="66" text-anchor="middle" class="lbl">CDN</text>
+<text x="580" y="84" text-anchor="middle" class="sub">shared only</text>
+
+<line x1="20" y1="126" x2="618" y2="126" class="arr" marker-end="url(#ah-sr-what)"/>
+<text x="24" y="146" class="sub">sasta, koi naya system nahi</text>
+<text x="616" y="146" text-anchor="end" class="sub">mehnga, naya system, nayi failure</text>
+
+<text x="320" y="178" text-anchor="middle" class="sub">baayin taraf se shuru karo. ek missing index ek replica se sasta bhi hai aur asardaar bhi.</text>
+</svg>
+</div>
+
+<p>Order matter karta hai. Baayin taraf ke levers kuch nahi maangte; dayin taraf ke har ek ek nayi cheez laate hain jo raat ko fail ho sakti hai.</p>
+
+<p class="note">One-line version: pehle naapo ki slow kya hai, phir sabse sasta lever lagao &mdash; index, phir pool, phir cache, phir replica. Replica se shuru karna aam galti hai.</p>
+
+<!-- section: why -->
+<p>Bina soche scale karne pe teen cheezein hoti hain.</p>
+
+<ul>
+<li><strong>Paisa jalta hai, problem rehti hai.</strong> Ek <code>N+1</code> query ke upar teen replicas lagane se wo query teen jagah slow chalti hai. Bill badhta hai, latency nahi girti.</li>
+<li><strong>Nayi bugs aati hain.</strong> Replica lagate hi tu eventual consistency le aata hai. User order deta hai, redirect pe replica se padha jaata hai, aur order dikhta hi nahi.</li>
+<li><strong>Cache galat data deta hai.</strong> Invalidation chhoot gaya to user purana price dekhta hai. Ye debug karna sabse mushkil cheez hoti hai.</li>
+</ul>
+
+<p>Asli sawaal jo designer ko answer karna hota hai: <strong>ye read kitna purana ho sakta hai?</strong> Ek product ka view count 5 minute purana chal jaata hai. Ek account balance nahi. Yahi ek sawaal tay karta hai ki tu cache laga sakta hai, replica laga sakta hai, ya dono me se kuch nahi.</p>
+
+<!-- section: realWorld -->
+<p>Ek library socho, jahan achanak bheed badh gayi hai.</p>
+
+<ul>
+<li><strong>Index.</strong> Pehle librarian har baar poori almari chhaanti thi. Ab ek catalogue hai &mdash; seedha shelf number milta hai. Ek baar bana lo, phir har sawaal tez.</li>
+<li><strong>Connection pool.</strong> Librarian ek hi hai aur log line me khade hain. Teen librarian rakh lo, par das rakhne se counter pe hi bheed ho jaayegi &mdash; har ek ko jagah chahiye.</li>
+<li><strong>Cache.</strong> Sabse zyada maangi jaane wali 20 kitaabein counter pe hi rakh do. Almari tak jaana hi nahi padta. Par jab unka naya edition aata hai, counter wali copy badalni padti hai &mdash; aur wahi bhoolna sabse aam galti hai.</li>
+<li><strong>Read replica.</strong> Doosri branch khol do jisme sirf padhne ke liye copies hain. Nayi kitaab pehle main branch me aati hai, phir branch me pahunchne me thoda waqt lagta hai. <em>Yahi replication lag hai.</em></li>
+<li><strong>Denormalise.</strong> Har baar paanch kitaabon se summary banane ki jagah, ek ready summary sheet rakh lo. Padhna aasaan, par ab har kitaab badalne pe sheet update karni padti hai.</li>
+<li><strong>CDN.</strong> Har sheher me ek chhoti branch, jisme sirf sabse popular kitaabein hain. Log paas se le lete hain.</li>
+</ul>
+
+<p>Costs bhi dekho: catalogue banane me waqt lagta hai, teen librarian ki tankhwah hai, counter wali copy purani ho sakti hai, branch ka data thoda peeche rehta hai, aur summary sheet har update pe kaam maangti hai.</p>
+
+<!-- section: software -->
+<p>Ek product page. Har request pe ye chalta hai:</p>
+
+<pre><code>// products.service.ts  —  sab theek lagta hai
+async getProduct(id: string) {
+  const product = await this.repo.findOne({ where: { id } });
+  const reviews = await this.reviewRepo.find({ where: { productId: id } });
+  const avg = reviews.reduce((s, r) =&gt; s + r.rating, 0) / reviews.length;
+  const stock = await this.stockRepo.count({ where: { productId: id } });
+
+  return { ...product, avgRating: avg, reviewCount: reviews.length, stock };
+}</code></pre>
+
+<p>Teen queries, aur ek bhaari &mdash; 50,000 reviews laakar JavaScript me average nikalna. 1,000 requests/second pe ye database ko kha jaata hai.</p>
+
+<p>Chaar levers, sabse sasta pehle:</p>
+
+<pre><code>-- 1. Index — aggregate DB me karo, saari rows mat kheencho
+CREATE INDEX idx_reviews_product ON reviews (product_id);
+
+SELECT AVG(rating)::numeric(3,2) AS avg_rating,
+       COUNT(*)                  AS review_count
+  FROM reviews
+ WHERE product_id = $1;</code></pre>
+
+<pre><code>// 2. Cache — wahi answer dobara mat banao
+async getProduct(id: string) {
+  const key = `product:${id}`;
+  const hit = await this.redis.get(key);
+  if (hit) return JSON.parse(hit);
+
+  const data = await this.loadFromDb(id);
+  await this.redis.set(key, JSON.stringify(data), 'EX', 300);  // 5 min
+  return data;
+}
+
+// product badalne pe:
+async updateProduct(id: string, patch: Partial&lt;Product&gt;) {
+  await this.repo.update(id, patch);
+  await this.redis.del(`product:${id}`);   // ye line bhoolna = purana data
+}</code></pre>
+
+<pre><code>// 3. Read replica — sirf un reads pe jo thodi purani chal sakti hain
+@Injectable()
+export class ProductsService {
+  constructor(
+    @InjectDataSource('primary') private primary: DataSource,
+    @InjectDataSource('replica') private replica: DataSource,
+  ) {}
+
+  listProducts() {
+    return this.replica.getRepository(Product).find();   // thoda purana theek
+  }
+
+  getCheckoutStock(id: string) {
+    return this.primary.getRepository(Stock).findOne({ where: { id } });
+    // checkout pe hamesha primary — yahan lag chalega nahi
+  }
+}</code></pre>
+
+<pre><code>-- 4. Denormalise — jo har read pe banta tha, usse column bana do
+ALTER TABLE products
+  ADD COLUMN avg_rating numeric(3,2) DEFAULT 0,
+  ADD COLUMN review_count integer DEFAULT 0;
+-- naya review aane pe inhe update karo (trigger, ya application code)</code></pre>
+
+<p><strong>Ab kya mushkil ho gaya?</strong> Teen nayi cheezein. Cache invalidate karna yaad rakhna padta hai. Har read pe decide karna padta hai ki wo primary se jaayegi ya replica se. Aur denormalised columns ko write path pe update karna padta hai, warna wo chupchaap galat ho jaate hain.</p>
+
+<!-- section: internals -->
+<p>Ek request ka raasta, jab saare levers lage hon:</p>
+
+<ol>
+<li><strong>CDN.</strong> Agar response cacheable hai aur edge pe maujood hai, wahin se chala jaata hai. Tere server tak request aati hi nahi.</li>
+<li><strong>App server.</strong> Request aayi, aur wo pehle cache dekhta hai.</li>
+<li><strong>Redis.</strong> Hit mila to lagbhag 1&nbsp;ms me jawab. Yahin 90% reads khatam ho jaati hain.</li>
+<li><strong>Miss.</strong> App ko DB tak jaana padega. Pehle connection pool se ek connection chahiye &mdash; agar sab busy hain, to yahan queue lagti hai. <a href="connection-pooling.html">Connection Pooling</a> me ye detail me hai.</li>
+<li><strong>Routing.</strong> Read hai aur thodi purani chal sakti hai? Replica. Fresh chahiye (checkout, balance)? Primary.</li>
+<li><strong>Query.</strong> Index hai to planner index scan karta hai; nahi hai to sequential scan &mdash; aur wahi 90% CPU kha jaata hai.</li>
+<li><strong>Wapas cache me.</strong> Result Redis me TTL ke saath daal diya jaata hai, taaki agli baar step 3 pe hi khatam ho.</li>
+<li><strong>Write side.</strong> Writes hamesha primary pe. Primary WAL replica tak bhejta hai &mdash; yahi gap <em>replication lag</em> hai, aam taur pe milliseconds, par load pe seconds.</li>
+</ol>
+
+<div class="diagram">
+<svg viewBox="0 0 640 260" role="img" aria-label="A read request passes CDN, then app server, then Redis cache; on a miss it takes a pooled connection and goes to a read replica, while writes go to the primary which streams changes to the replica with some lag">
+<defs><marker id="ah-sr-int" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="20" y="40" width="90" height="46" rx="7" class="box"/>
+<text x="65" y="60" text-anchor="middle" class="lbl">CDN</text>
+<text x="65" y="77" text-anchor="middle" class="sub">edge hit</text>
+
+<rect x="140" y="40" width="100" height="46" rx="7" class="box"/>
+<text x="190" y="60" text-anchor="middle" class="lbl">App</text>
+<text x="190" y="77" text-anchor="middle" class="sub">server</text>
+
+<rect x="270" y="40" width="100" height="46" rx="7" class="box hi"/>
+<text x="320" y="60" text-anchor="middle" class="lbl">Redis</text>
+<text x="320" y="77" text-anchor="middle" class="sub">~1 ms, 90% hits</text>
+
+<rect x="400" y="40" width="100" height="46" rx="7" class="box"/>
+<text x="450" y="60" text-anchor="middle" class="lbl">Pool</text>
+<text x="450" y="77" text-anchor="middle" class="sub">miss pe</text>
+
+<rect x="520" y="40" width="100" height="46" rx="7" class="box"/>
+<text x="570" y="60" text-anchor="middle" class="lbl">Replica</text>
+<text x="570" y="77" text-anchor="middle" class="sub">index scan</text>
+
+<line x1="110" y1="63" x2="138" y2="63" class="arr" marker-end="url(#ah-sr-int)"/>
+<line x1="240" y1="63" x2="268" y2="63" class="arr" marker-end="url(#ah-sr-int)"/>
+<line x1="370" y1="63" x2="398" y2="63" class="arr dim" marker-end="url(#ah-sr-int)"/>
+<line x1="500" y1="63" x2="518" y2="63" class="arr dim" marker-end="url(#ah-sr-int)"/>
+
+<rect x="140" y="160" width="100" height="46" rx="7" class="box"/>
+<text x="190" y="180" text-anchor="middle" class="lbl">Write</text>
+<text x="190" y="197" text-anchor="middle" class="sub">hamesha primary</text>
+
+<rect x="330" y="160" width="110" height="46" rx="7" class="box"/>
+<text x="385" y="180" text-anchor="middle" class="lbl">Primary</text>
+<text x="385" y="197" text-anchor="middle" class="sub">WAL</text>
+
+<line x1="240" y1="183" x2="328" y2="183" class="arr" marker-end="url(#ah-sr-int)"/>
+<line x1="440" y1="178" x2="560" y2="90" class="arr warnline" marker-end="url(#ah-sr-int)"/>
+<text x="530" y="150" text-anchor="middle" class="sub">replication lag</text>
+
+<text x="320" y="236" text-anchor="middle" class="sub">har lever request ko pehle rok leta hai — CDN sabse pehle, replica sabse aakhir me</text>
+<text x="320" y="254" text-anchor="middle" class="sub">jo read lag bardaasht nahi kar sakti, wo seedha primary pe jaati hai</text>
+</svg>
+</div>
+
+<!-- section: types -->
+<h4>Index lagana</h4>
+<p>Query ko kam rows padhne do. <strong>Kab:</strong> hamesha pehle. <code>EXPLAIN ANALYZE</code> me sequential scan dikhe to yahi karna hai. <strong>Achha:</strong> sasta, turant, koi naya system nahi. <strong>Bura:</strong> har index write ko thoda dheema karta hai aur disk leta hai. <a href="indexing-strategies.html">Indexing Strategies</a> me poora hai.</p>
+
+<h4>Connection pool theek karna</h4>
+<p>Queries tez hain par requests queue me khadi hain. <strong>Kab:</strong> jab DB CPU kam ho par latency zyada. <strong>Achha:</strong> sirf config. <strong>Bura:</strong> pool bahut bada karne se DB khud hi context switching me mar jaata hai.</p>
+
+<h4>Caching</h4>
+<p>Jawab bana kar rakh lo. <strong>Kab:</strong> wahi query baar-baar, aur thoda purana data chal jaata ho. <strong>Achha:</strong> sabse bada faayda &mdash; 90% reads DB tak jaati hi nahi. <strong>Bura:</strong> invalidation. Ye lever sabse zyada bugs bhi deta hai. <a href="caching-and-invalidation.html">Caching and Invalidation</a> dekho.</p>
+
+<h4>Read replicas</h4>
+<p>Database ki copies, sirf padhne ke liye. <strong>Kab:</strong> jab primary ki read capacity sach me khatam ho, aur queries already theek hon. <strong>Achha:</strong> read capacity lagbhag linearly badhti hai. <strong>Bura:</strong> replication lag, aur har read pe routing ka faisla.</p>
+
+<h4>Denormalise / CQRS</h4>
+<p>Read ke liye alag, ready shape bana lo. <strong>Kab:</strong> jab har read bhaari join ya aggregate maang rahi ho. <strong>Achha:</strong> read lagbhag free ho jaati hai. <strong>Bura:</strong> write side ko wo shape maintain karni padti hai. <a href="cqrs.html">CQRS</a> ye poora pattern hai.</p>
+
+<h4>CDN / edge cache</h4>
+<p>Response user ke paas rakh do. <strong>Kab:</strong> static assets, aur wo API responses jo sab users ke liye same hain. <strong>Achha:</strong> origin tak traffic aata hi nahi. <strong>Bura:</strong> per-user data pe nahi chalta, aur invalidation global hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Lever</th><th>Latency</th><th>Capacity</th><th>Naya system?</th><th>Asli cost</th></tr>
+<tr><td>Index</td><td>Bahut behtar</td><td>Behtar</td><td>Nahi</td><td>Write thoda dheema</td></tr>
+<tr><td>Pool</td><td>Behtar</td><td>Thoda</td><td>Nahi</td><td>Galat size se nuksan</td></tr>
+<tr><td>Cache</td><td>Bahut behtar</td><td>Bahut</td><td>Haan (Redis)</td><td>Staleness, invalidation</td></tr>
+<tr><td>Replica</td><td>Utna hi</td><td>Bahut</td><td>Haan</td><td>Lag, routing</td></tr>
+<tr><td>Denormalise</td><td>Bahut behtar</td><td>Bahut</td><td>Nahi</td><td>Write side mushkil</td></tr>
+<tr><td>CDN</td><td>Bahut behtar</td><td>Bahut</td><td>Haan</td><td>Sirf shared data pe</td></tr>
+</table></div>
+
+<!-- section: numbers -->
+<p>Ye numbers banaye hue hain, sirf is example ke liye.</p>
+
+<p><strong>Setup:</strong> product page pe <strong>5,000 reads/second</strong>. Bina kisi lever ke ek read DB pe <strong>8&nbsp;ms</strong> leti hai. Primary ke paas <strong>100 connections</strong> hain.</p>
+
+<div class="table-wrap"><table>
+<tr><th>#</th><th>Hisaab</th><th>Natija</th></tr>
+<tr><td>1</td><td>Capacity: 100 connections &divide; 8&nbsp;ms</td><td><strong>12,500 reads/s</strong> &mdash; 5,000 abhi chal jaata hai</td></tr>
+<tr><td>2</td><td>Index chhoot gaya, query 8&nbsp;ms se <strong>80&nbsp;ms</strong></td><td>100 &divide; 80&nbsp;ms = <strong>1,250 reads/s</strong>. Hum 5,000 maang rahe hain &mdash; 4&times; over.</td></tr>
+<tr><td>3</td><td>Index wapas laga: 80&nbsp;ms &rarr; 8&nbsp;ms</td><td>Capacity <strong>10&times;</strong> ho gayi, bina ek bhi naya server ke</td></tr>
+<tr><td>4</td><td>Cache lagaya, 90% hit rate</td><td>DB tak sirf <strong>500 reads/s</strong> &mdash; headroom 25&times;</td></tr>
+<tr><td>5</td><td>Cache ke saath average latency: 0.9 &times; 1&nbsp;ms + 0.1 &times; 8&nbsp;ms</td><td><strong>1.7&nbsp;ms</strong> average</td></tr>
+<tr><td>6</td><td>Teen replicas, bina cache ke</td><td>4 &times; 12,500 = <strong>50,000 reads/s</strong>, par latency abhi bhi 8&nbsp;ms</td></tr>
+</table></div>
+
+<p>Row 3 aur row 6 ko saath me dekho. Ek index 10&times; deta hai aur free hai. Teen replicas 4&times; dete hain, teen server ka bill aur replication lag ke saath. <strong>Isiliye order matter karta hai.</strong></p>
+
+<p>Aur row 5 wali baat: cache latency ko bhi theek karta hai, sirf capacity ko nahi. Replica latency nahi badalta &mdash; wo sirf zyada logon ko ek jaisi service deta hai.</p>
+
+<!-- section: tradeoffs -->
+<ul>
+<li><strong>Freshness vs capacity.</strong> Har bada lever (cache, replica, denormalise) thoda purana data deta hai. Jitna purana bardaasht kar sako, utni capacity milti hai.</li>
+<li><strong>Read speed vs write complexity.</strong> Denormalised column read ko free kar deta hai aur har write ko thoda mushkil. CQRS me ye pura ek system ban jaata hai.</li>
+<li><strong>Cache hit rate vs memory.</strong> 90% hit rate ke liye aksar 10% data cache me kaafi hota hai. 99% chahiye to memory kai guna chahiye &mdash; aakhri 9% mehnga hota hai.</li>
+<li><strong>Pool size vs database.</strong> Bada pool zyada parallel queries deta hai, par ek point ke baad DB khud dheema ho jaata hai. Sahi size aam taur pe cores ke aas-paas hota hai, sau ke nahi.</li>
+<li><strong>Replica count vs lag.</strong> Har replica primary pe thoda bojh daalta hai. Dus replicas pe lag badhna shuru ho jaata hai.</li>
+<li><strong>Simplicity vs sab kuch.</strong> Har lever ek aur cheez hai jo raat ko fail ho sakti hai. Do levers jo tu samajhta hai, chhe se behtar hain.</li>
+</ul>
+
+<!-- section: whenToUse -->
+<p><strong>Ye lever lagao jab:</strong></p>
+
+<ul>
+<li>Reads writes se kai guna zyada hain &mdash; aam taur pe 10:1 ya usse zyada.</li>
+<li>Wahi data baar-baar maanga jaa raha hai (popular product, home feed).</li>
+<li>DB CPU ya connections limit pe hain, aur queries already optimised hain.</li>
+<li>Latency ka p99 bura hai, jabki p50 theek hai &mdash; ye aksar queueing hai.</li>
+</ul>
+
+<p><strong>Ye zaroori nahi jab:</strong></p>
+
+<ul>
+<li>Traffic chhota hai. Ek theek se indexed Postgres bahut door tak chala jaata hai &mdash; isse kam mat aankno.</li>
+<li>Har read ko bilkul fresh hona chahiye (balance, inventory at checkout). Wahan cache aur replica dono galat hain.</li>
+<li>Har user ka data alag hai aur cache hit rate kam hoga.</li>
+<li>Asli problem write side pe hai. Tab <a href="database-sharding.html">sharding</a> ya <a href="table-partitioning.html">partitioning</a> chahiye, ye nahi.</li>
+</ul>
+
+<!-- section: mistakes -->
+<ul>
+<li><strong>&ldquo;Naapa nahi, seedha replica laga diya.&rdquo;</strong> Aadhe cases me asli problem ek missing index ya <code>N+1</code> query hoti hai. Replica usse teen jagah slow kar deta hai. Pehle <code>EXPLAIN ANALYZE</code> aur slow query log.</li>
+<li><strong>&ldquo;Sab kuch cache kar do.&rdquo;</strong> Jo data virla maanga jaata hai uska cache sirf memory khata hai aur invalidation ka kaam badhata hai. Top 10% ko cache karo.</li>
+<li><strong>&ldquo;Saari reads replica pe bhej do.&rdquo;</strong> Write-then-read path toot jaata hai: user order deta hai, replica pe wo abhi tak nahi hai. Us session ki reads thodi der primary pe rakho.</li>
+<li><strong>&ldquo;Cache invalidate kar denge.&rdquo;</strong> Aur phir ek code path chhoot jaata hai. Har cache pe TTL rakho, chahe invalidation bhi ho &mdash; TTL safety net hai.</li>
+<li><strong>&ldquo;Pool bada kar do, queue khatam.&rdquo;</strong> 500 connections ek 8-core DB pe usse dheema karte hain, tez nahi. Pool chhota rakho, queries chhoti rakho.</li>
+<li><strong>&ldquo;Cache miss pe sab DB pe tut padte hain.&rdquo;</strong> Popular key expire hoti hai aur 1,000 requests ek saath DB pe jaati hain (<em>cache stampede</em>). Ek lock lagao ya TTL me thoda random jitter daalo.</li>
+<li><strong>&ldquo;Replication lag milliseconds me hoti hai.&rdquo;</strong> Normal load pe haan. Ek bade batch write ya index build pe wo seconds ya minutes ho jaati hai. Lag ko monitor karo, maano mat.</li>
+<li><strong>&ldquo;Denormalise kar diya, bas.&rdquo;</strong> Ab wo column har write path pe update hona chahiye. Ek bhi path chhoota to data chupchaap galat ho jaata hai. Ek reconciliation job rakho.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>Common questions</h4>
+
+<p><strong>&ldquo;System pe bahut zyada read requests aa rahi hain, kya karoge?&rdquo;</strong> &mdash; &ldquo;Pehle naapunga: slow query log aur <code>EXPLAIN ANALYZE</code> se dekhunga ki ek query bhaari hai ya volume hi zyada hai, aur DB ka CPU, connections aur replication lag dekhunga. Phir sabse saste lever se shuru karunga. Missing index &mdash; wo akela 10&times; de sakta hai. Phir connection pool, taaki queue na lage. Phir caching un reads pe jo thodi purani chal sakti hain &mdash; 90% hit rate DB load ko 10% pe le aata hai. Uske baad read replicas, jab primary ki capacity sach me khatam ho. Aakhir me bhaari aggregates ko denormalise karunga, ya CQRS me le jaunga. Har step pe pehle poochhunga ki ye data kitna purana ho sakta hai &mdash; wahi tay karta hai ki kaunsa lever allowed hai.&rdquo;</p>
+
+<p><strong>&ldquo;Read replica aur cache me kya farak hai?&rdquo;</strong> &mdash; &ldquo;Replica poore database ki copy hai: har query chalti hai, par data thoda purana ho sakta hai aur latency wahi rehti hai. Cache ek banaya hua answer hai: sirf wahi query chalti hai jo tune cache ki, par latency bahut gir jaati hai. Cache latency aur load dono theek karta hai; replica sirf capacity badhata hai. Isliye cache pehle aata hai.&rdquo;</p>
+
+<p><strong>&ldquo;Replication lag ko kaise handle karoge?&rdquo;</strong> &mdash; &ldquo;Teen tareeke. Jo reads fresh honi chahiye unhe hamesha primary pe bhejo. Write ke baad us user ki reads kuch second ke liye primary pe rakho &mdash; read-your-own-writes. Aur lag ko monitor karo: ek had se zyada ho to replica ko rotation se nikaal do.&rdquo;</p>
+
+<h4>Follow-ups to expect</h4>
+
+<ul>
+<li>&ldquo;Cache invalidate kaise karoge?&rdquo; &mdash; Write pe delete, plus TTL safety net. <a href="caching-and-invalidation.html">Caching and Invalidation</a> dekho.</li>
+<li>&ldquo;Cache stampede?&rdquo; &mdash; Ek hi request ko rebuild karne do (lock), baaki ko purana data ya wait. TTL me jitter daalo.</li>
+<li>&ldquo;Hit rate kitna chahiye?&rdquo; &mdash; 80&ndash;90% se hi zyadatar bojh hat jaata hai. Uske aage memory tezi se mehngi hoti hai.</li>
+<li>&ldquo;Reads nahi, writes zyada ho to?&rdquo; &mdash; Ye levers kaam nahi aayenge. Tab <a href="database-sharding.html">sharding</a>, batching, ya queue chahiye.</li>
+<li>&ldquo;Replica fail ho jaaye?&rdquo; &mdash; Load balancer usse nikaal de, traffic primary pe gir jaaye. Isliye primary me headroom rakhna padta hai.</li>
+<li>&ldquo;Materialised view?&rdquo; &mdash; Denormalise ka ek roop: aggregate pehle se nikaal kar rakho aur schedule pe refresh karo.</li>
+</ul>
+
+<h4>How it fits a bigger design</h4>
+
+<p>Lagbhag har system design interview me ye hissa aata hai, kyunki zyadatar systems read-heavy hote hain. Jawab ka shape hamesha ek hi hota hai: pehle numbers do (&ldquo;5,000 reads/s, 50 writes/s &mdash; 100:1 read heavy&rdquo;), phir read path ko layers me todo &mdash; CDN shared content pe, Redis popular objects pe, replicas baaki reads pe, primary sirf writes aur fresh reads pe. Phir khud hi staleness ki baat uthao: kaunsi reads purani chal sakti hain aur kaunsi nahi. Jo log ye aakhri baat khud bolte hain, wahi is section me alag dikhte hain. <a href="news-feed.html">News Feed</a> aur <a href="cache-service.html">In-Memory Cache Service</a> me ye poora bana hua hai.</p>
+
+<!-- section: revision -->
+<ul>
+<li>Read scaling ke chhe levers hain: index, connection pool, cache, read replica, denormalise/CQRS, aur CDN.</li>
+<li>Pehle naapo &mdash; slow query log aur <code>EXPLAIN ANALYZE</code> &mdash; phir sabse sasta lever lagao. Replica se shuru karna aam galti hai.</li>
+<li>Ek missing index 10&times; capacity de sakta hai aur free hai; teen replicas 4&times; dete hain aur teen server ka bill.</li>
+<li>Cache latency aur load dono theek karta hai; replica sirf capacity badhata hai, latency wahi rehti hai.</li>
+<li>90% cache hit rate DB load ko 10% pe le aata hai &mdash; yahi sabse bada single lever hai.</li>
+<li>Har bade lever ki cost ek hi hai: data thoda purana ho jaata hai.</li>
+<li>Har read pe ek hi sawaal poochho: ye kitni purani ho sakti hai? Wahi tay karta hai cache aur replica allowed hain ya nahi.</li>
+<li>Write ke turant baad ki reads primary pe rakho, warna replication lag se user ko apna hi data nahi dikhta.</li>
+<li>Har cache pe TTL rakho, chahe invalidation bhi lagi ho &mdash; TTL chhoote hue code path ka safety net hai.</li>
+<li>Cache stampede se bacho: popular key expire hone pe ek hi rebuild chale, aur TTL me jitter daalo.</li>
+<li>Pool bada karna aksar ulta padta hai &mdash; sahi size cores ke aas-paas hota hai, sau ke nahi.</li>
+<li>Denormalised column har write path pe update hona chahiye, warna wo chupchaap galat ho jaata hai.</li>
+<li>Agar asli problem write side pe hai, to ye levers kaam nahi aayenge &mdash; wahan sharding ya partitioning chahiye.</li>
+</ul>
