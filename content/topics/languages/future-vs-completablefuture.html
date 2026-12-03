@@ -1,0 +1,290 @@
+<!--
+title: Future vs CompletableFuture
+summary: Java me background kaam ka result wapas lene ke do tareeke. Future tujhe sirf intezaar karne deta hai; CompletableFuture tujhe pipeline likhne deta hai — chaining, combining, timeouts aur error handling ke saath.
+category: Java
+order: 30
+related: java-memory-model, spring-boot-request, hook-orchestrator
+tags: tech/Java, concept/Concurrency, concept/Async, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p>Tune ek kaam background thread pe daal diya. Ab uska result kaise wapas loge? Java do cheezein deta hai, aur dono ka naam milta-julta hai.</p>
+
+<ul>
+<li><strong><code>Future&lt;T&gt;</code></strong> (Java 5): ek receipt. Isme sirf ek asli kaam ka method hai &mdash; <code>get()</code>, jo tera thread <strong>block</strong> kar deta hai jab tak result na aa jaaye.</li>
+<li><strong><code>CompletableFuture&lt;T&gt;</code></strong> (Java 8): wahi receipt, par usme callbacks laga sakte ho. &ldquo;Jab ye ho jaaye, phir ye karna, phir isko us dusre result ke saath jodna, aur agar fail ho to ye default de dena&rdquo; &mdash; sab bina block kiye.</li>
+</ul>
+
+<p><code>CompletableFuture</code> <code>Future</code> ko <em>implement</em> karta hai. To wo uski jagah le sakta hai, par ulta nahi. Ye Java 21 ki baat hai.</p>
+
+<p class="note">One-line version: <code>Future</code> ka matlab hai &ldquo;main ruk kar poochhunga&rdquo;; <code>CompletableFuture</code> ka matlab hai &ldquo;ho jaaye to mujhe bata dena, aur aage ye kar dena&rdquo;.</p>
+
+<!-- section: why -->
+<p><code>Future</code> 2004 me aaya tha aur ek hi kaam ke liye bana tha: ek task submit karo, baad me uska result lo. Us kaam me wo theek hai. Problem tab shuru hoti hai jab real code likhna ho.</p>
+
+<p>Maan le ek order page banana hai. Tujhe chahiye user profile, uske orders, aur uske recommendations &mdash; teen alag services se.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Kya karna hai</th><th><code>Future</code> ke saath</th><th><code>CompletableFuture</code> ke saath</th></tr>
+<tr><td>Teeno parallel chalao, sab ka wait karo</td><td>Ho jaata hai, par teen <code>get()</code> blocking calls</td><td><code>allOf(a, b, c)</code>, bina block kiye</td></tr>
+<tr><td>Result aate hi usko transform karo</td><td>Pehle block karo, phir transform</td><td><code>thenApply(...)</code></td></tr>
+<tr><td>Ek ka result doosre call me daalo</td><td>Block, phir doosra submit</td><td><code>thenCompose(...)</code></td></tr>
+<tr><td>Fail hone pe default value do</td><td><code>try/catch</code> around <code>get()</code></td><td><code>exceptionally(...)</code></td></tr>
+<tr><td>Jo pehle aa jaaye wo le lo</td><td>Khud likhna padega</td><td><code>anyOf(a, b)</code></td></tr>
+<tr><td>2 second me na aaye to chhodo</td><td><code>get(2, SECONDS)</code>, par task chalta rehta hai</td><td><code>orTimeout(2, SECONDS)</code></td></tr>
+</table></div>
+
+<p>Dusri taraf dekho: <code>Future</code> ke saath tera thread intezaar me khada hai. 200 threads ka pool hai aur har request teen downstream calls karti hai, to tere threads sirf <em>wait</em> kar rahe hain, kaam nahi kar rahe. <code>CompletableFuture</code> callback register karke thread chhod deta hai.</p>
+
+<!-- section: mentalModel -->
+<p>Ek hi picture: <strong>pull vs push.</strong></p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 260" role="img" aria-label="With Future the calling thread blocks on get and waits idle until the worker finishes; with CompletableFuture the calling thread registers a callback and goes away, and the worker thread runs the callback when the result is ready">
+<defs><marker id="ah-cf-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="320" y="18" text-anchor="middle" class="lbl">Future: pull</text>
+<rect x="20" y="32" width="130" height="50" rx="8" class="box"/>
+<text x="85" y="52" text-anchor="middle" class="lbl">Your thread</text>
+<text x="85" y="69" text-anchor="middle" class="sub">calls get()</text>
+
+<rect x="230" y="32" width="150" height="50" rx="8" class="box warn"/>
+<text x="305" y="52" text-anchor="middle" class="lbl">BLOCKED</text>
+<text x="305" y="69" text-anchor="middle" class="sub">khada hai, kaam nahi</text>
+
+<rect x="460" y="32" width="160" height="50" rx="8" class="box"/>
+<text x="540" y="52" text-anchor="middle" class="lbl">Worker thread</text>
+<text x="540" y="69" text-anchor="middle" class="sub">API call chal rahi</text>
+
+<line x1="150" y1="57" x2="228" y2="57" class="arr" marker-end="url(#ah-cf-model)"/>
+<line x1="458" y1="70" x2="382" y2="70" class="arr dim" marker-end="url(#ah-cf-model)"/>
+
+<text x="320" y="130" text-anchor="middle" class="lbl">CompletableFuture: push</text>
+<rect x="20" y="144" width="130" height="50" rx="8" class="box"/>
+<text x="85" y="164" text-anchor="middle" class="lbl">Your thread</text>
+<text x="85" y="181" text-anchor="middle" class="sub">thenApply(fn)</text>
+
+<rect x="230" y="144" width="150" height="50" rx="8" class="box hi"/>
+<text x="305" y="164" text-anchor="middle" class="lbl">Callback parked</text>
+<text x="305" y="181" text-anchor="middle" class="sub">future ke andar</text>
+
+<rect x="460" y="144" width="160" height="50" rx="8" class="box"/>
+<text x="540" y="164" text-anchor="middle" class="lbl">Worker thread</text>
+<text x="540" y="181" text-anchor="middle" class="sub">done → fn chalata hai</text>
+
+<line x1="150" y1="169" x2="228" y2="169" class="arr" marker-end="url(#ah-cf-model)"/>
+<line x1="458" y1="169" x2="382" y2="169" class="arr" marker-end="url(#ah-cf-model)"/>
+<text x="85" y="216" text-anchor="middle" class="sub">free — doosri request le li</text>
+<text x="400" y="240" text-anchor="middle" class="sub">callback usi worker thread pe chalta hai, jab tak tu Async wala method na use kare</text>
+</svg>
+</div>
+
+<p>Do baatein yahin se nikalti hain, aur dono baad me kaam aayengi:</p>
+
+<ul>
+<li>Callback <strong>kisi thread pe to chalega hi</strong>. Default me wo wahi thread hai jisne future complete kiya. Isliye callback ke andar bhaari kaam karna worker pool ko block kar deta hai.</li>
+<li>Agar future <em>pehle se</em> complete hai, to <code>thenApply</code> callback ko <strong>turant, tere apne thread pe</strong> chala dega. Ye aksar surprise deta hai.</li>
+</ul>
+
+<!-- section: howItWorks -->
+<p>Ek call ko shuru se aakhir tak follow karte hain.</p>
+
+<ol>
+<li><strong><code>supplyAsync(() -&gt; callApi())</code>.</strong> Ek khaali <code>CompletableFuture</code> banta hai (result slot: <code>null</code>), aur lambda ko ek executor pe submit kar diya jaata hai. Executor na do, to <strong><code>ForkJoinPool.commonPool()</code></strong> use hota hai.</li>
+<li><strong>Tera thread turant aage badh jaata hai.</strong> Usko future ka object mil gaya, result nahi.</li>
+<li><strong><code>.thenApply(fn)</code>.</strong> Ek naya future banta hai, aur <code>fn</code> pehle wale future ke andar ek list me <em>register</em> ho jaati hai. Abhi tak <code>fn</code> chali nahi.</li>
+<li><strong>Worker thread kaam khatam karta hai.</strong> Wo future ke result slot me value likhta hai, atomically. Ye &ldquo;complete&rdquo; hona hai.</li>
+<li><strong>Complete hote hi registered callbacks chalte hain</strong>, usi worker thread pe. <code>fn</code> ka output doosre future me chala jaata hai, jo phir apne callbacks ko trigger karta hai. Poori chain isi tarah aage badhti hai.</li>
+<li><strong>Exception ka raasta alag hai.</strong> Agar step 4 me lambda ne exception phenka, to result ki jagah exception store hota hai. <code>thenApply</code> jaise normal stages <strong>skip</strong> ho jaate hain, aur exception seedha neeche <code>exceptionally</code> / <code>handle</code> tak jaata hai.</li>
+<li><strong>Aakhir me.</strong> <code>join()</code> ya <code>get()</code> block karega. Agar tu ye call hi na kare, aur result ko kisi callback me use kare, to kahin block nahi hua.</li>
+</ol>
+
+<p class="note">Step 3 ka matlab samajh lo: <code>thenApply</code> ek <em>declaration</em> hai, execution nahi. Tu pipeline banata hai; wo apne aap chalti hai jab data aata hai.</p>
+
+<!-- section: code -->
+<p>Pehle wahi kaam dono tareeke se, taaki farak dikhe.</p>
+
+<pre><code>// OrderPage.java  —  Future wala tareeka
+ExecutorService pool = Executors.newFixedThreadPool(10);
+
+Future&lt;User&gt;   uf = pool.submit(() -&gt; userClient.get(id));
+Future&lt;List&lt;Order&gt;&gt; of = pool.submit(() -&gt; orderClient.list(id));
+
+User user      = uf.get();      // thread yahan ruk gaya
+List&lt;Order&gt; os = of.get();      // phir yahan
+return new Page(user, os);      // ab jaake page bana</code></pre>
+
+<pre><code>// OrderPage.java  —  CompletableFuture wala tareeka
+CompletableFuture&lt;User&gt; uf =
+        CompletableFuture.supplyAsync(() -&gt; userClient.get(id), pool);
+
+CompletableFuture&lt;List&lt;Order&gt;&gt; of =
+        CompletableFuture.supplyAsync(() -&gt; orderClient.list(id), pool);
+
+return uf.thenCombine(of, Page::new)          // dono aaye, to jodo
+         .orTimeout(2, TimeUnit.SECONDS)      // 2s se zyada mat lo
+         .exceptionally(e -&gt; Page.empty());   // fail ho to khaali page</code></pre>
+
+<p>Chaar lines jo sab bolti hain:</p>
+
+<ul>
+<li><code>supplyAsync(..., pool)</code> &mdash; <strong>hamesha apna pool do</strong>. Bina pool ke common pool jaata hai, jo poore JVM me shared hai.</li>
+<li><code>thenCombine(of, Page::new)</code> &mdash; do independent futures ko jodta hai. Dono parallel chale, aur koi <code>get()</code> nahi hua.</li>
+<li><code>orTimeout(2, SECONDS)</code> &mdash; 2 second baad future ko <code>TimeoutException</code> se fail kar deta hai. Dhyaan rahe: <em>future</em> fail hota hai, underlying HTTP call chalti rehti hai.</li>
+<li><code>exceptionally(e -&gt; ...)</code> &mdash; upar ki chain me kahin bhi exception aaya, wo yahan pakda jaata hai. Ye <code>catch</code> jaisa hai, poori pipeline ke liye.</li>
+</ul>
+
+<h4>Chaining ke teen methods, ek saath</h4>
+
+<pre><code>// Teen alag kaam, teen alag method
+cf.thenApply(u -&gt; u.name());
+// CompletableFuture&lt;String&gt;  — value transform
+
+cf.thenCompose(u -&gt; fetchOrdersAsync(u.id()));
+// CompletableFuture&lt;List&lt;Order&gt;&gt;  — nested future ko flatten
+
+cf.thenCombine(otherCf, (u, o) -&gt; new Page(u, o));
+// CompletableFuture&lt;Page&gt;  — do independent futures jodo</code></pre>
+
+<p>Yaad rakhne ka tareeka: <code>thenApply</code> = <code>map</code>, <code>thenCompose</code> = <code>flatMap</code>, <code>thenCombine</code> = <code>zip</code>. Agar tu <code>thenApply</code> ke andar ek future return kar de, to tujhe <code>CompletableFuture&lt;CompletableFuture&lt;T&gt;&gt;</code> mil jaata hai &mdash; wahan <code>thenCompose</code> chahiye tha.</p>
+
+<!-- section: runtime -->
+<p>Ek <code>CompletableFuture</code> ke andar sirf do cheezein hain: ek <code>result</code> field, aur callbacks ki ek linked stack. Bas.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 230" role="img" aria-label="A CompletableFuture holds a result slot and a stack of dependent stages; when the worker writes the result it walks the stack and runs each stage, passing the value down the chain">
+<defs><marker id="ah-cf-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="20" y="40" width="180" height="120" rx="10" class="box hi"/>
+<text x="110" y="64" text-anchor="middle" class="lbl">CompletableFuture</text>
+<rect x="36" y="76" width="148" height="34" rx="6" class="box"/>
+<text x="110" y="97" text-anchor="middle" class="sub">result = null</text>
+<rect x="36" y="116" width="148" height="34" rx="6" class="box"/>
+<text x="110" y="137" text-anchor="middle" class="sub">stack → [fn1, fn2]</text>
+
+<rect x="270" y="30" width="150" height="46" rx="8" class="box"/>
+<text x="345" y="48" text-anchor="middle" class="lbl">Worker thread</text>
+<text x="345" y="65" text-anchor="middle" class="sub">complete(value)</text>
+
+<rect x="270" y="100" width="150" height="46" rx="8" class="box"/>
+<text x="345" y="118" text-anchor="middle" class="lbl">fn1 runs</text>
+<text x="345" y="135" text-anchor="middle" class="sub">usi worker thread pe</text>
+
+<rect x="470" y="100" width="150" height="46" rx="8" class="box"/>
+<text x="545" y="118" text-anchor="middle" class="lbl">next future</text>
+<text x="545" y="135" text-anchor="middle" class="sub">result = fn1(value)</text>
+
+<line x1="268" y1="53" x2="202" y2="90" class="arr" marker-end="url(#ah-cf-run)"/>
+<line x1="200" y1="133" x2="268" y2="123" class="arr" marker-end="url(#ah-cf-run)"/>
+<line x1="420" y1="123" x2="468" y2="123" class="arr" marker-end="url(#ah-cf-run)"/>
+
+<text x="320" y="185" text-anchor="middle" class="sub">result lagte hi stack poora chal jaata hai — chain bas futures ki ek ladi hai</text>
+<text x="320" y="205" text-anchor="middle" class="sub">exception bhi isi slot me jaata hai, bas normal stages use skip kar dete hain</text>
+</svg>
+</div>
+
+<h4>Callback kis thread pe chalta hai</h4>
+
+<div class="table-wrap"><table>
+<tr><th>Tu likhta hai</th><th>Callback chalta hai</th></tr>
+<tr><td><code>thenApply(fn)</code>, future abhi pending hai</td><td>Us thread pe jisne future complete kiya</td></tr>
+<tr><td><code>thenApply(fn)</code>, future pehle se complete hai</td><td>Tere apne thread pe, turant</td></tr>
+<tr><td><code>thenApplyAsync(fn)</code></td><td>Common pool pe</td></tr>
+<tr><td><code>thenApplyAsync(fn, myPool)</code></td><td><code>myPool</code> pe. Ye wala sabse predictable hai.</td></tr>
+</table></div>
+
+<p>Ye table hi aadhe async bugs ki jadd hai. &ldquo;Mere DB calls kaun block kar raha hai&rdquo; ka jawab aksar pehli row hoti hai.</p>
+
+<!-- section: variants -->
+<div class="table-wrap"><table>
+<tr><th></th><th><code>Future</code></th><th><code>CompletableFuture</code></th></tr>
+<tr><td>Aaya</td><td>Java 5</td><td>Java 8</td></tr>
+<tr><td>Result lena</td><td>Sirf <code>get()</code> &mdash; blocking</td><td><code>get()</code>, <code>join()</code>, ya callback &mdash; non-blocking</td></tr>
+<tr><td>Chaining</td><td>Nahi</td><td><code>thenApply</code>, <code>thenCompose</code>, <code>thenCombine</code></td></tr>
+<tr><td>Kai futures jodna</td><td>Khud likho</td><td><code>allOf</code>, <code>anyOf</code></td></tr>
+<tr><td>Error handling</td><td><code>get()</code> ke around <code>try/catch</code></td><td><code>exceptionally</code>, <code>handle</code>, <code>whenComplete</code></td></tr>
+<tr><td>Timeout</td><td><code>get(t, unit)</code> &mdash; sirf wait pe</td><td><code>orTimeout</code>, <code>completeOnTimeout</code> &mdash; future pe</td></tr>
+<tr><td>Bahar se complete karna</td><td>Nahi ho sakta</td><td><code>complete(value)</code> &mdash; isiliye &ldquo;Completable&rdquo;</td></tr>
+<tr><td>Checked exception <code>get()</code> pe</td><td><code>ExecutionException</code></td><td><code>join()</code> pe unchecked <code>CompletionException</code></td></tr>
+<tr><td>Cancel</td><td><code>cancel(true)</code> thread ko interrupt kar sakta hai</td><td><code>cancel()</code> interrupt nahi karta, bas future fail karta hai</td></tr>
+</table></div>
+
+<h4><code>get()</code> vs <code>join()</code></h4>
+
+<ul>
+<li><code>get()</code> checked exceptions phenkta hai (<code>InterruptedException</code>, <code>ExecutionException</code>), to <code>try/catch</code> likhna padega.</li>
+<li><code>join()</code> unchecked <code>CompletionException</code> phenkta hai. Lambda ke andar yahi kaam aata hai, kyunki wahan checked exception allowed nahi.</li>
+<li>Dono block karte hain. &ldquo;<code>join()</code> non-blocking hai&rdquo; &mdash; ye galat hai.</li>
+</ul>
+
+<h4>Teesra naam: <code>CompletionStage</code></h4>
+
+<p><code>CompletableFuture</code> do interfaces implement karta hai: <code>Future</code> (jisse <code>get()</code>/<code>cancel()</code> aaya) aur <code>CompletionStage</code> (jisse saare <code>then*</code> methods aaye). API design me return type <code>CompletionStage</code> rakhna behtar hai &mdash; caller chain bana sakta hai par tera future bahar se <code>complete()</code> nahi kar sakta.</p>
+
+<!-- section: gotchas -->
+<ul>
+<li><strong>&ldquo;<code>supplyAsync</code> ko executor dena optional hai.&rdquo;</strong> Bina diye wo <code>ForkJoinPool.commonPool()</code> use karta hai, jiska size default me <em>CPU cores &minus; 1</em> hai, aur jo pure JVM me shared hai (parallel streams bhi wahi use karte hain). Ek blocking HTTP call wahan daalna poore app ko bhookha kar deta hai. <strong>Fix:</strong> hamesha apna bounded pool pass karo, I/O ke liye alag.</li>
+<li><strong>&ldquo;Exception apne aap dikh jaayega.&rdquo;</strong> Agar chain me koi <code>exceptionally</code> / <code>handle</code> nahi hai aur tu kabhi <code>join()</code> nahi karta, to exception chupchaap future ke andar baitha reh jaata hai. Na log, na alert. <strong>Fix:</strong> har chain ke end me <code>whenComplete((r, e) -&gt; { if (e != null) log.error(...); })</code>.</li>
+<li><strong>&ldquo;<code>thenApply</code> ke andar ek future return kar sakte hain.&rdquo;</strong> Kar to sakte ho, par mil jaata hai <code>CompletableFuture&lt;CompletableFuture&lt;T&gt;&gt;</code>, aur bahar wala andar wale ka wait nahi karta. <strong>Fix:</strong> <code>thenCompose</code>.</li>
+<li><strong>&ldquo;<code>allOf</code> results de dega.&rdquo;</strong> <code>allOf</code> ka return type <code>CompletableFuture&lt;Void&gt;</code> hai. Wo sirf batata hai ki sab khatam ho gaye. <strong>Fix:</strong> <code>allOf(a, b).thenApply(v -&gt; List.of(a.join(), b.join()))</code> &mdash; yahan <code>join()</code> block nahi karega, kyunki sab complete ho chuke hain.</li>
+<li><strong>&ldquo;<code>cancel()</code> kaam rok dega.&rdquo;</strong> <code>CompletableFuture.cancel()</code> running thread ko interrupt <em>nahi</em> karta. Wo sirf future ko <code>CancellationException</code> se complete karta hai. Tera HTTP call pehle jaise chalta rehta hai. <code>orTimeout</code> ke saath bhi yahi baat hai. <strong>Fix:</strong> HTTP client pe apna read timeout set karo.</li>
+<li><strong>&ldquo;Callback ke andar DB call kar lete hain.&rdquo;</strong> Wo callback us thread pe chalega jisne future complete kiya &mdash; aksar koi shared worker. Bhaari kaam wahan daloge to doosri chains ruk jaayengi. <strong>Fix:</strong> <code>thenApplyAsync(fn, myPool)</code>.</li>
+<li><strong>&ldquo;<code>ThreadLocal</code> chain me chalta rahega.&rdquo;</strong> Nahi. Stage kisi bhi thread pe chal sakti hai, to MDC logging context, Spring Security ka <code>SecurityContext</code> aur transaction context gayab ho jaate hain. <strong>Fix:</strong> value ko haath se chain me carry karo, ya context-propagating executor use karo.</li>
+</ul>
+
+<!-- section: cost -->
+<p>Numbers example ke liye hain, benchmark nahi.</p>
+
+<ul>
+<li><strong>Object ka cost bahut kam hai.</strong> Har <code>then*</code> ek naya future aur ek chhota stage object banata hai &mdash; kuch dozen bytes. Ek request me 10 stages koi issue nahi.</li>
+<li><strong>Asli faida threads me hai.</strong> Teen downstream calls, har ek 100&nbsp;ms: <code>Future</code> ke saath serially 300&nbsp;ms aur ek thread 300&nbsp;ms block. <code>allOf</code> ke saath lagbhag 100&nbsp;ms, aur thread beech me free.</li>
+<li><strong>Thread kitna mehnga hai:</strong> har platform thread ka stack ~1&nbsp;MB. 200 threads blocked = ~200&nbsp;MB sirf intezaar ke liye.</li>
+<li><strong>Cost readability ki hai.</strong> 12 stages ki chain ka stack trace padhna mushkil hai, kyunki asli frames gayab hote hain. Debugging me ye sach me dard deta hai.</li>
+<li><strong>Java 21 me ek nayi option hai:</strong> virtual threads. Wahan blocking <code>Future.get()</code> sasta ho jaata hai, kyunki virtual thread block hone pe OS thread chhod deta hai. Naye code me &ldquo;blocking par virtual thread pe&rdquo; aksar async chain se zyada padhne laayak hota hai.</li>
+</ul>
+
+<p class="note">Rule of thumb: <code>CompletableFuture</code> tab use karo jab tujhe <em>parallelism</em> chahiye (teen calls ek saath). Sirf &ldquo;async dikhne&rdquo; ke liye mat use karo &mdash; wo code bina faayde ke mushkil ho jaata hai.</p>
+
+<!-- section: whenToUse -->
+<div class="table-wrap"><table>
+<tr><th>Situation</th><th>Use</th><th>Use mat karo</th></tr>
+<tr><td>Teen independent downstream calls, sab ka result chahiye</td><td><code>allOf</code> + <code>join</code></td><td>Teen alag <code>Future.get()</code></td></tr>
+<tr><td>A ka result B ke input me jaata hai</td><td><code>thenCompose</code></td><td><code>thenApply</code> jo future return kare</td></tr>
+<tr><td>Do mirrors, jo pehle jawab de</td><td><code>anyOf</code></td><td>Khud latch likhna</td></tr>
+<tr><td>Ek fire-and-forget email</td><td><code>runAsync(..., pool)</code> + <code>whenComplete</code> log</td><td>Bina error handler ke chhod dena</td></tr>
+<tr><td>Ek hi blocking call, kuch parallel nahi</td><td>Seedha call karo. Virtual thread pe aur bhi theek.</td><td>Ek stage ki chain jo kuch nahi badalti</td></tr>
+<tr><td>Legacy API jo <code>Future</code> deta hai</td><td>Usko wrap karo, ya <code>CompletableFuture</code> return karne wala naya method banao</td><td>Poll karke <code>isDone()</code> check karte rehna</td></tr>
+</table></div>
+
+<p>Spring me ye aise dikhta hai: <code>@Async</code> wala method <code>CompletableFuture&lt;T&gt;</code> return kar sakta hai, aur Spring usko apne configured executor pe chalata hai. <a href="spring-boot-request.html">Spring Boot ka request path</a> dekhne ke baad ye aur saaf ho jaata hai.</p>
+
+<!-- section: interview -->
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;<code>Future</code> aur <code>CompletableFuture</code> me kya farak hai?&rdquo;</p>
+
+<p><strong>30-second jawab:</strong> &ldquo;<code>Future</code> Java 5 ka hai aur sirf ek receipt hai &mdash; result lene ka ek hi tareeka hai, <code>get()</code>, jo thread block kar deta hai. Usme chaining, combining ya error handling kuch nahi. <code>CompletableFuture</code> Java 8 me aaya, wo <code>Future</code> ko implement karta hai aur <code>CompletionStage</code> bhi. Usme callbacks register kar sakte ho &mdash; <code>thenApply</code> value transform karta hai, <code>thenCompose</code> do async calls ko chain karta hai, <code>thenCombine</code> do independent futures jodta hai, aur <code>exceptionally</code> poori chain ka error handler hai. Aur usko bahar se <code>complete()</code> bhi kar sakte ho, isliye naam Completable hai.&rdquo;</p>
+
+<p><strong>Follow-up jo aage aate hain:</strong></p>
+<ul>
+<li>&ldquo;<code>thenApply</code> aur <code>thenCompose</code> me farak?&rdquo; &mdash; <code>map</code> vs <code>flatMap</code>. Agar lambda future return karta hai to <code>thenCompose</code>, warna nested future milega.</li>
+<li>&ldquo;Callback kis thread pe chalta hai?&rdquo; &mdash; Jisne future complete kiya; ya tere apne thread pe agar future pehle se complete tha; ya <code>Async</code> variant ke saath executor pe.</li>
+<li>&ldquo;Common pool me problem kya hai?&rdquo; &mdash; Chhota hai (cores &minus; 1) aur poore JVM me shared. Blocking I/O wahan daalna sab kuch bhookha kar deta hai.</li>
+<li>&ldquo;<code>get()</code> aur <code>join()</code>?&rdquo; &mdash; Dono block karte hain. <code>get()</code> checked exception phenkta hai, <code>join()</code> unchecked.</li>
+<li>&ldquo;Chain me exception aaye to?&rdquo; &mdash; Normal stages skip ho jaate hain, exception neeche <code>exceptionally</code> / <code>handle</code> tak jaata hai. Handler na ho to wo chupchaap baith jaata hai.</li>
+<li>&ldquo;Virtual threads aane ke baad ye zaroori hai?&rdquo; &mdash; Kam zaroori. Blocking code virtual thread pe sasta hai, to simple blocking code aksar behtar padhta hai. Parallel fan-out ke liye <code>CompletableFuture</code> ab bhi theek hai.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li><code>Future</code> (Java 5) ek receipt hai: result lene ka ek hi tareeka hai, <code>get()</code>, jo thread block karta hai.</li>
+<li><code>CompletableFuture</code> (Java 8) <code>Future</code> aur <code>CompletionStage</code> dono implement karta hai, aur callbacks register karne deta hai.</li>
+<li><code>thenApply</code> = map, <code>thenCompose</code> = flatMap, <code>thenCombine</code> = do independent futures jodna.</li>
+<li><code>allOf</code> sab ka wait karta hai par <code>Void</code> return karta hai; results ke liye uske baad har future pe <code>join()</code> karo.</li>
+<li><code>exceptionally</code> aur <code>handle</code> poori chain ke catch block hain; exception aane pe normal stages skip ho jaate hain.</li>
+<li>Agar koi handler nahi hai aur tu kabhi <code>join()</code> nahi karta, exception chupchaap gum ho jaata hai. Har chain ke end me <code>whenComplete</code> se log karo.</li>
+<li><code>supplyAsync</code> ko executor na do to wo common pool use karta hai &mdash; chhota aur poore JVM me shared. Hamesha apna bounded pool do.</li>
+<li>Callback us thread pe chalta hai jisne future complete kiya, ya tere apne thread pe agar future pehle se complete tha. <code>Async</code> variant se control milta hai.</li>
+<li><code>cancel()</code> aur <code>orTimeout</code> future ko fail karte hain, chal rahe kaam ko nahi rokte. Asli timeout client pe set karo.</li>
+<li><code>get()</code> aur <code>join()</code> dono block karte hain; <code>get()</code> checked exception deta hai, <code>join()</code> unchecked.</li>
+<li><code>ThreadLocal</code> (MDC, security context) stages ke beech carry nahi hota, kyunki stage kisi bhi thread pe chal sakti hai.</li>
+<li>Asli faida parallelism ka hai, async dikhne ka nahi. Java 21 ke virtual threads ke saath simple blocking code aksar behtar padhta hai.</li>
+</ul>

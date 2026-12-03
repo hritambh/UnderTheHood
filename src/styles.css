@@ -214,7 +214,7 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 .pager small{display:block;color:var(--muted);font-size:.8rem}
 .sync{font-size:.8rem;color:var(--muted);margin:40px 0 0}
 
-@media (max-width:480px){.top-home{display:none}}
+@media (max-width:560px){.top-home,.top-tags{display:none}}
 
 /* ---------- Grid / list view ---------- */
 .card-main{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
@@ -434,3 +434,24 @@ tr.speaking td{background:var(--accent-soft)}
 .dia-tip{margin-left:auto;color:var(--muted);font-size:.8rem}
 @media (max-width:680px){.dia-tip{display:none}}
 @media print{.dia-bar{display:none}.diagram svg .dia-dim{opacity:1 !important}}
+
+/* ---------- Tags: the cross-track way in ---------- */
+.tag{display:inline-flex;align-items:center;gap:6px;position:relative;z-index:1;padding:3px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:.8rem;line-height:1.5;text-decoration:none;transition:border-color .15s,color .15s,background .15s}
+.tag:hover{border-color:var(--accent);color:var(--ink)}
+.tag span{font-variant-numeric:tabular-nums;font-size:.75rem;color:var(--not)}
+.tag[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tag[aria-pressed="true"] span{color:inherit;opacity:.7}
+.card-tags{display:flex;flex-wrap:wrap;gap:6px}
+.card-tags .tag{background:transparent}
+:root[data-view="list"] .card-tags{display:none}
+@media (max-width:640px){.card-tags{display:none}}
+.topic-tags{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
+.card-track{font-family:var(--sans);font-size:.78rem;color:var(--muted);font-variant-numeric:normal}
+
+#tagsPage .controls{margin-bottom:14px}
+.tag-groups{display:flex;flex-direction:column;gap:18px;margin-bottom:30px}
+.tag-group h2{font-family:var(--serif);font-size:1.05rem;font-weight:600;margin:0 0 8px;color:var(--muted)}
+.tag-cloud{display:flex;flex-wrap:wrap;gap:7px}
+.tag-cloud .tag{padding:5px 12px;font-size:.88rem;cursor:pointer}
+.tag-results-head{font-family:var(--serif);font-size:1.25rem;font-weight:600;margin:0 0 14px}
+.gs-tag .gs-title::before{content:"#";color:var(--accent);margin-right:2px}

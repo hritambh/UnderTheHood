@@ -83,6 +83,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: summary -->

@@ -65,6 +65,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: problem -->

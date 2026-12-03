@@ -70,6 +70,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: what -->

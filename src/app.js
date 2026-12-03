@@ -45,7 +45,8 @@
     indexReady = true;
     window.HUB_INDEX.forEach(function (t) {
       t._title = t.title.toLowerCase();
-      t._meta = ((t.track || '') + ' ' + (t.category || '') + ' ' + (t.summary || '')).toLowerCase();
+      t._tags = (t.tags || []).map(function (x) { return x.label.toLowerCase(); });
+      t._meta = ((t.track || '') + ' ' + (t.category || '') + ' ' + (t.summary || '') + ' ' + t._tags.join(' ')).toLowerCase();
       t.sections.forEach(function (s) { s._text = s.text.toLowerCase(); });
     });
   }
@@ -266,13 +267,32 @@
       document.head.appendChild(s);
     }
 
+    /* "tag:kafka" looks only at the tags; a plain word looks everywhere */
+    function tagQuery(q) {
+      var m = /^(?:tags?:|#)\s*(.+)$/.exec(q);
+      return m ? m[1].trim() : '';
+    }
+    function findTags(q) {
+      var only = tagQuery(q), word = only || q;
+      if (!word) return [];
+      return (window.HUB_TAGS || []).map(function (x) {
+        var at = x.label.toLowerCase().indexOf(word);
+        if (at < 0) return null;
+        return { tag: x, score: (at === 0 ? 1000 : 900) + Math.min(x.n, 50), at: at, q: word };
+      }).filter(Boolean).sort(function (a, b) { return b.score - a.score; }).slice(0, only ? 8 : 3);
+    }
+
     function find(q) {
       var topics = [], inside = [];
+      var tags = findTags(q);
+      if (tagQuery(q)) return tags;                                        // "tag:" means tags and nothing else
       window.HUB_INDEX.forEach(function (t) {
         var i = t._title.indexOf(q), score = -1;
+        var onTag = t._tags.some(function (x) { return x.indexOf(q) === 0; });
         if (i === 0) score = 100;                                          // title starts with it
         else if (i > 0 && /[^a-z0-9]/.test(t._title.charAt(i - 1))) score = 80;  // a word in the title starts with it
         else if (i > 0) score = 60;
+        else if (onTag) score = 50;                                        // one of its tags starts with it
         else if (t._meta.indexOf(q) >= 0) score = 40;                      // track, category or summary
         if (score >= 0) topics.push({ score: score, t: t });
         // how often the word appears decides which topics come first
@@ -289,7 +309,7 @@
       inside.sort(function (a, b) { return b.count - a.count; });
       var first = inside.map(function (x) { return x.hits[0]; });
       var second = inside.filter(function (x) { return x.hits[1]; }).map(function (x) { return x.hits[1]; });
-      return topics.slice(0, 5).concat(first, second).slice(0, 8);
+      return tags.concat(topics.slice(0, 5), first, second).slice(0, 8 + tags.length);
     }
 
     // text with the matching part wrapped in <mark>
@@ -335,7 +355,7 @@
       if (!res.length) {
         var none = document.createElement('li');
         none.className = 'gs-empty';
-        none.textContent = 'No topics match “' + gInput.value.trim() + '”.';
+        none.textContent = 'No topic or tag matches “' + gInput.value.trim() + '”.';
         list.appendChild(none);
       }
       res.forEach(function (r, n) {
@@ -345,13 +365,20 @@
         li.setAttribute('aria-selected', 'false');
         var a = document.createElement('a');
         a.tabIndex = -1;
-        a.href = root + 'topics/' + r.t.id + '.html' + (r.s ? '#s-' + r.s.key : '');
         var title = document.createElement('span');
         title.className = 'gs-title';
-        title.appendChild(marked(r.t.title, q));
         var sub = document.createElement('span');
         sub.className = 'gs-sub';
-        sub.textContent = r.s ? 'In: ' + r.s.label : [r.t.track, r.t.category].filter(Boolean).join(' · ');
+        if (r.tag) {
+          li.classList.add('gs-tag');
+          a.href = root + 'tags.html#t-' + r.tag.slug;
+          title.appendChild(marked(r.tag.label, r.q));
+          sub.textContent = 'Tag · ' + r.tag.group + ' · ' + r.tag.n + (r.tag.n === 1 ? ' topic' : ' topics');
+        } else {
+          a.href = root + 'topics/' + r.t.id + '.html' + (r.s ? '#s-' + r.s.key : '');
+          title.appendChild(marked(r.t.title, q));
+          sub.textContent = r.s ? 'In: ' + r.s.label : [r.t.track, r.t.category].filter(Boolean).join(' · ');
+        }
         a.appendChild(title);
         a.appendChild(sub);
         if (r.s) {
@@ -1050,6 +1077,107 @@
   }
 
   var page = document.body.getAttribute('data-page');
+
+  /* =================== TAGS ===================
+       The tags page is the cross-track way in. Tracks say what to read next;
+       tags say "everything that touches Netflix", and that answer is usually
+       spread over three tracks. Picking more than one tag narrows to the
+       topics carrying all of them, so Netflix + Caching is a short list. */
+  if (page === 'tags') {
+    var tgCards = all('#tagResults .topic-card');
+    var tgEls = all('.tag-pick');
+    var tgFilter = $('tagFilter');
+    var tgClear = $('tagClear');
+    var tgHead = $('tagHead');
+    var tgNoTag = $('noTag');
+    var tgNoTopic = $('noTagTopic');
+    var tgPicked = [];
+
+    function tgLabel(id) {
+      var el = document.querySelector('.tag-pick[data-tag="' + id + '"]');
+      return el ? el.firstChild.textContent : id;
+    }
+    function tgRead() {
+      var m = /^#t-(.+)$/.exec(location.hash || '');
+      tgPicked = m ? decodeURIComponent(m[1]).split('+').filter(Boolean) : [];
+      // drop a tag the site no longer has, so an old link still works
+      tgPicked = tgPicked.filter(function (id) { return document.querySelector('.tag-pick[data-tag="' + id + '"]'); });
+    }
+    function tgWrite() {
+      var url = tgPicked.length ? '#t-' + tgPicked.join('+') : location.pathname + location.search;
+      try { history.replaceState(null, '', url); }
+      catch (e) { location.hash = tgPicked.length ? 't-' + tgPicked.join('+') : ''; }
+    }
+
+    function tgApply() {
+      var q = tgFilter ? tgFilter.value.trim().toLowerCase() : '';
+      var tagsShown = 0;
+      tgEls.forEach(function (el) {
+        var on = tgPicked.indexOf(el.getAttribute('data-tag')) >= 0;
+        el.setAttribute('aria-pressed', String(on));
+        el.hidden = !(on || !q || el.getAttribute('data-label').indexOf(q) >= 0);
+        if (!el.hidden) tagsShown++;
+      });
+      all('.tag-group').forEach(function (g) {
+        g.hidden = !all('.tag-pick', g).some(function (el) { return !el.hidden; });
+      });
+      if (tgNoTag) tgNoTag.hidden = tagsShown > 0;
+      if (tgClear) tgClear.hidden = !tgPicked.length;
+
+      var shown = 0;
+      tgCards.forEach(function (c) {
+        var own = (c.getAttribute('data-tags') || '').split(' ');
+        var ok = tgPicked.every(function (id) { return own.indexOf(id) >= 0; });
+        c.hidden = !ok;
+        if (ok) shown++;
+      });
+      var names = tgPicked.map(tgLabel);
+      if (tgHead) tgHead.textContent = tgPicked.length
+        ? shown + (shown === 1 ? ' topic' : ' topics') + ' tagged ' + names.join(' + ')
+        : 'All ' + tgCards.length + ' topics';
+      if (tgNoTopic) {
+        tgNoTopic.hidden = shown > 0;
+        tgNoTopic.textContent = 'No topic carries all of ' + names.join(' + ') + '. Try one tag at a time.';
+      }
+    }
+
+    tgEls.forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var id = el.getAttribute('data-tag');
+        var at = tgPicked.indexOf(id);
+        if (at >= 0) tgPicked.splice(at, 1); else tgPicked.push(id);
+        tgWrite();
+        tgApply();
+      });
+    });
+    if (tgFilter) {
+      tgFilter.addEventListener('input', tgApply);
+      tgFilter.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { tgFilter.value = ''; tgApply(); }
+      });
+    }
+    if (tgClear) tgClear.addEventListener('click', function () {
+      tgPicked = [];
+      tgWrite();
+      tgApply();
+    });
+    window.addEventListener('hashchange', function () { tgRead(); tgApply(); });
+
+    tgCards.forEach(function (c) {
+      var sel = c.querySelector('select');
+      if (sel) sel.addEventListener('change', function () { setStatus(c.getAttribute('data-id'), sel.value); });
+    });
+    painters.push(function () {
+      tgCards.forEach(function (c) {
+        var sel = c.querySelector('select');
+        if (sel) sel.value = statusOf(c.getAttribute('data-id'));
+      });
+    });
+
+    tgRead();
+    tgApply();
+  }
 
   /* =================== HOME =================== */
   if (page === 'home') {

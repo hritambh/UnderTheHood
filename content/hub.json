@@ -168,6 +168,61 @@
       ]
     },
     {
+      "id": "languages",
+      "title": "Languages & Frameworks",
+      "description": "Java, Spring Boot, Node.js and the rest: what the language or framework is really doing under your code.",
+      "sections": [
+        [
+          "what",
+          "What is it?"
+        ],
+        [
+          "why",
+          "Why does it exist?"
+        ],
+        [
+          "mentalModel",
+          "The mental model"
+        ],
+        [
+          "howItWorks",
+          "How it works, step by step"
+        ],
+        [
+          "code",
+          "Show me the code"
+        ],
+        [
+          "runtime",
+          "What the runtime actually does"
+        ],
+        [
+          "variants",
+          "The variants, and how they differ"
+        ],
+        [
+          "gotchas",
+          "Where it bites you"
+        ],
+        [
+          "cost",
+          "What it costs"
+        ],
+        [
+          "whenToUse",
+          "When to reach for it"
+        ],
+        [
+          "interview",
+          "Interview perspective"
+        ],
+        [
+          "revision",
+          "Quick revision"
+        ]
+      ]
+    },
+    {
       "id": "incidents",
       "title": "Incidents & Production Learnings",
       "description": "Things that broke in production, why they broke, and what they teach.",

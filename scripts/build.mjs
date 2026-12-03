@@ -42,6 +42,37 @@ const plain = html => String(html)
   .replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ').trim();
 
+/* ---- Tags ----
+   A tag is a free label that cuts across tracks: a company, a tool, a theme.
+   Written in a topic header as "tags: company/Netflix, tech/Kafka, Caching".
+   The part before the "/" is the group it shows under on the tags page; with
+   no group a tag lands under General. The slug comes from the label alone, so
+   "company/Netflix" and a plain "Netflix" are the same tag. */
+const TAG_GROUPS = {
+  company: 'Companies',
+  tech: 'Tech and tools',
+  concept: 'Concepts',
+  role: 'Roles and interviews',
+  scale: 'Scale and numbers',
+};
+const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+function parseTag(raw) {
+  const text = String(raw).trim();
+  if (!text) return null;
+  const i = text.indexOf('/');
+  const group = i > 0 ? slugify(text.slice(0, i)) : '';
+  const label = (i >= 0 ? text.slice(i + 1) : text).trim().replace(/\s+/g, ' ');
+  const id = slugify(label);
+  if (!label || !id) return null;
+  return { group, label, slug: id };
+}
+
+/* General last, the known groups in the order above, anything else between */
+const GROUP_ORDER = Object.keys(TAG_GROUPS);
+const groupRank = g => (g === '' ? 99 : (GROUP_ORDER.indexOf(g) + 1 || 90));
+const groupTitle = g => (g === '' ? 'General' : TAG_GROUPS[g] || (g.charAt(0).toUpperCase() + g.slice(1)));
+
 const ICON = "data:image/svg+xml," + encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#2949C6"/>' +
   '<path d="M8 11h16M8 16h16M8 21h10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>');
@@ -95,6 +126,7 @@ function topbar(root, hubTitle, opt) {
       <ul class="gsearch-list" id="gsearchList" role="listbox" aria-label="Suggestions" hidden></ul>
     </div>
     <a class="top-link top-home" href="${root}index.html">Home</a>
+    <a class="top-link top-tags" href="${root}tags.html">Tags</a>
     <div class="reading">
       <button class="theme-btn" id="readBtn" type="button" aria-label="Reading mode" title="Reading mode" aria-expanded="false" aria-controls="readPanel">${BOOK_ICON}</button>
       <div class="read-panel" id="readPanel" hidden>
@@ -139,6 +171,12 @@ const MIN_DIAGRAMS = 2;
    system-design's deepDives holds 2-4 sub-dives, so it gets more room again. */
 const BUDGET = {
   'system-design': { target: 'about 2,500', max: 3600, sections: { deepDives: 650 } },
+  /* These two tracks answer a cluster of interview questions in one topic
+     ("Future vs CompletableFuture" is four questions; "Binary Search on
+     Answer" is six problems). Squeezing that into 2,500 words makes it
+     unclear, which defeats the point, so they get more room. */
+  'languages': { target: 'about 3,500', max: 5200, sections: {} },
+  'dsa': { target: 'about 3,000', max: 5000, sections: { walkthrough: 600, code: 700 } },
 };
 const DEFAULT_BUDGET = { target: 'about 2,500', max: 3600, sections: {} };
 const budgetFor = track => BUDGET[track] || DEFAULT_BUDGET;
@@ -164,6 +202,23 @@ function parseTopic(file, sectionKeys, problems) {
   if (!meta.title) bad('header needs a "title:" line');
   if (meta.order && !Number.isFinite(Number(meta.order))) bad('"order:" must be a number');
 
+  /* tags: free labels, comma separated, each one optionally "group/Label" */
+  const tags = [];
+  const seenTags = new Set();
+  for (const raw of (meta.tags || '').split(',')) {
+    if (!raw.trim()) continue;
+    const tag = parseTag(raw);
+    if (!tag) { bad(`tag "${raw.trim()}" has no letters or digits in it`); continue; }
+    if (tag.group && !TAG_GROUPS[tag.group]) {
+      bad(`tag "${raw.trim()}" uses an unknown group "${tag.group}". Groups: ${Object.keys(TAG_GROUPS).join(', ')}`);
+      continue;
+    }
+    if (tag.label.length > 40) { bad(`tag "${tag.label}" is too long; keep a tag under 40 letters`); continue; }
+    if (seenTags.has(tag.slug)) { bad(`tag "${tag.label}" is listed twice`); continue; }
+    seenTags.add(tag.slug);
+    tags.push(tag);
+  }
+
   const parts = raw.slice(head[0].length).split(/^[ \t]*<!--\s*section:\s*([A-Za-z0-9_-]+)\s*-->[ \t]*$/m);
   if (parts[0].trim()) bad('found content before the first "<!-- section: ... -->" line');
   const sections = {};
@@ -183,6 +238,7 @@ function parseTopic(file, sectionKeys, problems) {
     category: meta.category || '',
     order: meta.order ? Number(meta.order) : 999,
     prerequisites: (meta.related || '').split(',').map(s => s.trim()).filter(Boolean),
+    tags,
     sections,
   };
 }
@@ -261,6 +317,7 @@ export function build() {
     for (const r of t.prerequisites) if (!byId.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
     if (!t.summary) notes.push(`${file}: header has no "summary:" line`);
     if (!t.category) notes.push(`${file}: header has no "category:" line`);
+    if (!t.tags.length) notes.push(`${file}: header has no "tags:" line, so this topic cannot be found on the tags page`);
 
     /* style checks from TOPIC_STYLE.md (code blocks are skipped) */
     const ids = {};
@@ -327,6 +384,25 @@ export function build() {
   }
   notes.forEach(n => console.warn('Note: ' + n));
 
+  /* ---- tags: one registry for the whole site ----
+     A tag belongs to no track: it is the cross-track way in, so Netflix or
+     Kafka can pull topics out of five different tracks at once. */
+  const tagBySlug = new Map();
+  for (const t of topics) {
+    for (const tag of t.tags) {
+      let e = tagBySlug.get(tag.slug);
+      if (!e) { e = { slug: tag.slug, label: tag.label, group: tag.group, topics: [] }; tagBySlug.set(tag.slug, e); }
+      if (e.label !== tag.label) notes.push(`${t.track.id}/${t.id}.html: tag "${tag.label}" is spelt "${e.label}" elsewhere; use one spelling`);
+      if (e.group !== tag.group) notes.push(`${t.track.id}/${t.id}.html: tag "${e.label}" is in group "${tag.group || 'general'}" here and "${e.group || 'general'}" elsewhere; use one group`);
+      e.topics.push(t);
+    }
+  }
+  const tagList = [...tagBySlug.values()]
+    .sort((a, b) => b.topics.length - a.topics.length || a.label.localeCompare(b.label));
+  const tagGroups = [...new Set(tagList.map(x => x.group))]
+    .sort((a, b) => groupRank(a) - groupRank(b) || a.localeCompare(b))
+    .map(g => ({ id: g, title: groupTitle(g), tags: tagList.filter(x => x.group === g) }));
+
   for (const t of topics) {
     t.secs = t.track.sections.filter(([k]) => t.sections[k]).map(([k, label]) => ({ key: k, label, html: t.sections[k] }));
     const words = t.secs.reduce((n, s) => n + plain(noSvg(s.html)).split(' ').length, 0);
@@ -348,9 +424,11 @@ export function build() {
     track: t.track.title,
     category: t.category,
     summary: t.summary,
+    tags: t.tags.map(x => ({ label: x.label, slug: x.slug })),
     sections: t.secs.map(s => ({ key: s.key, label: s.label, text: plain(s.html) })),
   }));
-  const indexJs = 'window.HUB_INDEX = ' + JSON.stringify(index) + ';\n';
+  const indexJs = 'window.HUB_INDEX = ' + JSON.stringify(index) + ';\n'
+    + 'window.HUB_TAGS = ' + JSON.stringify(tagList.map(x => ({ slug: x.slug, label: x.label, group: groupTitle(x.group), n: x.topics.length }))) + ';\n';
   fs.writeFileSync(path.join(SITE, 'assets', 'styles.css'), css);
   fs.writeFileSync(path.join(SITE, 'assets', 'app.js'), js);
   fs.writeFileSync(path.join(SITE, 'assets', 'search-index.js'), indexJs);
@@ -360,12 +438,21 @@ export function build() {
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
   /* ---- home page ---- */
-  const card = (t, i) => `
-    <article class="topic-card" data-id="${esc(t.id)}" data-text="${esc((t.title + ' ' + t.summary + ' ' + t.category + ' ' + t.track.title).toLowerCase())}">
+  const tagText = t => t.tags.map(x => x.label).join(' ');
+  const tagLinks = (t, root) => t.tags.length
+    ? `<p class="card-tags">${t.tags.map(x =>
+        `<a class="tag" href="${root}tags.html#t-${esc(x.slug)}">${esc(x.label)}</a>`).join('')}</p>`
+    : '';
+
+  const card = (t, i, opt) => `
+    <article class="topic-card" data-id="${esc(t.id)}" data-tags="${esc(t.tags.map(x => x.slug).join(' '))}" data-text="${esc((t.title + ' ' + t.summary + ' ' + t.category + ' ' + t.track.title + ' ' + tagText(t)).toLowerCase())}">
       <div class="card-main">
-      <div class="card-top"><span class="cat">${esc(t.category)}</span><span class="card-num">${String(i + 1).padStart(2, '0')}</span></div>
+      <div class="card-top"><span class="cat">${esc(t.category)}</span>${(opt && opt.track)
+        ? `<span class="card-num card-track">${esc(t.track.title)}</span>`
+        : `<span class="card-num">${String(i + 1).padStart(2, '0')}</span>`}</div>
       <h3><a href="topics/${esc(t.id)}.html"><span class="dot" data-dot="${esc(t.id)}" aria-hidden="true"></span>${esc(t.title)}</a></h3>
       <p class="card-sum">${esc(t.summary)}</p>
+      ${tagLinks(t, '')}
       <p class="hits" hidden></p>
       </div>
       <div class="card-meta">
@@ -426,6 +513,7 @@ export function build() {
         <li>The headphones button on a topic page reads it out loud, using your browser&rsquo;s own voice. It follows along on screen, opens each section as it reaches it, reads diagrams from their descriptions, and picks up where you left off. Press <kbd>L</kbd> to start or stop.</li>
         <li>The search box at the top works on every page. It suggests topics as you type, and it looks inside the topics too. Press <kbd>/</kbd> to jump to it, then use the arrow keys and Enter.</li>
         <li>Inside a track, the filter box narrows the list, and shows which sections mention your word.</li>
+        <li>Every topic carries tags: the companies, tools and themes it touches. Click one, or open <strong>Tags</strong> at the top, to pull together every topic about Netflix or Kafka whichever track it sits in. Pick two tags to narrow it further.</li>
         <li>Every topic ends with a quick revision: a short summary of what you learnt.</li>
         <li>On the bigger diagrams, hover a box and everything it does not touch fades out, so you can see what talks to what. The little bar underneath walks the flow one arrow at a time. On a phone, tap a box instead.</li>
         <li>Got an interview tomorrow? Open a track and click <strong>Revise this track</strong>. Every topic in it, cut down to its summary, on one page you can filter, copy, print or listen to.</li>
@@ -464,6 +552,53 @@ ${trackSections}
   fs.writeFileSync(path.join(SITE, 'index.html'), page({
     root: '', title: hubTitle, description: hubIntro || hubTitle,
     bodyAttrs: 'data-page="home"', body: home, scripts: ['search-index.js', 'app.js'], v,
+  }));
+
+  /* ---- tags page: the cross-track way in ----
+         Tracks answer "what should I read next?". Tags answer "what do I know
+         about Netflix?" or "where does Kafka come up?", and the answer usually
+         sits in three different tracks. Pick more than one tag and the page
+         narrows to the topics carrying all of them. */
+  const tagCloud = tagGroups.map(g => `
+    <section class="tag-group">
+      <h2>${esc(g.title)}</h2>
+      <div class="tag-cloud">${g.tags.map(x =>
+        `<a class="tag tag-pick" href="#t-${esc(x.slug)}" data-tag="${esc(x.slug)}" data-label="${esc(x.label.toLowerCase())}" aria-pressed="false">${esc(x.label)}<span>${x.topics.length}</span></a>`).join('')}
+      </div>
+    </section>`).join('');
+
+  const tagsBody = `${topbar('', hubTitle)}
+<main class="wrap" id="tagsPage">
+  <header class="home-head">
+    <p class="eyebrow">${count(tagList.length, 'tag')} · ${count(topics.length, 'topic')}</p>
+    <h1>Browse by tag</h1>
+    <p>A tag ignores the tracks. Pick a company, a tool or a theme and every topic that touches it comes up, whichever track it lives in. Pick a second tag to narrow it down.</p>
+  </header>
+${tagList.length ? `
+  <div class="controls">
+    <input class="search" id="tagFilter" type="search" placeholder="Filter the tags" aria-label="Filter the tags" autocomplete="off">
+    <button class="chip" type="button" id="tagClear" hidden>Clear tags</button>
+  </div>
+
+  <div class="tag-groups" id="tagGroups">${tagCloud}
+  </div>
+  <p class="no-match" id="noTag" hidden>No tag matches that.</p>
+
+  <h2 class="tag-results-head" id="tagHead">All topics</h2>
+  <div class="topic-list" id="tagResults">${topics.map(t => card(t, 0, { track: true })).join('')}
+  </div>
+  <p class="no-match" id="noTagTopic" hidden></p>` : `
+  <div class="empty">
+    <h2>No tags yet</h2>
+    <p>Add a <code>tags:</code> line to a topic header and it shows up here.</p>
+  </div>`}
+  ${footer}
+</main>`;
+
+  fs.writeFileSync(path.join(SITE, 'tags.html'), page({
+    root: '', title: `Browse by tag · ${hubTitle}`,
+    description: 'Every topic on the hub, grouped by the companies, tools and themes it touches.',
+    bodyAttrs: 'data-page="tags"', body: tagsBody, scripts: ['search-index.js', 'app.js'], v,
   }));
 
   /* ---- revise pages: one per track, every topic boiled down to its
@@ -608,6 +743,8 @@ ${topbar('../', hubTitle, { side: true, listen: true })}
       <button type="button" class="status-btn s-progress" data-s="progress" aria-pressed="false">In progress</button>
       <button type="button" class="status-btn s-done" data-s="done" aria-pressed="false">Completed</button>
     </div>
+    ${t.tags.length ? `<div class="topic-tags">${t.tags.map(x =>
+      `<a class="tag" href="../tags.html#t-${esc(x.slug)}">${esc(x.label)}</a>`).join('')}</div>` : ''}
     ${related.length ? `<div class="prereq">Related topics: ${related.map(p => `<a href="${esc(p.id)}.html">${esc(p.title)}</a>`).join(', ')}</div>` : ''}
     <div class="expand-row"><button class="linkish" type="button" data-all="open">Expand all</button><button class="linkish" type="button" data-all="close">Collapse all</button></div>
 ${sections}

@@ -9,20 +9,21 @@ Read both before writing: this file, then `formats/<track>.md`.
 
 ## 1. Tracks: what goes where
 
-The home page is split into ten groups called **tracks**. Every topic belongs to exactly one.
+The home page is split into eleven groups called **tracks**. Every topic belongs to exactly one.
 
 | # | Track | Folder and format file | What it holds | Example topics |
 |---|---|---|---|---|
 | 1 | Core Concepts | `core-concepts` | One general idea used in many systems | Caching, Pagination, Rate Limiting |
 | 2 | System Design | `system-design` | The full design of one product | URL Shortener, Chat App, News Feed |
 | 3 | Internals & Deep Dives | `internals` | How one named tool works inside | How Kafka Stores Messages, PostgreSQL MVCC |
-| 4 | Incidents & Production Learnings | `incidents` | The story of one thing that broke | A Retry Storm That Took Down Checkout |
-| 5 | Engineering Patterns & Practices | `patterns` | A named, reusable solution | Circuit Breaker, Outbox, Feature Flags |
-| 6 | Database Engineering | `databases` | Using and running a database well | Indexes, Isolation Levels, Query Plans |
-| 7 | Problem Solving & DSA | `dsa` | Algorithms, data structures, interview problems | Sliding Window, Two Pointers |
-| 8 | Security Engineering | `security` | An attack and its defence | SQL Injection, XSS, Secrets Management |
-| 9 | Engineering Decisions & Trade-offs | `decisions` | A choice between reasonable options | SQL vs NoSQL, Monolith vs Microservices |
-| 10 | Work Experience & Projects | `experience` | One piece of work you did yourself, written up to tell in an interview | Rebuilding the Lead Assignment Engine |
+| 4 | Languages & Frameworks | `languages` | One feature of one language or framework | The Java Memory Model, Future vs CompletableFuture, The Node.js Event Loop |
+| 5 | Incidents & Production Learnings | `incidents` | The story of one thing that broke | A Retry Storm That Took Down Checkout |
+| 6 | Engineering Patterns & Practices | `patterns` | A named, reusable solution | Circuit Breaker, Outbox, Feature Flags |
+| 7 | Database Engineering | `databases` | Using and running a database well | Indexes, Isolation Levels, Query Plans |
+| 8 | Problem Solving & DSA | `dsa` | Algorithms, data structures, interview problems | Sliding Window, Two Pointers |
+| 9 | Security Engineering | `security` | An attack and its defence | SQL Injection, XSS, Secrets Management |
+| 10 | Engineering Decisions & Trade-offs | `decisions` | A choice between reasonable options | SQL vs NoSQL, Monolith vs Microservices |
+| 11 | Work Experience & Projects | `experience` | One piece of work you did yourself, written up to tell in an interview | Rebuilding the Lead Assignment Engine |
 
 ### Picking the track
 
@@ -36,8 +37,9 @@ Ask these questions in order. The first "yes" wins.
 6. Is it an attack, or a defence against attacks? → `security`
 7. Is it about how one named tool works on the inside? → `internals`
 8. Is it about using or running a database? → `databases`
-9. Is it a named solution you could tell a teammate to "use here"? → `patterns`
-10. Otherwise, it is a general idea. → `core-concepts`
+9. Would the answer be different in another language? Is it one feature of one language or framework? → `languages`
+10. Is it a named solution you could tell a teammate to "use here"? → `patterns`
+11. Otherwise, it is a general idea. → `core-concepts`
 
 Question 1 is about where the content comes from, not what shape it has, which is why it goes first. "How we moved reporting off the main database at Vymo" is `experience`, even though the same subject as a general idea would be `databases`.
 
@@ -66,6 +68,7 @@ summary: Keeping a copy of slow-to-get data somewhere fast, so the next request 
 category: Performance
 order: 40
 related: database-sharding, pagination
+tags: concept/Caching, concept/Performance, tech/Redis, company/BukuWarung
 -->
 
 <!-- section: what -->
@@ -98,6 +101,30 @@ Each field is one line, written as `name: value`.
 | `category` | Yes | A short label inside the track, 1 to 3 words, like `Performance` or `Messaging`. Reuse one that the track already has when it fits. |
 | `order` | Yes | A number. Lower numbers come first **inside the track**. Use steps of 10 (10, 20, 30) so a topic can be placed between two others later. |
 | `related` | No | Ids of related topics, separated by commas. They can be in any track. Each id must be an existing file name without `.html`. |
+| `tags` | Yes | Labels that cut across the tracks, separated by commas. See part 4a. |
+
+### 4a. Tags
+
+A track says what to read next. A tag says "everything that touches Kafka", and that answer is usually spread over four tracks. Tags are how the site is searched sideways: the **Tags** page (`/tags.html`) lists every tag with its count, the top search box suggests tags as you type (`tag:netflix` searches only tags), and the filter box inside a track matches tags too.
+
+Write a tag as `group/Label`, or as a bare `Label` for the General group.
+
+| Group | Holds | Examples |
+|---|---|---|
+| `company` | A company the topic belongs to: the user's own employers, or the company whose interview asked this question | `company/BukuWarung`, `company/Vymo`, `company/Neutrinos` |
+| `tech` | A named tool, language, framework or protocol | `tech/Redis`, `tech/Java`, `tech/Spring Boot`, `tech/JWT` |
+| `concept` | An idea the topic is about | `concept/Caching`, `concept/Indexing`, `concept/Concurrency` |
+| `role` | How the topic gets used | `role/Interview`, `role/LeetCode` |
+| `scale` | Size or load the topic is about | `scale/High Traffic` |
+
+Rules:
+
+- **Three to seven tags** per topic. Fewer and the topic is hard to find; more and every tag stops meaning anything.
+- **Reuse a tag that already exists.** Before inventing one, look at `/tags.html` or grep the `tags:` lines in `content/topics/`. `Caching` and `Cache` are two tags and split the topic in half.
+- The slug comes from the label alone, so `company/Netflix` and a bare `Netflix` are the same tag. The build prints a note if the same tag is spelt or grouped two different ways.
+- Only the five groups above. The build stops on an unknown group.
+- A company tag is a fact, not a claim: tag `company/BukuWarung` when that company's interview actually asked about this, or when the work was done there. The "Public site" rule in `CLAUDE.md` still holds for everything the topic says.
+
 
 ## 5. Sections
 
@@ -108,6 +135,7 @@ Every track has exactly 12 sections. They are listed, in order, in the track's f
 | Core Concepts | `formats/core-concepts.md` |
 | System Design | `formats/system-design.md` |
 | Internals & Deep Dives | `formats/internals.md` |
+| Languages & Frameworks | `formats/languages.md` |
 | Incidents & Production Learnings | `formats/incidents.md` |
 | Engineering Patterns & Practices | `formats/patterns.md` |
 | Database Engineering | `formats/databases.md` |
@@ -276,11 +304,13 @@ A topic exists so the reader can **understand the idea, explain it to someone el
 
 | | Target | Hard limit |
 |---|---|---|
-| Whole topic | about 2,500 words (a 12 to 13 minute read) | none; the build only notes it past 3,600 |
+| Whole topic | about 2,500 words (a 12 to 13 minute read) | none; the build only notes it past the track's own number |
 | One section | 100 to 200 words | none |
 | One paragraph | 2 to 4 sentences | 5 sentences |
 
 `npm run build` prints a `Note:` when a topic or a section goes over the hard limit. The reading time is shown on the card and under the page title.
+
+Two tracks sit above that on purpose, because one topic there answers a whole cluster of questions: `languages` aims at **about 3,500 words** (noted past 5,200) and `dsa` at **about 3,000** (noted past 5,000) for a pattern topic that works through several problems. Everything else is noted past 3,600.
 
 **2,500 is a suggestion, not a limit.** It never blocks anything, and writing is never trimmed just to land under it. What is never acceptable is padding: a long topic has to be long because every part of it earns its place, not because the cutting pass was skipped. `system-design` usually lands at the top of the range, because its format carries an estimates table, an endpoint table, a schema, a failure table, a scaling table and an interview plan on top of the prose. Tables and schemas are scanned, not read line by line, so the same word count is a shorter sitting. Its `deepDives` section holds 2 to 4 sub-dives, so that one section is allowed 500 words instead of 300.
 
@@ -482,8 +512,9 @@ A language pass changes words. Nothing else.
 ## 10. Checklist before publishing
 
 - [ ] The file is in the right track folder (part 1), and the file name is small letters, digits and dashes.
-- [ ] Header has `title`, `summary`, `category`, `order`.
+- [ ] Header has `title`, `summary`, `category`, `order`, `tags`.
 - [ ] Every id in `related` is an existing topic file.
+- [ ] Three to seven tags, each from a group in part 4a, and every one of them already used elsewhere on the site unless the topic genuinely brings something new.
 - [ ] All 12 sections of the track's format are there, in order, or one is left out on purpose.
 - [ ] Every item in the format file's "Must have" list is there.
 - [ ] Every new term is explained where it first appears.

@@ -1,6 +1,6 @@
 ---
 name: add-topic
-description: Write and add a new topic to the UnderTheHood site (formerly the System Design Learning Hub). This skill decides by itself which track the topic belongs in (Core Concepts, System Design, Internals & Deep Dives, Incidents & Production Learnings, Engineering Patterns & Practices, Database Engineering, Problem Solving & DSA, Security Engineering, Engineering Decisions & Trade-offs, Work Experience & Projects), then applies that track's own playbook and format guide. Use whenever the user asks to add, create, write or draft a topic, a design, an incident write-up, a pattern, a DSA problem, an "X vs Y" comparison or a write-up of their own past work for the hub, with or without naming a track, or whenever a new file is about to be created in content/topics/.
+description: Write and add a new topic to the UnderTheHood site (formerly the System Design Learning Hub). This skill decides by itself which track the topic belongs in (Core Concepts, System Design, Internals & Deep Dives, Languages & Frameworks, Incidents & Production Learnings, Engineering Patterns & Practices, Database Engineering, Problem Solving & DSA, Security Engineering, Engineering Decisions & Trade-offs, Work Experience & Projects), then applies that track's own playbook and format guide. Use whenever the user asks to add, create, write or draft a topic, a design, an incident write-up, a pattern, a DSA problem, an "X vs Y" comparison or a write-up of their own past work for the hub, with or without naming a track, or whenever a new file is about to be created in content/topics/.
 ---
 
 # Add a topic to the hub
@@ -45,7 +45,7 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
 
 4. **Look at what already exists.**
    - List every folder in `content/topics/`.
-   - Read the header (the first comment block) of every topic in every track: title, category, order, related.
+   - Read the header (the first comment block) of every topic in every track: title, category, order, related, tags.
    - Read one full topic from the same track to match its depth and tone. If the track is empty, read `content/topics/core-concepts/realtime-communication.html` for depth and tone only. Take the structure from the guide, not from that topic.
 
 5. **Check where the content belongs, and flag anything in the wrong place.** Search every file under `content/topics/` for the subject (its name, its other names, and its key terms). Then tell the user, before you go on, if any of these is true:
@@ -67,6 +67,7 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
    - `category`: a short label inside the track. Reuse one the track already has when it fits.
    - `order`: where it belongs in reading order inside its track. Pick a number no other topic in that track uses. Don't renumber other topics unless the user asks.
    - `related`: only ids of topics that exist. They can be in other tracks.
+   - `tags`: three to seven, from the five groups in `TOPIC_STYLE.md` part 4a (`company`, `tech`, `concept`, `role`, `scale`). **Reuse tags that exist** — run `grep -h '^tags:' content/topics/*/*.html` first and pick from what comes back, rather than inventing a near-duplicate. Add a `company/...` tag when the user says a company's interview asked this.
 
 8. **Write the file.** Start from the skeleton at the end of `formats/<track>.md`.
    - Write all 12 sections of that track, in the file order the guide gives, each holding what its row in the guide's table asks for. The playbook may tell you to work them out in a different order. The file order never changes.

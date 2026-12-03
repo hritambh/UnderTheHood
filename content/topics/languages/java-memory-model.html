@@ -1,0 +1,251 @@
+<!--
+title: Java Memory: Heap, Stack and Metaspace
+summary: Java me tera object actually rakha kahan jaata hai. Har thread ka apna stack, sabka shared heap, aur class ki definition ke liye metaspace — plus GC kaunsa object uthata hai aur kyun.
+category: Java
+order: 10
+related: spring-boot-request, redis-persistence
+tags: tech/Java, concept/Memory Management, concept/Garbage Collection, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p>Java me tu <code>new</code> likhta hai aur object ban jaata hai. Tu usse delete kabhi nahi karta. Phir bhi memory khatam nahi hoti. Ye kaam <strong>JVM</strong> (Java Virtual Machine) karta hai, aur wo memory ko teen alag jagah me baantta hai.</p>
+
+<ul>
+<li><strong>Stack</strong>: har thread ka apna. Method calls aur local variables yahan rehte hain. Method khatam, memory free &mdash; apne aap.</li>
+<li><strong>Heap</strong>: saare threads ka shared. Har object aur har array yahan banta hai. Isko garbage collector saaf karta hai.</li>
+<li><strong>Metaspace</strong>: class ki definition &mdash; uske methods, field names, constant pool. Ye native memory me hai, heap me nahi.</li>
+</ul>
+
+<p>Ye Java 21 (HotSpot JVM) ki baat hai. Java 8 se pehle Metaspace ki jagah <strong>PermGen</strong> thi, jo heap ka hissa thi aur fixed size ki thi. Wahin se wo famous <code>OutOfMemoryError: PermGen space</code> aata tha.</p>
+
+<p class="note">One-line version: local variables stack pe, objects heap pe, class ki definition metaspace me &mdash; aur stack sirf heap ke objects ka pata (reference) rakhta hai.</p>
+
+<!-- section: why -->
+<p>Teen cheezein isko jaane bina samajh nahi aatin.</p>
+
+<ul>
+<li><strong>Kaunsa <code>OutOfMemoryError</code> hai.</strong> <code>Java heap space</code> ka matlab hai tere objects zyada hain ya release nahi ho rahe. <code>StackOverflowError</code> ka matlab recursion deep chala gaya. Dono ka fix bilkul alag hai.</li>
+<li><strong>Thread safety.</strong> Local variable thread-safe hai kyunki wo stack pe hai aur stack private hai. Object ka field shared hai kyunki heap shared hai. Pura <code>synchronized</code> ka concept yahin se nikalta hai.</li>
+<li><strong>Pass by value ka confusion.</strong> Java hamesha value pass karta hai. Bas object ke case me wo value ek reference hoti hai. Ye diagram dekhne ke baad kabhi galat nahi hoga.</li>
+</ul>
+
+<p>Interview me ye question seedha nahi poocha jaata. Wo poochte hain &ldquo;memory leak kaise debug karoge&rdquo; ya &ldquo;ye code thread-safe hai?&rdquo; &mdash; aur jawab yahan se aata hai.</p>
+
+<!-- section: mentalModel -->
+<p>Ek hi picture yaad rakh le: <strong>stack me naam, heap me cheez.</strong></p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 280" role="img" aria-label="Two threads each have their own stack holding local variables; both stacks point to objects in one shared heap; a separate metaspace holds class definitions">
+<defs><marker id="ah-jmm-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="90" y="20" text-anchor="middle" class="lbl">Thread A stack</text>
+<rect x="20" y="30" width="140" height="40" rx="6" class="box"/>
+<text x="90" y="47" text-anchor="middle" class="lbl">order</text>
+<text x="90" y="62" text-anchor="middle" class="sub">reference</text>
+<rect x="20" y="78" width="140" height="40" rx="6" class="box"/>
+<text x="90" y="95" text-anchor="middle" class="lbl">count = 5</text>
+<text x="90" y="110" text-anchor="middle" class="sub">int, value itself</text>
+
+<text x="90" y="160" text-anchor="middle" class="lbl">Thread B stack</text>
+<rect x="20" y="170" width="140" height="40" rx="6" class="box"/>
+<text x="90" y="187" text-anchor="middle" class="lbl">sameOrder</text>
+<text x="90" y="202" text-anchor="middle" class="sub">reference</text>
+
+<rect x="250" y="30" width="200" height="180" rx="10" class="box faintbox"/>
+<text x="350" y="50" text-anchor="middle" class="lbl">Heap (shared)</text>
+<rect x="270" y="65" width="160" height="55" rx="8" class="box hi"/>
+<text x="350" y="86" text-anchor="middle" class="lbl">Order object</text>
+<text x="350" y="103" text-anchor="middle" class="sub">id, total, items[]</text>
+<rect x="270" y="135" width="160" height="55" rx="8" class="box"/>
+<text x="350" y="156" text-anchor="middle" class="lbl">String “paid”</text>
+<text x="350" y="173" text-anchor="middle" class="sub">in the string pool</text>
+
+<rect x="490" y="65" width="130" height="90" rx="8" class="box"/>
+<text x="555" y="95" text-anchor="middle" class="lbl">Metaspace</text>
+<text x="555" y="113" text-anchor="middle" class="sub">class Order</text>
+<text x="555" y="129" text-anchor="middle" class="sub">method bytecode</text>
+<text x="555" y="145" text-anchor="middle" class="sub">native memory</text>
+
+<line x1="160" y1="50" x2="268" y2="85" class="arr" marker-end="url(#ah-jmm-model)"/>
+<line x1="160" y1="190" x2="268" y2="100" class="arr" marker-end="url(#ah-jmm-model)"/>
+<line x1="430" y1="92" x2="488" y2="100" class="arr dim" marker-end="url(#ah-jmm-model)"/>
+</svg>
+</div>
+
+<ul>
+<li>Dono threads ek hi <code>Order</code> object pe point kar rahe hain. Isiliye ek thread ka change doosre ko dikhta hai &mdash; aur isiliye race condition possible hai.</li>
+<li><code>count = 5</code> ek <code>int</code> hai, primitive. Uski value seedha stack pe padi hai, heap pe kuch nahi.</li>
+<li>Metaspace me object nahi, object ka <em>blueprint</em> hai. Ek crore <code>Order</code> banao, metaspace ek hi baar bharta hai.</li>
+</ul>
+
+<!-- section: howItWorks -->
+<p>Ek method call ko line by line follow karte hain.</p>
+
+<ol>
+<li><strong>Thread method call karta hai.</strong> JVM uske stack pe ek naya <strong>stack frame</strong> push karta hai. Frame me us method ke parameters, local variables aur return address hote hain.</li>
+<li><strong><code>int count = 5</code>.</strong> Value seedha frame ke andar likh di jaati hai. Heap bilkul involve nahi.</li>
+<li><strong><code>Order order = new Order()</code>.</strong> Do cheezein alag-alag hoti hain. Pehle heap me object ke liye jagah milti hai aur fields default value (<code>0</code>, <code>null</code>) pe set hoti hain. Phir us jagah ka address frame ke <code>order</code> slot me likh diya jaata hai.</li>
+<li><strong>Object pehli baar banta hai to class load hoti hai.</strong> Agar <code>Order</code> class abhi tak load nahi hui, classloader uska bytecode padhkar metaspace me daalta hai. Ye sirf pehli baar hota hai.</li>
+<li><strong><code>process(order)</code> call.</strong> Naya frame push hota hai, aur <code>order</code> ka <em>reference copy</em> us frame me jaata hai. Object copy nahi hota &mdash; wahi ek object hai, ab do naam hain.</li>
+<li><strong>Method return karta hai.</strong> Uska frame pop ho jaata hai. Saare local variables usi waqt gayab. Heap pe object abhi bhi zinda hai, kyunki caller ke paas uska reference bacha hua hai.</li>
+<li><strong>Caller bhi return kar jaata hai.</strong> Ab us object pe koi reference nahi bacha. Object abhi bhi heap me pada hai, bas ab wo <strong>unreachable</strong> hai.</li>
+<li><strong>GC chalta hai.</strong> Garbage collector GC roots (chalte huye threads ke stacks, static fields) se shuru karke jo reach ho sakta hai wo mark karta hai. Jo mark nahi hua, uski jagah free ho jaati hai.</li>
+</ol>
+
+<p class="note">Point 7 aur 8 ke beech ka gap hi &ldquo;memory leak&rdquo; hai. Agar tere object ka reference kisi static <code>Map</code> me pada reh gaya, wo step 7 pe unreachable nahi hota &mdash; aur GC usse kabhi nahi uthayega.</p>
+
+<!-- section: code -->
+<p>Ye chhota program teeno jagah ek saath dikhata hai.</p>
+
+<pre><code>// MemoryDemo.java
+public class MemoryDemo {
+
+    static final java.util.List&lt;Order&gt; CACHE = new java.util.ArrayList&lt;&gt;();
+
+    public static void main(String[] args) {
+        int count = 5;                  // stack: value yahin padi hai
+        Order order = new Order(99);    // heap: object; stack: sirf reference
+        bump(order, count);
+        System.out.println(order.id);   // 100, not 99
+        System.out.println(count);      // 5, not 6
+        CACHE.add(order);               // ab ye kabhi GC nahi hoga
+    }
+
+    static void bump(Order o, int n) {  // naya stack frame
+        o.id = o.id + 1;                // heap wala object badla
+        n = n + 1;                      // sirf is frame ki copy badli
+    }
+}
+
+class Order {
+    int id;
+    Order(int id) { this.id = id; }
+}</code></pre>
+
+<p>Teen lines jo sab kuch bolti hain:</p>
+
+<ul>
+<li><code>o.id = o.id + 1</code> &mdash; caller ko dikhta hai, kyunki <code>o</code> aur <code>order</code> heap pe ek hi object pe point karte hain.</li>
+<li><code>n = n + 1</code> &mdash; caller ko nahi dikhta, kyunki <code>n</code> is frame ki apni copy hai. Yahi hai &ldquo;Java is pass by value&rdquo;.</li>
+<li><code>CACHE.add(order)</code> &mdash; ek static field GC root hai. Jo bhi is list me gaya, wo process ke khatam hone tak zinda hai. Ye Java ka sabse common leak hai.</li>
+</ul>
+
+<!-- section: runtime -->
+<p>Heap ek flat jagah nahi hai. GC usse umar ke hisaab se baantta hai, kyunki ek simple observation hai: <strong>zyadatar objects jaldi mar jaate hain.</strong> Ek HTTP request ke DTOs request ke saath hi bekaar ho jaate hain.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 170" role="img" aria-label="Heap split into Eden, two survivor spaces and old generation; new objects start in Eden, surviving objects move to survivor then to old generation">
+<defs><marker id="ah-jmm-gc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="320" y="18" text-anchor="middle" class="sub">Young generation</text>
+<rect x="20" y="30" width="150" height="60" rx="8" class="box hi"/>
+<text x="95" y="55" text-anchor="middle" class="lbl">Eden</text>
+<text x="95" y="72" text-anchor="middle" class="sub">naya object yahan</text>
+
+<rect x="200" y="30" width="80" height="60" rx="8" class="box"/>
+<text x="240" y="55" text-anchor="middle" class="lbl">S0</text>
+<text x="240" y="72" text-anchor="middle" class="sub">survivor</text>
+
+<rect x="300" y="30" width="80" height="60" rx="8" class="box"/>
+<text x="340" y="55" text-anchor="middle" class="lbl">S1</text>
+<text x="340" y="72" text-anchor="middle" class="sub">survivor</text>
+
+<rect x="420" y="30" width="200" height="60" rx="8" class="box"/>
+<text x="520" y="55" text-anchor="middle" class="lbl">Old generation</text>
+<text x="520" y="72" text-anchor="middle" class="sub">jo bach gaya</text>
+
+<line x1="170" y1="60" x2="198" y2="60" class="arr" marker-end="url(#ah-jmm-gc)"/>
+<line x1="280" y1="60" x2="298" y2="60" class="arr" marker-end="url(#ah-jmm-gc)"/>
+<line x1="380" y1="60" x2="418" y2="60" class="arr" marker-end="url(#ah-jmm-gc)"/>
+
+<text x="95" y="125" text-anchor="middle" class="sub">minor GC: sasta, milliseconds</text>
+<text x="520" y="125" text-anchor="middle" class="sub">major GC: costly, pura heap</text>
+<text x="320" y="152" text-anchor="middle" class="sub">har minor GC ke baad object ki age +1; threshold cross kiya to old me</text>
+</svg>
+</div>
+
+<div class="table-wrap"><table>
+<tr><th>Jagah</th><th>Kya rakhti hai</th><th>Kab saaf hoti hai</th></tr>
+<tr><td>Eden</td><td>Har naya object</td><td>Minor GC pe, lagbhag poora khaali ho jaata hai</td></tr>
+<tr><td>Survivor (S0, S1)</td><td>Jo ek-do GC bach gaye</td><td>Har minor GC pe, ek se doosre me copy hote hue</td></tr>
+<tr><td>Old generation</td><td>Lambe chalne wale objects: cache, connection pool, singletons</td><td>Major GC pe. Ye mehnga hai.</td></tr>
+<tr><td>Metaspace</td><td>Class definitions</td><td>Tab, jab uska classloader hi unreachable ho jaaye</td></tr>
+</table></div>
+
+<p>Java 21 ka default collector <strong>G1</strong> hai. Wo heap ko chhote regions me todta hai aur har baar sabse zyada garbage wale regions uthata hai &mdash; isiliye naam Garbage First.</p>
+
+<!-- section: variants -->
+<p>Teen jagah, teen alag rules. Ye table hi asli jawab hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th></th><th>Stack</th><th>Heap</th><th>Metaspace</th></tr>
+<tr><td>Kiska hai</td><td>Ek thread ka, private</td><td>Saare threads ka, shared</td><td>Pure JVM ka, shared</td></tr>
+<tr><td>Kya rakhta hai</td><td>Frames: locals, parameters, references</td><td>Objects, arrays, String pool</td><td>Class metadata, method bytecode</td></tr>
+<tr><td>Kaun saaf karta hai</td><td>Method return &mdash; apne aap</td><td>Garbage collector</td><td>GC, par sirf classloader ke marne pe</td></tr>
+<tr><td>Size</td><td>Chhota, per thread (~1 MB default)</td><td>Bada, <code>-Xmx</code> se set</td><td>Native memory, by default unlimited</td></tr>
+<tr><td>Bharne pe</td><td><code>StackOverflowError</code></td><td><code>OutOfMemoryError: Java heap space</code></td><td><code>OutOfMemoryError: Metaspace</code></td></tr>
+<tr><td>Thread safe?</td><td>Haan, by design</td><td>Nahi. Yahan sync chahiye.</td><td>Read-only, to haan</td></tr>
+</table></div>
+
+<p>Ek chhoti si cheez jo log miss karte hain: <strong>reference stack pe hai, object heap pe.</strong> Local variable hone se object thread-safe nahi ho jaata. Agar tune wahi object kisi aur thread ko de diya, ab wo shared hai.</p>
+
+<!-- section: gotchas -->
+<ul>
+<li><strong>&ldquo;Local variable hai, to thread-safe hai.&rdquo;</strong> Reference local hai, object nahi. <code>StringBuilder</code> local banakar agar tu usse kisi executor ke lambda me capture kar de, do threads ek hi object pe likhenge. Fix: object ko method ke bahar mat jaane do, ya immutable banao.</li>
+<li><strong>&ldquo;<code>null</code> kar diya to memory free ho gayi.&rdquo;</strong> <code>order = null</code> sirf us <em>ek</em> reference ko hatata hai. Agar wahi object kisi static map, kisi listener list ya kisi <code>ThreadLocal</code> me bhi pada hai, wo zinda hai. Leak hunt karte waqt yahi dekhna hota hai: <em>kaun abhi bhi pakad ke baitha hai</em>.</li>
+<li><strong>&ldquo;<code>System.gc()</code> se GC chal jaayega.&rdquo;</strong> Ye sirf ek request hai, order nahi. JVM ignore kar sakta hai, aur G1 me ye full GC trigger karke latency spike de sakta hai. Production code me ise mat likho.</li>
+<li><strong>&ldquo;Heap bada kar do, problem khatam.&rdquo;</strong> Leak ke case me bada heap sirf crash ko der se laata hai, aur har major GC ko lamba kar deta hai. Pehle heap dump lo, phir sochо.</li>
+<li><strong>&ldquo;Deep recursion ke liye <code>-Xss</code> badha do.&rdquo;</strong> Har thread ko utni memory milti hai. 200 threads &times; 4 MB = 800 MB sirf stacks me. Usually asli fix recursion ko loop banana hai.</li>
+</ul>
+
+<!-- section: cost -->
+<p>Sab numbers example ke liye hain, benchmark nahi.</p>
+
+<ul>
+<li><strong>Allocation sasta hai.</strong> Eden me object banana ek pointer aage badhane jaisa hai &mdash; nanoseconds. Isliye &ldquo;object mat banao&rdquo; wali micro-optimization zyadatar bekaar hai.</li>
+<li><strong>Minor GC bhi sasta hai.</strong> Kuch milliseconds, kyunki wo sirf <em>zinda</em> objects ko copy karta hai, aur Eden me zinda bahut kam hote hain.</li>
+<li><strong>Major GC mehnga hai.</strong> Bada heap matlab lamba pause. Maan le 8 GB heap, mostly bhara hua &mdash; ek full GC 1 se 2 second rok sakta hai. Us waqt saari request latency usi me chali jaati hai.</li>
+<li><strong>Har thread ka stack cost hai.</strong> Default ~1 MB. 1,000 threads = ~1 GB, aur ye <code>-Xmx</code> ke bahar hai. Ye ek wajah hai ki thread pools bounded rakhe jaate hain.</li>
+<li><strong>Object ka apna overhead hai.</strong> 64-bit JVM pe har object ka header ~12 bytes hai, plus padding. 10 lakh chhote wrapper objects sirf header me ~12 MB kha jaate hain.</li>
+</ul>
+
+<p class="note">GC tuning se pehle hamesha ye dekho: GC bahut chal raha hai (allocation rate problem), ya har GC lamba hai (live set problem)? Dono ka ilaaj alag hai.</p>
+
+<!-- section: whenToUse -->
+<p>Ye &ldquo;feature&rdquo; nahi hai jise tu choose karta hai. Par ye decisions rozana lene padte hain.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Situation</th><th>Karo</th><th>Mat karo</th></tr>
+<tr><td>Memory badh rahi hai, girti nahi</td><td><code>jmap</code> se heap dump lo, biggest retainers dekho</td><td><code>-Xmx</code> badha ke aage badh jaana</td></tr>
+<tr><td><code>StackOverflowError</code></td><td>Recursion ko loop banao, ya base case theek karo</td><td><code>-Xss</code> badhana (ye sirf limit tal deta hai)</td></tr>
+<tr><td>Bahut saare chhote objects, request ke andar hi mar jaate hain</td><td>Chhod do. Young GC iske liye hi bana hai.</td><td>Object pooling (G1 ke saath ye usually ulta nuksan hai)</td></tr>
+<tr><td>Ek bada in-memory cache chahiye</td><td>Size bound karo, eviction lagao (<a href="caching-and-invalidation.html">Caching</a> dekh)</td><td>Ek unbounded <code>static Map</code></td></tr>
+<tr><td>Pause time matter karta hai (latency SLO)</td><td>Heap ka live set chhota rakho; G1 ka pause target set karo</td><td>Bina maape GC flags copy-paste karna</td></tr>
+</table></div>
+
+<!-- section: interview -->
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;Java me memory management kaise kaam karta hai?&rdquo; ya &ldquo;Heap aur stack me kya farak hai?&rdquo;</p>
+
+<p><strong>30-second jawab:</strong> &ldquo;JVM memory ko teen hisson me rakhta hai. Har thread ka apna stack hota hai, jisme method frames aur local variables hote hain &mdash; method return hote hi wo apne aap free ho jaata hai. Heap shared hai, aur har object wahan banta hai; usse garbage collector saaf karta hai, reachability ke basis pe. Class ki definition metaspace me hoti hai, jo native memory hai. Heap khud young aur old generation me bata hai, kyunki zyadatar objects jaldi mar jaate hain &mdash; isliye young GC sasta aur frequent hai, old GC mehnga aur kam.&rdquo;</p>
+
+<p><strong>Follow-up jo aage aate hain:</strong></p>
+<ul>
+<li>&ldquo;Java pass by value hai ya reference?&rdquo; &mdash; Hamesha value. Object ke case me wo value ek reference hai. <code>code</code> wala example bol do.</li>
+<li>&ldquo;Memory leak kaise hota hai jab GC hai hi?&rdquo; &mdash; GC unreachable objects hatata hai, bekaar objects nahi. Static collection, listener jo unregister nahi hua, <code>ThreadLocal</code> jo clear nahi hua.</li>
+<li>&ldquo;<code>StackOverflowError</code> aur <code>OutOfMemoryError</code> me farak?&rdquo; &mdash; Pehla ek thread ka stack bharne se, doosra heap ya metaspace bharne se.</li>
+<li>&ldquo;String pool kya hai?&rdquo; &mdash; Heap ka ek hissa jahan literal strings ek hi baar rakhi jaati hain, taaki wahi literal dobara naya object na bane.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>Stack per thread hota hai aur method frames rakhta hai; heap shared hai aur objects rakhta hai; metaspace class definitions rakhta hai, native memory me.</li>
+<li>Local variable ka reference stack pe hota hai, par jis object pe wo point karta hai wo heap pe hai &mdash; isliye &ldquo;local&rdquo; ka matlab thread-safe nahi.</li>
+<li>Stack method ke return hote hi apne aap free ho jaata hai. Heap ko garbage collector saaf karta hai.</li>
+<li>GC reachability pe chalta hai: GC roots (thread stacks, static fields) se jo reach ho, wo zinda hai.</li>
+<li>Memory leak ka matlab hai koi abhi bhi reference pakde baitha hai &mdash; static map, listener list, <code>ThreadLocal</code>.</li>
+<li>Heap young (Eden + survivors) aur old generation me bata hai, kyunki zyadatar objects jaldi mar jaate hain.</li>
+<li>Minor GC sasta aur frequent hai; major GC pura heap chhoota hai aur lamba pause de sakta hai.</li>
+<li>Java hamesha pass by value hai. Object ke liye wo value ek reference hai, isliye field ka change caller ko dikhta hai par re-assignment nahi.</li>
+<li><code>StackOverflowError</code> = deep recursion. <code>OutOfMemoryError: Java heap space</code> = objects release nahi ho rahe.</li>
+<li>Allocation aur minor GC sasta hai; <code>-Xmx</code> badhana leak ka fix nahi, sirf crash ko der se laata hai.</li>
+</ul>

@@ -29,8 +29,8 @@ Two kinds of topic, same format:
 
 The same budget as every other track (`TOPIC_STYLE.md` part 7). A topic is for learning, not for reference.
 
-- **About 2,500 words** for the whole topic: a 12 to 13 minute read. The number is a suggestion and nothing more. It never fails a build and never has to be satisfied: a subject that needs more room takes it, and writing is never trimmed just to land under a count.
-- **100 to 200 words** per section is usual. That is guidance, not a cap. All 12 sections are still written.
+- **About 3,000 words** for the whole topic. A **pattern topic** &mdash; one that teaches a technique and then works through four or five problems that use it &mdash; runs longer, and that is fine. The number is a suggestion and nothing more: it never fails a build, and writing is never trimmed just to land under a count. Padding is still not allowed.
+- **100 to 200 words** per section is usual, and more in `walkthrough` and `code` for a pattern topic with several problems. That is guidance, not a cap. All 12 sections are still written.
 - **At least two diagrams**: one in `idea`, one more in `walkthrough` showing the array or pointers at two or three steps.
 - Reach for a diagram, a table or a numbered list before a paragraph. A diagram replaces prose; it is not added next to it.
 - Moderate depth: enough to understand it, explain it to someone, and use it. Then stop.
@@ -61,7 +61,7 @@ The same budget as every other track (`TOPIC_STYLE.md` part 7). A topic is for l
 - Two diagrams: one in `idea`, and one more in `walkthrough` showing the state at a few steps.
 - A step table in `walkthrough` that matches the code in `code`.
 - Time and space cost for both solutions in `complexity`.
-- The whole topic around 2,500 words. A suggestion: never cut a part the format requires to reach it. See "Length and visuals" above.
+- Enough room to work every problem the topic claims to cover. Clarity beats the word count. See "Length and visuals" above.
 
 ## Skeleton
 
@@ -72,6 +72,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: problem -->

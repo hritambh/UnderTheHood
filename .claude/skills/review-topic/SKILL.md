@@ -28,13 +28,14 @@ The first thing to check is always the same: **is this easy to learn from?** Mod
 4. **Read the whole topic file** and check what the build cannot:
 
    **Track and structure**
-   - The topic is in the right track, by the ten questions under "Picking the track" in `TOPIC_STYLE.md`.
+   - The topic is in the right track, by the eleven questions under "Picking the track" in `TOPIC_STYLE.md`.
    - All 12 sections of that track are there, in order.
    - Each section holds what its row in the format table asks for. It is not a section from another track's format under a different name.
    - Every item in the format file's "Must have" list is there.
    - Every item under "Checks before you finish" in the track's playbook passes. Do each check for real. For `dsa`, that means running the code.
    - The extra rules in the format file are followed (for example: version named in `internals`, source named and no private details in `incidents`, runnable SQL in `databases`, hand-traced code in `dsa`, defence only in `security`, fair to both sides in `decisions`).
    - The first section ends with a one-line version in a note box.
+   - The header has a `tags:` line with three to seven tags, each from one of the five groups in `TOPIC_STYLE.md` part 4a. Run `grep -h '^tags:' content/topics/*/*.html | tr ',' '\n' | sed 's/^ *//' | sort -u` and check that none of this topic's tags is a near-duplicate of one already in use (`Cache` next to `Caching`). A `company/...` tag has to be a fact: that company's interview asked this, or the work was done there.
    - `revision` is only a summary list of 6 to 10 points. It has no questions, key terms or scenario, and nothing that the topic did not teach earlier.
    - Read the `revision` list on its own, as it appears on `/revise/<track>.html`, with the topic hidden. Every point still has to make sense there. Flag any that only works next to the paragraph above it.
 

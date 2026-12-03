@@ -1,0 +1,304 @@
+<!--
+title: @Transactional and How Spring Manages Transactions
+summary: Ek annotation jo commit aur rollback tera kaam nahi rehne deta. Andar ek proxy hai, ek thread-bound connection hai, aur char rules — jinko na jaanne se wo annotation chupchaap kuch nahi karta.
+category: Spring Boot
+order: 50
+related: spring-boot-request, postgresql-mvcc, saga-pattern, connection-pooling
+tags: tech/Spring Boot, tech/Java, concept/Transactions, concept/Databases, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p>Tujhe do tables me likhna hai, aur dono ya to saath me honi chahiye ya koi nahi. Bina framework ke code aisa dikhta hai: connection lo, autocommit band karo, kaam karo, commit karo, exception pe rollback karo, <code>finally</code> me connection wapas do. Har method me, har baar.</p>
+
+<p><code>@Transactional</code> ye saara boilerplate utha leta hai. Tu method pe annotation lagata hai, aur Spring us method ke aas-paas ek transaction <strong>wrap</strong> kar deta hai.</p>
+
+<ul>
+<li>Method shuru hone se pehle: transaction start (ya already chal rahi me join).</li>
+<li>Method normal return kare: <strong>commit</strong>.</li>
+<li>Method <strong>unchecked</strong> exception (<code>RuntimeException</code> ya <code>Error</code>) phenke: <strong>rollback</strong>.</li>
+<li>Method <strong>checked</strong> exception phenke: <strong>commit</strong>. Haan, commit &mdash; jab tak tu <code>rollbackFor</code> na likhe. Ye sabse zyada chaukane wali default hai.</li>
+</ul>
+
+<p>Ye Spring Boot 3.2 ki baat hai. Ye behaviour Spring 2.0 se nahi badla.</p>
+
+<p class="note">One-line version: <code>@Transactional</code> ek proxy hai jo tere method ke aas-paas begin/commit/rollback likhta hai &mdash; aur wo proxy tabhi chalta hai jab call <em>bahar se</em> aaye.</p>
+
+<!-- section: why -->
+<p>Teen cheezein ye solve karta hai, aur teeno rozana kaam aati hain.</p>
+
+<ul>
+<li><strong>Boilerplate.</strong> Begin/commit/rollback/close ek jagah, tere business code se bahar.</li>
+<li><strong>Connection sharing.</strong> Ek transaction ke andar jitne bhi repository calls hain, sab <em>ek hi</em> connection pe chalti hain. Isiliye wo ek hi atomic unit banti hain. Spring ye connection <code>ThreadLocal</code> me rakhta hai.</li>
+<li><strong>Consistency.</strong> Ek hi jagah pe isolation level aur timeout set hota hai, har method me alag-alag nahi.</li>
+</ul>
+
+<p>Par asli wajah ye jaanne ki alag hai. Ye annotation <strong>chupchaap kuch na karne</strong> me mashhoor hai. Teen famous cases:</p>
+
+<ol>
+<li>Usi class ke andar se method call kiya &rarr; proxy bypass ho gaya &rarr; koi transaction nahi.</li>
+<li>Checked exception phenka &rarr; Spring ne commit kar diya &rarr; aadha data likha reh gaya.</li>
+<li><code>private</code> method pe laga diya &rarr; annotation chupchaap ignore.</li>
+</ol>
+
+<p>Teeno me koi error nahi aata. Code chalta hai, data galat ho jaata hai.</p>
+
+<!-- section: mentalModel -->
+<p>Ek picture: <strong>tera object sabse andar hai, proxy uske upar hai, aur sirf bahar ki call proxy se guzarti hai.</strong></p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 280" role="img" aria-label="A caller goes through the Spring proxy which begins a transaction, calls the real service bean, then commits or rolls back; a self call inside the bean goes straight to the method and skips the proxy entirely">
+<defs><marker id="ah-tx-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
+<marker id="ah-tx-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
+
+<rect x="20" y="60" width="110" height="52" rx="8" class="box"/>
+<text x="75" y="83" text-anchor="middle" class="lbl">Controller</text>
+<text x="75" y="100" text-anchor="middle" class="sub">calls save()</text>
+
+<rect x="180" y="40" width="180" height="92" rx="10" class="box hi"/>
+<text x="270" y="64" text-anchor="middle" class="lbl">Spring proxy</text>
+<text x="270" y="82" text-anchor="middle" class="sub">1. begin</text>
+<text x="270" y="98" text-anchor="middle" class="sub">3. commit / rollback</text>
+<text x="270" y="120" text-anchor="middle" class="sub">@Transactional yahan padha jaata hai</text>
+
+<rect x="420" y="40" width="200" height="92" rx="10" class="box"/>
+<text x="520" y="64" text-anchor="middle" class="lbl">OrderService (asli bean)</text>
+<text x="520" y="84" text-anchor="middle" class="sub">2. save() ka code</text>
+<text x="520" y="102" text-anchor="middle" class="sub">audit() &mdash; isi class me</text>
+
+<line x1="130" y1="86" x2="178" y2="86" class="arr" marker-end="url(#ah-tx-model)"/>
+<line x1="360" y1="86" x2="418" y2="86" class="arr" marker-end="url(#ah-tx-model)"/>
+
+<path d="M470 132 C 440 180, 600 180, 570 132" class="arr warnline" marker-end="url(#ah-tx-warn)"/>
+<text x="520" y="200" text-anchor="middle" class="sub">this.audit() — proxy ke bahar se nahi guzri</text>
+<text x="520" y="218" text-anchor="middle" class="sub">audit() pe laga @Transactional ignore ho jaata hai</text>
+
+<rect x="180" y="190" width="180" height="56" rx="8" class="box"/>
+<text x="270" y="213" text-anchor="middle" class="lbl">ThreadLocal</text>
+<text x="270" y="231" text-anchor="middle" class="sub">is thread ka connection</text>
+<line x1="270" y1="134" x2="270" y2="188" class="arr dim" marker-end="url(#ah-tx-model)"/>
+</svg>
+</div>
+
+<p>Is ek picture se teen rules apne aap nikalte hain:</p>
+
+<ul>
+<li>Call <strong>bahar se</strong> aani chahiye. <code>this.method()</code> proxy ko miss kar deta hai.</li>
+<li>Method <strong><code>public</code></strong> hona chahiye. <code>private</code> aur <code>final</code> methods proxy override nahi kar sakta.</li>
+<li>Jo bhi usi thread pe chal raha hai, usko wahi connection milta hai. Naya thread = nayi transaction.</li>
+</ul>
+
+<!-- section: howItWorks -->
+<p>Ek <code>orderService.placeOrder()</code> call ko follow karte hain.</p>
+
+<ol>
+<li><strong>Startup pe proxy banta hai.</strong> Spring dekhta hai ki class me kahin <code>@Transactional</code> hai, aur bean ki jagah ek proxy register kar deta hai. Interface ho to JDK dynamic proxy, warna CGLIB subclass.</li>
+<li><strong>Controller call karta hai.</strong> Usko asli <code>OrderService</code> nahi, proxy mila hua hai &mdash; chahe uske variable ka type <code>OrderService</code> hi ho.</li>
+<li><strong>Proxy annotation padhta hai</strong> &mdash; propagation, isolation, timeout, <code>readOnly</code>, <code>rollbackFor</code>.</li>
+<li><strong>Propagation check.</strong> Is thread pe already transaction chal rahi hai? Default <code>REQUIRED</code> me: haan to usi me join kar lo (nayi nahi banti), nahi to nayi banao.</li>
+<li><strong>Nayi transaction.</strong> Pool se connection lo, <code>autocommit = false</code> karo, isolation set karo, aur connection ko <code>ThreadLocal</code> me bind kar do.</li>
+<li><strong>Asli method chalta hai.</strong> Har repository call <code>DataSourceUtils.getConnection()</code> se wahi bound connection uthati hai. Isliye sab ek hi transaction me hain.</li>
+<li><strong>Method return karta hai.</strong> Proxy commit karta hai, connection ko unbind karke pool me wapas de deta hai.</li>
+<li><strong>Ya method exception phenkta hai.</strong> Proxy rules dekhta hai: unchecked &rarr; rollback, checked &rarr; commit. <code>rollbackFor</code>/<code>noRollbackFor</code> ye badal sakte hain. Phir exception caller tak jaata hai.</li>
+<li><strong>Nested call ke saath.</strong> Agar step 6 me ek aur <code>@Transactional</code> bean call hua, uska proxy step 4 pe dekhta hai ki transaction already hai, aur join kar leta hai. Wo apna commit nahi karta &mdash; bas &ldquo;main hogaya&rdquo; mark karta hai.</li>
+</ol>
+
+<p class="note">Step 9 me ek trap hai: agar inner method (<code>REQUIRED</code> ke saath) exception phenke aur outer usko <code>catch</code> kar le, to transaction <em>rollback-only</em> mark ho chuki hoti hai. Outer commit karne jaayega aur <code>UnexpectedRollbackException</code> milega. Ek hi transaction hai, to aadha rollback possible hi nahi.</p>
+
+<!-- section: code -->
+<pre><code>// OrderService.java
+@Service
+public class OrderService {
+
+    private final OrderRepo orders;
+    private final AuditRepo audits;
+
+    OrderService(OrderRepo orders, AuditRepo audits) {
+        this.orders = orders;
+        this.audits = audits;
+    }
+
+    @Transactional                       // default: REQUIRED
+    public Order placeOrder(NewOrder in) {
+        Order o = orders.save(new Order(in));
+        audits.save(new Audit("placed", o.getId()));
+        chargeCard(o);                   // throws PaymentException (checked)
+        return o;
+    }
+
+    @Transactional(readOnly = true)      // sirf padhna hai
+    public Order find(long id) {
+        return orders.findById(id).orElseThrow();
+    }
+}</code></pre>
+
+<p>Upar wale code me ek silent bug hai. <code>PaymentException</code> ek checked exception hai, to Spring <strong>commit</strong> kar dega &mdash; order aur audit row likhi reh jaayengi, par payment hua hi nahi. Fix ek line ka hai:</p>
+
+<pre><code>// do me se koi ek
+@Transactional(rollbackFor = PaymentException.class)
+// ya PaymentException ko RuntimeException se extend karao</code></pre>
+
+<p>Doosra classic: self-invocation.</p>
+
+<pre><code>// ye kaam NAHI karega
+@Service
+public class ReportService {
+
+    public void run() {
+        generate();            // this.generate() — proxy bypass
+    }
+
+    @Transactional
+    public void generate() { ... }   // yahan koi transaction nahi hogi
+}</code></pre>
+
+<p>Teen tareeke se theek hota hai, aasaan se mushkil ki taraf:</p>
+
+<ul>
+<li><code>generate()</code> ko doosre bean me nikaalo, aur usse inject karo. <strong>Ye best hai.</strong></li>
+<li><code>@Transactional</code> ko <code>run()</code> pe lagao, agar poora kaam ek transaction me theek hai.</li>
+<li>Apne aap ko inject karo (<code>@Lazy ReportService self</code>) aur <code>self.generate()</code> call karo. Chalta hai, par padhne me ajeeb lagta hai.</li>
+</ul>
+
+<p>Teesri cheez jo har project me milti hai &mdash; <code>readOnly = true</code>. Ye do kaam karta hai: JDBC driver ko hint deta hai, aur Hibernate ka dirty-checking band kar deta hai (matlab entity snapshots nahi banti, to memory aur CPU bachta hai). Har read-only service method pe laga do.</p>
+
+<!-- section: runtime -->
+<p>Do cheezein samajhni hain: proxy kis tarah ka hai, aur connection kahan rakha hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Proxy type</th><th>Kab use hota hai</th><th>Limitation</th></tr>
+<tr><td>JDK dynamic proxy</td><td>Class kisi interface ko implement karti ho aur config kahe</td><td>Sirf interface ke methods proxy hote hain</td></tr>
+<tr><td>CGLIB subclass</td><td>Spring Boot ka default</td><td><code>final</code> class aur <code>final</code> / <code>private</code> methods proxy nahi ho sakte</td></tr>
+</table></div>
+
+<p>CGLIB tere bean ki ek <em>subclass</em> banata hai aur har public method ko override karke usme begin/commit daal deta hai. Isiliye <code>private</code> pe annotation bekaar hai &mdash; subclass usko override hi nahi kar sakti. Aur isiliye koi error bhi nahi aata: override karne ki koshish hi nahi hoti.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 220" role="img" aria-label="TransactionSynchronizationManager binds one connection per thread; two repositories called inside the same transaction both fetch that same bound connection, while a new thread gets a different connection and a separate transaction">
+<defs><marker id="ah-tx-conn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="20" y="30" width="190" height="130" rx="10" class="box faintbox"/>
+<text x="115" y="50" text-anchor="middle" class="lbl">Thread A</text>
+<rect x="36" y="62" width="158" height="30" rx="6" class="box"/>
+<text x="115" y="82" text-anchor="middle" class="sub">orders.save()</text>
+<rect x="36" y="100" width="158" height="30" rx="6" class="box"/>
+<text x="115" y="120" text-anchor="middle" class="sub">audits.save()</text>
+
+<rect x="270" y="55" width="180" height="80" rx="10" class="box hi"/>
+<text x="360" y="80" text-anchor="middle" class="lbl">ThreadLocal bind</text>
+<text x="360" y="100" text-anchor="middle" class="sub">Transaction&shy;Synchronization&shy;Manager</text>
+<text x="360" y="122" text-anchor="middle" class="sub">thread → connection</text>
+
+<rect x="500" y="55" width="120" height="80" rx="10" class="box"/>
+<text x="560" y="88" text-anchor="middle" class="lbl">Connection 7</text>
+<text x="560" y="108" text-anchor="middle" class="sub">autocommit off</text>
+
+<line x1="194" y1="77" x2="268" y2="85" class="arr" marker-end="url(#ah-tx-conn)"/>
+<line x1="194" y1="115" x2="268" y2="105" class="arr" marker-end="url(#ah-tx-conn)"/>
+<line x1="450" y1="95" x2="498" y2="95" class="arr" marker-end="url(#ah-tx-conn)"/>
+
+<text x="320" y="186" text-anchor="middle" class="sub">dono repositories ko ek hi connection milta hai — isiliye wo ek atomic unit hain</text>
+<text x="320" y="206" text-anchor="middle" class="sub">naya thread = alag binding = alag transaction. @Async aur CompletableFuture yahin tootte hain.</text>
+</svg>
+</div>
+
+<p>Ye aakhri line yaad rakhne layak hai: transaction <strong>thread</strong> se bandhi hai. Tu <code>@Transactional</code> method ke andar kaam ko doosre thread pe bhej de, wo kaam us transaction ka hissa <em>nahi</em> hai.</p>
+
+<!-- section: variants -->
+<h4>Propagation: nested call pe kya hota hai</h4>
+
+<div class="table-wrap"><table>
+<tr><th>Propagation</th><th>Transaction already chal rahi hai</th><th>Nahi chal rahi</th><th>Kab use karo</th></tr>
+<tr><td><code>REQUIRED</code> (default)</td><td>Usme join karo</td><td>Nayi banao</td><td>Lagbhag hamesha</td></tr>
+<tr><td><code>REQUIRES_NEW</code></td><td>Purani suspend, nayi banao</td><td>Nayi banao</td><td>Audit log jo outer fail hone pe bhi rehna chahiye</td></tr>
+<tr><td><code>SUPPORTS</code></td><td>Join</td><td>Bina transaction ke chalo</td><td>Read methods jo dono tarah theek hain</td></tr>
+<tr><td><code>NOT_SUPPORTED</code></td><td>Suspend karo</td><td>Bina transaction ke chalo</td><td>Lamba read jo lock na pakde</td></tr>
+<tr><td><code>MANDATORY</code></td><td>Join</td><td>Exception phenko</td><td>Jo method akela chalna hi nahi chahiye</td></tr>
+<tr><td><code>NEVER</code></td><td>Exception phenko</td><td>Chalo</td><td>Rare</td></tr>
+<tr><td><code>NESTED</code></td><td>Savepoint banao</td><td>Nayi banao</td><td>Partial rollback, sirf JDBC pe</td></tr>
+</table></div>
+
+<p><code>REQUIRES_NEW</code> ka ek asli cost hai: wo pool se <strong>doosra connection</strong> leta hai jabki pehla abhi bhi pakda hua hai. 10 connections ka pool aur nested <code>REQUIRES_NEW</code> &mdash; ye deadlock ka classic nuskha hai.</p>
+
+<h4>Isolation: doosri transactions kitni dikhengi</h4>
+
+<div class="table-wrap"><table>
+<tr><th>Level</th><th>Kya rok deta hai</th><th>Note</th></tr>
+<tr><td><code>READ_COMMITTED</code></td><td>Dirty read</td><td>PostgreSQL ka default</td></tr>
+<tr><td><code>REPEATABLE_READ</code></td><td>+ non-repeatable read</td><td>MySQL InnoDB ka default</td></tr>
+<tr><td><code>SERIALIZABLE</code></td><td>+ phantom read</td><td>Sabse safe, sabse zyada conflict</td></tr>
+<tr><td><code>DEFAULT</code></td><td>Jo DB ka default hai</td><td>Ye hi chhodo, jab tak koi wajah na ho</td></tr>
+</table></div>
+
+<p>Ye andar se kaise chalta hai, wo <a href="postgresql-mvcc.html">PostgreSQL MVCC</a> me hai.</p>
+
+<h4><code>@Transactional</code> ke do imports</h4>
+
+<p><code>org.springframework.transaction.annotation.Transactional</code> aur <code>jakarta.transaction.Transactional</code> &mdash; dono chalte hain, par sirf Spring wale me <code>readOnly</code>, <code>isolation</code> aur <code>timeout</code> hain. Hamesha Spring wala import karo.</p>
+
+<!-- section: gotchas -->
+<ul>
+<li><strong>&ldquo;Usi class ke method pe annotation laga diya, kaam karega.&rdquo;</strong> <code>this.method()</code> proxy se nahi guzarti, to annotation ignore ho jaata hai. Koi warning nahi. <strong>Fix:</strong> method ko doosre bean me nikalo.</li>
+<li><strong>&ldquo;Exception aayi to rollback ho hi jaayega.&rdquo;</strong> Sirf unchecked exceptions pe. Checked exception pe Spring <strong>commit</strong> karta hai. <strong>Fix:</strong> <code>rollbackFor = Exception.class</code>, ya custom exceptions ko <code>RuntimeException</code> se extend karo.</li>
+<li><strong>&ldquo;Exception catch kar li, transaction bach gayi.&rdquo;</strong> Agar inner <code>@Transactional</code> method fail hua, transaction rollback-only mark ho chuki hai. Outer commit par <code>UnexpectedRollbackException</code> milega. <strong>Fix:</strong> jo hissa alag se bachna chahiye usko <code>REQUIRES_NEW</code> do.</li>
+<li><strong>&ldquo;<code>private</code> helper pe laga lete hain.&rdquo;</strong> CGLIB <code>private</code> aur <code>final</code> methods override nahi kar sakta. Chupchaap ignore. <strong>Fix:</strong> method ko <code>public</code> karo aur bahar se call karo.</li>
+<li><strong>&ldquo;Transaction ke andar HTTP call kar lete hain.&rdquo;</strong> DB connection poore HTTP call tak pakda rehta hai. Ek slow third-party API poora connection pool kha jaata hai. <strong>Fix:</strong> external calls transaction ke bahar karo; <code>TransactionSynchronization</code> ka <code>afterCommit</code> hook use karo.</li>
+<li><strong>&ldquo;<code>@Async</code> method bhi usi transaction me chalega.&rdquo;</strong> Nahi &mdash; transaction thread se bandhi hai. Naya thread, nayi (ya koi nahi) transaction. Yahi baat <code>CompletableFuture</code> ke stages pe bhi lagti hai.</li>
+<li><strong>&ldquo;Lazy field controller me padh lenge.&rdquo;</strong> Transaction service method ke sath hi khatam ho gayi, to <code>LazyInitializationException</code> milega. <strong>Fix:</strong> service ke andar hi DTO bana lo, ya fetch join likho.</li>
+<li><strong>&ldquo;<code>readOnly = true</code> likhne se write ruk jaayegi.&rdquo;</strong> Ye guarantee nahi hai &mdash; ye driver ko ek hint hai aur Hibernate ki dirty-checking band karta hai. Kuch setups me write phir bhi nikal jaati hai. Isko optimization samjho, security nahi.</li>
+</ul>
+
+<!-- section: cost -->
+<p>Numbers example ke liye hain, benchmark nahi.</p>
+
+<ul>
+<li><strong>Proxy ka cost na ke barabar hai.</strong> Ek extra method call per invocation.</li>
+<li><strong>Asli cost connection hold time hai.</strong> Transaction tab tak ek connection pakde rehti hai. 20 connections ka pool aur 200&nbsp;ms wali transaction = lagbhag 100 transactions/second ki ceiling. Pool badhane se pehle transaction chhoti karo.</li>
+<li><strong>Lock hold time bhi utna hi hai.</strong> Ek <code>UPDATE</code> row pe lock leta hai jo commit tak rehta hai. Lambi transaction matlab doosron ka lamba wait, aur deadlock ke chances zyada.</li>
+<li><strong><code>REQUIRES_NEW</code> dugna connection leta hai.</strong> Ek chain me teen nested <code>REQUIRES_NEW</code> matlab ek request me teen connections.</li>
+<li><strong><code>readOnly = true</code> sach me bachata hai.</strong> Hibernate entity ka snapshot nahi rakhta, to flush pe dirty check nahi hota. 1,000 entities wale read me ye noticeable hai.</li>
+</ul>
+
+<p class="note">Sabse accha rule: <strong>transaction utni hi lambi ho jitni DB writes hain.</strong> Validation, mapping, HTTP calls, file reads &mdash; sab transaction ke bahar.</p>
+
+<!-- section: whenToUse -->
+<div class="table-wrap"><table>
+<tr><th>Situation</th><th>Karo</th><th>Mat karo</th></tr>
+<tr><td>Do ya zyada tables ek saath likhni hain</td><td>Service method pe <code>@Transactional</code></td><td>Repository method pe (wo already apni transaction me hai)</td></tr>
+<tr><td>Sirf padhna hai</td><td><code>@Transactional(readOnly = true)</code></td><td>Kuch nahi lagana, agar lazy loading chahiye</td></tr>
+<tr><td>Audit row har haal me rehni chahiye</td><td><code>REQUIRES_NEW</code></td><td><code>REQUIRED</code> (outer rollback usko bhi le jaayega)</td></tr>
+<tr><td>Commit ke baad event bhejna hai</td><td><code>@TransactionalEventListener(AFTER_COMMIT)</code></td><td>Transaction ke andar Kafka pe publish karna</td></tr>
+<tr><td>Ek external API call bhi karni hai</td><td>Transaction se bahar nikalo</td><td>Transaction ke andar rakhna</td></tr>
+<tr><td>Kai services ke beech consistency chahiye</td><td><a href="saga-pattern.html">Saga pattern</a></td><td>Distributed transaction / XA</td></tr>
+<tr><td>Ek hi row ka chhota update</td><td>Kuch mat lagao &mdash; single statement already atomic hai</td><td>Bekaar ka annotation</td></tr>
+</table></div>
+
+<!-- section: interview -->
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;<code>@Transactional</code> kya karta hai?&rdquo; aur uske turant baad &ldquo;Spring me transaction management kaise kaam karti hai?&rdquo;</p>
+
+<p><strong>30-second jawab:</strong> &ldquo;Spring us bean ka ek proxy banata hai &mdash; Boot me CGLIB subclass. Jab call bahar se aati hai, proxy pehle transaction shuru karta hai: pool se connection leta hai, autocommit band karta hai, aur us connection ko <code>ThreadLocal</code> me bind kar deta hai. Us method ke andar ki saari repository calls wahi connection uthati hain, isliye wo ek atomic unit banti hain. Method normal return kare to commit, unchecked exception aaye to rollback. Checked exception pe default commit hai, jo zyadatar log ko surprise karta hai. Do limitation hain, dono proxy ki wajah se: self-invocation kaam nahi karti, aur <code>private</code> ya <code>final</code> methods proxy nahi hote.&rdquo;</p>
+
+<p><strong>Follow-up jo aage aate hain:</strong></p>
+<ul>
+<li>&ldquo;Self-invocation kyun fail hota hai?&rdquo; &mdash; <code>this.m()</code> asli object pe jaati hai, proxy pe nahi. Alag bean me nikalo.</li>
+<li>&ldquo;<code>REQUIRED</code> aur <code>REQUIRES_NEW</code> me farak?&rdquo; &mdash; Pehla existing me join karta hai, doosra usko suspend karke naya connection leta hai.</li>
+<li>&ldquo;Inner method fail hua par maine catch kar liya?&rdquo; &mdash; Transaction rollback-only mark ho chuki hai; commit pe <code>UnexpectedRollbackException</code> milega.</li>
+<li>&ldquo;<code>readOnly = true</code> se kya hota hai?&rdquo; &mdash; Driver ko hint, aur Hibernate ki dirty-checking band. Guarantee nahi hai.</li>
+<li>&ldquo;Connection kahan rakha jaata hai?&rdquo; &mdash; <code>TransactionSynchronizationManager</code> ke <code>ThreadLocal</code> me. Isliye naya thread nayi transaction hai.</li>
+<li>&ldquo;Transaction ke andar Kafka event publish karoge?&rdquo; &mdash; Nahi. Rollback ho gaya to event ja chuka hoga. <code>AFTER_COMMIT</code> listener ya outbox pattern use karo.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li><code>@Transactional</code> ek proxy ke through chalta hai &mdash; Spring Boot me CGLIB subclass &mdash; jo tere method ke aas-paas begin/commit/rollback likhta hai.</li>
+<li>Proxy tabhi chalta hai jab call bahar se aaye. <code>this.method()</code> usse bypass kar deti hai, bina koi error diye.</li>
+<li><code>private</code> aur <code>final</code> methods proxy nahi ho sakte, to annotation chupchaap ignore ho jaata hai.</li>
+<li>Default rollback rule: unchecked exception pe rollback, checked exception pe <strong>commit</strong>. Badalne ke liye <code>rollbackFor</code>.</li>
+<li>Connection <code>ThreadLocal</code> me bind hota hai, isliye us method ki saari repository calls ek hi transaction me hoti hain.</li>
+<li>Transaction thread se bandhi hai: <code>@Async</code> ya doosre thread ka kaam usme nahi aata.</li>
+<li><code>REQUIRED</code> existing transaction me join karta hai; <code>REQUIRES_NEW</code> usko suspend karke pool se doosra connection leta hai.</li>
+<li>Inner method fail hone ke baad exception catch kar lena transaction nahi bachata &mdash; wo rollback-only mark ho chuki hoti hai.</li>
+<li><code>readOnly = true</code> Hibernate ki dirty-checking band karta hai; ye optimization hai, write ke khilaf guarantee nahi.</li>
+<li>Transaction connection aur row locks commit tak pakde rehti hai, isliye usme HTTP calls ya lamba kaam mat daalo.</li>
+<li>Commit ke baad hi event bhejna ho to <code>@TransactionalEventListener(AFTER_COMMIT)</code> ya outbox pattern use karo.</li>
+<li>Rule: transaction utni hi lambi rakho jitni DB writes hain &mdash; validation, mapping aur external calls bahar.</li>
+</ul>

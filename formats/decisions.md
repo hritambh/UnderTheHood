@@ -69,6 +69,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: decision -->

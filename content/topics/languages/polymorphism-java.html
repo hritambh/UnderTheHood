@@ -1,0 +1,257 @@
+<!--
+title: Runtime vs Compile-time Polymorphism
+summary: Java me ek hi naam ke do matlab. Overloading compiler decide karta hai, overriding JVM run pe decide karta hai — aur is ek line ke peeche bugs, design patterns aur aadha Spring chhupa hai.
+category: Java
+order: 20
+related: java-memory-model, spring-boot-request
+tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/BukuWarung
+-->
+
+<!-- section: what -->
+<p><strong>Polymorphism</strong> ka seedha matlab: ek naam, kai behaviour. Java me ye do bilkul alag tareeke se hota hai, aur dono ka naam milta-julta hone ki wajah se log confuse ho jaate hain.</p>
+
+<ul>
+<li><strong>Compile-time polymorphism</strong> (method <strong>overloading</strong>): ek class me ek hi naam ke kai methods, alag parameters ke saath. Kaunsa chalega, ye <em>compiler</em> decide karta hai, compile ke waqt, tere variable ke declared type dekh kar.</li>
+<li><strong>Runtime polymorphism</strong> (method <strong>overriding</strong>): child class parent ka method apne tareeke se likhti hai. Kaunsa chalega, ye <em>JVM</em> decide karta hai, run ke waqt, object ke asli class dekh kar.</li>
+</ul>
+
+<p>Ye Java 21 ki baat hai, par ye rules Java 1.0 se nahi badle.</p>
+
+<p class="note">One-line version: overloading compiler ka decision hai aur reference ke type pe chalta hai; overriding JVM ka decision hai aur object ke type pe chalta hai.</p>
+
+<!-- section: why -->
+<p>Agar overriding na hoti, to har jagah <code>if (type == "card") ... else if (type == "upi") ...</code> likhna padta. Naya payment method aane pe tu us <code>if</code> ko dhoondhta phirta.</p>
+
+<p>Overriding ke saath tu interface ke against likhta hai aur naya implementation bas plug ho jaata hai. Yahi baat poora Spring chalaati hai: tu <code>PaymentGateway</code> inject karta hai, aur konsa actual class aaya ye tujhe pata bhi nahi hota.</p>
+
+<p>Overloading ka maksad chhota hai: caller ki zindagi aasaan karna. <code>println(int)</code>, <code>println(String)</code>, <code>println(Object)</code> &mdash; tujhe teen alag naam yaad nahi rakhne padte.</p>
+
+<p>Aur ye jaanna rozana kaam aata hai:</p>
+
+<ul>
+<li><strong>Bugs.</strong> Do famous wale yahin se aate hain: <code>null</code> pass karne pe galat overload chun jaana, aur constructor ke andar overridden method call kar dena. Dono <em>Where it bites you</em> me hain.</li>
+<li><strong>Design.</strong> Strategy, Template Method, Factory &mdash; teeno bas overriding ke upar khade hain.</li>
+<li><strong>Frameworks.</strong> Spring ka DI, JPA ke entity proxies, Mockito ke mocks &mdash; sab is baat pe chalte hain ki call object ke asli type pe resolve hoti hai.</li>
+</ul>
+
+<!-- section: mentalModel -->
+<p>Ek hi picture: <strong>overloading ka faisla compile pe hota hai, overriding ka run pe.</strong></p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 250" role="img" aria-label="At compile time the compiler picks which overloaded method signature to call based on the declared type; at run time the JVM looks up the actual object's class in the virtual method table and calls its override">
+<defs><marker id="ah-poly-model" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="160" y="20" text-anchor="middle" class="lbl">Compile time</text>
+<rect x="20" y="32" width="280" height="80" rx="8" class="box hi"/>
+<text x="160" y="56" text-anchor="middle" class="lbl">Compiler picks the signature</text>
+<text x="160" y="74" text-anchor="middle" class="sub">dekhta hai: variable ka declared type</text>
+<text x="160" y="92" text-anchor="middle" class="sub">overloading ka faisla yahan fix ho jaata hai</text>
+
+<text x="480" y="20" text-anchor="middle" class="lbl">Run time</text>
+<rect x="340" y="32" width="280" height="80" rx="8" class="box hi"/>
+<text x="480" y="56" text-anchor="middle" class="lbl">JVM picks the implementation</text>
+<text x="480" y="74" text-anchor="middle" class="sub">dekhta hai: object ki asli class</text>
+<text x="480" y="92" text-anchor="middle" class="sub">overriding ka faisla yahan hota hai</text>
+
+<line x1="300" y1="72" x2="338" y2="72" class="arr" marker-end="url(#ah-poly-model)"/>
+
+<rect x="20" y="150" width="280" height="70" rx="8" class="box"/>
+<text x="160" y="174" text-anchor="middle" class="lbl">Payment p = new UpiPayment();</text>
+<text x="160" y="194" text-anchor="middle" class="sub">declared type: Payment</text>
+<text x="160" y="210" text-anchor="middle" class="sub">actual type: UpiPayment</text>
+
+<rect x="340" y="150" width="280" height="70" rx="8" class="box"/>
+<text x="480" y="174" text-anchor="middle" class="lbl">p.pay(100);</text>
+<text x="480" y="194" text-anchor="middle" class="sub">signature pay(int) &mdash; Payment se chuna</text>
+<text x="480" y="210" text-anchor="middle" class="sub">body &mdash; UpiPayment ki chali</text>
+
+<line x1="300" y1="185" x2="338" y2="185" class="arr dim" marker-end="url(#ah-poly-model)"/>
+</svg>
+</div>
+
+<p>Dhyaan de: ek hi call me dono cheezein hoti hain. Compiler ne tay kiya <em>kaunsa signature</em>, JVM ne tay kiya <em>kiski body</em>. Ye do alag sawaal hain, ek hi line pe.</p>
+
+<!-- section: howItWorks -->
+<p>Chal ek call ko dono stages se guzaarte hain.</p>
+
+<h4>Compile time: signature chunna</h4>
+<ol>
+<li>Compiler call site pe variable ka <strong>declared type</strong> dekhta hai &mdash; jo tune <code>=</code> ke left me likha hai, right me nahi.</li>
+<li>Us type (aur uske parents) me us naam ke saare methods ikatthe karta hai.</li>
+<li>Jo argument types ke saath <em>fit</em> hote hain, un me se sabse <strong>specific</strong> chunta hai. Teen round me: pehle bina conversion ke, phir widening ke saath (<code>int</code> &rarr; <code>long</code>), phir boxing ke saath (<code>int</code> &rarr; <code>Integer</code>), phir varargs.</li>
+<li>Chuna hua signature <code>.class</code> file me <strong>likh diya jaata hai</strong>. Run pe ye badal nahi sakta.</li>
+<li>Agar do equally specific hain, compiler ruk jaata hai: <em>reference to x is ambiguous</em>.</li>
+</ol>
+
+<h4>Run time: implementation chunna</h4>
+<ol>
+<li>JVM heap pe object ka header padhta hai, jahan uski <strong>asli class</strong> ka pointer hai.</li>
+<li>Har loaded class ke paas ek <strong>vtable</strong> (virtual method table) hota hai: slot number &rarr; actual method ka address.</li>
+<li>Child class ka vtable parent ka copy karke banta hai, aur jo method override hua hai uska slot child ke apne code se replace ho jaata hai. <em>Slot number wahi rehta hai.</em></li>
+<li>Call bas &ldquo;slot 4 pe jo hai wo chala do&rdquo; ban jaati hai. Isiliye ye tez hai &mdash; koi search nahi hoti.</li>
+<li><code>private</code>, <code>static</code> aur <code>final</code> methods vtable me nahi jaate. Unka address compile pe hi fix ho jaata hai.</li>
+</ol>
+
+<p class="note">Isi wajah se tu parent class ko baad me change karke naya method add kar sakta hai aur purani compiled child classes chalti rehti hain &mdash; lookup slot se hota hai, naam se nahi.</p>
+
+<!-- section: code -->
+<p>Ek file, dono cheezein saath me.</p>
+
+<pre><code>// PolyDemo.java
+class Payment {
+    void pay(int amount)  { System.out.println("base int " + amount); }
+    void pay(long amount) { System.out.println("base long " + amount); }
+    String name()         { return "card"; }
+}
+
+class UpiPayment extends Payment {
+    @Override
+    void pay(int amount)  { System.out.println("upi int " + amount); }
+    @Override
+    String name()         { return "upi"; }
+}
+
+public class PolyDemo {
+    public static void main(String[] args) {
+        Payment p = new UpiPayment();
+
+        p.pay(100);        // upi int 100     &lt;- overriding
+        p.pay(100L);       // base long 100   &lt;- overloading
+        System.out.println(p.name());  // upi
+
+        // sirf ye wala kaam nahi karega:
+        // p.refund();     // compile error, Payment me refund hai hi nahi
+    }
+}</code></pre>
+
+<p>Teen lines jo pura concept bol deti hain:</p>
+
+<ul>
+<li><code>p.pay(100)</code> &mdash; compiler ne <code>Payment.pay(int)</code> signature chuna (kyunki <code>p</code> ka declared type <code>Payment</code> hai), aur JVM ne <code>UpiPayment</code> wali body chalayi. <strong>Signature parent se, body child se.</strong></li>
+<li><code>p.pay(100L)</code> &mdash; <code>100L</code> ek <code>long</code> hai, to compiler ne <code>pay(long)</code> chuna. <code>UpiPayment</code> ne wo override kiya hi nahi, to base wala chala. Ek hi line ka farak, aur output badal gaya.</li>
+<li><code>p.refund()</code> &mdash; compile hi nahi hoga. Compiler sirf declared type dekhta hai, chahe object me wo method ho.</li>
+</ul>
+
+<p><code>@Override</code> annotation zaroori nahi hai, par hamesha lagao. Agar tu galti se <code>pay(Integer)</code> likh de, wo override nahi, naya overload ban jaata hai &mdash; aur <code>@Override</code> wahin compile error de dega. Iske bina bug silent rehta hai.</p>
+
+<!-- section: runtime -->
+<p>Bytecode level pe dono alag instructions hain. Ye dekh kar confusion hamesha ke liye khatam ho jaata hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Instruction</th><th>Kab nikalti hai</th><th>Faisla kab</th></tr>
+<tr><td><code>invokevirtual</code></td><td>Normal instance method pe</td><td>Run time, object ki class ke vtable se</td></tr>
+<tr><td><code>invokeinterface</code></td><td>Interface reference pe call</td><td>Run time, thoda slow (interface table lookup)</td></tr>
+<tr><td><code>invokestatic</code></td><td><code>static</code> method pe</td><td>Compile time, fixed</td></tr>
+<tr><td><code>invokespecial</code></td><td>Constructor, <code>private</code>, <code>super.x()</code></td><td>Compile time, fixed</td></tr>
+</table></div>
+
+<p>Har <code>invokevirtual</code> ke saath signature bhi bytecode me likha hota hai. Matlab overloading ka faisla us instruction ke andar <strong>freeze</strong> ho chuka hai; vtable sirf ye tay karta hai ki us signature ki kiski body chalegi.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 210" role="img" aria-label="Payment class vtable has slots for pay(int), pay(long) and name; UpiPayment copies the table and replaces the pay(int) and name slots with its own code while pay(long) still points at the parent">
+<defs><marker id="ah-poly-vtable" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="120" y="20" text-anchor="middle" class="lbl">Payment vtable</text>
+<rect x="20" y="30" width="200" height="34" rx="6" class="box"/>
+<text x="120" y="52" text-anchor="middle" class="sub">slot 1 → Payment.pay(int)</text>
+<rect x="20" y="70" width="200" height="34" rx="6" class="box"/>
+<text x="120" y="92" text-anchor="middle" class="sub">slot 2 → Payment.pay(long)</text>
+<rect x="20" y="110" width="200" height="34" rx="6" class="box"/>
+<text x="120" y="132" text-anchor="middle" class="sub">slot 3 → Payment.name()</text>
+
+<text x="470" y="20" text-anchor="middle" class="lbl">UpiPayment vtable</text>
+<rect x="340" y="30" width="260" height="34" rx="6" class="box hi"/>
+<text x="470" y="52" text-anchor="middle" class="sub">slot 1 → UpiPayment.pay(int)</text>
+<rect x="340" y="70" width="260" height="34" rx="6" class="box"/>
+<text x="470" y="92" text-anchor="middle" class="sub">slot 2 → Payment.pay(long)</text>
+<rect x="340" y="110" width="260" height="34" rx="6" class="box hi"/>
+<text x="470" y="132" text-anchor="middle" class="sub">slot 3 → UpiPayment.name()</text>
+
+<line x1="220" y1="47" x2="338" y2="47" class="arr" marker-end="url(#ah-poly-vtable)"/>
+<line x1="220" y1="87" x2="338" y2="87" class="arr dim" marker-end="url(#ah-poly-vtable)"/>
+<line x1="220" y1="127" x2="338" y2="127" class="arr" marker-end="url(#ah-poly-vtable)"/>
+
+<text x="320" y="180" text-anchor="middle" class="sub">slot number wahi rehta hai; sirf uske andar ka pata badalta hai</text>
+<text x="320" y="198" text-anchor="middle" class="sub">slot 2 override nahi hua, isliye abhi bhi parent pe point karta hai</text>
+</svg>
+</div>
+
+<!-- section: variants -->
+<div class="table-wrap"><table>
+<tr><th></th><th>Overloading (compile-time)</th><th>Overriding (runtime)</th></tr>
+<tr><td>Kahan likha jaata hai</td><td>Ek hi class me (ya inherit karke bhi)</td><td>Parent aur child, do alag class me</td></tr>
+<tr><td>Parameters</td><td>Alag hone <em>chahiye</em></td><td>Bilkul same hone chahiye</td></tr>
+<tr><td>Return type</td><td>Kuch bhi ho sakta hai</td><td>Same, ya uska subtype (covariant)</td></tr>
+<tr><td>Kaun decide karta hai</td><td>Compiler</td><td>JVM</td></tr>
+<tr><td>Kis type ko dekh kar</td><td>Reference ka declared type</td><td>Object ki asli class</td></tr>
+<tr><td>Access modifier</td><td>Koi rule nahi</td><td>Ghataya nahi ja sakta (<code>public</code> &rarr; <code>private</code> galat hai)</td></tr>
+<tr><td><code>static</code> methods pe</td><td>Chalta hai</td><td>Nahi. Wo <em>hiding</em> hai, overriding nahi.</td></tr>
+<tr><td><code>private</code> / <code>final</code> pe</td><td>Chalta hai</td><td>Nahi ho sakta</td></tr>
+<tr><td>Checked exceptions</td><td>Koi rule nahi</td><td>Naya ya chaudha checked exception add nahi kar sakte</td></tr>
+<tr><td>Cost</td><td>Zero &mdash; compile pe hi tay</td><td>Ek vtable lookup, lagbhag free</td></tr>
+</table></div>
+
+<p>Teesra naam jo log is baat-cheet me ghusa dete hain: <strong>method hiding</strong>. Agar parent aur child dono me same signature ka <code>static</code> method ho, to wo override nahi hota. Call reference ke type se jaati hai, object se nahi. Isi me log phasate hain.</p>
+
+<!-- section: gotchas -->
+<ul>
+<li><strong>&ldquo;<code>null</code> pass karna safe hai.&rdquo;</strong> <code>f(null)</code> pe compiler sabse specific overload chunta hai. <code>f(String)</code> aur <code>f(Integer)</code> dono ho to wo ambiguous bol kar ruk jaata hai; <code>f(Object)</code> aur <code>f(String)</code> ho to chupchaap <code>f(String)</code> chun lega. Fix: cast likho &mdash; <code>f((Object) null)</code>.</li>
+<li><strong>&ldquo;Constructor se overridden method call karna theek hai.&rdquo;</strong> Parent ka constructor pehle chalta hai, aur us waqt child ke fields abhi initialise nahi huye. Us call me child ka override chalega, aur usko apne fields <code>null</code> ya <code>0</code> milenge. Fix: constructor me sirf <code>private</code> ya <code>final</code> methods call karo.</li>
+<li><strong>&ldquo;<code>remove(1)</code> list ka pehla element hata dega.&rdquo;</strong> <code>List</code> me <code>remove(int index)</code> aur <code>remove(Object o)</code> dono hain. <code>remove(1)</code> index 1 hatata hai; <code>remove(Integer.valueOf(1))</code> value 1 hatata hai. Classic overloading trap, aur production me chalta hua milta hai.</li>
+<li><strong>&ldquo;<code>static</code> method bhi override ho jaata hai.&rdquo;</strong> Nahi. <code>Payment p = new UpiPayment(); p.staticMethod();</code> hamesha <code>Payment</code> wala chalayega. Fix: <code>static</code> ko class ke naam se hi call karo.</li>
+<li><strong>&ldquo;<code>@Override</code> optional hai, chhod do.&rdquo;</strong> Bina uske ek typo (<code>equals(MyClass)</code> instead of <code>equals(Object)</code>) override ki jagah naya overload bana deta hai, aur tera <code>HashMap</code> chupchaap galat chalne lagta hai. Hamesha lagao.</li>
+</ul>
+
+<!-- section: cost -->
+<p>Numbers example ke liye hain, benchmark nahi.</p>
+
+<ul>
+<li><strong>Overloading free hai.</strong> Compile ke baad bytecode me ek fixed signature hai. Run pe zero cost.</li>
+<li><strong>Overriding lagbhag free hai.</strong> Ek vtable lookup &mdash; array me ek index. Nanoseconds ka chhota hissa.</li>
+<li><strong>JIT usually isse bhi hata deta hai.</strong> Agar ek call site pe hamesha ek hi class aa rahi hai (<em>monomorphic</em>), JIT uss method ko inline kar deta hai aur lookup bachta hi nahi.</li>
+<li><strong>Jahan cost dikhti hai:</strong> ek hi call site pe teen ya zyada alag classes aana (<em>megamorphic</em>). Tab JIT inline nahi kar paata aur branch predictor bhi miss karta hai. Ye tight loops me matter karta hai, normal web request path me nahi.</li>
+<li><strong>Asli cost code me hai, CPU me nahi.</strong> Pandrah overloads ka API padhne me mushkil hota hai. Do-teen rakho, baaki ke liye alag naam do.</li>
+</ul>
+
+<p class="note">&ldquo;Virtual call slow hota hai&rdquo; C++ ki duniya ki baat hai, jahan devirtualization alag tarah hoti hai. HotSpot me polymorphism ke liye design chhodna lagbhag hamesha galat trade hai.</p>
+
+<!-- section: whenToUse -->
+<div class="table-wrap"><table>
+<tr><th>Situation</th><th>Use</th><th>Use mat karo</th></tr>
+<tr><td>Ek hi kaam, alag input types (<code>int</code>, <code>String</code>, <code>List</code>)</td><td>Overloading</td><td>Alag-alag naam, ya ek <code>Object</code> parameter</td></tr>
+<tr><td>Ek hi kaam, alag strategy (card vs UPI vs wallet)</td><td>Interface + overriding</td><td><code>if/else</code> ya <code>switch</code> type ke upar</td></tr>
+<tr><td>Behaviour sirf do tarah ka hai, aur kabhi badhega nahi</td><td>Seedha <code>if</code>. Interface banane ki zaroorat nahi.</td><td>Ek-implementation wala interface &ldquo;future ke liye&rdquo;</td></tr>
+<tr><td>Optional parameters chahiye</td><td>Do-teen overload, har ek agle ko call karta hua</td><td>Har combination ka overload</td></tr>
+<tr><td>Parent ka behaviour child ko tod sakta hai</td><td>Class ko <code>final</code> karo, ya composition use karo</td><td>Inheritance sirf code reuse ke liye</td></tr>
+</table></div>
+
+<p>Spring me ye rozana dikhta hai: tu <code>PaymentGateway</code> interface inject karta hai, Spring ek concrete bean deta hai, aur teri service ko pata hi nahi chalta kaunsa aaya. Wahi runtime polymorphism hai, bas DI container ne wire kiya hai.</p>
+
+<!-- section: interview -->
+<p><strong>Jaise poochha jaata hai:</strong> &ldquo;Runtime aur compile-time polymorphism me kya farak hai?&rdquo;</p>
+
+<p><strong>30-second jawab:</strong> &ldquo;Compile-time polymorphism overloading hai &mdash; ek hi naam ke kai methods alag parameters ke saath. Compiler tay karta hai kaunsa chalega, aur wo variable ke declared type aur argument types dekh kar chunta hai. Runtime polymorphism overriding hai &mdash; child class parent ka method dobara likhti hai. Yahan JVM tay karta hai, object ki asli class ke vtable se. Ek line me: overloading reference ke type pe chalti hai, overriding object ke type pe.&rdquo;</p>
+
+<p><strong>Follow-up jo aage aate hain:</strong></p>
+<ul>
+<li>&ldquo;<code>static</code> method override ho sakta hai?&rdquo; &mdash; Nahi. Wo hiding hai, aur reference ke type se resolve hoti hai.</li>
+<li>&ldquo;Overriding me return type badal sakta hai?&rdquo; &mdash; Haan, agar wo subtype ho. Isko covariant return type kehte hain.</li>
+<li>&ldquo;<code>private</code> method override hota hai?&rdquo; &mdash; Nahi, wo child ko dikhta hi nahi. Same naam likhna naya method hai.</li>
+<li>&ldquo;JVM ye lookup karta kaise hai?&rdquo; &mdash; vtable: slot number compile pe fix, slot ke andar ka address class ke hisaab se.</li>
+<li>&ldquo;Ek example do jahan ye bug banta hai.&rdquo; &mdash; <code>List.remove(1)</code> vs <code>remove(Integer.valueOf(1))</code>, ya constructor se overridden method call karna.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>Polymorphism = ek naam, kai behaviour. Java me do tarah ka: overloading aur overriding.</li>
+<li>Overloading ek hi class me alag parameters wale methods hain; compiler decide karta hai, compile ke waqt.</li>
+<li>Overriding child class ka parent ka method dobara likhna hai; JVM decide karta hai, run ke waqt.</li>
+<li>Overloading reference ke <em>declared type</em> pe chalti hai; overriding object ki <em>asli class</em> pe.</li>
+<li>Ek hi call me dono hote hain: compiler signature chunta hai, JVM us signature ki body chunta hai.</li>
+<li>JVM vtable use karta hai &mdash; slot number compile pe fix hota hai, slot ke andar ka method address class ke hisaab se badalta hai.</li>
+<li><code>static</code>, <code>private</code> aur <code>final</code> methods override nahi hote; unka target compile pe fix ho jaata hai.</li>
+<li>Same signature ka <code>static</code> method hiding hai, overriding nahi &mdash; wo reference ke type se resolve hota hai.</li>
+<li>Overriding me parameters same hone chahiye, access ghataya nahi ja sakta, aur naya checked exception add nahi kar sakte.</li>
+<li><code>@Override</code> hamesha lagao: typo ko wahin compile error bana deta hai, warna wo chupchaap naya overload ban jaata hai.</li>
+<li>Dono ka runtime cost lagbhag zero hai; asli cost readability ka hai, isliye overloads kam rakho.</li>
+</ul>

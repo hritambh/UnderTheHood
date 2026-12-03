@@ -109,6 +109,7 @@ summary:
 category:
 order:
 related:
+tags:
 -->
 
 <!-- section: context -->
