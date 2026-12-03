@@ -1,0 +1,228 @@
+<!--
+title: How Java’s Garbage Collector Works
+summary: The JVM frees memory for you, and G1 is how it does that in Java 21. One collection followed all the way through: what gets scanned, what gets copied, why the pause is as long as it is, and what happens when the collector cannot keep up.
+category: JVM
+order: 60
+related: java-memory-model, future-vs-completablefuture, spring-boot-request
+tags: tech/Java, concept/Garbage Collection, concept/Memory Management, concept/Performance, role/Interview
+-->
+
+<!-- section: what -->
+<p>In Java you never free memory yourself. A background system called the <strong>garbage collector</strong> works out which objects nothing can reach any more, and takes their space back.</p>
+<p>&ldquo;The garbage collector&rdquo; is not one thing. The JVM ships several, and you pick one with a flag. On <strong>Java 21</strong>, on any normal server machine, the default is <strong>G1</strong> &mdash; short for Garbage First.</p>
+<p>This topic is about one operation inside G1: <strong>a young collection</strong>, the short pause that happens hundreds of times a day in a busy service. Where your objects sit in the first place is a different topic, <em>Java Memory: Heap, Stack and Metaspace</em>.</p>
+<p class="note">One-line version: G1 cuts the heap into equal regions, picks the regions holding the most garbage, copies the few live objects out of them, and frees those regions whole.</p>
+
+<!-- section: why -->
+<p>Three things get easier once you know what happens in that pause:</p>
+<ul>
+<li><strong>Reading a GC log.</strong> A line like <code>Pause Young (Normal) 312M-&gt;48M(1024M) 14.2ms</code> stops being noise. You can say what was collected, how much survived, and whether 14 ms is reasonable.</li>
+<li><strong>Explaining a p99 spike.</strong> When latency jumps for a few requests and the CPU looks fine, GC pauses are the first suspect. Knowing what makes a pause long tells you where to look.</li>
+<li><strong>Knowing when more heap helps.</strong> Raising <code>-Xmx</code> fixes some problems and makes others worse. Which one you have depends on the steps below.</li>
+</ul>
+<p>It also answers the interview question that sounds simple and is not: &ldquo;How does Java know an object is garbage?&rdquo;</p>
+
+<!-- section: bigPicture -->
+<p>Older collectors split the heap into one big young area and one big old area, sitting next to each other. G1 does not. It cuts the whole heap into a few thousand <strong>regions</strong> of the same size, and gives each region a role:</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 185" role="img" aria-label="The heap cut into equal regions, each labelled Eden, Survivor, Old, Humongous or free; live objects are copied from an Eden region into a Survivor region, and from Survivor into Old">
+<defs><marker id="ah-java-gc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<text x="320" y="26" text-anchor="middle" class="sub">one heap, cut into equal regions &mdash; usually about 2,048 of them</text>
+<rect x="20" y="60" width="48" height="48" rx="6" class="box hi"/><text x="44" y="90" text-anchor="middle" class="lbl">E</text>
+<rect x="80" y="60" width="48" height="48" rx="6" class="box hi"/><text x="104" y="90" text-anchor="middle" class="lbl">E</text>
+<rect x="140" y="60" width="48" height="48" rx="6" class="box hi"/><text x="164" y="90" text-anchor="middle" class="lbl">E</text>
+<rect x="200" y="60" width="48" height="48" rx="6" class="box hi"/><text x="224" y="90" text-anchor="middle" class="lbl">E</text>
+<rect x="270" y="60" width="48" height="48" rx="6" class="box"/><text x="294" y="90" text-anchor="middle" class="lbl">S</text>
+<rect x="330" y="60" width="48" height="48" rx="6" class="box"/><text x="354" y="90" text-anchor="middle" class="lbl">S</text>
+<rect x="400" y="60" width="48" height="48" rx="6" class="box"/><text x="424" y="90" text-anchor="middle" class="lbl">O</text>
+<rect x="460" y="60" width="48" height="48" rx="6" class="box"/><text x="484" y="90" text-anchor="middle" class="lbl">O</text>
+<rect x="520" y="60" width="48" height="48" rx="6" class="box"/><text x="544" y="90" text-anchor="middle" class="lbl">H</text>
+<rect x="580" y="60" width="48" height="48" rx="6" class="box faintbox"/>
+<line x1="250" y1="84" x2="268" y2="84" class="arr" marker-end="url(#ah-java-gc)"/>
+<line x1="380" y1="84" x2="398" y2="84" class="arr" marker-end="url(#ah-java-gc)"/>
+<text x="134" y="131" text-anchor="middle" class="sub">Eden: new objects land here</text>
+<text x="324" y="131" text-anchor="middle" class="sub">Survivor</text>
+<text x="454" y="131" text-anchor="middle" class="sub">Old</text>
+<text x="544" y="131" text-anchor="middle" class="sub">Humongous</text>
+<text x="604" y="131" text-anchor="middle" class="sub">free</text>
+<text x="320" y="162" text-anchor="middle" class="sub">The arrows are copies, not links: a surviving object is moved into a different region.</text>
+<text x="320" y="178" text-anchor="middle" class="sub">A label is a role, not an address. A freed Eden region can come back as an Old one.</text>
+</svg>
+</div>
+
+<ul>
+<li><strong>Eden</strong>: where <code>new</code> puts things. Nearly all of it is garbage within milliseconds.</li>
+<li><strong>Survivor</strong>: objects that lived through a collection or two.</li>
+<li><strong>Old</strong>: objects that survived enough collections to be promoted. Caches, pools, singletons.</li>
+<li><strong>Humongous</strong>: one object too big to fit normally &mdash; half a region or more. A big array goes here, and it is allocated straight into Old-style regions.</li>
+<li><strong>Free</strong>: a region holding nothing, waiting to be given a role.</li>
+</ul>
+<p>The region size is picked when the JVM starts, from your maximum heap, aiming for roughly 2,048 regions. On an 8 GB heap that is about 4 MB each.</p>
+
+<!-- section: walkthrough -->
+<p>Follow one <strong>young collection</strong>. It starts when the last free Eden region is used up.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 215" role="img" aria-label="Timeline of a young collection: application threads run, then stop at a safepoint for a pause in which GC workers scan roots and remembered sets, copy the live objects out and free the regions, then the application resumes with an empty Eden">
+<defs><marker id="ah2-java-gc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<text x="320" y="26" text-anchor="middle" class="sub">trigger: the last Eden region fills up</text>
+<line x1="320" y1="34" x2="320" y2="86" class="arr" marker-end="url(#ah2-java-gc)"/>
+<rect x="20" y="90" width="140" height="46" rx="8" class="box"/>
+<text x="90" y="112" text-anchor="middle" class="lbl">App threads</text><text x="90" y="129" text-anchor="middle" class="sub">allocating in Eden</text>
+<line x1="160" y1="113" x2="182" y2="113" class="arr" marker-end="url(#ah2-java-gc)"/>
+<rect x="184" y="90" width="272" height="46" rx="8" class="box warn"/>
+<text x="320" y="112" text-anchor="middle" class="lbl">Stop-the-world pause</text><text x="320" y="129" text-anchor="middle" class="sub">every app thread parked; GC workers do it all</text>
+<line x1="456" y1="113" x2="478" y2="113" class="arr" marker-end="url(#ah2-java-gc)"/>
+<rect x="480" y="90" width="140" height="46" rx="8" class="box"/>
+<text x="550" y="112" text-anchor="middle" class="lbl">App threads</text><text x="550" y="129" text-anchor="middle" class="sub">Eden empty again</text>
+<text x="320" y="160" text-anchor="middle" class="sub">1. scan GC roots &nbsp;·&nbsp; 2. scan remembered sets &nbsp;·&nbsp; 3. copy what is live</text>
+<text x="320" y="177" text-anchor="middle" class="sub">4. free every collected region whole, no sweeping</text>
+<text x="320" y="203" text-anchor="middle" class="sub">The pause is paid for by what survives, not by what dies.</text>
+</svg>
+</div>
+
+<ol>
+<li><strong>Everyone stops.</strong> The JVM brings every application thread to a <strong>safepoint</strong> &mdash; a spot in the code where the thread's references can be read safely. Nothing of yours runs until the pause ends.</li>
+<li><strong>Pick the collection set.</strong> For a young collection that is every Eden and Survivor region. G1 sizes this set to try to fit your pause target.</li>
+<li><strong>Scan the roots.</strong> Thread stacks, static fields, JNI references. Anything reachable from these is alive by definition.</li>
+<li><strong>Scan the remembered sets</strong> so old objects pointing into these regions count as roots too. The next section explains how that list exists.</li>
+<li><strong>Copy, don't sweep.</strong> Every live object found is <em>copied</em> out: into a Survivor region, or into Old if it is old enough. Every reference to it is updated to the new address.</li>
+<li><strong>Free the regions whole.</strong> The collected regions are now definitely empty, so they go back to the free pool as single blocks. Dead objects were never visited at all.</li>
+<li><strong>Resume.</strong> Threads leave the safepoint and allocate into fresh Eden regions.</li>
+</ol>
+<p>Step 5 is the one to remember. The collector never walks the garbage. It walks the survivors, and in Eden those are usually a tiny fraction of the total. Copying them into a fresh region has a second payoff: the space left behind is one clean block, so the heap never fragments.</p>
+
+<!-- section: storage -->
+<div class="table-wrap"><table>
+<tr><th>Structure</th><th>Where</th><th>What it holds</th></tr>
+<tr><td>TLAB</td><td>Inside an Eden region, one per thread</td><td>A private slice to allocate from, so threads don’t fight over a pointer.</td></tr>
+<tr><td>Remembered set</td><td>Memory, one per region</td><td>Which other regions hold references into this one.</td></tr>
+<tr><td>Card table</td><td>Memory, one array for the whole heap</td><td>One byte per ~512 bytes of heap, marked dirty when a reference is written.</td></tr>
+<tr><td>Mark bitmap</td><td>Memory, one bit per object slot</td><td>What the concurrent marking pass found alive in Old.</td></tr>
+<tr><td>SATB buffers</td><td>Memory, per thread</td><td>References overwritten while marking runs, so marking doesn’t miss them.</td></tr>
+</table></div>
+<p>None of this is on disk. A collector that paged to disk would not be a collector.</p>
+<p>The remembered set is the piece that makes young collections possible at all:</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 195" role="img" aria-label="An object in an old region holds a reference into a young region; the write barrier records this in the young region's remembered set, so a young collection does not have to scan the whole old generation">
+<defs><marker id="ah3-java-gc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<rect x="30" y="45" width="175" height="54" rx="8" class="box"/>
+<text x="117" y="68" text-anchor="middle" class="lbl">Old region</text><text x="117" y="86" text-anchor="middle" class="sub">a long-lived cache object</text>
+<rect x="420" y="45" width="175" height="54" rx="8" class="box hi"/>
+<text x="507" y="68" text-anchor="middle" class="lbl">Young region</text><text x="507" y="86" text-anchor="middle" class="sub">the one we want to collect</text>
+<line x1="205" y1="72" x2="418" y2="72" class="arr" marker-end="url(#ah3-java-gc)"/>
+<text x="311" y="62" text-anchor="middle" class="sub">holds a reference</text>
+<rect x="420" y="130" width="175" height="48" rx="8" class="box"/>
+<text x="507" y="150" text-anchor="middle" class="lbl">Remembered set</text><text x="507" y="167" text-anchor="middle" class="sub">“someone in Old points in here”</text>
+<path d="M117 101 C 117 160, 300 170, 416 156" class="arr dim" fill="none" marker-end="url(#ah3-java-gc)"/>
+<text x="250" y="135" text-anchor="middle" class="sub">the write barrier records it when the reference is stored</text>
+</svg>
+</div>
+
+<p>Every time your code stores a reference into a field, the JVM runs a few extra instructions. That is the <strong>write barrier</strong>: it marks the card, and may add an entry to a remembered set. The cost is tiny and you pay it on every write. What it buys is a young collection that can ignore the entire old generation.</p>
+
+<!-- section: guarantees -->
+<p><strong>You can rely on:</strong></p>
+<ul>
+<li>An object that nothing can reach from a GC root will be collected eventually. Reachability is the whole definition.</li>
+<li>You will never read a freed object or a dangling pointer. That class of bug does not exist in Java.</li>
+<li>Free space is not fragmented. Because survivors are copied into fresh regions, a free region is one contiguous block.</li>
+<li>A young collection is a full stop-the-world pause, and marking of the old generation runs mostly alongside your threads.</li>
+</ul>
+<p><strong>People wrongly rely on:</strong></p>
+<ul>
+<li><strong>&ldquo;It runs when memory gets low.&rdquo;</strong> A young collection runs when Eden is full, which on a busy service is constantly, however much free heap there is.</li>
+<li><strong>&ldquo;Unreachable means collected soon.&rdquo;</strong> An unreachable object in an Old region waits for a marking cycle and then a mixed collection. That can be minutes.</li>
+<li><strong>&ldquo;G1 has a maximum pause.&rdquo;</strong> <code>MaxGCPauseMillis</code> is a goal, not a limit. G1 shrinks the collection set to try to meet it, and misses it when it cannot.</li>
+<li><strong>&ldquo;It protects me from running out of memory.&rdquo;</strong> It only removes what is unreachable. Anything you are still holding is kept, forever if you keep holding it.</li>
+<li><strong>&ldquo;A finalizer will clean up.&rdquo;</strong> There is no promise a finalizer ever runs. Use <code>try</code>-with-resources.</li>
+</ul>
+
+<!-- section: performance -->
+<p>All numbers below are <strong>example figures to show the shape</strong>, not benchmarks.</p>
+<ul>
+<li><strong>Allocation is nearly free.</strong> A thread bumps a pointer inside its own TLAB. That is a few nanoseconds, with no lock. This is why &ldquo;create fewer objects&rdquo; is usually wasted effort.</li>
+<li><strong>Dying is free.</strong> Steps 5 and 6 never touch a dead object. A million short-lived objects that all die cost nothing to collect.</li>
+<li><strong>Surviving is what costs.</strong> The pause scales with the bytes copied. Say a 512 MB Eden where 2% survives: 10 MB to copy, a pause in the low tens of milliseconds. If 40% survives, the same Eden takes far longer.</li>
+<li><strong>A big live set is the real enemy.</strong> A huge in-memory cache means every collection has more to trace and more references to fix. Heap size on its own matters less than how much of it is alive.</li>
+<li><strong>Write barriers tax every reference store.</strong> A few percent of throughput, paid continuously, so young collections stay cheap.</li>
+</ul>
+<p class="note">Before touching a single flag, work out which problem you have: collections happening too <em>often</em> (an allocation-rate problem) or each one lasting too <em>long</em> (a live-set problem). They have opposite fixes.</p>
+
+<!-- section: failure -->
+<p>Take the same young collection, but this time there is nowhere to copy the survivors to. G1 calls this an <strong>evacuation failure</strong>.</p>
+<ol>
+<li>Step 5 starts copying and asks for a free region to copy into. There is none.</li>
+<li>G1 abandons the copy. Objects it could not move are left where they are and marked as live in place, and references to them are patched back.</li>
+<li>That work is much more expensive than a normal collection. The pause runs long &mdash; often a jump from milliseconds to hundreds of them.</li>
+<li>If this keeps happening, G1 gives up on being clever and runs a <strong>full GC</strong>: the whole heap marked, then compacted, with everything stopped. Seconds, on a large heap.</li>
+<li>If a full GC still cannot free enough, the JVM throws <code>OutOfMemoryError: Java heap space</code>.</li>
+</ol>
+<p><strong>What is lost:</strong> no data, and no corruption. The heap is always consistent. What you lose is time &mdash; every request in flight wears the whole pause &mdash; and in step 5, the process.</p>
+<p>Three causes get confused with each other, and the fix differs for each:</p>
+<ul>
+<li><strong>A leak.</strong> Something keeps growing and is never released. The heap after each collection creeps up and never comes back down.</li>
+<li><strong>A live set too big for the heap.</strong> Nothing is leaking; you just gave it less memory than it needs. The after-collection number is high but steady.</li>
+<li><strong>Allocating faster than G1 can collect.</strong> Free regions run out before the collector can hand them back. The log shows collections running back to back.</li>
+</ul>
+<p>A heap dump tells the first two apart. The GC log shows the third.</p>
+
+<!-- section: settings -->
+<div class="table-wrap"><table>
+<tr><th>Setting</th><th>What it changes</th><th>When you would touch it</th></tr>
+<tr><td><code>-Xmx</code></td><td>Maximum heap size.</td><td>Set it deliberately in a container. Raising it reduces collection frequency; it does not fix a leak.</td></tr>
+<tr><td><code>-XX:MaxGCPauseMillis</code></td><td>Pause goal, 200 ms by default. G1 shrinks the collection set to aim for it.</td><td>Lower it when latency matters more than throughput. Too low and it collects constantly.</td></tr>
+<tr><td><code>-XX:G1HeapRegionSize</code></td><td>Region size. Picked automatically from <code>-Xmx</code>.</td><td>Only when big arrays keep landing in Humongous regions. Raise it so they fit normally.</td></tr>
+<tr><td><code>-Xlog:gc*</code></td><td>Turns on GC logging.</td><td>Always, in production. It is cheap and it is the only record you get.</td></tr>
+<tr><td><code>-XX:+HeapDumpOnOutOfMemoryError</code></td><td>Writes a heap dump when the JVM dies of memory.</td><td>Always. Without it, an OOM at 3am leaves you nothing to look at.</td></tr>
+<tr><td><code>-XX:+UseZGC</code></td><td>Swaps G1 for ZGC, which keeps pauses under a millisecond on large heaps.</td><td>Large heaps where pause time dominates, and you can spare the extra CPU and memory.</td></tr>
+</table></div>
+
+<!-- section: tryIt -->
+<p>Any JDK 21 install. First, confirm which collector you actually got:</p>
+<pre><code># which collector is on, and what the pause goal is
+java -XX:+PrintFlagsFinal -version | grep -E "UseG1GC|MaxGCPauseMillis"</code></pre>
+<p>Now watch collections happen. This runs a loop that throws away almost everything it creates:</p>
+<pre><code>// Garbage.java &mdash; allocates hard, keeps almost nothing
+public class Garbage {
+    static final java.util.List&lt;byte[]&gt; KEPT = new java.util.ArrayList&lt;&gt;();
+
+    public static void main(String[] args) throws Exception {
+        for (int i = 0; i &lt; 200_000; i++) {
+            byte[] block = new byte[10_000];   // dies at once
+            if (i % 1000 == 0) KEPT.add(block); // this one survives
+        }
+        Thread.sleep(1000);
+        System.out.println("kept " + KEPT.size());
+    }
+}</code></pre>
+<pre><code>java -Xmx256m -Xlog:gc -XX:+UseG1GC Garbage.java</code></pre>
+<p>Each line looks like <code>Pause Young (Normal) (G1 Evacuation Pause) 153M-&gt;4M(256M) 1.1ms</code>. Read it as: 153 MB was used before the pause and 4 MB after it, out of a 256 MB heap, and it took 1.1 ms. The gap between 153 and 4 is garbage, and it cost nothing. The 4 MB is what had to be copied, and that is what the 1.1 ms paid for.</p>
+<p>Now change the <code>if</code> line so nothing is kept at all, and run it again: the number after the arrow drops, because there is less to copy. Then change it the other way, to <code>KEPT.add(block)</code> on every iteration. The log fills with <code>Pause Full (G1 Compaction Pause) 253M-&gt;253M(256M)</code> lines, back to back, freeing nothing, until <code>OutOfMemoryError: Java heap space</code> arrives. That is the failure section happening in front of you.</p>
+<p>On a running JVM, <code>jcmd &lt;pid&gt; GC.heap_info</code> shows the current heap and region counts.</p>
+
+<!-- section: myths -->
+<ul>
+<li><strong>&ldquo;<code>System.gc()</code> runs the collector.&rdquo;</strong> It is a request the JVM may ignore, and when it is honoured it triggers a <em>full</em> GC and a long pause. Keep it out of production code.</li>
+<li><strong>&ldquo;Setting a variable to <code>null</code> helps.&rdquo;</strong> A local variable going out of scope already does that. It only matters for a long-lived field that would otherwise hold a big object alive.</li>
+<li><strong>&ldquo;A GC pause means something is wrong.&rdquo;</strong> Short young pauses are the collector working normally. A pause is a problem when it is long, or when they run back to back.</li>
+<li><strong>&ldquo;A bigger heap always means shorter pauses.&rdquo;</strong> More heap means collections happen less often, but a bigger live set makes each one longer. Frequency and length move in opposite directions.</li>
+<li><strong>&ldquo;Reusing objects in a pool is faster.&rdquo;</strong> Usually the opposite with G1. A pooled object survives, gets promoted to Old, and costs far more than a short-lived one that dies in Eden.</li>
+<li><strong>&ldquo;Concurrent collector means no pauses.&rdquo;</strong> G1 marks the old generation alongside your threads, but every young collection and the Remark and Cleanup steps still stop the world.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>Java frees memory by reachability: an object nothing can reach from a GC root is garbage.</li>
+<li>G1 is the default on Java 21. It cuts the heap into a few thousand equal regions, each playing a role &mdash; Eden, Survivor, Old, Humongous or free &mdash; that changes over its life.</li>
+<li>A young collection fires when Eden fills up, not when memory is low.</li>
+<li>It stops every application thread at a safepoint, scans the GC roots and the remembered sets, copies the live objects out, and frees the collected regions whole.</li>
+<li>Dead objects are never visited, so a pause is paid for by what survives, not by what dies. Copying survivors into fresh regions also keeps free space from fragmenting.</li>
+<li>Remembered sets let a young collection skip the old generation. A write barrier on every reference store keeps them up to date.</li>
+<li>If there is no free region to copy into, evacuation fails, pauses jump, and G1 may fall back to a full GC and then <code>OutOfMemoryError</code>.</li>
+<li>Collecting too often is an allocation-rate problem; each collection lasting too long is a live-set problem. The fixes are opposite.</li>
+<li><code>MaxGCPauseMillis</code> is a goal, not a limit, and <code>System.gc()</code> is a request, not an order.</li>
+<li>Always run production with <code>-Xlog:gc*</code> and <code>-XX:+HeapDumpOnOutOfMemoryError</code>.</li>
+</ul>
