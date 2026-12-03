@@ -1,0 +1,353 @@
+<!--
+title: Group Anagrams, and Counting With a Hash Map
+summary: Jab “in cheezon ko ek saath rakho” poochha jaaye, to asli sawaal ek hi hai — kaunsi key banau. Group Anagrams ke do keys, aur wahi soch har frequency-counting problem pe.
+category: Hash Map
+order: 60
+related: two-sum, sliding-window, longest-subarray-sum-k
+tags: concept/Hash Map, concept/Arrays, concept/Hashing, role/LeetCode, role/Interview, company/BukuWarung
+-->
+
+<!-- section: problem -->
+<p>Do words <strong>anagram</strong> hain agar ek ke letters ko re-arrange karke doosra banaya ja sake. <code>eat</code> aur <code>tea</code> anagram hain. <code>eat</code> aur <code>bat</code> nahi.</p>
+
+<h4>Problem: Group Anagrams (LeetCode 49)</h4>
+
+<p>Strings ka ek array diya hai. Unko groups me baanto, har group me ek doosre ke anagrams. Groups kisi bhi order me ho sakte hain.</p>
+
+<ul>
+<li><strong>Input:</strong> <code>words</code>, strings ka array.</li>
+<li><strong>Output:</strong> arrays ka array &mdash; har andar wala array ek anagram group.</li>
+<li><strong>Limits:</strong> <code>1 &lt;= words.length &lt;= 10^4</code>, <code>0 &lt;= words[i].length &lt;= 100</code>, sirf lowercase English letters.</li>
+</ul>
+
+<p>Dhyaan de: word khaali bhi ho sakta hai (<code>""</code>), aur khaali words apne aap me ek group hain.</p>
+
+<p class="note">One-line version: &ldquo;group karo&rdquo; wala har sawaal ek hi cheez poochh raha hai &mdash; ek <strong>key</strong> banao jo ek group ke har member ke liye same ho, aur doosre group ke liye alag.</p>
+
+<!-- section: examples -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Output</th><th>Kyun</th></tr>
+<tr><td><code>["eat","tea","tan","ate","nat","bat"]</code></td><td><code>[["eat","tea","ate"], ["tan","nat"], ["bat"]]</code></td><td>Teen alag letter-sets: {a,e,t}, {a,n,t}, {a,b,t}.</td></tr>
+<tr><td><code>[""]</code></td><td><code>[[""]]</code></td><td>Khaali string ki bhi apni key hoti hai &mdash; saare counts zero.</td></tr>
+<tr><td><code>["ab","ba","abb"]</code></td><td><code>[["ab","ba"], ["abb"]]</code></td><td><code>abb</code> me <code>b</code> do baar hai. Ye wo case hai jo <em>sirf letters ka set</em> use karne pe toot jaata hai.</td></tr>
+</table></div>
+
+<p>Teesra row sabse zaroori hai. Agar tune key ke liye <code>new Set(word)</code> socha, to <code>ab</code> aur <code>abb</code> ek hi group me chale jaate. <strong>Counts matter karte hain, sirf presence nahi.</strong></p>
+
+<!-- section: think -->
+<p>Code se pehle teen cheezein.</p>
+
+<ul>
+<li><strong>Sawaal ko badal do.</strong> &ldquo;Anagrams ko group karo&rdquo; ka matlab hai &ldquo;ek aisi cheez nikalo jo har anagram ke liye same ho&rdquo;. Wo cheez hai: <em>kaunsa letter kitni baar hai</em>. Letters ka order gir jaata hai &mdash; aur yahi anagram ki definition hai.</li>
+<li><strong>Us cheez ko key banao.</strong> Map me key hona chahiye, to wo ek <em>string</em> ya ek primitive honi chahiye. JavaScript me <code>Map</code> array ko key bana to leta hai, par wo reference se compare karta hai &mdash; to do alag arrays jinme same values hain, alag keys hain. Isliye counts ko ek string me badalna padta hai.</li>
+<li><strong>Limits dekho.</strong> <code>n = 10^4</code>, <code>L = 100</code>. Har pair compare karna <code>O(n&sup2; L log L)</code> hai, jo zyada hai. Har word ko ek baar chhoona <code>O(n L)</code> hai, jo aaram se chal jaata hai.</li>
+</ul>
+
+<p>Interviewer se poochhne wale sawaal:</p>
+<ul>
+<li>&ldquo;Sirf lowercase letters hain, ya unicode bhi?&rdquo; &mdash; 26-size array sirf lowercase pe chalta hai.</li>
+<li>&ldquo;Case matter karta hai? <code>Eat</code> aur <code>tea</code>?&rdquo;</li>
+<li>&ldquo;Groups ka order aur unke andar ka order matter karta hai?&rdquo;</li>
+</ul>
+
+<!-- section: brute -->
+<p>Har word ko har group ke pehle member se compare karo.</p>
+
+<pre><code>// group-anagrams-slow.ts
+function groupAnagramsSlow(words: string[]): string[][] {
+  const groups: string[][] = [];
+  const used = new Array(words.length).fill(false);
+
+  const same = (a: string, b: string) =&gt;
+    a.length === b.length &amp;&amp;
+    [...a].sort().join('') === [...b].sort().join('');
+
+  for (let i = 0; i &lt; words.length; i++) {
+    if (used[i]) continue;
+    const g = [words[i]];
+    used[i] = true;
+    for (let j = i + 1; j &lt; words.length; j++) {
+      if (!used[j] &amp;&amp; same(words[i], words[j])) {   // har pair compare
+        g.push(words[j]);
+        used[j] = true;
+      }
+    }
+    groups.push(g);
+  }
+  return groups;
+}</code></pre>
+
+<p>Cost dekho:</p>
+
+<ul>
+<li>Pairs: <code>O(n&sup2;)</code> = 10<sup>8</sup> comparisons.</li>
+<li>Har comparison me dono words sort hote hain: <code>O(L log L)</code> &asymp; 100 &times; 7 = 700 steps.</li>
+<li>Total lagbhag <strong>10<sup>10</sup></strong>. Bahut zyada.</li>
+</ul>
+
+<p>Asli bekaar kaam saaf hai: <code>eat</code> ko baar-baar sort kiya ja raha hai, har comparison me. Ek hi word ka signature humne 50 baar nikala.</p>
+
+<!-- section: idea -->
+<p>Observation: <strong>har word ka signature ek baar nikalo, aur usse Map ki key bana do.</strong> Phir pair compare karne ki zaroorat hi nahi &mdash; same key wale apne aap ek bucket me gir jaate hain.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 240" role="img" aria-label="Each word is turned into a letter-count key; words with the same key land in the same bucket of a hash map, so three buckets hold the three anagram groups">
+<defs><marker id="ah-ga-idea" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="60" y="22" text-anchor="middle" class="sub">word</text>
+<rect x="20" y="32" width="80" height="26" rx="5" class="box"/><text x="60" y="50" text-anchor="middle" class="lbl">eat</text>
+<rect x="20" y="64" width="80" height="26" rx="5" class="box"/><text x="60" y="82" text-anchor="middle" class="lbl">tea</text>
+<rect x="20" y="96" width="80" height="26" rx="5" class="box"/><text x="60" y="114" text-anchor="middle" class="lbl">tan</text>
+<rect x="20" y="128" width="80" height="26" rx="5" class="box"/><text x="60" y="146" text-anchor="middle" class="lbl">nat</text>
+<rect x="20" y="160" width="80" height="26" rx="5" class="box"/><text x="60" y="178" text-anchor="middle" class="lbl">bat</text>
+
+<text x="250" y="22" text-anchor="middle" class="sub">key = letter counts</text>
+<rect x="160" y="32" width="180" height="26" rx="5" class="box hi"/><text x="250" y="50" text-anchor="middle" class="sub">a1 e1 t1</text>
+<rect x="160" y="64" width="180" height="26" rx="5" class="box hi"/><text x="250" y="82" text-anchor="middle" class="sub">a1 e1 t1</text>
+<rect x="160" y="96" width="180" height="26" rx="5" class="box"/><text x="250" y="114" text-anchor="middle" class="sub">a1 n1 t1</text>
+<rect x="160" y="128" width="180" height="26" rx="5" class="box"/><text x="250" y="146" text-anchor="middle" class="sub">a1 n1 t1</text>
+<rect x="160" y="160" width="180" height="26" rx="5" class="box"/><text x="250" y="178" text-anchor="middle" class="sub">a1 b1 t1</text>
+
+<text x="500" y="22" text-anchor="middle" class="sub">Map bucket</text>
+<rect x="400" y="32" width="200" height="50" rx="7" class="box hi"/>
+<text x="500" y="52" text-anchor="middle" class="lbl">a1 e1 t1</text>
+<text x="500" y="70" text-anchor="middle" class="sub">[eat, tea]</text>
+<rect x="400" y="96" width="200" height="50" rx="7" class="box"/>
+<text x="500" y="116" text-anchor="middle" class="lbl">a1 n1 t1</text>
+<text x="500" y="134" text-anchor="middle" class="sub">[tan, nat]</text>
+<rect x="400" y="160" width="200" height="40" rx="7" class="box"/>
+<text x="500" y="180" text-anchor="middle" class="lbl">a1 b1 t1</text>
+<text x="500" y="195" text-anchor="middle" class="sub">[bat]</text>
+
+<line x1="100" y1="45" x2="158" y2="45" class="arr" marker-end="url(#ah-ga-idea)"/>
+<line x1="100" y1="110" x2="158" y2="110" class="arr dim" marker-end="url(#ah-ga-idea)"/>
+<line x1="340" y1="45" x2="398" y2="52" class="arr" marker-end="url(#ah-ga-idea)"/>
+<line x1="340" y1="77" x2="398" y2="62" class="arr" marker-end="url(#ah-ga-idea)"/>
+<line x1="340" y1="110" x2="398" y2="116" class="arr dim" marker-end="url(#ah-ga-idea)"/>
+
+<text x="320" y="228" text-anchor="middle" class="sub">har word ek hi baar chhua jaata hai; grouping Map apne aap kar leta hai</text>
+</svg>
+</div>
+
+<p>Key banane ke do tareeke hain, aur dono interview me poochhe jaate hain.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Key</th><th>Kaise</th><th>Cost per word</th><th>Kab behtar</th></tr>
+<tr><td>Sorted word</td><td><code>eat</code> &rarr; <code>aet</code></td><td><code>O(L log L)</code></td><td>Likhne me chhota; unicode pe bhi chalta hai</td></tr>
+<tr><td>Letter counts</td><td><code>eat</code> &rarr; <code>1#0#0#0#1#…#1#…</code> (26 numbers)</td><td><code>O(L + 26)</code></td><td>Lambi strings pe tez; alphabet chhota ho tab</td></tr>
+</table></div>
+
+<p>Counts wali key ke saath sort nahi hota, bas ginti hoti hai. <code>L = 100</code> pe wo 100 + 26 = 126 steps hai vs 100 &times; 7 = 700. Alphabet chhota ho to counts jeet jaata hai.</p>
+
+<!-- section: walkthrough -->
+<p><code>words = ["eat", "tea", "tan", "ate", "nat", "bat"]</code>, counts wali key ke saath. (Key 26 numbers ki hai; neeche sirf non-zero dikhaye hain.)</p>
+
+<div class="table-wrap"><table>
+<tr><th>Step</th><th>word</th><th>key (non-zero)</th><th>Map me thi?</th><th>Map ke baad</th></tr>
+<tr><td>1</td><td>eat</td><td>a1 e1 t1</td><td>Nahi</td><td><code>{a1e1t1: [eat]}</code></td></tr>
+<tr><td>2</td><td>tea</td><td>a1 e1 t1</td><td>Haan</td><td><code>{a1e1t1: [eat, tea]}</code></td></tr>
+<tr><td>3</td><td>tan</td><td>a1 n1 t1</td><td>Nahi</td><td>+ <code>{a1n1t1: [tan]}</code></td></tr>
+<tr><td>4</td><td>ate</td><td>a1 e1 t1</td><td>Haan</td><td><code>{a1e1t1: [eat, tea, ate]}</code></td></tr>
+<tr><td>5</td><td>nat</td><td>a1 n1 t1</td><td>Haan</td><td><code>{a1n1t1: [tan, nat]}</code></td></tr>
+<tr><td>6</td><td>bat</td><td>a1 b1 t1</td><td>Nahi</td><td>+ <code>{a1b1t1: [bat]}</code></td></tr>
+</table></div>
+
+<p>Aakhir me <code>[...map.values()]</code> = <code>[["eat","tea","ate"], ["tan","nat"], ["bat"]]</code>.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 170" role="img" aria-label="The map grows from empty to three buckets as the six words are processed one by one, with buckets gaining members rather than new keys when a key repeats">
+<defs><marker id="ah-ga-walk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<line x1="30" y1="130" x2="620" y2="130" class="arr" marker-end="url(#ah-ga-walk)"/>
+
+<text x="70" y="148" text-anchor="middle" class="sub">eat</text>
+<rect x="40" y="100" width="60" height="20" rx="4" class="box hi"/>
+<text x="70" y="92" text-anchor="middle" class="sub">1 key</text>
+
+<text x="170" y="148" text-anchor="middle" class="sub">tea</text>
+<rect x="140" y="100" width="60" height="20" rx="4" class="box hi"/>
+<text x="170" y="92" text-anchor="middle" class="sub">1 key</text>
+<text x="170" y="76" text-anchor="middle" class="sub">bucket bada</text>
+
+<text x="270" y="148" text-anchor="middle" class="sub">tan</text>
+<rect x="240" y="100" width="60" height="20" rx="4" class="box hi"/>
+<rect x="240" y="76" width="60" height="20" rx="4" class="box"/>
+<text x="270" y="64" text-anchor="middle" class="sub">2 keys</text>
+
+<text x="370" y="148" text-anchor="middle" class="sub">ate</text>
+<rect x="340" y="100" width="60" height="20" rx="4" class="box hi"/>
+<rect x="340" y="76" width="60" height="20" rx="4" class="box"/>
+
+<text x="470" y="148" text-anchor="middle" class="sub">nat</text>
+<rect x="440" y="100" width="60" height="20" rx="4" class="box hi"/>
+<rect x="440" y="76" width="60" height="20" rx="4" class="box"/>
+
+<text x="570" y="148" text-anchor="middle" class="sub">bat</text>
+<rect x="540" y="100" width="60" height="20" rx="4" class="box hi"/>
+<rect x="540" y="76" width="60" height="20" rx="4" class="box"/>
+<rect x="540" y="52" width="60" height="20" rx="4" class="box"/>
+<text x="570" y="42" text-anchor="middle" class="sub">3 keys</text>
+
+<text x="320" y="20" text-anchor="middle" class="sub">naya key = naya bucket; purani key = us bucket me ek aur member</text>
+</svg>
+</div>
+
+<!-- section: code -->
+<pre><code>// group-anagrams.ts
+function keyOf(word: string): string {
+  const counts = new Array(26).fill(0);
+  for (let i = 0; i &lt; word.length; i++) {
+    counts[word.charCodeAt(i) - 97]++;    // 'a' ka code 97 hai
+  }
+  return counts.join('#');                // separator zaroori hai
+}
+
+function groupAnagrams(words: string[]): string[][] {
+  const map = new Map&lt;string, string[]&gt;();
+
+  for (const w of words) {
+    const k = keyOf(w);
+    if (!map.has(k)) map.set(k, []);      // naya bucket
+    map.get(k)!.push(w);                  // us bucket me daal do
+  }
+  return [...map.values()];
+}</code></pre>
+
+<p>Teen lines jo matter karti hain:</p>
+
+<ul>
+<li><code>counts[word.charCodeAt(i) - 97]++</code> &mdash; letter ko 0&ndash;25 ke index me badalna. Ye tabhi chalta hai jab sirf lowercase hon.</li>
+<li><code>counts.join('#')</code> &mdash; <strong>separator zaroori hai.</strong> Bina uske <code>[1,11,0,...]</code> aur <code>[11,1,0,...]</code> dono <code>"1110..."</code> ban jaate hain, aur do alag groups merge ho jaate hain. Ye ek asli bug hai, theory nahi.</li>
+<li><code>map.get(k)!.push(w)</code> &mdash; Map me array ka reference hai, to usme push karne se Map ki value apne aap badal jaati hai. Dobara <code>set</code> karne ki zaroorat nahi.</li>
+</ul>
+
+<h4>Doosri key: sorted word</h4>
+
+<pre><code>// group-anagrams-sort.ts
+function groupAnagramsSort(words: string[]): string[][] {
+  const map = new Map&lt;string, string[]&gt;();
+  for (const w of words) {
+    const key = [...w].sort().join('');   // "eat" -&gt; "aet"
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(w);
+  }
+  return [...map.values()];
+}</code></pre>
+
+<p>Chhota aur padhne me saaf. Unicode pe bhi chalta hai, kyunki ye 26 letters nahi maan raha. Interview me pehle yahi likho, phir bolo ki counts wala version <code>log L</code> factor hata deta hai.</p>
+
+<h4>Wahi soch, aage ka kaam</h4>
+
+<p>Frequency counting ka base hamesha yahi do-line wala pattern hai:</p>
+
+<pre><code>// kisi bhi cheez ki ginti
+const freq = new Map&lt;T, number&gt;();
+for (const x of items) freq.set(x, (freq.get(x) ?? 0) + 1);</code></pre>
+
+<p>Isi se &ldquo;top k frequent&rdquo;, &ldquo;pehla non-repeating character&rdquo;, &ldquo;do strings anagram hain?&rdquo; &mdash; sab bante hain. <a href="two-sum.html">Two Sum</a> bhi yahi idea hai, bas wahan key value hai aur stored cheez index.</p>
+
+<!-- section: complexity -->
+<div class="table-wrap"><table>
+<tr><th></th><th>Pair compare</th><th>Sorted key</th><th>Counts key</th></tr>
+<tr><td>Time</td><td><code>O(n&sup2; &middot; L log L)</code></td><td><code>O(n &middot; L log L)</code></td><td><code>O(n &middot; (L + 26))</code></td></tr>
+<tr><td>Space</td><td><code>O(n)</code></td><td><code>O(n &middot; L)</code></td><td><code>O(n &middot; L)</code></td></tr>
+<tr><td><code>n=10^4</code>, <code>L=100</code></td><td>~10<sup>10</sup></td><td>~7 &times; 10<sup>6</sup></td><td>~1.3 &times; 10<sup>6</sup></td></tr>
+</table></div>
+
+<ul>
+<li><strong>Time:</strong> har word ek baar chhua jaata hai, aur uski key banti hai. Map ka lookup average <code>O(key length)</code> hai, kyunki string hash karni padti hai.</li>
+<li><strong>Space:</strong> saare words Map me hain, aur har word ki ek key bhi. Isliye <code>O(n &middot; L)</code>.</li>
+<li><strong>Counts vs sorted:</strong> counts wala <code>log L</code> factor hata deta hai, par uski key hamesha 26 numbers ki hai &mdash; chhote words pe wo sorted key se lambi ho sakti hai.</li>
+</ul>
+
+<!-- section: edgeCases -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
+<tr><td><code>[""]</code></td><td><code>[[""]]</code></td><td>Khaali word ki key saare zeroes hai. Agar tu khaali word ko skip kar de, wo group hi gayab ho jaata hai.</td></tr>
+<tr><td><code>["a"]</code></td><td><code>[["a"]]</code></td><td>Ek hi group. Koi pair hi nahi, to pair-based code me group chhoot sakta hai.</td></tr>
+<tr><td><code>["ab", "abb"]</code></td><td>Do alag groups</td><td><code>Set</code> ya &ldquo;unique letters&rdquo; key use kar li to ek hi group aa jaata hai.</td></tr>
+<tr><td>Ek letter 11 baar, doosra 1 baar</td><td>Alag key</td><td>Bina separator ke <code>join('')</code> karoge to <code>[1,11]</code> aur <code>[11,1]</code> ek jaise dikhte hain.</td></tr>
+<tr><td>Saare words same</td><td>Ek group, n members</td><td>Kuch nahi tootta &mdash; ye bas check hai ki bucket me push ho raha hai, overwrite nahi.</td></tr>
+<tr><td>Uppercase ya unicode</td><td>Spec pe depend</td><td><code>charCodeAt(i) - 97</code> negative index de dega aur chupchaap galat key banegi.</td></tr>
+</table></div>
+
+<!-- section: pattern -->
+<p><strong>Pattern ka naam:</strong> grouping by a computed key (canonical form + hash map).</p>
+
+<h4>Problem statement me signals</h4>
+
+<ul>
+<li>&ldquo;<strong>Group</strong> karo&rdquo;, &ldquo;<strong>categorise</strong> karo&rdquo;, &ldquo;ek saath rakho jo &hellip; hon&rdquo;.</li>
+<li>&ldquo;Kitni baar aata hai&rdquo;, &ldquo;top k frequent&rdquo;, &ldquo;duplicate hai?&rdquo;.</li>
+<li>Ek aisa rule jo order ya position ko ignore karta ho &mdash; wahi &ldquo;canonical form&rdquo; ka ishaara hai.</li>
+</ul>
+
+<p>Soch ka tareeka hamesha ek hi hai: <strong>&ldquo;ek group ke do members me kya cheez bilkul same hai?&rdquo;</strong> Wahi key hai.</p>
+
+<div class="table-wrap"><table>
+<tr><th>Problem</th><th>Key kya hai</th></tr>
+<tr><td>Group Anagrams</td><td>Letter counts, ya sorted word</td></tr>
+<tr><td>Group shifted strings (<code>abc</code>, <code>bcd</code>)</td><td>Padosi letters ke beech ka gap</td></tr>
+<tr><td>Ek grid me same shape ke islands</td><td>Normalised coordinates</td></tr>
+<tr><td>Duplicate files</td><td>File ka content hash</td></tr>
+</table></div>
+
+<h4>Hashing aur encryption ek cheez nahi hai</h4>
+
+<p>Yahan &ldquo;hash&rdquo; ka matlab hai: kisi cheez ko ek chhoti fixed value me badalna taaki bucket mil jaaye. Wo one-way hai aur collisions allowed hain (Map unhe handle kar leta hai). Encryption do-tarfa hota hai aur uska maksad bilkul alag hai &mdash; ye <a href="hashing-vs-encryption.html">alag topic</a> hai, aur interview me ye dono aksar ek hi round me poochhe jaate hain.</p>
+
+<h4>Isi pattern ke aur problems</h4>
+
+<ul>
+<li><strong>Valid Anagram</strong> (LeetCode 242)</li>
+<li><strong>Top K Frequent Elements</strong> (LeetCode 347)</li>
+<li><strong>Group Shifted Strings</strong> (LeetCode 249)</li>
+<li><strong>Find Duplicate File in System</strong> (LeetCode 609)</li>
+</ul>
+
+<!-- section: interview -->
+<h4>How to talk through it</h4>
+
+<ol>
+<li>Pehle sawaal ko badal kar bolo: &ldquo;mujhe ek aisi key chahiye jo har anagram ke liye same ho.&rdquo; Ye ek line interviewer ko bata deti hai ki tujhe pattern dikh gaya.</li>
+<li>Do key options bolo &mdash; sorted word aur letter counts &mdash; aur dono ki cost.</li>
+<li>Brute force ki cost bolo (10<sup>10</sup>) taaki wajah numbers me dikhe.</li>
+<li>Sorted key wala version likho (chhota hai), phir poochho ki counts wala bhi likhu kya.</li>
+<li>Likhte waqt separator ki baat khud uthao. Interviewer aksar wahi edge case poochhne wala hota hai.</li>
+</ol>
+
+<h4>Follow-ups to expect</h4>
+
+<ul>
+<li>&ldquo;Unicode strings ho to?&rdquo; &mdash; 26-size array nahi chalega. Sorted key, ya <code>Map&lt;char, number&gt;</code> se key banao.</li>
+<li>&ldquo;Words bahut lambe ho (<code>L = 10^5</code>)?&rdquo; &mdash; Counts wala version jeet jaata hai, kyunki wahan <code>log L</code> nahi hai.</li>
+<li>&ldquo;Memory bachani ho?&rdquo; &mdash; Map me words ki jagah unke indexes rakho.</li>
+<li>&ldquo;Counts ko ek number me pack kar sakte ho?&rdquo; &mdash; Prime product (<code>a=2, b=3, c=5, …</code>) theory me chalta hai, par 100 letters pe wo overflow kar jaata hai. Interview me ye jaal hai; usme mat gir.</li>
+<li>&ldquo;Ye data 10<sup>9</sup> words ka ho to?&rdquo; &mdash; Key pe shard karo, har shard alag machine pe group kare. Ye map-reduce ka classic shape hai.</li>
+</ul>
+
+<h4>Mistakes people make</h4>
+
+<ul>
+<li><code>join('')</code> likhna, separator ke bina. Do alag groups chupchaap merge ho jaate hain.</li>
+<li>Counts ki jagah unique letters ka set use karna. <code>ab</code> aur <code>abb</code> ek ho jaate hain.</li>
+<li>Array ko seedha Map ki key banana &mdash; wo reference se compare hota hai, kabhi match nahi karega.</li>
+<li>Khaali string ko skip kar dena.</li>
+<li><code>charCodeAt(i) - 97</code> bina confirm kiye ki input sirf lowercase hai.</li>
+<li>Har word ke liye poora array dobara scan karna, jabki Map ek hi pass me kaam kar deta hai.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>&ldquo;Group karo&rdquo; wala har sawaal ek hi cheez poochhta hai: ek key jo ek group ke har member ke liye same ho.</li>
+<li>Anagrams ke liye wo key letter counts hai, ya sorted word &mdash; dono me letters ka order gir jaata hai.</li>
+<li>Key banao, Map me us key ke bucket me word daal do, aur aakhir me <code>map.values()</code> return kar do.</li>
+<li>Har word sirf ek baar chhua jaata hai, isliye pair-wise compare ki zaroorat hi nahi padti.</li>
+<li>Counts key <code>O(L + 26)</code> hai, sorted key <code>O(L log L)</code>. Lambi strings pe counts jeet jaata hai.</li>
+<li>Sorted key chhoti aur saaf hai, aur unicode pe bhi chalti hai; counts wali sirf lowercase pe.</li>
+<li>Counts ko string banate waqt separator zaroori hai, warna <code>[1,11]</code> aur <code>[11,1]</code> ek jaise dikhte hain.</li>
+<li>Unique letters ka set key nahi ban sakta &mdash; <code>ab</code> aur <code>abb</code> alag groups hain.</li>
+<li>JavaScript me array ko Map ki key mat banao; wo reference se compare hoti hai.</li>
+<li>Cost <code>O(n &middot; L)</code> time aur <code>O(n &middot; L)</code> space hai, pair compare ke <code>O(n&sup2; L log L)</code> ke mukable.</li>
+<li>Frequency counting ka base pattern ek line hai: <code>freq.set(x, (freq.get(x) ?? 0) + 1)</code>.</li>
+<li>Yahan &ldquo;hash&rdquo; ka matlab bucket dhoondhna hai, encryption nahi &mdash; wo bilkul alag cheez hai.</li>
+</ul>
