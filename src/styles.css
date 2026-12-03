@@ -455,3 +455,7 @@ tr.speaking td{background:var(--accent-soft)}
 .tag-cloud .tag{padding:5px 12px;font-size:.88rem;cursor:pointer}
 .tag-results-head{font-family:var(--serif);font-size:1.25rem;font-weight:600;margin:0 0 14px}
 .gs-tag .gs-title::before{content:"#";color:var(--accent);margin-right:2px}
+
+/* ---------- Discuss in ChatGPT ---------- */
+.ask-btn{display:grid;place-items:center;text-decoration:none}
+.ask-btn:hover{color:var(--accent)}

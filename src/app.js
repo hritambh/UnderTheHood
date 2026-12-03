@@ -1675,6 +1675,114 @@
     }
   }
 
+  /* ---------- Discuss this page in ChatGPT ----------
+       The whole page goes along, not a summary: ChatGPT accepts a long ?q=
+       (it starts refusing somewhere past 48,000 encoded characters), and the
+       longest topic here encodes to about 27,000. So nothing is cut, and the
+       conversation carries on from there like any other chat.
+
+       It is an <a> with a real href rather than a button, because that is what
+       lets iOS and Android hand the link to the installed ChatGPT app instead
+       of opening the mobile browser. On desktop it opens in a new tab so the
+       topic stays where it was. */
+  (function () {
+    var ask = $('askBtn');
+    if (!ask) return;
+
+    var ASK = 'Explain the above properly and clearly.';
+    var LIMIT = 45000;            // encoded characters, under ChatGPT's ceiling
+    var SKIP = /^(SCRIPT|STYLE|SELECT|BUTTON)$/;
+
+    /* Walk the readable part of the page and write it out as plain text.
+       A diagram is read from its aria-label, because on this site a diagram
+       replaces prose rather than decorating it. */
+    function readable(root) {
+      var out = [];
+      function walk(node) {
+        if (node.nodeType === 3) {
+          var t = node.nodeValue.replace(/\s+/g, ' ');
+          if (t.trim()) out.push(t);
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        var el = node, tag = el.tagName;
+        if (SKIP.test(tag) || el.hasAttribute('hidden')) return;
+        if (el.matches('.status-row, .expand-row, .pager, .sync, .back, .hits, .rev-acts, .controls, .sec-toggle, .sec-num, .finish, .topic-tags, .readbar') || el.hasAttribute('data-skip')) return;
+
+        if (tag === 'SVG' || tag === 'svg') {
+          var label = el.getAttribute('aria-label');
+          if (label) out.push('\n[Diagram: ' + label + ']\n');
+          return;
+        }
+        if (tag === 'PRE') {
+          out.push('\n```\n' + el.textContent.replace(/\n+$/, '') + '\n```\n');
+          return;
+        }
+        if (tag === 'TR') {
+          var cells = [].slice.call(el.children).map(function (c) {
+            return c.textContent.replace(/\s+/g, ' ').trim();
+          });
+          out.push('\n| ' + cells.join(' | ') + ' |');
+          return;
+        }
+        if (tag === 'LI') out.push('\n- ');
+        if (/^(P|H1|H2|H3|H4|DIV|UL|OL|TABLE|DETAILS|SUMMARY|SECTION|BLOCKQUOTE)$/.test(tag)) out.push('\n');
+
+        for (var i = 0; i < el.childNodes.length; i++) walk(el.childNodes[i]);
+
+        if (/^(P|H1|H2|H3|H4|TABLE|DETAILS|SUMMARY)$/.test(tag)) out.push('\n');
+      }
+      walk(root);
+      return out.join('')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/ *\n */g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+
+    function pageText() {
+      var root = document.getElementById('article')
+             || document.querySelector('main')
+             || document.body;
+      var title = (document.querySelector('h1') || {}).textContent || document.title;
+      var h1 = root.querySelector('h1');
+      if (h1) h1.setAttribute('data-skip', '1');
+      var body = readable(root);
+      if (h1) h1.removeAttribute('data-skip');
+      return title.trim() + '\n(' + location.href + ')\n\n' + body;
+    }
+
+    var full = '';
+    function build() {
+      full = pageText();
+      var payload = full + '\n\n' + ASK;
+      var url = 'https://chatgpt.com/?q=' + encodeURIComponent(payload);
+      if (url.length > LIMIT) {
+        // never happens on today's topics, but degrade rather than fail:
+        // send what fits and let ChatGPT fetch the rest, since the page is public
+        var room = LIMIT - encodeURIComponent('\n\n[Cut short. Full page: ' + location.href + ']\n\n' + ASK).length - 40;
+        var cut = full;
+        while (encodeURIComponent(cut).length > room) cut = cut.slice(0, Math.floor(cut.length * 0.9));
+        payload = cut + '\n\n[Cut short. Full page: ' + location.href + ']\n\n' + ASK;
+        url = 'https://chatgpt.com/?q=' + encodeURIComponent(payload);
+      }
+      ask.href = url;
+    }
+
+    // on a phone, no target, so the OS can hand the link to the ChatGPT app
+    var onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (!onPhone) ask.target = '_blank';
+
+    build();
+    // folded sections are in the DOM either way, but rebuild if the page grew
+    window.addEventListener('pageshow', build);
+
+    ask.addEventListener('click', function () {
+      // a quiet fallback: if anything goes wrong over there, the text is already copied
+      try { if (navigator.clipboard) navigator.clipboard.writeText(full); } catch (e) {}
+    });
+  })();
+
   setupDiagrams(document);
 
   paint();

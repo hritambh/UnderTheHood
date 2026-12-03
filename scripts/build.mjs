@@ -89,6 +89,8 @@ const PLAY_ICON = '<svg class="i-play" viewBox="0 0 24 24" width="17" height="17
 const PAUSE_ICON = '<svg class="i-pause" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="6.800" y="5" width="3.800" height="14" rx="1.200" fill="currentColor"/><rect x="13.400" y="5" width="3.800" height="14" rx="1.200" fill="currentColor"/></svg>';
 const PREVSEC_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M18 5.200 8.800 12 18 18.800z" fill="currentColor"/><rect x="5" y="5" width="2.600" height="14" rx="1.100" fill="currentColor"/></svg>';
 const NEXTSEC_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 5.200 15.200 12 6 18.800z" fill="currentColor"/><rect x="16.400" y="5" width="2.600" height="14" rx="1.100" fill="currentColor"/></svg>';
+const ASK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M20.5 12.5c0 3.9-3.8 7-8.5 7-1 0-2-.1-2.9-.4L4 20.5l1.5-3.6A6.6 6.6 0 0 1 3.5 12.5c0-3.9 3.8-7 8.5-7s8.5 3.1 8.5 7z"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M9.7 10.3a2.3 2.3 0 1 1 2.8 2.3v1.1"/><circle cx="12.5" cy="16" r=".9" fill="currentColor"/></svg>';
+
 const BOOK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" d="M12 6.500C10.300 5.200 7.800 4.500 4.500 4.500v13c3.300 0 5.800.700 7.500 2 1.700-1.300 4.200-2 7.500-2v-13c-3.300 0-5.800.700-7.500 2zM12 6.500v13"/></svg>';
 
 function page({ root, title, description, bodyAttrs, body, scripts, v }) {
@@ -135,6 +137,7 @@ function topbar(root, hubTitle, opt) {
       </div>
     </div>
     ${o.listen ? `<button class="theme-btn" id="listenBtn" type="button" aria-label="Listen to this topic" title="Listen to this topic (L)" aria-pressed="false">${LISTEN_ICON}</button>` : ''}
+    ${o.ask ? `<a class="theme-btn ask-btn" id="askBtn" href="https://chatgpt.com/" rel="noopener" aria-label="Discuss this topic in ChatGPT" title="Discuss this topic in ChatGPT">${ASK_ICON}</a>` : ''}
     <button class="theme-btn" id="scrollBtn" type="button" aria-label="Auto scroll" title="Auto scroll" aria-pressed="false">${SCROLL_ICON}</button>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme">${THEME_ICON}</button>
   </div>
@@ -685,7 +688,7 @@ ${tagList.length ? `
     const points = (allRev.match(/<li>/g) || []).length;
 
     const body = `<div class="readbar" aria-hidden="true"><span id="readbar"></span></div>
-${topbar('../', hubTitle, { listen: !empty })}
+${topbar('../', hubTitle, { listen: !empty, ask: !empty })}
 <main class="wrap rev-wrap" id="revise">
   <a class="back" href="../index.html#t-${esc(tr.id)}">\u2039 ${esc(tr.title)}</a>
   <p class="eyebrow">Revision \u00b7 ${empty ? 'nothing to revise yet' : `${count(tr.topics.length, 'topic')} \u00b7 ${points} points \u00b7 about ${revMin} min`}</p>
@@ -769,7 +772,7 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
     </details>`).join('');
 
     const body = `<div class="readbar" aria-hidden="true"><span id="readbar"></span></div>
-${topbar('../', hubTitle, { side: true, listen: true })}
+${topbar('../', hubTitle, { side: true, listen: true, ask: true })}
 <div class="wrap topic-layout">
   <nav class="sidebar" id="sidebar" aria-label="Topics and sections">${sideTopics}
     <h4>On this page</h4>
