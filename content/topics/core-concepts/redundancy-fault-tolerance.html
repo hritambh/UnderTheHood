@@ -1,6 +1,6 @@
 <!--
 title: Redundancy and Fault Tolerance
-summary: Har zaroori part ki ek spare copy rakhna, taki ek part marne pe bhi system chalta rahe. Kis cheez ki copy banani hai, spare pe switch kaise hota hai, aur isse milta asal me kya hai.
+summary: Keeping spare copies of every important part, so that when one part fails the system carries on. What to duplicate, how the switch to a spare works, and what it really buys you.
 category: Reliability
 order: 40
 related: load-balancer, database-sharding, notification-service
@@ -8,31 +8,31 @@ tags: concept/Reliability, concept/Failover, concept/High Availability
 -->
 
 <!-- section: what -->
-<p>Har part kabhi na kabhi fail hota hai. Disks marte hain, servers crash hote hain, ek poore data centre ki power chali jaati hai. Ye tu rok nahi sakta; tu sirf ye decide kar sakta hai ki uske baad kya hoga.</p>
+<p>Every part fails sooner or later. Disks die, servers crash, a data centre loses power. You can’t stop that; you can decide what happens next.</p>
 <ul>
-<li><strong>Redundancy</strong>: kaam ke liye jitna chahiye usse zyada rakhna, taki ek spare maujood rahe.</li>
-<li><strong>Fault tolerance</strong>: un spares se tu chahta kya hai &mdash; ek part fail ho jaaye aur system chalta rahe. <strong>Fault</strong> matlab ek part ka bigadna; <strong>failure</strong> matlab user ko wo dikh jaana.</li>
-<li><strong>High availability</strong>: wahi baat, par naapi hui &mdash; 99.99% time up, aur spare ke takeover ke time ek chhoti si blip allowed. Strict fault tolerance me blip bhi allowed nahi hai, aur wo kahin zyada expensive hai.</li>
-<li><strong>Single point of failure</strong>: koi bhi aisa part jiske marne se poora system baith jaata hai, kyunki uska doosra hai hi nahi.</li>
+<li><strong>Redundancy</strong>: having more of something than the job needs, so there is a spare.</li>
+<li><strong>Fault tolerance</strong>: what you want from those spares — a part fails and the system keeps working. A <strong>fault</strong> is one part going wrong; a <strong>failure</strong> is the user noticing.</li>
+<li><strong>High availability</strong>: the measured version, up 99.99% of the time, with a short blip allowed while a spare takes over. Strict fault tolerance allows no blip and costs far more.</li>
+<li><strong>Single point of failure</strong>: any part whose death takes everything down, because there is no second one.</li>
 </ul>
-<p class="note">One-line version: redundancy matlab spares rakhna, fault tolerance matlab ek part marne pe bhi chalte rehna &mdash; aur spare tabhi kaam ka hai jab wahi problem us tak pahunch na sake, aur uspe switch karna sach me kaam kare.</p>
+<p class="note">One-line version: redundancy is having spares, fault tolerance is carrying on when a part dies — and a spare only helps if the same problem can’t reach it, and if the switch to it works.</p>
 
 <!-- section: why -->
-<p>Ek server, ek database, sab theek chal raha hai &mdash; jab tak disk mar na jaaye aur tu ghanton kal raat ka backup restore na karta rahe, aaj ka saara data gawa ke. Ya phir har deploy app ko ek minute ke liye neeche le jaata hai. System me jitne zyada parts, utni hi zyada baar koi na koi toota hua milega: sau servers pe ek failure accident nahi hai, ek normal hafta hai.</p>
-<p>Par spares paise khaate hain aur karte kuch nahi, aur unpe switch karne wali machinery khud bhi fail ho sakti hai. Toh sawaal ye hai: <strong>kaun si failures users ko kabhi dikhni hi nahi chahiye, baaki kitni der tak chal sakti hain, aur hum iski cost kitni denge?</strong></p>
+<p>One server, one database, working fine — until the disk dies and you spend hours restoring last night’s backup with today’s data gone. Or every deploy takes the app down for a minute. The more parts a system has, the more often one is broken: at a hundred servers, a failure isn’t an accident, it’s a normal week.</p>
+<p>But spares cost money while doing nothing, and the switch to them is new machinery that can fail too. So the question is: <strong>which failures must users never notice, how long may the rest last, and what will we pay?</strong></p>
 
 <!-- section: realWorld -->
-<p>Ek hospital power cut ko kaise sambhalta hai.</p>
+<p>How a hospital handles a power cut.</p>
 <ul>
-<li><strong>Basement ka generator</strong> kuch nahi karta jab tak mains na jaaye, aur phir start hone me aadha minute leta hai. Ek source chal raha hai, doosra wait kar raha hai: ye <strong>standby</strong> hai.</li>
-<li><strong>Operation theatre ki batteries</strong> hamesha judi rehti hain aur turant takeover kar leti hain. Corridor me aadha minute ka andhera chal jaata hai, operation ke beech me nahi. Yahi high availability aur strict fault tolerance ka farak hai &mdash; aur hospital doosri wali ki cost sirf wahin deta hai jahan wo matter karti hai.</li>
-<li><strong>Nurses.</strong> Ek ward ko chaar chahiye, toh rota pe paanch rakhi jaati hain. Paanchon kaam karti hain. Koi &ldquo;spare&rdquo; nahi hai, bas zaroorat se ek zyada hai.</li>
-<li><strong>Patient notes.</strong> Ek ward carbon-copy pads pe likhta hai aur copy turant file kar deta hai &mdash; slow hai, par folders hamesha match karte hain. Doosre ward me ek clerk har shaam din bhar ke notes copy karta hai &mdash; fast hai, par 4 baje khoya hua folder poora din apne saath le jaata hai.</li>
+<li><strong>The generator</strong> in the basement does nothing until the mains fail, then takes about half a minute to start. One source works, a second waits: a <strong>standby</strong>.</li>
+<li><strong>The batteries in the operating theatre</strong> are always connected and take over instantly. Half a minute of dark is fine in a corridor, not mid-operation. That is high availability against strict fault tolerance — and the hospital only pays for the second where it matters.</li>
+<li><strong>The nurses.</strong> A ward needs four, so five are on the rota. All five work. Nobody is “the spare”, there is just one more than needed.</li>
+<li><strong>The patient notes.</strong> One ward writes on carbon-copy pads and files the copy immediately — slower, but the folders always match. Another has a clerk copy the day’s notes each evening — faster, but a folder lost at 4 pm takes the day with it.</li>
 </ul>
-<p>Cost kahani ke andar hi chhupi hai. Generator saal me chand ghante chalta hai aur paise bahut leta hai, aur asli din pe start hi nahi hoga agar koi har mahine use test na kare. Agar wo usi basement me pada hai jisme switchboard hai, to ek flood dono le jaata hai &mdash; do sources, par failure ek hi. Aur kisi ko notice bhi karna hai ki power gayi, aur switch flip bhi karna hai.</p>
+<p>The costs are in the story. The generator runs a few hours a year for a lot of money, and won’t start on the day unless someone tests it monthly. If it sits in the same basement as the switchboard, one flood takes both — two sources, one failure. And something has to notice the cut and flip the switch.</p>
 
 <!-- section: software -->
-<p>Ek product page product dikhata hai, jo PostgreSQL se padha jaata hai, aur saath me &ldquo;you may also like&rdquo; ki ek row, jo recommendations service se aati hai. Product ke bina page hai hi nahi. Recommendations ke bina page phir bhi kaam ka hai. Isliye dono ko alag-alag tarah se protect kiya jaata hai.</p>
+<p>A product page shows the product, read from PostgreSQL, and a row of “you may also like” from a recommendations service. Without the product there is no page. Without recommendations the page is still useful. So they get protected differently.</p>
 <pre><code>// product-page.service.ts
 // Redundancy: if the first copy can't answer, ask the second.
 private async readProduct(id: string) {
@@ -48,156 +48,156 @@ private async readRecs(id: string): Promise&lt;string[]&gt; {
     return res.ok ? await res.json() : [];
   } catch { return []; }
 }</code></pre>
-<p><strong>Primary</strong> writes leta hai; <strong>replica</strong> ko har change ki ek copy milti hai. Koi part gone ho to chhota jawab de dena <strong>graceful degradation</strong> kehlata hai. Timeouts yahan matter karte hain: mara hua server turant mana kar deta hai, bimaar server latka deta hai, aur bina limit ke spare se kabhi poocha hi nahi jaayega.</p>
-<p>Kya mushkil ho gaya: replica peeche chal sakti hai (product page ke liye chalta hai, balance ke liye nahi); ye sirf reads cover karta hai, kyunki dobara write karne ke liye failover chahiye; aur primary do din se down ho tab bhi page chalta rehta hai, isliye har fallback ke saath ek alert hona chahiye.</p>
+<p>The <strong>primary</strong> takes writes; the <strong>replica</strong> gets a copy of every change. Giving a smaller answer when a part is missing is <strong>graceful degradation</strong>. The timeouts matter: a dead server refuses instantly, a sick one hangs, and without a limit the spare never gets asked.</p>
+<p>What got harder: the replica may lag (fine for a product page, not for a balance); this covers reads only, since writing again needs failover; and the page keeps working while the primary has been down for two days, so every fallback needs an alert.</p>
 
 <!-- section: internals -->
-<p>Spare rakh lena aasaan wala aadha hissa hai. Doosra aadha hissa switch hai: ek primary ek zone me, ek standby doosre zone me (<strong>zone</strong> matlab ek alag building, apni power aur apne network ke saath).</p>
+<p>Having the spare is the easy half. The switch is the other half: a primary in one zone, a standby in another (a <strong>zone</strong> is a separate building with its own power and network).</p>
 <ol>
-<li><strong>Normal chalna.</strong> Clients ek proxy tak aate hain, jo database ka ek hi fixed address deta hai aur sab kuch primary ko bhejta hai. Primary har write ki copy standby ko bhejta rehta hai.</li>
-<li><strong>Dekhte rehna.</strong> Monitors har 2 second me ek &ldquo;alive ho?&rdquo; wala <strong>heartbeat</strong> bhejte hain.</li>
-<li><strong>Decide karna.</strong> Ek missed beat sirf ek hichki bhi ho sakti hai, isliye monitors teen ka wait karte hain, phir vote karte hain. Teen monitors me se do ka agree karna zaroori hai &mdash; ek <strong>quorum</strong>, taki ek confuse monitor akela failover shuru na kar de.</li>
-<li><strong>Fencing.</strong> Sabse pehle purane primary ko kaat do. Agar wo mara nahi tha, bas pahunch se bahar tha, aur standby ke writes lete hi wapas aa gaya, to tere paas do primary ho jaayenge, dono ka data alag: <strong>split brain</strong>, jo down hone se bhi bura hai.</li>
-<li><strong>Promote aur redirect.</strong> Standby primary ban jaata hai, proxy usi ki taraf point karta hai, aur clients jo beech me fail hua tha use retry karte hain.</li>
+<li><strong>Normal running.</strong> Clients reach a proxy, which gives the database one fixed address and sends everything to the primary. The primary copies each write to the standby.</li>
+<li><strong>Watching.</strong> Monitors send an “are you alive?” <strong>heartbeat</strong> every 2 seconds.</li>
+<li><strong>Deciding.</strong> One missed beat could be a hiccup, so the monitors wait for three, then vote. With three monitors, two must agree — a <strong>quorum</strong>, so one confused monitor can’t start a failover alone.</li>
+<li><strong>Fencing.</strong> Cut the old primary off before anything else. If it wasn’t dead, only unreachable, and it comes back while the standby takes writes, you get two primaries with different data: <strong>split brain</strong>, which is worse than being down.</li>
+<li><strong>Promoting and redirecting.</strong> The standby becomes primary, the proxy points at it, and clients retry what failed in the gap.</li>
 </ol>
 
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="Clients database tak ek proxy ke through pahunchte hain. Zone A ka primary teen monitors ke heartbeats ka jawab dena band kar chuka hai, isliye zone B wale standby ko promote kar diya gaya hai aur proxy ab traffic usi ko bhej raha hai.">
+<svg viewBox="0 0 640 250" role="img" aria-label="Clients reach the database through a proxy. The primary in zone A has stopped answering heartbeats from three monitors, so the standby in zone B has been promoted and the proxy now sends traffic to it.">
 <defs>
 <marker id="ah-redundancy-fault-tolerance" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-redundancy-fault-tolerance-warn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
 <rect x="15" y="100" width="95" height="50" rx="8" class="box"/><text x="62" y="130" text-anchor="middle" class="lbl">Clients</text>
-<rect x="150" y="100" width="110" height="50" rx="8" class="box"/><text x="205" y="122" text-anchor="middle" class="lbl">Proxy</text><text x="205" y="139" text-anchor="middle" class="sub">ek address</text>
-<rect x="320" y="20" width="160" height="50" rx="8" class="box warn"/><text x="400" y="42" text-anchor="middle" class="lbl">Primary</text><text x="400" y="59" text-anchor="middle" class="sub">zone A, chup hai</text>
+<rect x="150" y="100" width="110" height="50" rx="8" class="box"/><text x="205" y="122" text-anchor="middle" class="lbl">Proxy</text><text x="205" y="139" text-anchor="middle" class="sub">one address</text>
+<rect x="320" y="20" width="160" height="50" rx="8" class="box warn"/><text x="400" y="42" text-anchor="middle" class="lbl">Primary</text><text x="400" y="59" text-anchor="middle" class="sub">zone A, no reply</text>
 <rect x="320" y="180" width="160" height="50" rx="8" class="box hi"/><text x="400" y="202" text-anchor="middle" class="lbl">Standby</text><text x="400" y="219" text-anchor="middle" class="sub">zone B, promoted</text>
 <rect x="530" y="100" width="100" height="50" rx="8" class="box"/><text x="580" y="122" text-anchor="middle" class="lbl">3 monitors</text><text x="580" y="139" text-anchor="middle" class="sub">heartbeats</text>
 <line x1="110" y1="125" x2="148" y2="125" class="arr" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 <line x1="260" y1="112" x2="318" y2="58" class="arr faint"/>
 <line x1="260" y1="138" x2="318" y2="192" class="arr" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 <line x1="400" y1="70" x2="400" y2="178" class="arr dim" marker-end="url(#ah-redundancy-fault-tolerance)"/>
-<text x="408" y="129" class="sub">writes copy</text>
+<text x="408" y="129" class="sub">copies writes</text>
 <line x1="560" y1="100" x2="483" y2="60" class="arr warnline" marker-end="url(#ah-redundancy-fault-tolerance-warn)"/>
 <line x1="560" y1="150" x2="483" y2="190" class="arr dim" marker-end="url(#ah-redundancy-fault-tolerance)"/>
 </svg>
 </div>
 
-<p>Ab monitors aur proxy bhi critical parts ban gaye hain, toh har ek ki copies chahiye. Aur gap kabhi zero nahi hota &mdash; ye steps best case me bhi kuch seconds lete hain. Stateless servers aasaan hain: health check mare hue ko pakad leta hai aur traffic kahin aur chala jaata hai. Data mushkil case hai, kyunki spare ke paas wahi hona chahiye jo mare hue ke paas tha.</p>
+<p>The monitors and the proxy are now critical parts too, so each needs copies. And the gap is never zero — those steps take seconds at best. Stateless servers are easy: a health check spots a dead one and traffic goes elsewhere. Data is the hard case, because the spare must hold what the dead one held.</p>
 
 <!-- section: types -->
-<p>Do sawaal: spares kaam aapas me kaise baantte hain, aur data ki ek copy up to date kaise rehti hai?</p>
+<p>Two questions: how do spares share the work, and how does a data copy stay up to date?</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Ek line mein lage parts apni availability ko guna karke neeche le jaate hain; saath-saath rakhi copies sirf failure ke chances ko guna karti hain, jis se availability upar jaati hai">
+<svg viewBox="0 0 640 230" role="img" aria-label="Parts in a row multiply their availability downwards; copies side by side multiply only their failure chances, pushing availability up">
 <defs><marker id="ah2-rft" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<text x="20" y="22" class="lbl">Ek line mein: har part chahiye</text>
+<text x="20" y="22" class="lbl">In a row: every part must work</text>
 <rect x="30" y="40" width="110" height="44" rx="8" class="box"/><text x="85" y="67" text-anchor="middle" class="sub">Load balancer</text>
 <rect x="190" y="40" width="110" height="44" rx="8" class="box"/><text x="245" y="67" text-anchor="middle" class="sub">App server</text>
 <rect x="350" y="40" width="110" height="44" rx="8" class="box"/><text x="405" y="67" text-anchor="middle" class="sub">Database</text>
 <line x1="140" y1="62" x2="188" y2="62" class="arr" marker-end="url(#ah2-rft)"/>
 <line x1="300" y1="62" x2="348" y2="62" class="arr" marker-end="url(#ah2-rft)"/>
-<text x="480" y="59" class="lbl">99.7%</text><text x="480" y="77" class="sub">0.999³ — kisi ek se bhi kam</text>
+<text x="480" y="59" class="lbl">99.7%</text><text x="480" y="77" class="sub">0.999³ — worse than any one</text>
 
-<text x="20" y="134" class="lbl">Saath-saath: ek hi kaafi</text>
+<text x="20" y="134" class="lbl">Side by side: one is enough</text>
 <rect x="190" y="150" width="110" height="36" rx="8" class="box hi"/><text x="245" y="173" text-anchor="middle" class="sub">App server A</text>
 <rect x="190" y="194" width="110" height="36" rx="8" class="box hi"/><text x="245" y="217" text-anchor="middle" class="sub">App server B</text>
 <rect x="30" y="172" width="110" height="36" rx="8" class="box"/><text x="85" y="195" text-anchor="middle" class="sub">Traffic</text>
 <line x1="140" y1="184" x2="188" y2="170" class="arr" marker-end="url(#ah2-rft)"/>
 <line x1="140" y1="192" x2="188" y2="210" class="arr" marker-end="url(#ah2-rft)"/>
-<text x="330" y="180" class="lbl">99.9999%</text><text x="330" y="198" class="sub">dono gire tabhi down</text>
-<text x="330" y="216" class="sub">…kaagaz pe. Asli number shared causes se tay</text>
+<text x="330" y="180" class="lbl">99.9999%</text><text x="330" y="198" class="sub">only down when both are</text>
+<text x="330" y="216" class="sub">…on paper. Shared causes decide the real number</text>
 </svg>
 </div>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Active-passive</th><th>Active-active</th><th>Synchronous copy</th><th>Asynchronous copy</th></tr>
-<tr><td>Baat kis ki hai</td><td>Kaam kaun karta hai</td><td>Kaam kaun karta hai</td><td>Data ko in step rakhna</td><td>Data ko in step rakhna</td></tr>
-<tr><td>Ek marta hai to</td><td>Ek switch, seconds se minutes</td><td>Baaki chalte rehte hain</td><td>Koi confirmed write nahi jaati</td><td>Aakhri kuch pal ja sakte hain</td></tr>
-<tr><td>Normal cost</td><td>Ek khaali pada spare, karib dugna</td><td>N ke upar ek ya do</td><td>Writes slow ho jaati hain</td><td>Lagbhag kuch nahi</td></tr>
-<tr><td>Sabse bada risk</td><td>Spare shuru se hi toota pada tha</td><td>Ek marne pe jagah hi na bache</td><td>Bimaar standby writes rok deta hai</td><td>Failover ke baad gayi hui writes</td></tr>
-<tr><td>Kahan fit hota hai</td><td>Database primary aur standby</td><td>API servers, proxies</td><td>Paise, orders</td><td>Read copies, door wali copies</td></tr>
+<tr><td>About</td><td>Who does the work</td><td>Who does the work</td><td>Keeping data in step</td><td>Keeping data in step</td></tr>
+<tr><td>When one dies</td><td>A switch, seconds to minutes</td><td>The rest carry on</td><td>No confirmed write lost</td><td>Last moments can be lost</td></tr>
+<tr><td>Normal cost</td><td>An idle spare, about double</td><td>One or two on top of N</td><td>Slower writes</td><td>Almost none</td></tr>
+<tr><td>Main risk</td><td>The spare was broken all along</td><td>No room left when one dies</td><td>A sick standby blocks writes</td><td>Lost writes after failover</td></tr>
+<tr><td>Fits</td><td>Database primary and standby</td><td>API servers, proxies</td><td>Money, orders</td><td>Read copies, far-away copies</td></tr>
 </table></div>
 
-<p>Active-passive ek ko hi in charge rakhta hai &mdash; database ko yahi chahiye &mdash; aur ek khaali padi machine ke liye dugna paisa leta hai, jo chupchaap toota hua bhi pada ho sakta hai. Active-active <strong>N+1</strong> pe size hota hai (peak sambhalne wale se ek zyada), waste kam karta hai aur din bhar asli traffic se test hota rehta hai, par ye tabhi kaam karta hai jab bachne walon ke paas jagah ho: 80% pe chal rahe do servers redundant nahi hain, kyunki ek ke jaane pe doosre se 160% maanga jaayega.</p>
-<p><strong>Copies kahan padi hain, ye utna hi matter karta hai jitna ki kitni hain.</strong> Jo problem kai copies ko ek saath maare use <strong>correlated failure</strong> kehte hain: alag machines ek mare hue disk se bachati hain, alag racks ek toote switch se, alag zones ek building ke outage se, alag regions ek flood se. Kuch wajahein distance maanti hi nahi &mdash; ek kharab deploy har copy ko tod deta hai.</p>
+<p>Active-passive keeps one in charge — what a database needs — and pays double for an idle machine that may be quietly broken. Active-active sizes as <strong>N+1</strong> (one more than carries the peak), wastes less and is tested all day by real traffic, but only works if the survivors have room: two servers at 80% are not redundant, because losing one asks the other for 160%.</p>
+<p><strong>Where copies live matters as much as how many.</strong> A problem hitting several at once is a <strong>correlated failure</strong>: different machines cover a dead disk, racks a failed switch, zones a building outage, regions a flood. Some causes ignore distance — a bad deploy breaks every copy.</p>
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, sab made up: har part akela 99.9% up rehta hai, aur failures ek doosre se jude nahi hain jab tak hum khud na kahein. Ek saal me 8,760 ghante hote hain.</p>
+<p><strong>Assumptions</strong>, made up: every part on its own is up 99.9%, and failures are unrelated until we say otherwise. A year is 8,760 hours.</p>
 <div class="table-wrap"><table>
-<tr><th>Availability</th><th>Isko kehte hain</th><th>Saal bhar ka down time</th></tr>
-<tr><td>99%</td><td>do nines</td><td>3.65 din</td></tr>
-<tr><td>99.9%</td><td>teen nines</td><td>8.76 ghante</td></tr>
-<tr><td>99.99%</td><td>chaar nines</td><td>52.6 minute</td></tr>
-<tr><td>99.999%</td><td>paanch nines</td><td>5.3 minute</td></tr>
+<tr><th>Availability</th><th>Called</th><th>Down time a year</th></tr>
+<tr><td>99%</td><td>two nines</td><td>3.65 days</td></tr>
+<tr><td>99.9%</td><td>three nines</td><td>8.76 hours</td></tr>
+<tr><td>99.99%</td><td>four nines</td><td>52.6 minutes</td></tr>
+<tr><td>99.999%</td><td>five nines</td><td>5.3 minutes</td></tr>
 </table></div>
 <ul>
-<li><strong>Ek line me</strong>, availability multiply hoti hai: 0.999³ = <strong>99.7%</strong>, karib <strong>26 ghante saal ke</strong>. Line me lage teen achhe parts kisi ek se bhi bure nikalte hain.</li>
-<li><strong>Side by side</strong>, sirf failures multiply hoti hain: 0.001 × 0.001, toh ek pair <strong>99.9999%</strong> up rehta hai &mdash; saal me <strong>32 second</strong>. n copies ke liye: 1 − (1 − a)<sup>n</sup>.</li>
-<li>Teeno layers double kar do: <strong>99.9997%</strong>, karib <strong>1.6 minute saal ke</strong>. Kaagaz pe.</li>
+<li><strong>In a row</strong>, availability multiplies: 0.999³ = <strong>99.7%</strong>, about <strong>26 hours a year</strong>. Three good parts in a row are worse than any one.</li>
+<li><strong>Side by side</strong>, only the failures multiply: 0.001 × 0.001, so a pair is up <strong>99.9999%</strong> — <strong>32 seconds a year</strong>. For n copies: 1 − (1 − a)<sup>n</sup>.</li>
+<li>All three layers doubled: <strong>99.9997%</strong>, about <strong>1.6 minutes a year</strong>. On paper.</li>
 </ul>
-<p><strong>Asliyat isse buri kyun hai.</strong> Switch karne me time lagta hai: notice karne me 6 s, fence aur promote karne me 20 s, reconnect hone me 5 s &mdash; ek failover me <strong>31 second</strong>. Saal me chaar failover hi us 1.6 minute se aage nikal jaate hain jo formula ne promise kiya tha &mdash; phir bhi ye chaar 2-ghante wale restores se kahin behtar hai.</p>
-<p>Aur failures wajahein share karti hain. Agar har server ke down time ka dasvaan hissa shared hai, to dono ek saath down rehte hain 0.0001 time, formula chahe jo bhi kahe: <strong>99.99%</strong>, saal me 53 minute, 32 second nahi. Usi deploy pe chalne wali teesri copy se lagbhag kuch nahi badalta.</p>
-<p><strong>Cost:</strong> chaar servers pe N+1 matlab <strong>25% zyada</strong>; ek active-passive pair utni hi protection ke liye <strong>100% zyada</strong>. 500 writes/s pe 200 ms peeche chal raha standby karib <strong>100 confirmed writes</strong> kho deta hai. <strong>RTO</strong> matlab tu kitni der down reh sakta hai, <strong>RPO</strong> matlab kitna data kho sakta hai.</p>
+<p><strong>Why reality is worse.</strong> Switching takes time: 6 s to notice, 20 s to fence and promote, 5 s to reconnect — <strong>31 seconds a failover</strong>. Four a year already beats the 1.6 minutes the formula promised, though it still beats four 2-hour restores.</p>
+<p>And failures share causes. If a tenth of each server’s down time is shared, both are down together 0.0001 of the time whatever the formula says: <strong>99.99%</strong>, 53 minutes a year, not 32 seconds. A third copy on the same deploy changes almost nothing.</p>
+<p><strong>Cost:</strong> N+1 on four servers is <strong>25% more</strong>; an active-passive pair is <strong>100% more</strong> for the same protection. A standby 200 ms behind at 500 writes/s loses about <strong>100 confirmed writes</strong>. <strong>RTO</strong> is how long you may be down, <strong>RPO</strong> how much data you may lose.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Availability vs cost.</strong> Har nine pichhle se zyada expensive hota hai. Ek copy se do karna zyadatar down time hata deta hai; do zones se do regions karna bill dugna kar sakta hai, us failure ke liye jo saalon me ek baar aati hai.</li>
-<li><strong>Availability vs complexity.</strong> Heartbeats, quorums, fencing aur failover &mdash; ye sab machinery hai, aur machinery tootti hai. Ek kharab failover utne outages rokta nahi, jitne khud de deta hai.</li>
-<li><strong>Data na khona vs fast writes.</strong> Synchronous kabhi koi confirmed write nahi khota, par har write wait karti hai aur ek bimaar standby primary ko hi rok sakta hai.</li>
-<li><strong>Fast failover vs jhoothe alarm.</strong> Ek missed heartbeat pe hi react karega to har hichki pe failover hoga. Dus ka wait karega to asli outages lambe ho jaayenge.</li>
-<li><strong>Automatic vs manual.</strong> Automatic fast hai aur raat ke 3 baje bhi kaam karta hai. Ek galat call matlab split brain. Manual slow hai par safe.</li>
-<li><strong>Spare vs kam kaam karna.</strong> Har cheez ko doosri copy nahi chahiye. Jin parts ke bina users kaam chala sakte hain, unke liye graceful degradation cheaper hai.</li>
+<li><strong>Availability vs cost.</strong> Every nine costs more than the last. One copy to two removes most down time; two zones to two regions can double the bill for a failure that comes once in years.</li>
+<li><strong>Availability vs complexity.</strong> Heartbeats, quorums, fencing and failover are machinery, and machinery breaks. A bad failover causes more outages than it prevents.</li>
+<li><strong>No lost data vs fast writes.</strong> Synchronous never loses a confirmed write, but every write waits and a sick standby can block the primary.</li>
+<li><strong>Fast failover vs false alarms.</strong> Act on one missed heartbeat and you fail over on every hiccup. Wait for ten and real outages last longer.</li>
+<li><strong>Automatic vs manual.</strong> Automatic is fast and works at 3 am. A wrong call means split brain. Manual is slower and safer.</li>
+<li><strong>A spare vs doing less.</strong> Not everything needs a second copy. For parts users can live without, graceful degradation is cheaper.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<p><strong>Signals ki tujhe ye chahiye:</strong></p>
+<p><strong>Signals you need it:</strong></p>
 <ul>
-<li>Down time har minute paisa ya trust kha rahi ho: payments, checkout, login.</li>
-<li>Tune kisi contract me ek uptime number likh diya ho.</li>
-<li>Deploys down time dete hon, kyunki server ek hi hai.</li>
-<li>Data kho gaya to business hi khatam ho jaaye.</li>
+<li>Down time costs money or trust by the minute: payments, checkout, login.</li>
+<li>You promised an uptime number in a contract.</li>
+<li>Deploys cause down time, because there is one server.</li>
+<li>Losing the data would end the business.</li>
 </ul>
-<p>Shuru karne ke liye ek request ka poora path banao aur har wo box mark karo jiski sirf ek copy hai. Pehle usko theek karo jiske marne ki cost sabse zyada hai &mdash; aam taur pe wo database hota hai.</p>
-<p><strong>Jab zaroorat nahi hai:</strong> ek internal tool jo sirf office hours me chalta hai; ek batch job jo tu dobara chala sakta hai; ek naya product jiske users hi kam hain, jahan backups ke saath ek managed database theek shuruaat hai; aur wo part jiske bina users kaam chala lete hain, jise spare ki jagah degrade karna chahiye. Backups dono haalaton me rakho &mdash; spare ek part ke marne se bachata hai, backup data khone se.</p>
+<p>To start, draw one request’s path and mark every box there is only one of. Fix the one whose failure costs most — usually the database.</p>
+<p><strong>When you don’t need it:</strong> an internal tool used in office hours; a batch job you can run again; a new product with few users, where one managed database with backups is a fair start; a part users can do without, which should degrade instead. Keep backups either way — a spare protects against a part dying, a backup against losing the data.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Switch ko kabhi test na karna.</strong> Jo failover kabhi chala hi nahi, wo ek guess hai &mdash; bilkul us generator jaisa jise koi start karke nahi dekhta. Jaan-boojh ke, ek normal working day pe failover karo.</li>
-<li><strong>Dono copies ek hi jagah rakhna.</strong> Ek hi rack me do servers, ek hi zone me do databases, har copy usi deploy pe. Unhe failao, aur changes pehle ek copy pe roll karo.</li>
-<li><strong>Replica ko backup samajh lena.</strong> Replica galtiyan bhi copy karti hai &mdash; table drop kiya aur agle hi pal wo har jagah se gone. Asli point-in-time backups rakho aur restore test karo.</li>
-<li><strong>Aise spares jinke paas jagah hi nahi hai.</strong> 80% pe chal rahe do servers redundant lagte hain, hote nahi. Peak ke liye size karo, ek copy gone maan ke.</li>
-<li><strong>Chhupe hue single points miss kar dena.</strong> Ek DNS provider, ek config store, ek deploy tool, ek hi insaan jise pata hai ki failover kaam kaise karta hai.</li>
-<li><strong>Bina fencing ke failover.</strong> Purana primary mara nahi tha, bas pahunch se bahar tha, aur ab data do hisson me bat gaya.</li>
-<li><strong>Aise fallbacks jo problem chhupa dete hain.</strong> Hafton tak spare pe chalte rehna aur kisi ko pata hi na chalna matlab agli failure seedha outage hai. Jab bhi koi spare use me aaye, alert bhejo.</li>
+<li><strong>Never testing the switch.</strong> A failover that has never run is a guess, like the generator nobody starts. Fail over on purpose, on a normal working day.</li>
+<li><strong>Both copies in the same place.</strong> Two servers in a rack, two databases in a zone, every copy on the same deploy. Spread them, and roll changes to one copy first.</li>
+<li><strong>Treating a replica as a backup.</strong> A replica copies mistakes too — drop a table and it’s gone everywhere a moment later. Keep real point-in-time backups and test the restore.</li>
+<li><strong>Spares with no room.</strong> Two servers at 80% look redundant and aren’t. Size for the peak with one copy missing.</li>
+<li><strong>Missing the hidden single points.</strong> One DNS provider, one config store, one deploy tool, one person who knows how failover works.</li>
+<li><strong>Failover with no fencing.</strong> The old primary wasn’t dead, just unreachable, and now the data splits.</li>
+<li><strong>Fallbacks that hide the problem.</strong> Running on the spare for weeks unnoticed means the next failure is an outage. Alert whenever a spare is in use.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;How would you make this design highly available?&rdquo;</strong><br>
-Request ka path chal ke dikha aur har single point of failure ka naam le. Stateless parts: zones ke across ek load balancer ke peeche N+1. Database: doosre zone me primary plus standby, automatic failover ke saath. Phir ye bhi bol ki tu kya cover <em>nahi</em> kar raha, jaise ek poora region.</p>
-<p><strong>&ldquo;Redundancy, fault tolerance, high availability?&rdquo;</strong><br>
-Zariya (spare parts), property (chalta rehta hai), aur naapa hua goal (99.9x% up, chhote gaps allowed).</p>
-<p><strong>&ldquo;What does 99.99% actually mean?&rdquo;</strong><br>
-Saal me karib 52 minute. Line me lage parts multiply hote hain, isliye har layer ko target se behtar hona padega: har cheez ki do copies alag zones me, ek tested failover, aur sambhal ke kiye gaye rollouts.</p>
+<p><strong>“How would you make this design highly available?”</strong><br>
+Walk the request path and name each single point of failure. Stateless parts: N+1 behind a load balancer across zones. Database: primary plus standby in another zone, automatic failover. Then say what you are <em>not</em> covering, like a whole region.</p>
+<p><strong>“Redundancy, fault tolerance, high availability?”</strong><br>
+The means (spare parts), the property (keeps working), the measured goal (up 99.9x%, short gaps allowed).</p>
+<p><strong>“What does 99.99% mean?”</strong><br>
+About 52 minutes a year. Parts in a row multiply, so every layer must beat the target: two of everything in different zones, a tested failover, careful rollouts.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Split brain kya hai, aur use kaise rokoge? (Fencing, aur saath me ek quorum taki sirf majority hi promote kar sake.)</li>
-<li>Teen monitors kyun, do kyun nahi? (Majority ke liye number odd hona chahiye.)</li>
-<li>Poora region hi down ho jaaye to? (Kahin aur ek copy, asynchronous, aur ek slow manual switch.)</li>
-<li>Tujhe kaise pata ki failover kaam karta hai? (Kyunki tu use jaan-boojh ke, regularly chalata hai.)</li>
+<li>What is split brain, and how do you stop it? (Fencing, plus a quorum so only a majority can promote.)</li>
+<li>Why three monitors, not two? (A majority needs an odd number.)</li>
+<li>What if a whole region goes down? (A copy elsewhere, asynchronous, with a slower manual switch.)</li>
+<li>How do you know failover works? (You run it on purpose, regularly.)</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>Ye do jagah dikhta hai: jab tu boxes banata hai aur bolta hai ki har box dar-asal kai copies hai aur wo kahan padi hain, aur &ldquo;kya galat ho sakta hai&rdquo; wale hisse me, jab tu bolta hai ki har ek ke marne pe users ko kya dikhega. Strong move ye hai ki alag parts ko alag tarah se treat karo &mdash; kinko spare milega, kaun degrade karega, aur kaun si failures ke saath tu jee lega.</p>
+<p>It shows up twice: when you draw the boxes, saying each is several copies and where they live, and in “what can go wrong”, saying what users see when each dies. The strong move is treating parts differently — which get spares, which degrade, and which failures you live with.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Redundancy matlab spare parts; fault tolerance matlab chalte rehna; high availability matlab naapa hua uptime, jisme chhote gaps allowed hain.</li>
-<li>Single point of failure matlab koi bhi aisa part jiski sirf ek copy hai.</li>
-<li>Active-passive ek spare ko wait karata hai aur use ek switch chahiye. Active-active me har copy kaam karti hai, size N+1 ya N+2.</li>
-<li>Failover: heartbeats se notice karo, majority se decide karo, purane primary ko fence karo, spare ko promote karo, traffic redirect karo. Fence skip kiya to split brain ka risk hai.</li>
-<li>Synchronous copies koi confirmed write nahi khoti par har write slow kar deti hain; asynchronous copies fast hain aur aakhri kuch pal kho sakti hain.</li>
-<li>Line me lage parts multiply hote hain (0.999³ = 99.7%); side by side copies 1 − (1 − a)<sup>n</sup> deti hain.</li>
-<li>Asli numbers isse bure hote hain, kyunki switch karne me time lagta hai aur failures wajahein share karti hain.</li>
-<li>Ek hi rack, zone ya deploy pe padi copies asli alag copies nahi hain.</li>
-<li>Replica backup nahi hai, aur bina test kiya gaya failover ek guess hai.</li>
+<li>Redundancy is spare parts; fault tolerance is carrying on; high availability is the measured uptime with short gaps allowed.</li>
+<li>A single point of failure is any part there is only one of.</li>
+<li>Active-passive keeps a spare waiting and needs a switch. Active-active has every copy working, sized N+1 or N+2.</li>
+<li>Failover: notice with heartbeats, decide by majority, fence the old primary, promote the spare, redirect. Skipping the fence risks split brain.</li>
+<li>Synchronous copies lose no confirmed write but slow every write; asynchronous copies are fast and can lose the last moments.</li>
+<li>Parts in a row multiply (0.999³ = 99.7%); copies side by side give 1 − (1 − a)<sup>n</sup>.</li>
+<li>Real numbers are worse, because switching takes time and failures share causes.</li>
+<li>Copies in the same rack, zone or deploy are not really separate copies.</li>
+<li>A replica is not a backup, and an untested failover is a guess.</li>
 </ul>

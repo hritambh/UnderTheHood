@@ -1,6 +1,6 @@
 <!--
 title: Table Partitioning
-summary: Ek bade table ko usi database ke andar chhote tables me baant dena, taki purana data ek hi step me gir jaaye aur queries sirf unhi chunks ko chhuein jinki zaroorat hai.
+summary: Splitting one huge table into smaller tables inside the same database, so old data can be dropped in one step and queries only touch the pieces they need.
 category: Scaling
 order: 20
 related: indexing-strategies, database-sharding, sql-vs-nosql
@@ -8,22 +8,22 @@ tags: concept/Partitioning, concept/Scaling, tech/PostgreSQL, concept/Databases
 -->
 
 <!-- section: what -->
-<p><strong>Partitioning</strong> matlab ek bade table ko apne chune hue rule se kai chhote tables me kaat dena: January ke orders ek chunk me, February ke agle me. Har chunk ek <strong>partition</strong> hai, aur jis column ko rule dekhta hai wo <strong>partition key</strong> hai.</p>
-<p>Tere app ko ye chunks dikhte hi nahi. Wo ek hi table <code>orders</code> padhta aur likhta hai; database har row ko sahi partition tak pahuncha deta hai aur query ke liye sirf wahi chunks padhta hai jinki zaroorat ho sakti hai.</p>
-<p>Sab kuch <em>ek hi database, ek hi machine</em> pe rehta hai &mdash; yahi <strong>sharding</strong> se farak hai, jahan chunks alag machines pe hote hain. Partitioning chhota kadam hai, aur jin tables ko in dono me se ek chahiye, unme se zyadatar ko bas yahi chahiye. Examples <strong>PostgreSQL 14</strong> ke hain; MySQL me bhi partitioning hai, ek extra limit ke saath: partitioned InnoDB table me foreign keys nahi ho sakti.</p>
-<p class="note">One-line version: app ke liye ek table, disk pe kai chhote tables, kisi column (jaise date) se bante hue. Queries bekaar chunks skip kar deti hain, aur purane chunks poore ke poore gira diye jaate hain.</p>
+<p><strong>Partitioning</strong> means cutting one big table into several smaller tables by a rule you choose: January's orders in one piece, February's in the next. Each piece is a <strong>partition</strong>, and the column the rule looks at is the <strong>partition key</strong>.</p>
+<p>Your app never sees the pieces. It reads and writes one table called <code>orders</code>; the database routes each row to the right partition and reads only the ones a query can need.</p>
+<p>Everything stays in <em>one database on one machine</em> &mdash; the difference from <strong>sharding</strong>, where pieces live on different machines. Partitioning is the smaller step, and most tables that need one of the two need only this one. Examples use <strong>PostgreSQL 14</strong>; MySQL has partitioning too, with one extra limit: a partitioned InnoDB table can't have foreign keys.</p>
+<p class="note">One-line version: one table for your app, many smaller tables on disk, split by a column like the date. Queries skip the pieces they don't need, and old pieces are dropped whole.</p>
 
 <!-- section: why -->
-<p>Kuch million rows ko iski zaroorat hi nahi. Dikkat tab shuru hoti hai jab rows sau-sau million me hon aur abhi bhi badh rahi hon, aur ye teen jagah dikhti hai.</p>
+<p>A few million rows need none of this. Trouble starts at hundreds of millions and still growing, and it shows up in three places.</p>
 <ul>
-<li><strong>Purana data delete karna heavy padta hai.</strong> Ek mahina hatana matlab karodon rows pe <code>DELETE</code>, ek-ek karke. Writes bahut hoti hain, kaam lamba chalta hai, aur file utni ki utni rehti hai: PostgreSQL rows ko dead mark karke space dobara use karta hai, wapas nahi karta.</li>
-<li><strong>Indexes memory se bade ho jaate hain.</strong> 600 million rows ka index server ki RAM se bada ho sakta hai, toh ek simple lookup bhi disk se padha jaata hai.</li>
-<li><strong>Har maintenance job huge ho jaati hai.</strong> Index rebuild karna ya dead rows saaf karna poore table pe chalta hai, chahe badla sirf pichhla hafta ho.</li>
+<li><strong>Deleting old data hurts.</strong> Removing a month means a <code>DELETE</code> over tens of millions of rows, one at a time. It writes heavily, runs long, and leaves the file the same size: PostgreSQL marks the rows dead and reuses the space rather than handing it back.</li>
+<li><strong>Indexes outgrow memory.</strong> An index on 600 million rows can exceed the server's RAM, so even a simple lookup reads from disk.</li>
+<li><strong>Every maintenance job is huge.</strong> Rebuilding an index or clearing dead rows runs over the whole table, though only last week changed.</li>
 </ul>
-<p>Chhote paimane pe naapa gaya: laptop pe 3.1 million rows ka table, jisme ek mahina 268,000 ka tha. Wo mahina delete karke cleanup karne ke baad table 316 MB ka hi raha &mdash; bilkul utna hi jitna pehle tha. Monthly partitions me wahi mahina girane me <strong>9 milliseconds</strong> lage aur 33 MB turant wapas mil gaye.</p>
+<p>Measured small: a laptop table of 3.1 million rows, one month being 268,000. Deleting that month and cleaning up left the table at 316 MB &mdash; exactly what it was. In monthly partitions, dropping the month took <strong>9 milliseconds</strong> and gave 33 MB back at once.</p>
 
 <!-- section: example -->
-<p>Ise ek khaali database pe <code>psql</code> me paste karo.</p>
+<p>Paste this into <code>psql</code> on an empty database.</p>
 <pre><code>SET timezone = 'UTC';
 
 CREATE TABLE orders (
@@ -43,7 +43,7 @@ CREATE TABLE orders_2026_03 PARTITION OF orders
 INSERT INTO orders (customer_id, total, created_at) VALUES
   (42, 250.00, '2026-01-05 10:00'), (42, 120.00, '2026-02-10 09:15'),
   (99, 999.99, '2026-02-28 23:59'), (63, 310.25, '2026-03-14 12:00');</code></pre>
-<p><code>FROM</code> included hai aur <code>TO</code> nahi, isliye 1 March ki aadhi raat March ki hai. Humne <code>orders</code> me insert kiya &mdash; chhupa hua <code>tableoid</code> column batata hai ki har row asal me gayi kahan.</p>
+<p><code>FROM</code> is included and <code>TO</code> is not, so midnight on 1 March belongs to March. We inserted into <code>orders</code> &mdash; the hidden <code>tableoid</code> column shows where each row really went.</p>
 <pre><code>SELECT tableoid::regclass AS stored_in, id, created_at FROM orders;
  orders_2026_01 | 1 | 2026-01-05 10:00:00+00
  orders_2026_02 | 2 | 2026-02-10 09:15:00+00
@@ -70,33 +70,34 @@ ERROR:  no partition of relation "orders" found for row
 DROP TABLE orders_2026_01;</code></pre>
 
 <!-- section: internals -->
-<p>Jis table ka naam tune diya, <code>orders</code>, wo <strong>parent</strong> hai. Usme rows hoti hi nahi &mdash; sirf rules: partition key aur har partition ki range. Har partition ek normal table hai, apni files aur apne indexes ke saath.</p>
+<p>The table you named, <code>orders</code>, is the <strong>parent</strong>. It holds no rows &mdash; only the rules: the partition key and each partition's range. Every partition is a normal table with its own files and its own indexes.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="February ki ek query parent table orders par jaati hai, jisme khud koi row nahi hoti. Parent usse sirf February wale partition par bhejta hai. January aur March ke partition chhod diye jaate hain.">
+<svg viewBox="0 0 640 250" role="img" aria-label="A query for February goes to the parent table orders, which holds no rows. The parent sends it only to the February partition. The January and March partitions are skipped.">
 <defs><marker id="ah-table-partitioning" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<rect x="15" y="97" width="150" height="56" rx="8" class="box"/><text x="90" y="121" text-anchor="middle" class="lbl">Query</text><text x="90" y="139" text-anchor="middle" class="sub">February ka created_at</text>
-<rect x="215" y="97" width="170" height="56" rx="8" class="box"/><text x="300" y="121" text-anchor="middle" class="lbl">orders (parent)</text><text x="300" y="139" text-anchor="middle" class="sub">rows nahi, sirf ranges</text>
+<rect x="15" y="97" width="150" height="56" rx="8" class="box"/><text x="90" y="121" text-anchor="middle" class="lbl">Query</text><text x="90" y="139" text-anchor="middle" class="sub">created_at in February</text>
+<rect x="215" y="97" width="170" height="56" rx="8" class="box"/><text x="300" y="121" text-anchor="middle" class="lbl">orders (parent)</text><text x="300" y="139" text-anchor="middle" class="sub">no rows, only the ranges</text>
 
-<rect x="455" y="20" width="170" height="52" rx="8" class="box faintbox"/><text x="540" y="42" text-anchor="middle" class="lbl">orders_2026_01</text><text x="540" y="59" text-anchor="middle" class="sub">January ke rows + indexes</text>
-<rect x="455" y="99" width="170" height="52" rx="8" class="box hi"/><text x="540" y="121" text-anchor="middle" class="lbl">orders_2026_02</text><text x="540" y="138" text-anchor="middle" class="sub">February ke rows + indexes</text>
-<rect x="455" y="178" width="170" height="52" rx="8" class="box faintbox"/><text x="540" y="200" text-anchor="middle" class="lbl">orders_2026_03</text><text x="540" y="217" text-anchor="middle" class="sub">March ke rows + indexes</text>
+<rect x="455" y="20" width="170" height="52" rx="8" class="box faintbox"/><text x="540" y="42" text-anchor="middle" class="lbl">orders_2026_01</text><text x="540" y="59" text-anchor="middle" class="sub">January rows + indexes</text>
+<rect x="455" y="99" width="170" height="52" rx="8" class="box hi"/><text x="540" y="121" text-anchor="middle" class="lbl">orders_2026_02</text><text x="540" y="138" text-anchor="middle" class="sub">February rows + indexes</text>
+<rect x="455" y="178" width="170" height="52" rx="8" class="box faintbox"/><text x="540" y="200" text-anchor="middle" class="lbl">orders_2026_03</text><text x="540" y="217" text-anchor="middle" class="sub">March rows + indexes</text>
 
 <line x1="165" y1="125" x2="213" y2="125" class="arr" marker-end="url(#ah-table-partitioning)"/>
 <line x1="385" y1="125" x2="453" y2="125" class="arr" marker-end="url(#ah-table-partitioning)"/>
 <line x1="385" y1="110" x2="453" y2="52" class="arr faint"/>
 <line x1="385" y1="140" x2="453" y2="198" class="arr faint"/>
-<text x="408" y="62" text-anchor="middle" class="sub">chhoda</text>
-<text x="408" y="196" text-anchor="middle" class="sub">chhoda</text>
+<text x="408" y="62" text-anchor="middle" class="sub">skipped</text>
+<text x="408" y="196" text-anchor="middle" class="sub">skipped</text>
 </svg>
 </div>
 
-<p><strong>Insert pe</strong> PostgreSQL nayi row se key padhta hai, matching range dhoondhta hai (wo sorted rehti hain, isliye ye kaam fast hai), aur usi table aur uske indexes me likh deta hai. Koi doosra partition chhua hi nahi jaata, aur matching range na mile to insert fail ho jaata hai.</p>
-<p><strong>Query pe</strong> planner <code>WHERE</code> conditions ko har range se compare karta hai aur har wo partition phenk deta hai jisme matching row ho hi nahi sakti: isi ko <strong>partition pruning</strong> kehte hain. Jab value sirf run time pe pata chalti ho, jaise <code>now()</code> ya koi parameter, to ye query shuru hote waqt hota hai aur plan me <code>Subplans Removed: 1</code> dikhta hai. Key pe koi condition hi na ho to kuch prune nahi hota, har partition padha jaata hai aur results ek ke baad ek jod diye jaate hain &mdash; upar wala <code>Append</code>.</p>
-<p>&ldquo;Har partition ka apna index&rdquo; se ek rule nikalta hai: koi index sab partitions pe nahi failta, isliye uniqueness ka waada tabhi ho sakta hai jab partition key us key ka hissa ho. Isiliye primary key <code>(id, created_at)</code> thi. Akela <code>id</code> try karo to milta hai <code>unique constraint on partitioned table must include all partitioning columns</code>.</p>
+<p><strong>On insert</strong>, PostgreSQL reads the key from the new row, finds the matching range (they are kept sorted, so this is quick), and writes into that table and its indexes. No other partition is touched, and with no matching range the insert fails.</p>
+<p><strong>On a query</strong>, the planner compares the <code>WHERE</code> conditions with each range and throws out every partition that can't hold a matching row: <strong>partition pruning</strong>. When the value is only known at run time, like <code>now()</code> or a parameter, that happens as the query starts and the plan says <code>Subplans Removed: 1</code>. With no condition on the key nothing is pruned, every partition is read and the results joined end to end &mdash; the <code>Append</code> above.</p>
+<p>One rule follows from &ldquo;each partition has its own indexes&rdquo;: none spans all of them, so uniqueness can only be promised if the partition key is part of the key. That is why the primary key was <code>(id, created_at)</code>. Try <code>id</code> alone and you get <code>unique constraint on partitioned table must include all partitioning columns</code>.</p>
 
 <!-- section: types -->
-<p>Baantne ke teen tareeke. <strong>Range</strong> har partition ko values ka ek stretch deta hai, jaisa example me hai. <strong>List</strong> har ek ko exact values ka ek set deta hai. <strong>Hash</strong> key ko hash function se guzaar ke remainder use karta hai.</p>
+<p>Three ways to split. <strong>Range</strong> gives each partition a stretch of values, as the example does. <strong>List</strong> gives each a set of exact values. <strong>Hash</strong> runs the key through a hash function and uses the remainder.</p>
 
 <pre><code>-- list: by country, with a catch-all
 CREATE TABLE customers (id BIGINT, country TEXT NOT NULL,
@@ -110,63 +111,64 @@ CREATE TABLE sessions (user_id BIGINT, token TEXT,
   PRIMARY KEY (user_id, token)) PARTITION BY HASH (user_id);
 CREATE TABLE sessions_0 PARTITION OF sessions
   FOR VALUES WITH (MODULUS 4, REMAINDER 0);   -- and 1, 2, 3</code></pre>
-<p>10,000 users ke saath un chaar hash partitions ko 2,489, 2,527, 2,530 aur 2,454 rows mili. Ek <strong>default partition</strong> wo sab leta hai jo kahin aur fit nahi hota: ek French customer <code>customers_other</code> me chala jaata hai.</p>
+<p>With 10,000 users those four hash partitions got 2,489, 2,527, 2,530 and 2,454 rows. A <strong>default partition</strong> takes everything that fits nowhere else: a French customer lands in <code>customers_other</code>.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Range</th><th>List</th><th>Hash</th></tr>
-<tr><td>Aam key</td><td>Date ya time</td><td>Country, tenant</td><td>User ID</td></tr>
-<tr><td>Purana data ek step me girana</td><td>Haan</td><td>Ek group ek baar me</td><td>Nahi &mdash; purana aur naya mila hua hai</td></tr>
-<tr><td>Equal sizes</td><td>Traffic steady ho to haan</td><td>Aksar nahi</td><td>Haan</td></tr>
-<tr><td>Chalta rehne wala kaam</td><td>Naye partitions time pe banana</td><td>Har nayi value pe ek add karna</td><td>Kuch nahi</td></tr>
-<tr><td>Pruning kiske liye chalti hai</td><td>Ranges aur exact values</td><td>Exact values aur <code>IN</code></td><td>Sirf exact values</td></tr>
-<tr><td>Asli catch</td><td>Sabse naya partition lagbhag saari writes le leta hai</td><td>80% ek hi country me ho to ek chunk bahut bada</td><td>Count badalna matlab rows hilana</td></tr>
+<tr><td>Typical key</td><td>Date or time</td><td>Country, tenant</td><td>User ID</td></tr>
+<tr><td>Drop old data in one step</td><td>Yes</td><td>One group at a time</td><td>No &mdash; old and new are mixed</td></tr>
+<tr><td>Even sizes</td><td>If traffic is steady</td><td>Often not</td><td>Yes</td></tr>
+<tr><td>Ongoing work</td><td>Create new partitions on time</td><td>Add one per new value</td><td>None</td></tr>
+<tr><td>Pruning works for</td><td>Ranges and exact values</td><td>Exact values and <code>IN</code></td><td>Exact values only</td></tr>
+<tr><td>Main catch</td><td>Newest partition takes nearly all the writes</td><td>80% in one country means one huge piece</td><td>Changing the count means moving rows</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, sab made up: ek <code>events</code> table har mahine 50 million rows leta hai, 200 bytes per row, 12 mahine rakhe jaate hain, index entries 25 bytes ki, aur delete rate 50,000 rows per second.</p>
+<p><strong>Assumptions</strong>, made up: an <code>events</code> table takes 50 million rows a month at 200 bytes each, kept 12 months, with 25-byte index entries and a delete rate of 50,000 rows a second.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 220" role="img" aria-label="Sabse purana mahina hatane ke do tareeke. Ek hi 120 gigabyte table mein 5 crore rows ka DELETE karib 17 minute leta hai, peeche 5 crore dead rows chhod jaata hai, aur file abhi bhi 120 gigabyte hi rehti hai. Baarah mahine ke partitions mein ek table drop karna millisecond mein ho jaata hai aur 10 gigabyte ek saath khali kar deta hai.">
+<svg viewBox="0 0 640 220" role="img" aria-label="Removing the oldest month two ways. As one 120 gigabyte table, a DELETE of 50 million rows takes about 17 minutes, leaves 50 million dead rows behind, and the file is still 120 gigabytes. As twelve monthly partitions, dropping one table takes milliseconds and frees 10 gigabytes at once.">
 <defs><marker id="ah2-table-partitioning" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="20" class="lbl">Ek table</text>
+<text x="20" y="20" class="lbl">One table</text>
 <rect x="20" y="30" width="250" height="40" rx="6" class="box warn"/><text x="145" y="55" text-anchor="middle" class="lbl">orders &mdash; 120 GB, 600m rows</text>
 <line x1="275" y1="50" x2="330" y2="50" class="arr warnline" marker-end="url(#ah2-table-partitioning)"/>
 <text x="302" y="42" text-anchor="middle" class="sub">DELETE</text>
-<rect x="340" y="30" width="280" height="40" rx="6" class="box warn"/><text x="480" y="48" text-anchor="middle" class="lbl">~17 min, 50m dead rows</text><text x="480" y="63" text-anchor="middle" class="sub">file abhi bhi 120 GB</text>
+<rect x="340" y="30" width="280" height="40" rx="6" class="box warn"/><text x="480" y="48" text-anchor="middle" class="lbl">~17 min, 50m dead rows</text><text x="480" y="63" text-anchor="middle" class="sub">file still 120 GB</text>
 
-<text x="20" y="128" class="lbl">Baarah mahine ke partitions</text>
-<rect x="20" y="140" width="40" height="40" rx="5" class="box faintbox"/><text x="40" y="165" text-anchor="middle" class="sub">purana</text>
+<text x="20" y="128" class="lbl">Twelve monthly partitions</text>
+<rect x="20" y="140" width="40" height="40" rx="5" class="box faintbox"/><text x="40" y="165" text-anchor="middle" class="sub">old</text>
 <rect x="64" y="140" width="34" height="40" rx="5" class="box"/><rect x="102" y="140" width="34" height="40" rx="5" class="box"/><rect x="140" y="140" width="34" height="40" rx="5" class="box"/><rect x="178" y="140" width="34" height="40" rx="5" class="box"/><rect x="216" y="140" width="34" height="40" rx="5" class="box hi"/>
-<text x="137" y="198" text-anchor="middle" class="sub">10 GB har ek</text>
+<text x="137" y="198" text-anchor="middle" class="sub">10 GB each</text>
 <line x1="255" y1="160" x2="330" y2="160" class="arr" marker-end="url(#ah2-table-partitioning)"/>
 <text x="292" y="152" text-anchor="middle" class="sub">DROP</text>
-<rect x="340" y="140" width="280" height="40" rx="6" class="box hi"/><text x="480" y="158" text-anchor="middle" class="lbl">milliseconds</text><text x="480" y="173" text-anchor="middle" class="sub">10 GB turant free</text>
+<rect x="340" y="140" width="280" height="40" rx="6" class="box hi"/><text x="480" y="158" text-anchor="middle" class="lbl">milliseconds</text><text x="480" y="173" text-anchor="middle" class="sub">10 GB free straight away</text>
 </svg>
 </div>
 
-<p>Index bhi wahi kahani kehta hai. Ek table pe 600,000,000 &times; 25 bytes = <strong>15 GB</strong>, jo 8 GB server ke liye bahut bada hai. Monthly partitions me current month ka index 50,000,000 &times; 25 = <strong>1.25 GB</strong>, aur nayi rows aur recent queries sirf usi ko chhoti hain.</p>
-<p><strong>Kitne partitions?</strong> Mahine se, 12 plus ek aage ka. Din se, 365 &mdash; theek hai. Ghante se, 8,760 &mdash; bahut zyada, kyunki har query pehle un sabko tolti hai. Laptop pe 2,000 khaali partitions ke saath, key wali query ko plan karne me 3 ms se kam laga; bina key wali ko lagbhag <strong>150 ms</strong>, ek bhi row padhne se pehle.</p>
+<p>The index tells the same story. On one table, 600,000,000 &times; 25 bytes = <strong>15 GB</strong>, too big for an 8 GB server. In monthly partitions the current month's is 50,000,000 &times; 25 = <strong>1.25 GB</strong>, and new rows and recent queries only touch that one.</p>
+<p><strong>How many?</strong> By month, 12 plus one ahead. By day, 365 &mdash; fine. By hour, 8,760 &mdash; too many, because every query weighs all of them first. On a laptop with 2,000 empty partitions, a query naming the key took under 3 ms to plan; one that didn't took about <strong>150 ms</strong>, before reading a single row.</p>
 
 <!-- section: commands -->
-<h4>Agla partition zaroorat padne se pehle bana lo</h4>
+<h4>Create the next partition before it is needed</h4>
 <pre><code>CREATE TABLE orders_2026_04 PARTITION OF orders
   FOR VALUES FROM ('2026-04-01') TO ('2026-05-01');</code></pre>
-<p>Ek scheduled job ye kaam kuch partitions aage tak kar deti hai; bahut si teams <code>pg_partman</code> use karti hain. <code>psql</code> me <code>\d+ orders</code> har partition ko uski range ke saath list kar deta hai.</p>
+<p>A scheduled job does this a few partitions ahead; many teams use <code>pg_partman</code>. In <code>psql</code>, <code>\d+ orders</code> lists every partition with its range.</p>
 
-<h4>Purana data bina block kiye hatao</h4>
+<h4>Remove old data without blocking</h4>
 <pre><code>ALTER TABLE orders DETACH PARTITION orders_2026_02 CONCURRENTLY;
 DROP TABLE orders_2026_02;</code></pre>
-<p>Seedha <code>DROP TABLE</code> kisi partition pe parent ko ek pal ke liye lock karta hai aur chal rahi queries ka wait karta hai. <code>CONCURRENTLY</code> se ye bach jaata hai; wo transaction ke andar nahi chal sakta aur default partition hone pe mana kar deta hai. Detach hone ke baad wo ek saadharan table hai &mdash; chaaho to archive ki tarah rakh lo.</p>
+<p>A plain <code>DROP TABLE</code> on a partition locks the parent for a moment and waits for running queries. <code>CONCURRENTLY</code> avoids that; it can't run in a transaction and is refused when a default partition exists. After detaching it is an ordinary table &mdash; keep it as an archive if you like.</p>
 
-<h4>Writes roke bina index add karo</h4>
+<h4>Add an index without blocking writes</h4>
 <pre><code>CREATE INDEX orders_customer_idx ON ONLY orders (customer_id);   -- empty
 CREATE INDEX CONCURRENTLY orders_2026_03_customer_idx
   ON orders_2026_03 (customer_id);
 ALTER INDEX orders_customer_idx
   ATTACH PARTITION orders_2026_03_customer_idx;   -- repeat per partition</code></pre>
-<p>Parent pe seedha <code>CREATE INDEX</code> har partition pe banta hai aur poore waqt writes rokta hai, aur PostgreSQL 14 wahan <code>CONCURRENTLY</code> leta hi nahi. Isliye har chunk alag banao aur attach karo; aakhri attach hote hi parent ka index valid ho jaata hai, aur baad ke partitions ko ye apne aap mil jaata hai.</p>
+<p>A plain <code>CREATE INDEX</code> on the parent builds on every partition and blocks writes throughout, and PostgreSQL 14 won't take <code>CONCURRENTLY</code> there. So build each piece separately and attach it; when the last is attached the parent's index is valid, and later partitions get it automatically.</p>
 
-<h4>Check karo ki pruning ho rahi hai</h4>
+<h4>Check that pruning happens</h4>
 <pre><code>EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF)
 SELECT * FROM orders
 WHERE created_at &gt;= to_timestamp('2026-04-10', 'YYYY-MM-DD');
@@ -175,69 +177,69 @@ WHERE created_at &gt;= to_timestamp('2026-04-10', 'YYYY-MM-DD');
    Subplans Removed: 1          &lt;- March, pruned at run time
    -&gt;  Seq Scan on orders_2026_04 orders_1
    -&gt;  Seq Scan on orders_2026_05 orders_2</code></pre>
-<p>Plan me jitne partitions hain, unhe apne paas wale partitions se gino. <code>Subplans Removed</code> run-time pruning hai, yahan isliye kyunki date ek function se aayi. Jis <code>Append</code> ke neeche <em>har</em> partition ho, uska matlab pruning hui hi nahi &mdash; aam taur pe key ke upar koi function lipta hota hai, jaise <code>date_trunc('month', created_at)</code>. Uski jagah seedhi range likho.</p>
+<p>Count the partitions in the plan against the ones you have. <code>Subplans Removed</code> is run-time pruning, here because the date came from a function. An <code>Append</code> with <em>every</em> partition under it means no pruning at all &mdash; usually a function wrapped around the key, like <code>date_trunc('month', created_at)</code>. Write a plain range instead.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Key ke saath fast vs uske bina slow.</strong> 12 partitions wale laptop test me user ID se lookup ne 12 indexes me 48 pages padhe. Wahi lookup ek plain table pe 4 padhta hai.</li>
-<li><strong>Clean-up aasaan vs ek job jo bhoolni nahi chahiye.</strong> Mahina girana turant hai; badle me naye partitions time pe hone chahiye warna inserts fail ho jaate hain.</li>
-<li><strong>Chhote indexes vs limited unique rules.</strong> Har index chhota hai, par unique rule me partition key honi hi chahiye, toh date se partition karne pe &ldquo;ye email poore table me unique hai&rdquo; enforce nahi kiya ja sakta.</li>
-<li><strong>Ye koi general speed-up nahi hai.</strong> Ek mahine ki rows ginne me dono tareekon me lagbhag barabar time laga, kyunki plain table pe achha index tha. Faayda clean-up aur chhote busy index me hai, single queries me nahi.</li>
-<li><strong>Palatna mushkil hai.</strong> Key aur split banate waqt hi tay ho jaate hain; dono me se kuch badalna matlab naya table aur har row ko hilana.</li>
+<li><strong>Fast with the key vs slower without it.</strong> In a laptop test with 12 partitions, a lookup by user ID read 48 pages across 12 indexes. The same lookup on one plain table read 4.</li>
+<li><strong>Easy clean-up vs a job you must not forget.</strong> Dropping a month is instant; in return, new partitions must exist on time or inserts fail.</li>
+<li><strong>Small indexes vs limited unique rules.</strong> Each index is small, but a unique rule must include the partition key, so &ldquo;this email is unique across the table&rdquo; can't be enforced when you partition by date.</li>
+<li><strong>Not a general speed-up.</strong> Counting one month's rows took about the same time either way, because the plain table had a good index. The payoff is clean-up and a small busy index, not single queries.</li>
+<li><strong>Hard to undo.</strong> The key and the split are fixed at creation; changing either means a new table and moving every row.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<h4>Ye fit baithta hai jab</h4>
+<h4>Signals that it fits</h4>
 <ul>
-<li>Table server ki memory se bada ho, ya us taraf badh raha ho.</li>
-<li>Lagbhag har query ek hi column pe filter karti ho, koi date ya tenant.</li>
-<li>Naya data busy ho aur purana shayad hi padha jaata ho.</li>
+<li>The table is bigger than the server's memory, or heading there.</li>
+<li>Nearly every query filters on the same column, a date or a tenant.</li>
+<li>Recent data is busy, old data rarely read.</li>
 </ul>
 
-<h4>Zaroorat nahi hai jab</h4>
+<h4>When you don't need it</h4>
 <ul>
-<li>Table aur uske indexes memory me fit ho jaate hain &mdash; sahi index wala plain table simpler bhi hai aur utna hi fast.</li>
-<li>Queries table tak kai raaston se pahunchti hain aur koi column common nahi, toh zyadatar har partition padhti hain.</li>
-<li>Tujhe non-key column pe unique rule chahiye.</li>
-<li>Ek machine na data rakh paa rahi ho na writes le paa rahi ho &mdash; wo sharding hai.</li>
+<li>The table and its indexes fit in memory &mdash; a plain table with the right index is simpler and just as fast.</li>
+<li>Queries reach the table many ways with no column in common, so most read every partition.</li>
+<li>You need a unique rule on a non-key column.</li>
+<li>One machine can't hold the data or take the writes &mdash; that is sharding.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Queries me key chhod dena.</strong> Har partition padha jaata hai, aur table pehle se slow ho jaata hai.</li>
-<li><strong>Key ko function me lapet dena.</strong> <code>date_trunc('month', created_at) = ...</code> pruning rok deta hai. Seedhi range use karo.</li>
-<li><strong>Agla partition bhool jaana.</strong> Pehli taareekh ki aadhi raat ko har insert fail hone lagta hai. Pehle se bana ke rakho, aur do se kam future partitions bachne pe alert karo.</li>
-<li><strong>Ise default partition se chhupa dena.</strong> Rows chupchaap jamti rehti hain, aur baad me asli partition ban hi nahi paata kyunki uski rows default me padi hain. Pehle unhe nikalna padta hai.</li>
-<li><strong>Bahut zyada partitions.</strong> Das saal ka daily matlab 3,650 tables. Tens ya kuch sau pe nishana rakho.</li>
+<li><strong>Leaving the key out of queries.</strong> Every partition is read, and the table is slower than before.</li>
+<li><strong>Wrapping the key in a function.</strong> <code>date_trunc('month', created_at) = ...</code> stops pruning. Use a plain range.</li>
+<li><strong>Forgetting the next partition.</strong> At midnight on the first, every insert fails. Create them ahead, and alert when fewer than two future ones exist.</li>
+<li><strong>Using a default partition to hide that.</strong> Rows pile up quietly, and later the real partition can't be created because its rows sit in the default. You must move them out first.</li>
+<li><strong>Too many partitions.</strong> Daily for ten years is 3,650 tables. Aim for tens or a few hundred.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 <ul>
-<li><strong>Partitioning vs sharding?</strong> Dono table ko key se baantte hain. Partitions usi database ke tables hain; shards alag machines pe. Partitioning bade table ko sambhalne layak banata hai, sharding capacity badhata hai.</li>
-<li><strong>Partition pruning kya hai?</strong> Planner query ki conditions ko har range se compare karta hai aur jo match kar hi nahi sakte unhe skip kar deta hai. Iske liye partition key pe filter chahiye.</li>
-<li><strong>Key kaise chunoge?</strong> Wo column jis pe zyadatar queries filter karti hain, aur jo ye bhi tay karta ho ki data purana kab hota hai. Time-based data ke liye timestamp.</li>
-<li><strong>Primary key me partition key kyun honi chahiye?</strong> Koi index sab partitions pe nahi failta, isliye uniqueness sirf ek partition ke andar check ho sakti hai.</li>
+<li><strong>Partitioning vs sharding?</strong> Both split a table by a key. Partitions are tables in the same database; shards are on different machines. Partitioning makes a big table manageable, sharding adds capacity.</li>
+<li><strong>What is partition pruning?</strong> The planner compares the query's conditions with each range and skips what can't match. It needs a filter on the partition key.</li>
+<li><strong>How do you pick the key?</strong> The column most queries filter on, which also decides when data gets old. For time-based data, the timestamp.</li>
+<li><strong>Why must the primary key include the partition key?</strong> No index spans all partitions, so uniqueness can only be checked inside one.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Update key hi badal de to?</strong> PostgreSQL row ko hila deta hai: andar se ek delete plus ek insert.</li>
-<li><strong>Jo table pehle se huge hai use partition karna?</strong> Jagah pe nahi ho sakta. Naya partitioned table banao, rows batches me copy karo, naam swap kar do.</li>
+<li><strong>An update changes the key?</strong> PostgreSQL moves the row: a delete plus an insert underneath.</li>
+<li><strong>Partitioning a table that is already huge?</strong> Not in place. Build a new partitioned table, copy rows in batches, swap the names.</li>
 </ul>
 
 <h4>How it fits a bigger design</h4>
-<p>Partitioning &ldquo;ye table hamesha badhta rahega&rdquo; ka jawab hai. Bolo ki wo kis se split hua hai aur purana data jaata kaise hai: &ldquo;events mahine se partitioned hain, aur saal se purane partitions hum drop kar dete hain.&rdquo; Ye sharding se pehle aata hai &mdash; aur jab shard karoge, tab bhi har shard aksar time se partition karta hi rehta hai.</p>
+<p>Partitioning answers &ldquo;this table grows forever&rdquo;. Say what it is split by and how old data leaves: &ldquo;events are partitioned by month, and we drop partitions older than a year.&rdquo; It comes before sharding &mdash; and when you do shard, each shard often still partitions by time.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Partitioning ek table ko usi database ke chhote tables me baantta hai. App phir bhi ek hi table name use karta hai.</li>
-<li>Parent me rows nahi hoti, sirf rules. Har partition apne index wala normal table hai.</li>
-<li>Insert us partition me jaata hai jiski range key se match kare, warna fail ho jaata hai.</li>
-<li>Partition pruning un partitions ko skip karti hai jo match kar hi nahi sakte, aur iske liye key pe seedhi condition chahiye. Bina uske query har partition padhti hai, aur plain table se bhi slow ho sakti hai.</li>
-<li>Range time-based data ke liye, list fixed groups ke liye, hash un equal chunks ke liye jinhe tu age out nahi kar sakta.</li>
-<li>Purana data hatana matlab ek detach aur ek drop: turant, aur disk bhi wapas milti hai. <code>DELETE</code> slow hai aur kuch free nahi karta.</li>
-<li>Unique rule me partition key honi chahiye, kyunki koi index sab partitions pe nahi failta.</li>
-<li>Naye partitions unki rows aane se pehle maujood hone chahiye, aur hazaaron partitions query planning slow kar dete hain.</li>
-<li>Partitioning capacity nahi badhati. Jab ek machine kaafi na ho, wo sharding hai.</li>
+<li>Partitioning splits one table into smaller tables in the same database. The app still uses one table name.</li>
+<li>The parent holds no rows, only the rules. Each partition is a normal table with its own index.</li>
+<li>An insert goes to the partition whose range matches the key, or fails if none does.</li>
+<li>Partition pruning skips partitions that can't match, and needs a plain condition on the key. A query without it reads every partition, and can be slower than a plain table.</li>
+<li>Range suits time-based data, list fixed groups, hash even pieces you can't age out.</li>
+<li>Removing old data is a detach and a drop: instant, and it frees disk. A <code>DELETE</code> is slow and frees nothing.</li>
+<li>A unique rule must include the partition key, because no index spans all partitions.</li>
+<li>New partitions must exist before their rows arrive, and thousands slow query planning.</li>
+<li>Partitioning adds no capacity. When one machine is not enough, that is sharding.</li>
 </ul>

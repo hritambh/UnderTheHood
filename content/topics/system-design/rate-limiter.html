@@ -1,6 +1,6 @@
 <!--
 title: Rate Limiter
-summary: Har API ke aage baithi wo cheez jo do millisecond me ek sawaal ka jawab deti hai: is caller ne kaafi le liya kya? Ek counter jiske saath ek deadline hai, pachaas servers ke beech shared, aur jo kabhi khud wahi outage nahi banna chahiye jisse bachne ke liye wo banaya gaya tha.
+summary: The thing in front of every API that answers one question in two milliseconds: has this caller had enough? A counter with a deadline, shared by fifty servers, that must never become the outage it was built to prevent.
 category: Traffic
 order: 90
 related: cache-service, caching-and-invalidation, redis-persistence, load-balancer, authentication-authorisation
@@ -8,59 +8,59 @@ tags: concept/System Design, concept/Rate Limiting, tech/Redis, role/Interview
 -->
 
 <!-- section: problem -->
-<p>Har public API ke docs me ek line hoti hai jaise &ldquo;per key 100 requests a minute&rdquo;. Usse upar gaya to tujhe <code>429 Too Many Requests</code> milta hai aur ek <code>Retry-After</code> header jo batata hai ki kab wapas aana hai.</p>
-<p>Wajah fairness nahi hai, survival hai. Ek kharab loop wala client das hazaar achhe clients ki capacity kha sakta hai. Stripe, GitHub aur Cloudflare sab aise limits publish karte hain. Hum wahi component bana rahe hain jo in limits ko enforce karta hai, aur company ki har service use share karti hai.</p>
-<p class="note">One-line version: rate limiter ek counter hai jiske saath ek deadline hai. Poora design isi baare me hai ki wo counter rehta kahan hai aur use chhoone ki ijaazat kiski hai.</p>
+<p>Every public API has a line in its docs like &ldquo;100 requests a minute per key&rdquo;. Go over it and you get <code>429 Too Many Requests</code> and a <code>Retry-After</code> header telling you when to come back.</p>
+<p>The reason is not fairness, it is survival. One client with a bad loop can use the capacity of ten thousand good ones. Stripe, GitHub and Cloudflare all publish limits like this. We are building the component that enforces them, shared by every service in the company.</p>
+<p class="note">One-line version: a rate limiter is a counter with a deadline. The entire design is about where that counter lives and who is allowed to touch it.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Ek request ke liye allow ya deny bolo, API key, user id ya IP ke hisaab se.</li>
-<li>Har rule ke liye alag limit rakho: search pe 100 a minute, password reset pe 5 an hour.</li>
-<li>Caller ko response headers me batao ki kitna bacha hai aur retry kab karna hai.</li>
-<li>Operator ko bina deploy kiye limit badalne do.</li>
-<li>Poore fleet ke across ginno, taki 50 servers pe ja raha client bhi ek hi budget le.</li>
+<li>Answer allow or deny for one request, keyed by API key, user id or IP.</li>
+<li>Hold different limits per rule: 100 a minute on search, 5 an hour on password reset.</li>
+<li>Tell the caller what is left and when to retry, in response headers.</li>
+<li>Let an operator change a limit without a deploy.</li>
+<li>Count across the whole fleet, so a client hitting 50 servers still gets one budget.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast:</strong> 99th percentile pe 2 ms se kam add kare. Ye har ek request se pehle chalta hai.</li>
-<li><strong>Toot jaaye to bhi bina nuksaan ke:</strong> limiter down ho to normal traffic chalta rahe. Ye khud kabhi outage nahi banna chahiye.</li>
-<li><strong>Cheap:</strong> per request ek network round trip, teen nahi.</li>
-<li><strong>Itna accurate ki kaam chal jaaye:</strong> 100 ki limit pe 105 nikal gaye to chalega. 1,000 nikal gaye to nahi.</li>
-<li><strong>Bursts ke saath dostana:</strong> shaant pada client apna bachaya hua budget ek saath kharch kar sakta hai. Asli clients bursts me hi aate hain.</li>
+<li><strong>Fast:</strong> under 2 ms added at the 99th percentile. It runs before every single request.</li>
+<li><strong>Harmless when broken:</strong> if the limiter is down, normal traffic flows. It must never be the outage.</li>
+<li><strong>Cheap:</strong> one network round trip per request, not three.</li>
+<li><strong>Accurate enough:</strong> letting 105 through on a limit of 100 is fine. Letting 1,000 through is not.</li>
+<li><strong>Burst-friendly:</strong> a quiet client may spend saved-up budget in one go. Real clients come in bursts.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Billing quotas.</strong> &ldquo;Is mahine 10,000 calls, uske baad invoice&rdquo; exact aur durable hona chahiye. Wo ek ledger hai, aisa counter nahi jise kho dene me tujhe koi dikkat na ho.</li>
-<li><strong>Bot detection.</strong> Caller asal me <em>hai kaun</em>, ye decide karna WAF ka kaam hai.</li>
-<li><strong>Queueing.</strong> Limit se upar wali requests hum reject karte hain. Unhe pakad ke slowly-slowly chhodna traffic shaping hai, aur wo problem chhupa deta hai.</li>
-<li><strong>Network floods.</strong> Volumetric attack hum tak pahunchta hi nahi. Wo edge provider ka kaam hai.</li>
+<li><strong>Billing quotas.</strong> &ldquo;10,000 calls this month, then we invoice you&rdquo; must be exact and durable. That is a ledger, not a counter you are happy to lose.</li>
+<li><strong>Bot detection.</strong> Deciding <em>who</em> a caller really is belongs in a WAF.</li>
+<li><strong>Queueing.</strong> We reject over-limit requests. Holding them and releasing them slowly is traffic shaping, and it hides the problem.</li>
+<li><strong>Network floods.</strong> A volumetric attack never reaches us. That is the edge provider&rsquo;s job.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, sab made up: poore fleet pe 20,000 requests per second, peak 3&times;, kisi bhi ek minute me 2 million alag-alag callers active, per counter 100 bytes, ek decision log karne ke 80 bytes.</p>
+<p><strong>Assumptions</strong>, made up: 20,000 requests a second across the fleet, peak 3&times;, 2 million distinct callers active in any minute, 100 bytes per counter, 80 bytes to log one decision.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
-<tr><td>Per second checks</td><td>20,000 average, 3&times; peak</td><td>peak pe <strong>60,000/s</strong></td></tr>
-<tr><td>Per write reads</td><td>Har check padhta bhi hai aur likhta bhi hai</td><td><strong>1 : 1</strong></td></tr>
+<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><td>Checks a second</td><td>20,000 average, 3&times; peak</td><td><strong>60,000/s</strong> at peak</td></tr>
+<tr><td>Reads per write</td><td>Every check reads and writes</td><td><strong>1 : 1</strong></td></tr>
 <tr><td>Counter memory</td><td>2m active &times; 100 bytes</td><td><strong>200 MB</strong></td></tr>
-<tr><td>Hamesha ke liye store</td><td>Counters expire ho jaate hain; rules 20 rows hain</td><td><strong>Kuch nahi</strong></td></tr>
-<tr><td>Agar hum har decision log karein</td><td>20,000 &times; 86,400 &times; 80 bytes</td><td><strong>138 GB ek din ka</strong>, 50 TB saal ka</td></tr>
+<tr><td>Stored for ever</td><td>Counters expire; rules are 20 rows</td><td><strong>Nothing</strong></td></tr>
+<tr><td>If we logged every decision</td><td>20,000 &times; 86,400 &times; 80 bytes</td><td><strong>138 GB a day</strong>, 50 TB a year</td></tr>
 </table></div>
 
-<p>1 to 1 ka ratio hi ise is track ki baaki har cheez se alag banata hai. Yahan cache karne ke liye koi read-heavy path hai hi nahi, kyunki har read usi cheez ko badal deti hai jo usne abhi padhi thi. Aur aakhri row batati hai ki decisions sample kyun kiye jaate hain, log nahi: saal ke 50 TB sirf baar-baar ye record karne ke liye ki kuch hua hi nahi.</p>
+<p>The 1 to 1 ratio is what makes this different from everything else in this track. There is no read-heavy path to cache, because every read changes the thing it just read. And the last row is why decisions are sampled, not logged: 50 TB a year to record, over and over, that nothing happened.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
-<tr><td><code>POST /v1/check</code></td><td>Rule id, caller key, cost</td><td>Allowed, kitna bacha, retry me kitne second</td></tr>
-<tr><td><code>GET /v1/rules</code></td><td>&mdash;</td><td>Har rule, ek version ke saath</td></tr>
-<tr><td><code>PUT /v1/rules/{id}</code></td><td>Limit, window, burst, scope</td><td>Rule, ek naye version ke saath</td></tr>
-<tr><td><code>DELETE /v1/rules/{id}</code></td><td>&mdash;</td><td><code>204</code>; rule enforce hona band ho jaata hai</td></tr>
-<tr><td><code>GET /v1/callers/{key}</code></td><td>&mdash;</td><td>Abhi ke counters, support ke dekhne ke liye</td></tr>
+<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
+<tr><td><code>POST /v1/check</code></td><td>Rule id, caller key, cost</td><td>Allowed, how many left, seconds to retry</td></tr>
+<tr><td><code>GET /v1/rules</code></td><td>&mdash;</td><td>Every rule, with a version</td></tr>
+<tr><td><code>PUT /v1/rules/{id}</code></td><td>Limit, window, burst, scope</td><td>The rule, with a new version</td></tr>
+<tr><td><code>DELETE /v1/rules/{id}</code></td><td>&mdash;</td><td><code>204</code>; the rule stops being enforced</td></tr>
+<tr><td><code>GET /v1/callers/{key}</code></td><td>&mdash;</td><td>Current counters, for support to look at</td></tr>
 </table></div>
 
 <pre><code># what the caller who went over actually sees
@@ -71,13 +71,13 @@ RateLimit-Reset: 24
 Retry-After: 24</code></pre>
 
 <ul>
-<li><strong>Headers success pe bhi bhejo</strong>, sirf <code>429</code> pe nahi. Jis client ko dikh raha hai ki uske paas 7 bache hain, wo khud se slow ho sakta hai. Jise sirf zero pe pata chalta hai, wo nahi.</li>
-<li><strong><code>Retry-After</code> optional nahi hai.</strong> Uske bina har blocked client turant retry karta hai, aur jo limiter retry storm shuru kara de usne cheezein aur bigaad di.</li>
-<li><strong>Cost se ek endpoint das ka gin sakta hai.</strong> 30 second chalne wali report ki cost ek key lookup jitni nahi honi chahiye.</li>
+<li><strong>Send the headers on success too</strong>, not only on a <code>429</code>. A client that can see it has 7 left can slow down on its own. One that only learns at zero cannot.</li>
+<li><strong><code>Retry-After</code> is not optional.</strong> Without it every blocked client retries immediately, and a limiter that triggers a retry storm has made things worse.</li>
+<li><strong>Cost lets one endpoint count as ten.</strong> A report that runs for 30 seconds should not cost the same as a key lookup.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>Redis</strong> counters rakhta hai. Usme per-key expiry built in hai, wo atomic maths ek hi round trip me kar leta hai, aur restart pe saare counters kho jaane ki cost ek window ki zyada udaarta hai &mdash; data nahi. <strong>PostgreSQL</strong> rules rakhta hai: 20 rows, insaanon ke edit kiye hue, har pod ki memory me padhe jaate hain aur har 10 second me refresh hote hain. Counters ka kuch bhi durable nahi hai, aur ye jaan-bujh ke hai.</p>
+<p><strong>Redis</strong> holds the counters. It has per-key expiry built in, it does atomic maths in one round trip, and losing every counter on a restart costs one window of over-permissiveness &mdash; not data. <strong>PostgreSQL</strong> holds the rules: 20 rows, edited by humans, read into each pod&rsquo;s memory and refreshed every 10 seconds. Nothing about the counters is durable, and that is on purpose.</p>
 
 <pre><code>-- rules live in PostgreSQL: tiny, human-edited, versioned
 CREATE TABLE rules (
@@ -96,11 +96,11 @@ rl:search:ak_19f  ->  { tokens: 37.5, ts: 1764051000.412 }
 # the TTL is twice the refill time, so idle callers clean themselves up
 EXPIRE rl:search:ak_19f 120</code></pre>
 
-<p>Per caller do fields, timestamps ki list nahi. Yahi choice agla section hai, aur yahi 200 MB aur 20 GB ka farak hai.</p>
+<p>Two fields per caller, not a list of timestamps. That choice is the next section, and it is the difference between 200 MB and 20 GB.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="Clients ek API gateway tak aate hain jo limiter ko apne andar hi chalata hai. Gateway counter ke liye har request pe ek Redis call karta hai, rules service se (jiske peeche PostgreSQL hai) har das second me rules kheenchta hai, aur allowed requests ko backend services tak bhejta hai jabki mana ki gayi requests ko 429 deta hai.">
+<svg viewBox="0 0 640 300" role="img" aria-label="Clients reach an API gateway that runs the limiter inside itself. The gateway makes one Redis call per request for the counter, pulls rules from a rules service backed by PostgreSQL every ten seconds, and forwards allowed requests to the backend services while answering denied ones with 429.">
 <defs>
 <marker id="ah-rl-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-rl-arch-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
@@ -108,20 +108,20 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 
 <rect x="8" y="116" width="106" height="64" rx="8" class="box"/>
 <text x="61" y="142" text-anchor="middle" class="lbl">Clients</text>
-<text x="61" y="160" text-anchor="middle" class="sub">peak pe 60,000/s</text>
+<text x="61" y="160" text-anchor="middle" class="sub">60,000/s at peak</text>
 
 <rect x="146" y="110" width="156" height="76" rx="8" class="box hi"/>
 <text x="224" y="138" text-anchor="middle" class="lbl">API gateway</text>
-<text x="224" y="156" text-anchor="middle" class="sub">limiter yahin chalta hai,</text>
-<text x="224" y="172" text-anchor="middle" class="sub">ek hop door nahi</text>
+<text x="224" y="156" text-anchor="middle" class="sub">the limiter runs here,</text>
+<text x="224" y="172" text-anchor="middle" class="sub">not one hop away</text>
 
 <rect x="338" y="14" width="152" height="62" rx="8" class="box hi"/>
 <text x="414" y="40" text-anchor="middle" class="lbl">Redis</text>
-<text x="414" y="58" text-anchor="middle" class="sub">per caller ek key</text>
+<text x="414" y="58" text-anchor="middle" class="sub">one key per caller</text>
 
 <rect x="338" y="218" width="152" height="62" rx="8" class="box"/>
 <text x="414" y="244" text-anchor="middle" class="lbl">Rules + PostgreSQL</text>
-<text x="414" y="262" text-anchor="middle" class="sub">20 rows, har 10 s pe</text>
+<text x="414" y="262" text-anchor="middle" class="sub">20 rows, pulled every 10 s</text>
 
 <rect x="506" y="110" width="126" height="76" rx="8" class="box"/>
 <text x="569" y="142" text-anchor="middle" class="lbl">Backend</text>
@@ -138,20 +138,20 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 </svg>
 </div>
 
-<p><strong>Ek allowed request</strong>: gateway ke paas rules pehle se memory me hain, toh wo key <code>rl:search:ak_19f</code> banata hai, Redis pe ek script chalata hai, wapas milta hai &ldquo;haan, 37 bache hain&rdquo;, headers add karta hai aur backend ko aage bhej deta hai. Ek round trip, lagbhag aadha millisecond.</p>
-<p><strong>Ek denied request</strong>: wahi call, alag jawab. Gateway <code>429</code> aur <code>Retry-After</code> ke saath wapas kar deta hai aur kisi backend service ko chhoota hi nahi. <strong>Rule change</strong> PostgreSQL me likha jaata hai, aur har gateway use 10 second ke andar utha leta hai &mdash; na deploy, aur na hot path pe rules service ko koi call.</p>
+<p><strong>An allowed request</strong>: the gateway already has the rules in memory, so it builds the key <code>rl:search:ak_19f</code>, runs one script against Redis, gets back &ldquo;yes, 37 left&rdquo;, adds the headers and forwards to the backend. One round trip, about half a millisecond.</p>
+<p><strong>A denied request</strong>: same call, different answer. The gateway returns <code>429</code> with <code>Retry-After</code> and never touches a backend service. <strong>A rule change</strong> is written to PostgreSQL, and every gateway picks it up within 10 seconds &mdash; no deploy, and no call to the rules service on the hot path.</p>
 
 <!-- section: deepDives -->
-<h4>Ginti kis window me karoge?</h4>
+<h4>Which window do you count in?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 200" role="img" aria-label="Ek minute ki fixed window me caller boundary se thoda pehle sau requests bhej sakta hai aur thoda baad me sau aur, toh do second ke andar do sau aa jaati hain jabki dono windows ne limit maani thi.">
+<svg viewBox="0 0 640 200" role="img" aria-label="A fixed window of one minute lets a caller send one hundred requests just before the boundary and one hundred just after, so two hundred arrive within two seconds while both windows obeyed the limit.">
 <rect x="110" y="42" width="220" height="48" rx="6" class="box faintbox"/>
 <text x="220" y="62" text-anchor="middle" class="lbl">11:58 window</text>
-<text x="220" y="80" text-anchor="middle" class="sub">100 use, sab end me</text>
+<text x="220" y="80" text-anchor="middle" class="sub">100 used, all at the end</text>
 
 <rect x="330" y="42" width="220" height="48" rx="6" class="box faintbox"/>
 <text x="440" y="62" text-anchor="middle" class="lbl">11:59 window</text>
-<text x="440" y="80" text-anchor="middle" class="sub">100 use, sab start me</text>
+<text x="440" y="80" text-anchor="middle" class="sub">100 used, all at the start</text>
 
 <line x1="30" y1="110" x2="610" y2="110" class="arr dim"/>
 <line x1="110" y1="102" x2="110" y2="118" class="arr"/>
@@ -162,21 +162,21 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 <text x="550" y="134" text-anchor="middle" class="sub">12:00:00</text>
 
 <rect x="296" y="150" width="68" height="26" rx="4" class="box warn"/>
-<text x="330" y="167" text-anchor="middle" class="sub">2 s me 200</text>
-<text x="330" y="192" text-anchor="middle" class="sub">limit thi 100 per minute, aur dono windows ne maani</text>
+<text x="330" y="167" text-anchor="middle" class="sub">200 in 2 s</text>
+<text x="330" y="192" text-anchor="middle" class="sub">the limit was 100 a minute, and both windows obeyed it</text>
 </svg>
 </div>
 
 <div class="table-wrap"><table>
-<tr><th>Ginne ka tareeka</th><th>Per caller memory</th><th>Problem</th></tr>
-<tr><td>Fixed window</td><td>Ek number</td><td>Har boundary ke aas-paas limit se dugna, jaisa upar hai</td></tr>
-<tr><td>Timestamps ka sliding log</td><td>Per request ek entry</td><td>Exact hai, aur per caller 100 entries: 200 MB ki jagah 20 GB</td></tr>
-<tr><td>Sliding window counter</td><td>Do number</td><td>Achha hai, par bursts ko tab bhi smooth kar deta hai jab tujhe wo chahiye the</td></tr>
-<tr><td>Token bucket</td><td>Do number</td><td>Bursts ek setting hain, accident nahi</td></tr>
+<tr><th>Way to count</th><th>Memory per caller</th><th>Problem</th></tr>
+<tr><td>Fixed window</td><td>One number</td><td>Twice the limit around every boundary, as above</td></tr>
+<tr><td>Sliding log of timestamps</td><td>One entry per request</td><td>Exact, and 100 entries per caller: 20 GB instead of 200 MB</td></tr>
+<tr><td>Sliding window counter</td><td>Two numbers</td><td>Good, but it smooths bursts away even when you wanted them</td></tr>
+<tr><td>Token bucket</td><td>Two numbers</td><td>Bursts are a setting, not an accident</td></tr>
 </table></div>
 
 <div class="diagram">
-<svg viewBox="0 0 640 190" role="img" aria-label="Ek token bucket ek steady rate se bharta rehta hai, burst size tak. Har request ek token leti hai, aur jis request ko bucket khaali milta hai usse 429 ke saath mana kar diya jaata hai.">
+<svg viewBox="0 0 640 190" role="img" aria-label="A token bucket refills at a steady rate up to a burst size. Each request takes one token, and a request that finds the bucket empty is rejected with 429.">
 <defs><marker id="ah-rl-bucket" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <text x="20" y="60" class="sub">refill</text>
 <text x="20" y="78" class="sub">100 tokens</text>
@@ -184,20 +184,20 @@ EXPIRE rl:search:ak_19f 120</code></pre>
 <line x1="112" y1="76" x2="248" y2="76" class="arr" marker-end="url(#ah-rl-bucket)"/>
 <rect x="252" y="36" width="150" height="112" rx="8" class="box"/>
 <rect x="258" y="98" width="138" height="44" rx="4" class="box hi"/>
-<text x="327" y="126" text-anchor="middle" class="sub">37 tokens bache</text>
-<text x="327" y="28" text-anchor="middle" class="sub">burst 100: zyada se zyada itna</text>
+<text x="327" y="126" text-anchor="middle" class="sub">37 tokens left</text>
+<text x="327" y="28" text-anchor="middle" class="sub">burst 100: the most you may save up</text>
 <line x1="402" y1="76" x2="520" y2="76" class="arr" marker-end="url(#ah-rl-bucket)"/>
-<text x="462" y="62" text-anchor="middle" class="sub">per request 1</text>
+<text x="462" y="62" text-anchor="middle" class="sub">1 per request</text>
 <text x="536" y="72" class="lbl">allowed</text>
 <text x="536" y="112" class="lbl">429</text>
-<text x="462" y="112" text-anchor="middle" class="sub">bucket khaali</text>
+<text x="462" y="112" text-anchor="middle" class="sub">empty bucket</text>
 </svg>
 </div>
 
-<p>Hum token bucket lenge. Per caller do numbers, koi boundary wala chakkar nahi, aur jo client das minute shaant pada tha wo apna bachaya hua budget ek saath kharch kar sakta hai &mdash; jaan-bujh ke, ek setting ki tarah, window ke kinare pe hone wale accident ki tarah nahi.</p>
+<p>We take the token bucket. Two numbers per caller, no boundary trick, and a client that was quiet for ten minutes can spend its saved budget in one go &mdash; on purpose, as a setting, instead of by accident at a window edge.</p>
 
-<h4>Pachaas gateways ke across ye atomic kaise hai?</h4>
-<p>Counter padho, decide karo, wapas likho: pachaason pods ek hi waqt pe 99 padhte hain, sab haan bolte hain, aur 100 ki limit pe 50 requests nikal jaati hain. <code>INCR</code> plus <code>EXPIRE</code> do commands hain, aur jo pod unke beech mar jaata hai wo ek aisi key chhod jaata hai jo kabhi expire hi nahi hoti. Isliye poora check ek hi script hai, jise Redis beech me kuch aane diye bina chalata hai.</p>
+<h4>How is it atomic across fifty gateways?</h4>
+<p>Read the counter, decide, write it back: fifty pods all read 99 at the same moment, all say yes, and 50 requests pass a limit of 100. <code>INCR</code> plus <code>EXPIRE</code> is two commands, and a pod that dies between them leaves a key that never expires. So the check is one script, which Redis runs with nothing in between.</p>
 
 <pre><code>-- token_bucket.lua, run by Redis itself. KEYS[1] is the caller's bucket.
 local rate, burst, cost = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
@@ -215,82 +215,82 @@ redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)
 redis.call('EXPIRE', KEYS[1], math.ceil(burst / rate) * 2)
 return { ok and 1 or 0, math.floor(tokens) }</code></pre>
 
-<p>Lua isliye hai kyunki Redis yahi chalata hai. Do details apni jagah kama ke baithi hain. Clock Redis se aata hai, toh fast ghadi wala gateway apne liye muft tokens nahi chhaap sakta. Aur <code>EXPIRE</code> usi script ke andar hai, toh idle caller ki key hamesha chali jaati hai &mdash; aisa koi raasta hai hi nahi jahan key likhi jaaye aur uski expiry na lage.</p>
+<p>It is Lua because that is what Redis runs. Two details earn their place. The clock comes from Redis, so a gateway with a fast clock cannot mint itself free tokens. And the <code>EXPIRE</code> sits inside the same script, so an idle caller&rsquo;s key always goes away &mdash; there is no path where a key is written and its expiry is not.</p>
 
-<h4>Redis mar jaaye to kya hota hai?</h4>
-<p>Jo limiter fail closed hota hai wo ek cache problem ko poore outage me badal deta hai &mdash; theek wahi cheez jisse bachne ke liye wo exist karta hai. Isliye default fail open hai: allow karo, aur alarm bajao. Har pod ek local bucket bhi rakhta hai, jiska size rule ki limit divided by pod count hota hai, toh Redis ke bina fleet approximate to hai par nanga nahi.</p>
-<p>Exception khud rule me likhi hoti hai. <code>login</code> aur <code>password-reset</code> fail <em>closed</em> hote hain, kyunki credential-stuffing run ko bina gine jaane dena hi asli nuksaan hai, uska side effect nahi. Ek rule kis taraf fail karta hai, ye us rule ka ek column hai, poori service ki ek global setting nahi.</p>
+<h4>What happens when Redis dies?</h4>
+<p>A limiter that fails closed turns a cache problem into a full outage, which is exactly the thing it exists to prevent. So the default is fail open: allow, and raise an alarm. Each pod also keeps a local bucket sized at the rule&rsquo;s limit divided by the number of pods, so a fleet without Redis is loose but not naked.</p>
+<p>The exception is written into the rule itself. <code>login</code> and <code>password-reset</code> fail <em>closed</em>, because letting a credential-stuffing run through unmetered is the damage, not a side effect of it. Which way a rule fails is a column on that rule, not one global setting for the whole service.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalta hai</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 600,000 checks/s</td><td>Ek Redis node ka throughput</td><td>Redis CPU pinned; check latency 2 ms ke paar</td><td>Rate-limit key se shard karo. Har check theek ek key chhoota hai, toh koi operation shard ke paar nahi jaata</td></tr>
-<tr><td>10&times; &mdash; 2 GB counters ka</td><td>Kuch nahi. Ab bhi chhota hai</td><td>&mdash;</td><td>Memory nahi, eviction rate pe nazar rakho</td></tr>
-<tr><td>100&times; &mdash; 6m checks/s</td><td>Khud round trip. Har request pe aadha millisecond</td><td>Gateway latency pe Redis ka wait haavi ho jaata hai</td><td>Tokens blocks me lease karo: ek pod ek baar me 50 maangta hai aur unhe locally kharch karta hai. Pachaas guna kam calls, ginti thodi approximate</td></tr>
-<tr><td>100&times; &mdash; ek bahut bada customer</td><td>Us caller ki ek hi key, ek hi shard pe</td><td>Ek shard garam aur baaki khaali baithe hain</td><td>Key ko 10 sub-buckets me baant do, har ek ko limit ka dasvaan hissa</td></tr>
-<tr><td>100&times; &mdash; 10,000 gateway pods</td><td>Har pod har 10 s me 20 rules ke liye poll kar raha hai</td><td>PostgreSQL pe lagatar bekaar ka load</td><td>Rule changes Redis pub/sub pe push karo aur poll ko ek slow backstop ki tarah rehne do</td></tr>
+<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 600,000 checks/s</td><td>One Redis node&rsquo;s throughput</td><td>Redis CPU pinned; check latency past 2 ms</td><td>Shard by the rate-limit key. Every check touches exactly one key, so no operation crosses a shard</td></tr>
+<tr><td>10&times; &mdash; 2 GB of counters</td><td>Nothing. Still small</td><td>&mdash;</td><td>Watch the eviction rate, not memory</td></tr>
+<tr><td>100&times; &mdash; 6m checks/s</td><td>The round trip itself. Half a millisecond on every request</td><td>Gateway latency dominated by waiting on Redis</td><td>Lease tokens in blocks: a pod asks for 50 at a time and spends them locally. Fifty times fewer calls, slightly looser counting</td></tr>
+<tr><td>100&times; &mdash; one huge customer</td><td>That caller&rsquo;s single key, on one shard</td><td>One shard hot while the rest idle</td><td>Split the key into 10 sub-buckets, each with a tenth of the limit</td></tr>
+<tr><td>100&times; &mdash; 10,000 gateway pods</td><td>Every pod polling for 20 rules every 10 s</td><td>Steady pointless load on PostgreSQL</td><td>Push rule changes over Redis pub/sub and keep the poll as a slow backstop</td></tr>
 </table></div>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
-<tr><td>Ek Redis shard down</td><td>Normal rules ke liye kuch nahi</td><td>Us shard ki keys pe fail open, local per-pod bucket pe fallback, alarm</td></tr>
-<tr><td>Ek Redis shard down</td><td>Logins reject ho rahe hain</td><td>Auth rules fail closed hote hain. Asli users ko reject karna darwaza khula chhodne se behtar hai</td></tr>
-<tr><td>Rules database down</td><td>Kuch nahi</td><td>Har pod aakhri dekhe hue rules apne paas rakhta hai, bina kisi time limit ke. Changes karna band ho jaata hai, enforcement nahi</td></tr>
-<tr><td>Ek gateway pod ki clock drift kar jaaye</td><td>Kuch nahi</td><td>Script Redis ki clock padhta hai, toh pod ka apna time maths me aata hi nahi</td></tr>
-<tr><td>Beech check me ek pod crash ho jaaye</td><td>Ek request fail hoti hai</td><td>Token pehle hi kharch ho chuka tha. Budget ka ek token chala gaya aur kisi ko pata bhi nahi chalega</td></tr>
-<tr><td>Client <code>429</code> ignore karta rahe</td><td>Ab bhi <code>429</code></td><td>Lagataar kuch sau denials ke baad us key ko edge pe hi 60 second ke liye drop kar do, taki denials ki cost humein na uthani pade</td></tr>
-<tr><td>Ek minute me traffic teen guna</td><td>Limit paar karne wale callers blocked, baaki sab theek</td><td>Ye to system ka kaam karna hai. Dekhne wali cheez Redis hai, jise ab teen guna calls mil rahi hain</td></tr>
+<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
+<tr><td>A Redis shard down</td><td>Nothing, for normal rules</td><td>Fail open on the shard&rsquo;s keys, fall back to the local per-pod bucket, alarm</td></tr>
+<tr><td>A Redis shard down</td><td>Logins rejected</td><td>Auth rules fail closed. Rejecting real users beats leaving the door open</td></tr>
+<tr><td>Rules database down</td><td>Nothing</td><td>Every pod keeps the last rules it saw, indefinitely. Changes stop being possible, enforcement does not</td></tr>
+<tr><td>A gateway pod&rsquo;s clock drifts</td><td>Nothing</td><td>The script reads Redis&rsquo;s clock, so the pod&rsquo;s own time never enters the maths</td></tr>
+<tr><td>A pod crashes mid-check</td><td>One request fails</td><td>The token was already spent. One token of budget is lost and nobody can tell</td></tr>
+<tr><td>A client ignores <code>429</code></td><td>Still <code>429</code></td><td>After a few hundred denials in a row, drop that key at the edge for 60 seconds so the denials stop costing us anything</td></tr>
+<tr><td>Traffic triples in a minute</td><td>Over-limit callers blocked, everyone else fine</td><td>This is the system working. What needs watching is Redis, which now gets three times the calls</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Token bucket vs sliding log.</strong> Sau timestamps ki jagah per caller do numbers, toh 20 GB ki jagah 200 MB. Badle me ye jaanna chhod dete hain ki kaunsi request theek kab aayi thi.</li>
-<li><strong>Gateway ke andar vs apni alag service.</strong> Kisi bhi request pe extra network hop nahi. Cost ye hai ki limiter upgrade karne ka matlab hai har gateway dobara deploy karna.</li>
-<li><strong>Fail open vs fail closed.</strong> Default open, taki limiter khud kabhi outage na bana sake. Auth rules pe closed, jahan open hona hi outage hai.</li>
-<li><strong>Shared counter vs per-pod counters.</strong> Ek Redis call poore fleet ke across ek sacha budget deti hai. Tokens locally lease karna kahin cheaper hai aur caller ko ek lease jitna overshoot karne deta hai.</li>
-<li><strong>Reject vs queue.</strong> Ek <code>429</code> imaandaar aur turant hai. Queueing problem ko slow responses ke peeche chhupa deti aur unhe pakad ke memory bhi rok leti.</li>
+<li><strong>Token bucket vs sliding log.</strong> Two numbers per caller instead of a hundred timestamps, so 200 MB instead of 20 GB. We give up knowing exactly which requests happened when.</li>
+<li><strong>In the gateway vs its own service.</strong> No extra network hop on any request. The cost is that upgrading the limiter means redeploying every gateway.</li>
+<li><strong>Fail open vs fail closed.</strong> Open by default, so the limiter can never cause the outage. Closed for auth rules, where being open <em>is</em> the outage.</li>
+<li><strong>Shared counter vs per-pod counters.</strong> One Redis call gives one true budget across the fleet. Leasing tokens locally is far cheaper and lets a caller overshoot by one lease.</li>
+<li><strong>Reject vs queue.</strong> A <code>429</code> is honest and instant. Queueing would hide the problem behind slow responses and tie up memory holding them.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 2 min.</strong> Per caller per rule limits enforce karna. Billing quotas aur bot detection bahar hain.</li>
-<li><strong>Numbers, 3 min.</strong> 60,000 checks per second, 1 to 1 reads aur writes, 200 MB counters. 1 to 1 wali baat zubaan se bolo; logon ko ye chaunkati hai.</li>
-<li><strong>Algorithms, 6 min.</strong> Pehle fixed-window ki boundary problem banao, phir chaaron options, phir token bucket chuno.</li>
-<li><strong>Diagram, 3 min.</strong> Gateway, Redis, rules. Ek allowed aur ek denied request usme se chala ke dikhao.</li>
-<li><strong>Atomicity, 6 min.</strong> Read-modify-write race kyun karta hai, aur baat ek hi script pe kyun khatam hoti hai.</li>
-<li><strong>Failure, 5 min.</strong> Fail open ya closed, aur jawab per rule kyun hai.</li>
+<li><strong>Scope, 2 min.</strong> Enforce limits per caller per rule. Billing quotas and bot detection are out.</li>
+<li><strong>Numbers, 3 min.</strong> 60,000 checks a second, 1 to 1 reads and writes, 200 MB of counters. Say the 1 to 1 out loud; it surprises people.</li>
+<li><strong>Algorithms, 6 min.</strong> Draw the fixed-window boundary problem, then the four options, then pick the token bucket.</li>
+<li><strong>Diagram, 3 min.</strong> Gateway, Redis, rules. Follow an allowed and a denied request.</li>
+<li><strong>Atomicity, 6 min.</strong> Why read-modify-write races, and why it ends up as one script.</li>
+<li><strong>Failure, 5 min.</strong> Fail open or closed, and why the answer is per rule.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Limit kis hisaab se lagani hai: API key, user, IP, ya teeno ek saath?</li>
-<li>Thoda overshoot chalega? Nahi chalega to ye quota problem hai, limiter nahi.</li>
-<li>Bursts allow hone chahiye, ya traffic bilkul smooth rehna chahiye?</li>
-<li>Ek region ya kai? Regions ke across global counters har request pe ek cross-region hop ki cost maangte hain.</li>
+<li>What are we limiting by: API key, user, IP, or all three at once?</li>
+<li>Is a small overshoot acceptable? If not, this is a quota problem, not a limiter.</li>
+<li>Should bursts be allowed, or should traffic be perfectly smooth?</li>
+<li>One region or several? Global counters across regions cost a cross-region hop on every request.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>IP se limit lagana?</strong> Abuse ke liye theek, fairness ke liye kharab. Poora office ek hi address share karta hai.</li>
-<li><strong>Ek request pe kai limits?</strong> Unhe ek hi script me check karo aur pehli failure pe deny kar do, taki ab bhi ek hi round trip rahe.</li>
-<li><strong>Regions ke across counters?</strong> Unhe regional rakho aur limit baant do. Ek global counter har ek request pe cross-region hop bharta hai, bas us number ke baare me exact hone ke liye jo galat hone pe bhi chal jaata hai.</li>
-<li><strong>Sliding window counter kyun nahi?</strong> Wo achha jawab hai. Bas wo bursts ko smooth kar deta hai, aur API ke liye bursts normal traffic hain.</li>
+<li><strong>Limiting by IP?</strong> Fine for abuse, bad for fairness. A whole office shares one address.</li>
+<li><strong>Several limits on one request?</strong> Check them in one script and deny on the first failure, so it is still one round trip.</li>
+<li><strong>Counters across regions?</strong> Keep them regional and divide the limit. A global counter pays a cross-region hop on every single request, to be exact about a number that tolerates being wrong.</li>
+<li><strong>Why not a sliding window counter?</strong> It is a good answer. It just smooths bursts away, and for an API bursts are normal traffic.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Rate limiter ek counter hai jiske saath ek deadline hai, aur use fleet ka har server share karta hai.</li>
-<li>Ye un giney-chuney systems me se hai jinka read to write ratio 1 to 1 hai: har check usi cheez ko badal deta hai jo usne abhi padhi.</li>
-<li>Counters Redis me rehte hain aur kabhi durable nahi banaye jaate. Unka kho jaana ek window ki cost hai, data ki nahi.</li>
-<li>Rules PostgreSQL me rehte hain, 20 rows, aur har 10 second me har pod ki memory me aa jaate hain.</li>
-<li>Fixed window 100 a minute ki limit pe do second me 200 requests nikal jaane deta hai.</li>
-<li>Sliding log exact hai aur per request ek timestamp ki cost leta hai: 200 MB ki jagah 20 GB.</li>
-<li>Token bucket jeet jaata hai: per caller do numbers, aur bursts bug ki jagah ek setting ban jaate hain.</li>
-<li>Pods ke across read-modify-write race karta hai, isliye poora check ek Lua script hai, ek round trip me.</li>
-<li>Script Redis ki apni clock padhta hai, toh fast ghadi wala gateway muft tokens nahi chhaap sakta.</li>
-<li>Default fail open, aur auth rules pe fail closed, jahan sab kuch nikal jaane dena hi asli nuksaan hai.</li>
-<li><code>Retry-After</code> hamesha bhejo, warna har blocked client ek saath retry karega aur haalat aur bigad jaayegi.</li>
-<li>100&times; pe cost khud round trip ki hai, toh pods tokens blocks me lease karke locally kharch karte hain.</li>
+<li>A rate limiter is a counter with a deadline, shared by every server in the fleet.</li>
+<li>It is the rare system with a 1 to 1 read to write ratio: every check changes what it just read.</li>
+<li>Counters live in Redis and are never made durable. Losing them costs one window, not data.</li>
+<li>Rules live in PostgreSQL, 20 rows, pulled into each pod&rsquo;s memory every 10 seconds.</li>
+<li>A fixed window lets 200 requests through in two seconds on a limit of 100 a minute.</li>
+<li>A sliding log is exact and costs one timestamp per request: 20 GB instead of 200 MB.</li>
+<li>Token bucket wins: two numbers per caller, and bursts become a setting instead of a bug.</li>
+<li>Read-modify-write races across pods, so the whole check is one Lua script in one round trip.</li>
+<li>The script reads Redis&rsquo;s own clock, so a gateway with a fast clock cannot mint free tokens.</li>
+<li>Fail open by default, and fail closed for auth rules, where letting everything through is the damage.</li>
+<li>Always send <code>Retry-After</code>, or every blocked client retries at once and makes it worse.</li>
+<li>At 100&times; the round trip itself is the cost, so pods lease tokens in blocks and spend them locally.</li>
 </ul>

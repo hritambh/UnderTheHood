@@ -371,96 +371,25 @@ Short writing takes a second pass. Always do it:
 
 The same in every track.
 
-### Language: natural Hinglish
+### Language: plain English
 
-Write the way a developer actually talks to a friend: Hindi and English mixed, Roman script, whichever one carries the idea better at that moment.
+Topics are written in **English**. Not Hinglish, not Hindi in Roman script &mdash; English.
 
-**Don't force it.** The goal is understanding, not a Hindi-to-English ratio.
+The site was written in Hinglish for a while and has been moved back. If you are editing an
+older topic and find Hindi in it, that is a leftover: rewrite the sentence in English.
 
-- Use Hindi and English wherever each one fits best.
-- If a sentence is simpler and clearer in English, write it in English. A whole English paragraph is fine.
-- If an explanation feels more natural in Hindi, write that in Roman script.
-- **Technical terms stay in English.** Database, middleware, race condition, transaction, cache, event loop, shard key, idempotent. Never translate them.
-- Don't translate a clear English sentence into Hindi to make the page look Hinglish.
-- Don't drop random Hindi words into a sentence that already works.
-- **Don't reach for a Hindi word when the English one is what a developer would say.** This is the most common way the style goes wrong. See the list below.
-- No formal Hindi, no awkward translation, no artificial Hinglish.
-- &ldquo;Dekh bhai&rdquo;, &ldquo;maan le&rdquo;, &ldquo;ab scene ye hai&rdquo; are fine where they land naturally. Not in every paragraph.
-- It should read as conversational and approachable, never as formal technical documentation.
+The bar is not &ldquo;correct English&rdquo;. It is **simple English**:
 
-**Naturalness first, then clarity, then any consistency of language.** Never spoil a good explanation to make it sound more Hinglish.
+- Short sentences. One idea each.
+- Everyday words. If you would not say it out loud to a colleague, don't write it.
+- No long or academic words where a short one does the job. The table below is the start of
+  that list, not the end of it.
+- Technical terms stay, because they are the vocabulary of the job: *shard key, idempotent,
+  cursor, race condition*. Explain each one once in plain words, then use it freely.
 
-Good, natural Hinglish:
+The test is the same one it always was: **read the sentence out loud.** If it sounds like a
+lecture or a docs page, rewrite it.
 
-> Dekh bhai, maan le tere paas 3 API pods hain. Each pod maintains its own local cache. Ab problem tab aati hai jab ek pod ka data update hota hai but baaki pods ko us change ka pata nahi chalta.
-
-Also good, plain English, because it is already clear. There is no reason to translate this:
-
-> A race condition happens when multiple operations access shared data concurrently and the final result depends on the order in which they execute.
-
-Bad, forced Hinglish. The same sentence translated for the sake of it:
-
-> Ek race condition tab hoti hai jab multiple operations ek shared data ko concurrently access karte hain aur final result unke execute hone ke order par nirbhar karta hai.
-
-**Keep the English word where a developer would use it.** Hinglish keeps the glue in Hindi
-&mdash; *hai, karta, phir, bas, thoda, jaldi, chhota, bada, sahi, galat, aasaan, mushkil, jagah,
-wajah, tareeka, hissa, der, farak, sawaal, jawab, khaali, bekaar, kharab, gayab, chupchaap, **waqt**
-(“karte waqt”, “deploy ke waqt” — that one is glue, not an idea word)* &mdash;
-and keeps the **idea words in English**, especially anything technical. Translating those makes
-the page harder to read, which is the opposite of why we write in Hinglish.
-
-| Don't write | Write | Because |
-|---|---|---|
-| keemat, kharcha | cost | nobody says "is query ki keemat" |
-| mehnga, mehngi | expensive, costly | |
-| sasta, sasti | cheap | |
-| kiraye pe lena | rent pe lena | "Banana vs rent pe lena" |
-| zinda | alive | a heartbeat asks "alive ho?" |
-| bharosa karna (on a token, an origin, a service) | trust, rely on | it is the technical idea of trust |
-| tukda, tukde | chunk, chunks, piece | |
-| ke dauraan | ke time, or rephrase | formal Hindi; no developer says it |
-| barabar (row counts, load, arcs) | equal, evenly | the plain verb "barabar baant do" is fine |
-| dheema, dheere, dheemi | slow | "ye query slow hai", never "dheemi hai" |
-| tez, tezi se | fast, quickly | speed is an idea word, and every developer says "fast" |
-| bhaari | heavy | "a heavy join", not "bhaari join" |
-| halka | light | |
-| gayab ho jaana | gone, disappears, dropped | |
-| jhooth bolta hai | lies, is wrong | about a counter or a field, say what it does |
-| virla, virle | rare | |
-| asardaar | effective | |
-| sakht | strict | |
-| ijazat dena | allow karna | |
-| surakshit | secure | |
-| nakal karna (a signature, a server) | forge, impersonate | these are the technical words |
-| majboor karna | force karna | |
-| "X ki ginti" as a noun | X count | the verb "ginti badhao" is fine |
-
-The glue words stay Hindi, and that list has not changed: *hai, karta, phir, bas,
-thoda, jaldi, chhota, bada, sahi, galat, aasaan, mushkil, jagah, wajah, tareeka,
-hissa, der, farak, sawaal, jawab, khaali, bekaar, kharab, chupchaap, waqt.*
-If a word is doing grammar, it is Hindi. If it is carrying the idea, it is English.
-
-The test is the same one as everywhere else: **say the sentence out loud.** If you would have
-said the English word to a teammate, write the English word.
-
-### Quoted interview questions stay in English
-
-An interview question in the `interview` section is a **quote**. Indian tech interviews are
-conducted in English, so write the question the way the interviewer actually says it:
-
-- Good: &ldquo;What is the difference between runtime and compile-time polymorphism?&rdquo;
-- Bad: &ldquo;Runtime aur compile-time polymorphism me kya farak hai?&rdquo;
-
-The reader is going to hear that exact sentence across a table. Putting it in Hinglish makes
-them translate it back under pressure, which is the opposite of what the section is for.
-The same holds for a quoted error message, a log line, a config key, or anything else
-being reproduced rather than explained.
-
-**Your answer to the question is normal writing**, so it follows the usual rule: Hinglish
-where that is clearer, plain English where that is. Only the quoted question is fixed.
-
-Careful with idioms. "Mehnga pad sakta hai" does not become "expensive pad sakta hai" &mdash;
-rephrase the clause instead. A swap that breaks the sentence is worse than the word you started with.
 
 ### Tone: one developer explaining to another
 
@@ -474,7 +403,7 @@ Write the way you would explain it to a teammate at a whiteboard. Not like a tex
 - Technical terms are fine. Words like "shard key", "idempotent" and "cursor" are the vocabulary of the job. Explain each one once in plain words, then use it freely. This rule is about the words around the terms.
 - Test: read it out loud. If it sounds like a lecture, rewrite it.
 
-Plain words to use. This applies to the English you write, in a Hinglish sentence or an English one:
+Plain words to use:
 
 | Don't write | Write |
 |---|---|
@@ -554,7 +483,7 @@ A language pass changes words. Nothing else.
 - [ ] All 12 sections of the track's format are there, in order, or one is left out on purpose.
 - [ ] Every item in the format file's "Must have" list is there.
 - [ ] Every new term is explained where it first appears.
-- [ ] The language reads as natural Hinglish or clear English, whichever suits each sentence, with technical terms left in English and nothing translated for the sake of it.
+- [ ] The language is plain English throughout: no Hindi words, short sentences, and no long word where a short one would do.
 - [ ] The tone is developer to developer, with no words from the "Don't write" list.
 - [ ] The topic's length is deliberate. 2,500 words is the usual shape, and going past it is fine when the subject earns it.
 - [ ] At least two diagrams, and every comparison of options is a table, not prose.

@@ -1,6 +1,6 @@
 <!--
 title: CQRS
-summary: Jo code aur data cheezein badalte hain (commands) unhe un se alag kar dena jo sawaalon ke jawab dete hain (queries), taki har side apne kaam ke hisaab se bani ho.
+summary: Splitting the code and data that change things (commands) from the code and data that answer questions (queries), so each side can be shaped for its own job.
 category: Architecture
 order: 10
 related: saga-pattern
@@ -8,59 +8,61 @@ tags: concept/CQRS, concept/Architecture, concept/Event Sourcing, concept/Read S
 -->
 
 <!-- section: what -->
-<p><strong>CQRS</strong> matlab Command Query Responsibility Segregation. Ek <strong>command</strong> kuch badalne ki request hai, jaise &ldquo;ye order place karo&rdquo;. Ek <strong>query</strong> kuch padhne ki request hai, jaise &ldquo;mere orders dikhao&rdquo;.</p>
-<p>Zyadatar apps dono ke liye ek hi model use karte hain: wahi tables, wahi classes. CQRS inhe alag kar deta hai. <strong>Write model</strong> isliye bana hai ki rules check kare aur changes safely save kare. <strong>Read model</strong> isliye bana hai ki screens ko fast jawab de, aksar data ki ek banayi hui copy ke roop me, usi shape me jo screen ko chahiye.</p>
-<p>Ye ek purane rule CQS se nikla hai: ek method ya to state badle ya data return kare, dono nahi. CQRS wahi baat poore system ke ek hisse pe lagata hai.</p>
-<p class="note">One-line version: writes us model se guzarti hain jo rules enforce karta hai, aur reads ek alag model se aati hain jo screens ko fast jawab dene ke liye bana hai.</p>
+<p><strong>CQRS</strong> stands for Command Query Responsibility Segregation. A <strong>command</strong> is a request to change something, like “place this order”. A <strong>query</strong> is a request to read something, like “show my orders”.</p>
+<p>Most apps use one model for both: the same tables and the same classes. CQRS splits them. The <strong>write model</strong> is built to check rules and save changes safely. The <strong>read model</strong> is built to answer screens fast, often as a ready-made copy of the data in the shape a screen needs.</p>
+<p>It grew out of an older rule called CQS: a method should either change state or return data, not both. CQRS applies that to a whole part of a system.</p>
+<p class="note">One-line version: writes go through a model built to enforce rules, and reads come from a separate model built to answer screens fast.</p>
 
 <!-- section: problem -->
-<p>Ek online shop lo jiske tables saaf-suthre aur normalised hain: <code>orders</code>, <code>order_items</code>, <code>customers</code>, <code>payments</code>, <code>shipments</code>. Ye shape writes ke liye sahi hai. Har baat ek hi baar stored hai.</p>
-<p>&ldquo;My orders&rdquo; page ko kuch aur chahiye: har order ki ek line jisme customer name, total, payment status aur delivery date ho. Matlab har page view pe paanch tables ka join.</p>
+<p>Take an online shop with tidy, normalised tables: <code>orders</code>, <code>order_items</code>, <code>customers</code>, <code>payments</code>, <code>shipments</code>. That shape is right for writes. Each fact is stored once.</p>
+<p>The “My orders” page wants something else: one line per order with the customer name, total, payment status and delivery date. That is a five-table join for every page view.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 205" role="img" aria-label="Ek hi database checkout ke writes aur ek heavy read query dono sambhal raha hai, isliye slow reads checkout ko rok dete hain">
+<svg viewBox="0 0 640 205" role="img" aria-label="One database serving both checkout writes and a heavy read query, so slow reads make checkouts wait">
 <defs>
 <marker id="ah-cqrs-p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-cqrs-pw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
 <rect x="20" y="24" width="180" height="54" rx="8" class="box"/><text x="110" y="47" text-anchor="middle" class="lbl">Checkout</text><text x="110" y="65" text-anchor="middle" class="sub">writes</text>
-<rect x="20" y="114" width="180" height="54" rx="8" class="box"/><text x="110" y="137" text-anchor="middle" class="lbl">My orders page</text><text x="110" y="155" text-anchor="middle" class="sub">reads, 100× zyada baar</text>
-<rect x="440" y="56" width="180" height="80" rx="8" class="box warn"/><text x="530" y="91" text-anchor="middle" class="lbl">Orders database</text><text x="530" y="109" text-anchor="middle" class="sub">dono ka ek model</text>
+<rect x="20" y="114" width="180" height="54" rx="8" class="box"/><text x="110" y="137" text-anchor="middle" class="lbl">My orders page</text><text x="110" y="155" text-anchor="middle" class="sub">reads, 100× more often</text>
+<rect x="440" y="56" width="180" height="80" rx="8" class="box warn"/><text x="530" y="91" text-anchor="middle" class="lbl">Orders database</text><text x="530" y="109" text-anchor="middle" class="sub">one model for both</text>
 <line x1="200" y1="51" x2="438" y2="84" class="arr" marker-end="url(#ah-cqrs-p)"/>
 <line x1="200" y1="141" x2="438" y2="110" class="arr warnline" marker-end="url(#ah-cqrs-pw)"/>
 <text x="318" y="52" text-anchor="middle" class="sub">INSERT, 5 ms</text>
 <text x="318" y="150" text-anchor="middle" class="sub">5-table join, 400 ms</text>
-<text x="320" y="196" text-anchor="middle" class="sub">Wahi tables, wahi connections: slow read checkout rokta hai.</text>
+<text x="320" y="196" text-anchor="middle" class="sub">Same tables, same connections: slow reads make checkouts wait.</text>
 </svg>
 </div>
 
-<p>Sale wale din (numbers example ke liye made up hain) wo 400 ms wali query ek minute me hazaaron baar chalti hai aur database bhar deti hai. Checkout writes uske peeche line me lag jaati hain aur timeout hone lagti hain. Page ke liye indexes add karo to har write slow ho jaati hai, aur order class me wo fields badhte rehte hain jo sirf ek screen ko chahiye.</p>
+<p>On a sale day (numbers made up for the example) that 400 ms query runs thousands of times a minute and fills the database. Checkout writes queue behind it and start timing out. Adding indexes for the page makes every write slower, and the order class keeps growing fields that only one screen needs.</p>
 
 <!-- section: realWorld -->
-<p>Ek busy restaurant soch.</p>
+<p>Think of a busy restaurant.</p>
 <ul>
-<li><strong>Kitchen write side hai.</strong> Wo order tickets leti hai, jo nahi bana sakti use mana kar deti hai (&ldquo;fish khatam&rdquo;), aur khana banati hai. Uski ticket rail cooking ke liye lagi hai, customers ke liye nahi.</li>
-<li><strong>Counter ke upar wali order screen read side hai.</strong> Wo bade akshron me &ldquo;order 42: ready&rdquo; dikhati hai. Wo ek nazar me padhne ke liye bani hai, aur use kitchen ke rules ka kuch nahi pata.</li>
-<li><strong>Cook ka &ldquo;done&rdquo; dabana</strong> wo event hai jo screen update karta hai.</li>
+<li><strong>The kitchen is the write side.</strong> It takes order tickets, refuses what it can’t make (“no fish left”), and cooks. Its ticket rail is laid out for cooking, not for customers.</li>
+<li><strong>The order screen above the counter is the read side.</strong> It shows “order 42: ready” in big letters. It is built to be read at a glance, and it knows no kitchen rules.</li>
+<li><strong>The cook pressing “done”</strong> is the event that updates the screen.</li>
 </ul>
-<p>Customers screen dekhte hain aur cooks ko chhodte hain, toh kitchen fast bani rehti hai. Cost bhi kahani me hi hai: screen kuch second peeche rehti hai. Tera khana screen ke bolne se pehle taiyaar ho sakta hai, aur us screen ko chalaata rakhne ki zimmedari bhi kisi ki hai.</p>
+<p>Customers look at the screen and leave the cooks alone, so the kitchen stays fast. The cost is in the story too: the screen is a few seconds behind. Your food can be ready before the screen says so, and somebody has to keep that screen working.</p>
 
 <!-- section: how -->
 <ol>
-<li>Client ek <strong>command</strong> bhejta hai, jaise <code>PlaceOrder</code>, write side ko.</li>
-<li>Command handler maujooda state load karta hai, rules check karta hai aur ek hi transaction me write database me save karta hai.</li>
-<li>Wo change ek <strong>event</strong> ki tarah publish hota hai, jaise <code>OrderPlaced</code>.</li>
-<li>Ek <strong>projector</strong> events sunta hai aur read model update karta hai: har order ki, har screen ki ek banayi hui row.</li>
-<li>Client ek <strong>query</strong> bhejta hai read side ko.</li>
-<li>Query handler seedha read model se padhta hai. Na joins, na rules.</li>
+<li>The client sends a <strong>command</strong>, such as <code>PlaceOrder</code>, to the write side.</li>
+<li>The command handler loads the current state, checks the rules and saves to the write database in one transaction.</li>
+<li>The change is published as an <strong>event</strong>, such as <code>OrderPlaced</code>.</li>
+<li>A <strong>projector</strong> listens for events and updates the read model: one ready-made row per order, per screen.</li>
+<li>The client sends a <strong>query</strong> to the read side.</li>
+<li>The query handler reads straight from the read model. No joins and no rules.</li>
 </ol>
+
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="CQRS flow: commands write database pe jaate hain, ek event projector ke through read database ko update karta hai, aur queries read database se padhti hain">
+<svg viewBox="0 0 640 240" role="img" aria-label="CQRS flow: commands go to the write database, an event updates the read database through a projector, and queries read from the read database">
 <defs><marker id="ah-cqrs-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 <rect x="20" y="85" width="100" height="56" rx="8" class="box"/><text x="70" y="118" text-anchor="middle" class="lbl">Client</text>
-<rect x="180" y="20" width="150" height="56" rx="8" class="box hi"/><text x="255" y="43" text-anchor="middle" class="lbl">Command handler</text><text x="255" y="61" text-anchor="middle" class="sub">rules check</text>
-<rect x="470" y="20" width="150" height="56" rx="8" class="box"/><text x="545" y="43" text-anchor="middle" class="lbl">Write database</text><text x="545" y="61" text-anchor="middle" class="sub">asli sach</text>
-<rect x="180" y="150" width="150" height="56" rx="8" class="box hi"/><text x="255" y="173" text-anchor="middle" class="lbl">Query handler</text><text x="255" y="191" text-anchor="middle" class="sub">na rules, na joins</text>
-<rect x="470" y="150" width="150" height="56" rx="8" class="box"/><text x="545" y="173" text-anchor="middle" class="lbl">Read database</text><text x="545" y="191" text-anchor="middle" class="sub">per screen ek row</text>
+<rect x="180" y="20" width="150" height="56" rx="8" class="box hi"/><text x="255" y="43" text-anchor="middle" class="lbl">Command handler</text><text x="255" y="61" text-anchor="middle" class="sub">checks the rules</text>
+<rect x="470" y="20" width="150" height="56" rx="8" class="box"/><text x="545" y="43" text-anchor="middle" class="lbl">Write database</text><text x="545" y="61" text-anchor="middle" class="sub">source of truth</text>
+<rect x="180" y="150" width="150" height="56" rx="8" class="box hi"/><text x="255" y="173" text-anchor="middle" class="lbl">Query handler</text><text x="255" y="191" text-anchor="middle" class="sub">no rules, no joins</text>
+<rect x="470" y="150" width="150" height="56" rx="8" class="box"/><text x="545" y="173" text-anchor="middle" class="lbl">Read database</text><text x="545" y="191" text-anchor="middle" class="sub">one row per screen</text>
 <line x1="120" y1="100" x2="178" y2="62" class="arr" marker-end="url(#ah-cqrs-h)"/>
 <line x1="120" y1="126" x2="178" y2="164" class="arr" marker-end="url(#ah-cqrs-h)"/>
 <line x1="330" y1="48" x2="468" y2="48" class="arr" marker-end="url(#ah-cqrs-h)"/>
@@ -71,15 +73,15 @@ tags: concept/CQRS, concept/Architecture, concept/Event Sourcing, concept/Read S
 <text x="400" y="41" text-anchor="middle" class="sub">2. save</text>
 <text x="400" y="171" text-anchor="middle" class="sub">6. read</text>
 <text x="535" y="108" text-anchor="end" class="sub">3. OrderPlaced event</text>
-<text x="535" y="125" text-anchor="end" class="sub">4. projector read model badalta hai</text>
-<text x="320" y="232" text-anchor="middle" class="sub">Read database write database se kuch milliseconds ya seconds peeche rehta hai.</text>
+<text x="535" y="125" text-anchor="end" class="sub">4. projector updates the read model</text>
+<text x="320" y="232" text-anchor="middle" class="sub">The read database is a few milliseconds to a few seconds behind the write database.</text>
 </svg>
 </div>
 
-<p>Wahi gap <strong>eventual consistency</strong> hai: read side peeche se pakad leti hai, par turant nahi.</p>
+<p>That gap is <strong>eventual consistency</strong>: the read side catches up, but not instantly.</p>
 
 <!-- section: code -->
-<p>Pehle: ek hi service sab kuch karti hai, aur list endpoint har call pe joins ki cost bharta hai.</p>
+<p>Before: one service does everything, and the list endpoint pays for the joins on every call.</p>
 <pre><code>// orders.service.ts (before)
 async listForCustomer(customerId: string) {
   return this.db.query(`
@@ -93,7 +95,7 @@ async listForCustomer(customerId: string) {
     WHERE o.customer_id = $1
     GROUP BY o.id, c.name, p.status, s.eta`, [customerId]);
 }</code></pre>
-<p>Baad me: teen chhote chunks. List ab ek hi table ki read hai.</p>
+<p>After: three small pieces. The list is now a single-table read.</p>
 <pre><code>// place-order.handler.ts (write side)
 async execute(cmd: PlaceOrderCommand) {
   await this.db.transaction(async (tx) =&gt; {
@@ -119,96 +121,96 @@ async execute(q: ListOrdersQuery) {
     `SELECT * FROM order_summary WHERE customer_id = $1`,
     [q.customerId]);
 }</code></pre>
-<p>Event usi transaction me ek <code>outbox</code> table me save hota hai, toh wo kho hi nahi sakta. <code>ON CONFLICT DO NOTHING</code> dobara aaye event ko harmless bana deta hai. Baad ke events, jaise payment ya shipment, usi row ko update karte hain.</p>
+<p>The event is saved in an <code>outbox</code> table in the same transaction, so it can’t be lost. <code>ON CONFLICT DO NOTHING</code> makes a repeated event harmless. Later events, like a payment or a shipment, update the same row.</p>
 
 <!-- section: variants -->
 <div class="table-wrap"><table>
-<tr><th></th><th>Sirf code split</th><th>Alag read store</th><th>Event sourcing ke saath</th></tr>
-<tr><td>Write store</td><td>Normal tables</td><td>Normal tables</td><td>Events ka ek log</td></tr>
-<tr><td>Read store</td><td>Wahi database</td><td>Apne tables, Redis ya search engine</td><td>Events replay karke bana hua</td></tr>
-<tr><td>Read lag</td><td>Kuch nahi</td><td>Milliseconds se seconds</td><td>Milliseconds se seconds</td></tr>
-<tr><td>Mehnat</td><td>Kam</td><td>Medium</td><td>Zyada</td></tr>
+<tr><th></th><th>Split code only</th><th>Separate read store</th><th>With event sourcing</th></tr>
+<tr><td>Write store</td><td>Normal tables</td><td>Normal tables</td><td>A log of events</td></tr>
+<tr><td>Read store</td><td>Same database</td><td>Own tables, Redis or a search engine</td><td>Built by replaying events</td></tr>
+<tr><td>Read lag</td><td>None</td><td>Milliseconds to seconds</td><td>Milliseconds to seconds</td></tr>
+<tr><td>Effort</td><td>Low</td><td>Medium</td><td>High</td></tr>
 </table></div>
-<h4>Sirf code split</h4>
-<p>Command handlers aur query handlers ek hi database pe alag classes hain. Queries haath se likhi SQL ya views use karti hain. Shuruaat yahin se karo: code saaf ho jaata hai aur kuch bhi drift nahi kar sakta.</p>
-<h4>Alag read store</h4>
-<p>Read model apne tables ya apne database me rehta hai, events se update hota hai. Tab chuno jab reads ko writes se alag shape, ya kahin zyada capacity chahiye.</p>
-<h4>Event sourcing ke saath</h4>
-<p>Write side current state ki jagah har event store karta hai. Tabhi chuno jab poori history chahiye, jaise audit trail. CQRS ko iski zaroorat nahi hai.</p>
+<h4>Split code only</h4>
+<p>Command handlers and query handlers are separate classes on one database. Queries use hand-written SQL or views. Start here: the code gets cleaner and nothing can drift.</p>
+<h4>Separate read store</h4>
+<p>The read model lives in its own tables or its own database, updated by events. Pick it when reads need a different shape, or far more capacity, than writes.</p>
+<h4>With event sourcing</h4>
+<p>The write side stores every event instead of the current state. Pick it only when you need the full history, such as an audit trail. CQRS does not need it.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Purani reads.</strong> User save karta hai, list reload hoti hai, aur change wahan hai hi nahi. UI ko iska plan rakhna padta hai.</li>
-<li><strong>Zyada chalte-phirte hisse.</strong> Events, projectors aur doosra store &mdash; sabko deploy, monitor aur alive rakhna padta hai.</li>
-<li><strong>Har change zyada jagah chhota hai.</strong> Ek naya field matlab ek command, ek event, ek projector aur ek read table.</li>
-<li><strong>Rebuilds.</strong> Projector ka bug peeche galat rows chhod jaata hai. Code theek karo, phir read model ko events ya write database se dobara bana lo.</li>
-<li><strong>Debugging mushkil.</strong> &ldquo;Ye row galat kyun hai?&rdquo; ab write side, event aur projector teeno se guzarta hai.</li>
+<li><strong>Stale reads.</strong> A user saves, the list reloads, and the change is not there yet. The UI has to plan for that.</li>
+<li><strong>More moving parts.</strong> Events, projectors and a second store all have to be deployed, monitored and kept running.</li>
+<li><strong>Every change touches more places.</strong> One new field means a command, an event, a projector and a read table.</li>
+<li><strong>Rebuilds.</strong> A projector bug leaves wrong rows behind. You fix the code, then rebuild the read model from the events or the write database.</li>
+<li><strong>Harder debugging.</strong> “Why is this row wrong?” now crosses the write side, the event and the projector.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<h4>Tab use karo jab</h4>
+<h4>Use it when</h4>
 <ul>
-<li>Reads writes se kahin zyada hon, aur tu dono ko alag-alag scale karna chahta ho.</li>
-<li>Screens ko aise shapes chahiye jo write tables cheap me nahi de sakte: dashboards, search, feeds.</li>
-<li>Write rules complex hon aur read code baar-baar unme ulajh raha ho.</li>
-<li>System ke ek hisse me ye problem ho. Wahin use karo, har jagah nahi.</li>
+<li>Reads far outnumber writes, and you want to scale them apart.</li>
+<li>Screens need shapes that the write tables can’t give cheaply: dashboards, search, feeds.</li>
+<li>Write rules are complex and read code keeps getting tangled in them.</li>
+<li>One part of the system has this problem. Use it there, not everywhere.</li>
 </ul>
-<h4>Chhod do jab</h4>
+<h4>Skip it when</h4>
 <ul>
-<li>Ye ek CRUD app ho jiski screens uske tables jaisi hi dikhti hon.</li>
-<li>Ek index, ek read replica ya ek cache us slow query ko pehle hi theek kar deta ho.</li>
-<li>Users ko apna change save karte hi har screen pe dikhna zaroori ho.</li>
-<li>Team chhoti ho aur projectors ka maalik koi na bane.</li>
+<li>It is a CRUD app whose screens look like its tables.</li>
+<li>An index, a read replica or a cache already fixes the slow query.</li>
+<li>Users must see their own change the instant they save, on every screen.</li>
+<li>The team is small and nobody will own the projectors.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Poore system pe laga dena.</strong> App ka zyadatar hissa simple forms hai. Unhe simple rakho aur CQRS sirf hot hisse pe use karo.</li>
-<li><strong>UI me lag ignore karna.</strong> User order place karta hai aur list khaali hoti hai. Result command ke apne response se dikhao, ya wo ek item write side se padh lo.</li>
-<li><strong>Read model ke against rules check karna.</strong> Wo purana ho sakta hai, toh &ldquo;stock me hai kya?&rdquo; ka galat haan mil jaata hai. Commands write model check karte hain.</li>
-<li><strong>Transaction ke bahar events publish karna.</strong> Ek event kho gaya to read model hamesha ke liye galat. Outbox use karo.</li>
-<li><strong>Aise projectors jo dobara chalne pe bigad jaayein.</strong> Events do baar deliver hote hain, toh counters double ho jaate hain. Upserts use karo, ya handle kiye gaye event ids store karo.</li>
-<li><strong>Rebuild ka koi raasta na rakhna.</strong> Agar read model shuru se bana hi nahi sakte, to projector ka har bug permanent hai.</li>
+<li><strong>Using it for the whole system.</strong> Most of an app is simple forms. Keep those simple and use CQRS only for the hot part.</li>
+<li><strong>Ignoring the lag in the UI.</strong> The user places an order and the list is empty. Show the result from the command’s own response, or read that one item from the write side.</li>
+<li><strong>Checking rules against the read model.</strong> It can be stale, so “is it in stock?” gets a wrong yes. Commands check the write model.</li>
+<li><strong>Publishing events outside the transaction.</strong> One lost event and the read model is wrong forever. Use an outbox.</li>
+<li><strong>Projectors that can’t take a repeat.</strong> Events get delivered twice, so counters double. Use upserts, or store handled event ids.</li>
+<li><strong>No way to rebuild.</strong> If you can’t recreate the read model from scratch, every projector bug is permanent.</li>
 </ul>
 
 <!-- section: relatedPatterns -->
 <ul>
-<li><strong>Outbox</strong> iske saath chalta hai. Wo write ke baad event ko bharose ke saath bahar nikaalta hai. Saga Pattern wala topic ise samjhata hai.</li>
-<li><strong>Event sourcing</strong> aksar iske saath joda jaata hai, par wo alag sawaal ka jawab hai: write side data store kaise karta hai. CQRS reads ko writes se alag karne ke baare me hai.</li>
-<li><strong>Read replicas</strong> ise samajhne me gadbad kar dete hain. Replica wahi tables doosre server pe copy ki hui hain. Read model ka shape alag hota hai.</li>
-<li><strong>Materialised views</strong> aisa read model hain jise database khud maintain karta hai. Ek hi database ke andar, ye CQRS ka sabse cheap version hai.</li>
-<li><strong>Caching</strong> bhi reads ek copy se deti hai. Cache kabhi bhi phenk ke dobara bhara ja sakta hai. Read model soch-samajh ke design, store aur sync kiya jaata hai.</li>
-<li><strong>Saga</strong> kai services ke beech writes coordinate karta hai. CQRS ek hi service ke andar reads ko writes se alag karta hai.</li>
+<li><strong>Outbox</strong> goes with it. It gets the event out reliably after the write. The Saga Pattern topic explains it.</li>
+<li><strong>Event sourcing</strong> is often paired with it, but answers a different question: how the write side stores data. CQRS is about splitting reads from writes.</li>
+<li><strong>Read replicas</strong> get confused with it. A replica is the same tables copied to another server. A read model has a different shape.</li>
+<li><strong>Materialised views</strong> are a read model the database maintains for you. Inside one database, that is the cheapest form of CQRS.</li>
+<li><strong>Caching</strong> also serves reads from a copy. A cache can be thrown away and refilled at any time. A read model is designed, stored and kept in sync on purpose.</li>
+<li><strong>Saga</strong> coordinates writes across several services. CQRS splits reads from writes inside one.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;What is CQRS, and when would you use it?&rdquo;</strong><br>
-Writes aur reads ke alag models. Tab use karo jab reads ko writes se alag shape ya alag scale chahiye. Plain CRUD ke liye chhod do.</p>
-<p><strong>&ldquo;How does the read model stay in sync?&rdquo;</strong><br>
-Write side change aur event dono ek hi transaction me save karta hai. Ek projector us event ko read model pe lagata hai, aur use dobara chalne pe bhi safe hona chahiye.</p>
-<p><strong>&ldquo;User ne save kiya par change dikh nahi raha. Ab?&rdquo;</strong><br>
-Wahi lag hai. Result command ke response se dikhao, ya wo ek item write side se padh lo.</p>
+<p><strong>“What is CQRS, and when would you use it?”</strong><br>
+Separate models for writes and reads. Use it when reads need a different shape or scale from writes. Skip it for plain CRUD.</p>
+<p><strong>“How does the read model stay in sync?”</strong><br>
+The write side saves the change and an event in one transaction. A projector applies the event to the read model, and it has to be safe to run twice.</p>
+<p><strong>“The user saved, but doesn’t see the change. Now what?”</strong><br>
+That is the lag. Show the result from the command’s response, or read that one item from the write side.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Kya event sourcing chahiye hi? (Nahi.)</li>
-<li>Projector peeche reh jaaye ya crash ho jaaye to? (Lag monitor karo. Wo aakhri handle kiye event se aage chalu ho jaata hai.)</li>
-<li>Read model dobara kaise banaoge?</li>
-<li>Ye read replica se alag kaise hai?</li>
+<li>Do you need event sourcing? (No.)</li>
+<li>What if a projector falls behind or crashes? (Monitor the lag. It resumes from the last event it handled.)</li>
+<li>How do you rebuild a read model?</li>
+<li>How is it different from a read replica?</li>
 </ul>
 <h4>Where it fits in a design</h4>
-<p>Ye un read-heavy hisson pe fit baithta hai jinki screens bhari hoti hain: order history, feeds, dashboards, search. Write path chhota aur strict rakho, aur read path pehle se taiyaar karke rakho. Zor se bolo ki read side eventually consistent hai, aur UI us baat ko kaise sambhalta hai.</p>
+<p>It fits read-heavy parts with rich screens: order history, feeds, dashboards, search. Keep the write path small and strict, and prepare the read path ahead of time. Say out loud that the read side is eventually consistent, and how the UI copes with that.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Command kuch badalta hai. Query kuch padhti hai.</li>
-<li>CQRS dono ko apna model deta hai: rules ke liye write model, screens ke shape me read model.</li>
-<li>Ye jo problem theek karta hai: ek hi model dono ko serve kar raha ho, aur heavy reads writes ko slow kar dein.</li>
-<li>Commands write database me save hote hain. Phir ek event projector ke zariye read model update karta hai.</li>
-<li>Read side thoda peeche rehti hai. Wahi eventual consistency hai, aur UI ko ise sambhalna padta hai.</li>
-<li>Shuruaat sirf code split se karo. Alag read store tab jodo jab reads ko doosra shape ya scale chahiye.</li>
-<li>Event sourcing optional hai. CQRS uske bina bhi chalta hai.</li>
-<li>Outbox use karo taki events na khoyein, aur projectors ko dobara chalne layak banao.</li>
-<li>Commands rules write model ke against check karte hain, read model ke kabhi nahi.</li>
-<li>Plain CRUD ke liye chhod do, ya jab index, replica ya cache problem theek kar deta ho.</li>
+<li>A command changes something. A query reads something.</li>
+<li>CQRS gives each its own model: a write model for rules, a read model shaped for screens.</li>
+<li>The problem it fixes: one model serving both, where heavy reads slow down writes.</li>
+<li>Commands save to the write database. An event then updates the read model through a projector.</li>
+<li>The read side lags a little. That is eventual consistency, and the UI has to handle it.</li>
+<li>Start by splitting the code only. Add a separate read store when reads need another shape or scale.</li>
+<li>Event sourcing is optional. CQRS works without it.</li>
+<li>Use an outbox so events are not lost, and make projectors safe to run twice.</li>
+<li>Commands check rules against the write model, never the read model.</li>
+<li>Skip it for plain CRUD, or when an index, replica or cache fixes the problem.</li>
 </ul>

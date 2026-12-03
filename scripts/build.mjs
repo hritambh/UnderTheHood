@@ -188,16 +188,11 @@ const budgetFor = track => BUDGET[track] || DEFAULT_BUDGET;
 
 const FORMAL_WORDS = /\b(utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|ing)|facilitat\w+|subsequently|consequently|furthermore|moreover|thus|hence|therefore|whereas|aforementioned|in order to|prior to|with respect to|numerous|commenc\w+|thereby|wherein|plethora|myriad|paradigm|seamless(?:ly)?|delv(?:e|es|ed|ing)|pivotal|paramount|compris\w+|ascertain\w*|elucidat\w+|necessitat\w+|pertaining|albeit|whilst|nonetheless|nevertheless|approximately|sufficient(?:ly)?|obtain(?:s|ed|ing)?|mitigat\w+|additionally|regarding|endeavou?r\w*)\b/gi;
 
-/* Hindi words that should have stayed English. Hinglish keeps the glue in
-   Hindi and the idea words in English; these are idea words, and translating
-   them makes the page harder to read. Full list and the swaps: "Writing style"
-   in TOPIC_STYLE.md. */
-const HINDI_IDEA_WORDS = /\b(mehnga|mehngi|mehnge|sasta|sasti|saste|keemat|kharcha|kharche|zinda|zindagi|bharosa|tukda|tukde|dauraan|dheema|dheemi|dheeme|dheere|dheela|dheeli|tez|tezi|bhaari|halka|halki|gayab|jhooth|virla|virle|asardaar|sakht|ijazat|surakshit|majboor|chauthayi)\b/gi;
-
-/* A quoted interview question is a quote, so it stays in the language the
-   interviewer uses. These are the Hindi question words that give away a
-   translated one. */
-const HINGLISH_QUESTION = /\b(kya|kaise|kyun|kyu|karoge|karenge|hoga|hogi|batao|samjhao|farak|kaunsa|kitna|kitni)\b/i;
+/* Topics are written in English. These are Hindi words in Roman script that
+   are not also English words, so one of them in a topic means a sentence
+   slipped back into Hinglish. The site was written that way for a while and
+   has been moved back; see "Language: plain English" in TOPIC_STYLE.md. */
+const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit)\b/gi;
 
 /* Read one topic file: a header comment with "key: value" lines,
    then sections split by <!-- section: key --> marker lines. */
@@ -347,12 +342,12 @@ export function build() {
       notes.push(`${file}: formal words found, use plain ones (see "Writing style" in TOPIC_STYLE.md): ${Object.entries(formal).map(([w, n]) => `${w} ×${n}`).join(', ')}`);
     }
 
-    /* Hindi where the English word is what a developer would actually say.
-       The header summary and the comments inside code blocks are read by the
-       reader too, so they are checked with the prose. */
+    /* Hindi left over from when the site was written in Hinglish. The header
+       summary and the comments inside code blocks are read too, so they are
+       checked with the prose. */
     const hindi = {};
     const countHindi = text => {
-      for (const m of String(text).matchAll(HINDI_IDEA_WORDS)) {
+      for (const m of String(text).matchAll(HINDI_WORDS)) {
         hindi[m[0].toLowerCase()] = (hindi[m[0].toLowerCase()] || 0) + 1;
       }
     };
@@ -366,21 +361,17 @@ export function build() {
           if (c) countHindi(c[1]);
         }
       }
+      /* diagram captions and labels are prose too */
+      for (const svg of html.matchAll(/<svg[\s\S]*?<\/svg>/gi)) {
+        for (const txt of svg[0].matchAll(/<text[^>]*>([\s\S]*?)<\/text>/gi)) countHindi(txt[1]);
+        for (const al of svg[0].matchAll(/aria-label="([^"]*)"/gi)) countHindi(al[1]);
+      }
     }
     if (Object.keys(hindi).length) {
-      notes.push(`${file}: Hindi used where the English word is what a developer would say (see the word list under "Writing style" in TOPIC_STYLE.md): ${Object.entries(hindi).map(([w, n]) => `${w} ×${n}`).join(', ')}`);
+      const top = Object.entries(hindi).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      notes.push(`${file}: Hindi found; topics are written in English (see "Language: plain English" in TOPIC_STYLE.md): ${top.map(([w, n]) => `${w} ×${n}`).join(', ')}`);
     }
 
-    /* Quoted interview questions are quotes, so they stay in English */
-    const iv = t.sections.interview || '';
-    const asked = [];
-    for (const m of iv.matchAll(/&ldquo;([^&]{8,})&rdquo;/g)) {
-      const q = m[1];
-      if (/[?]\s*$/.test(q) && HINGLISH_QUESTION.test(q)) asked.push(q.slice(0, 48));
-    }
-    if (asked.length) {
-      notes.push(`${file}: interview questions written in Hinglish; a quoted question stays in English (see "Quoted interview questions" in TOPIC_STYLE.md): ${asked.map(q => `\u201c${q}\u2026\u201d`).join(', ')}`);
-    }
     /* length and visuals: keep topics readable in one sitting (TOPIC_STYLE.md part 7) */
     const all = Object.values(t.sections).join(' ');
     const topicWords = plain(noSvg(all)).split(/\s+/).filter(Boolean).length;

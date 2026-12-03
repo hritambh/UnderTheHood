@@ -1,6 +1,6 @@
 <!--
 title: Runtime vs Compile-time Polymorphism
-summary: Java me ek hi naam ke do matlab. Overloading compiler decide karta hai, overriding JVM run pe decide karta hai — aur is ek line ke peeche bugs, design patterns aur aadha Spring chhupa hai.
+summary: One name, two meanings in Java. The compiler decides overloading, the JVM decides overriding at run time — and behind that one line sit real bugs, the design patterns, and half of Spring.
 category: Java
 order: 20
 related: java-memory-model, spring-boot-request
@@ -8,34 +8,34 @@ tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/Buku
 -->
 
 <!-- section: what -->
-<p><strong>Polymorphism</strong> ka seedha matlab: ek naam, kai behaviour. Java me ye do bilkul alag tareeke se hota hai, aur dono ka naam milta-julta hone ki wajah se log confuse ho jaate hain.</p>
+<p><strong>Polymorphism</strong> just means one name, many behaviours. Java does it in two completely different ways, and the similar names are what confuse people.</p>
 
 <ul>
-<li><strong>Compile-time polymorphism</strong> (method <strong>overloading</strong>): ek class me ek hi naam ke kai methods, alag parameters ke saath. Kaunsa chalega, ye <em>compiler</em> decide karta hai, compile ke waqt, tere variable ke declared type dekh kar.</li>
-<li><strong>Runtime polymorphism</strong> (method <strong>overriding</strong>): child class parent ka method apne tareeke se likhti hai. Kaunsa chalega, ye <em>JVM</em> decide karta hai, run ke waqt, object ke asli class dekh kar.</li>
+<li><strong>Compile-time polymorphism</strong> (method <strong>overloading</strong>): several methods with one name in a class, taking different parameters. The <em>compiler</em> picks which one runs, at compile time, from your variable's declared type.</li>
+<li><strong>Runtime polymorphism</strong> (method <strong>overriding</strong>): a child class rewrites a parent's method. The <em>JVM</em> picks which one runs, at run time, from the object's actual class.</li>
 </ul>
 
-<p>Ye Java 21 ki baat hai, par ye rules Java 1.0 se nahi badle.</p>
+<p>This is Java 21, though none of these rules have changed since Java 1.0.</p>
 
-<p class="note">One-line version: overloading compiler ka decision hai aur reference ke type pe chalta hai; overriding JVM ka decision hai aur object ke type pe chalta hai.</p>
+<p class="note">One-line version: overloading is the compiler's decision and follows the reference type; overriding is the JVM's decision and follows the object type.</p>
 
 <!-- section: why -->
-<p>Agar overriding na hoti, to har jagah <code>if (type == "card") ... else if (type == "upi") ...</code> likhna padta. Naya payment method aane pe tu us <code>if</code> ko dhoondhta phirta.</p>
+<p>Without overriding you would write <code>if (type == "card") ... else if (type == "upi") ...</code> everywhere, and hunt for those branches every time a payment method is added.</p>
 
-<p>Overriding ke saath tu interface ke against likhta hai aur naya implementation bas plug ho jaata hai. Yahi baat poora Spring chalaati hai: tu <code>PaymentGateway</code> inject karta hai, aur konsa actual class aaya ye tujhe pata bhi nahi hota.</p>
+<p>With it you write against an interface and a new implementation just plugs in. That is what runs all of Spring: you inject a <code>PaymentGateway</code> and never know which class arrived.</p>
 
-<p>Overloading ka maksad chhota hai: caller ki kaam aasaan karna. <code>println(int)</code>, <code>println(String)</code>, <code>println(Object)</code> &mdash; tujhe teen alag naam yaad nahi rakhne padte.</p>
+<p>Overloading has a smaller job: making life easier for the caller. <code>println(int)</code>, <code>println(String)</code>, <code>println(Object)</code> &mdash; you do not have to remember three names.</p>
 
-<p>Aur ye jaanna rozana kaam aata hai:</p>
+<p>And knowing this pays off daily:</p>
 
 <ul>
-<li><strong>Bugs.</strong> Do famous wale yahin se aate hain: <code>null</code> pass karne pe galat overload chun jaana, aur constructor ke andar overridden method call kar dena. Dono <em>Where it bites you</em> me hain.</li>
-<li><strong>Design.</strong> Strategy, Template Method, Factory &mdash; teeno bas overriding ke upar khade hain.</li>
-<li><strong>Frameworks.</strong> Spring ka DI, JPA ke entity proxies, Mockito ke mocks &mdash; sab is baat pe chalte hain ki call object ke asli type pe resolve hoti hai.</li>
+<li><strong>Bugs.</strong> Two famous ones start here: passing <code>null</code> and picking the wrong overload, and calling an overridden method from a constructor. Both are in <em>Where it bites you</em>.</li>
+<li><strong>Design.</strong> Strategy, Template Method and Factory all sit on top of overriding.</li>
+<li><strong>Frameworks.</strong> Spring's DI, JPA entity proxies and Mockito mocks all depend on calls resolving against the object's real type.</li>
 </ul>
 
 <!-- section: mentalModel -->
-<p>Ek hi picture: <strong>overloading ka faisla compile pe hota hai, overriding ka run pe.</strong></p>
+<p>One picture: <strong>overloading is decided at compile time, overriding at run time.</strong></p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="At compile time the compiler picks which overloaded method signature to call based on the declared type; at run time the JVM looks up the actual object's class in the virtual method table and calls its override">
@@ -44,14 +44,14 @@ tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/Buku
 <text x="160" y="20" text-anchor="middle" class="lbl">Compile time</text>
 <rect x="20" y="32" width="280" height="80" rx="8" class="box hi"/>
 <text x="160" y="56" text-anchor="middle" class="lbl">Compiler picks the signature</text>
-<text x="160" y="74" text-anchor="middle" class="sub">dekhta hai: variable ka declared type</text>
-<text x="160" y="92" text-anchor="middle" class="sub">overloading ka faisla yahan fix ho jaata hai</text>
+<text x="160" y="74" text-anchor="middle" class="sub">looks at: the variable's declared type</text>
+<text x="160" y="92" text-anchor="middle" class="sub">overloading is decided here, for good</text>
 
 <text x="480" y="20" text-anchor="middle" class="lbl">Run time</text>
 <rect x="340" y="32" width="280" height="80" rx="8" class="box hi"/>
 <text x="480" y="56" text-anchor="middle" class="lbl">JVM picks the implementation</text>
-<text x="480" y="74" text-anchor="middle" class="sub">dekhta hai: object ki asli class</text>
-<text x="480" y="92" text-anchor="middle" class="sub">overriding ka faisla yahan hota hai</text>
+<text x="480" y="74" text-anchor="middle" class="sub">looks at: the object's actual class</text>
+<text x="480" y="92" text-anchor="middle" class="sub">overriding is decided here</text>
 
 <line x1="300" y1="72" x2="338" y2="72" class="arr" marker-end="url(#ah-poly-model)"/>
 
@@ -62,40 +62,40 @@ tags: tech/Java, concept/OOP, concept/Polymorphism, role/Interview, company/Buku
 
 <rect x="340" y="150" width="280" height="70" rx="8" class="box"/>
 <text x="480" y="174" text-anchor="middle" class="lbl">p.pay(100);</text>
-<text x="480" y="194" text-anchor="middle" class="sub">signature pay(int) &mdash; Payment se chuna</text>
-<text x="480" y="210" text-anchor="middle" class="sub">body &mdash; UpiPayment ki chali</text>
+<text x="480" y="194" text-anchor="middle" class="sub">signature pay(int) — chosen from Payment</text>
+<text x="480" y="210" text-anchor="middle" class="sub">body — UpiPayment's ran</text>
 
 <line x1="300" y1="185" x2="338" y2="185" class="arr dim" marker-end="url(#ah-poly-model)"/>
 </svg>
 </div>
 
-<p>Dhyaan de: ek hi call me dono cheezein hoti hain. Compiler ne tay kiya <em>kaunsa signature</em>, JVM ne tay kiya <em>kiski body</em>. Ye do alag sawaal hain, ek hi line pe.</p>
+<p>Notice that both happen on the same call. The compiler decided <em>which signature</em>; the JVM decided <em>whose body</em>. Two separate questions on one line.</p>
 
 <!-- section: howItWorks -->
-<p>Chal ek call ko dono stages se guzaarte hain.</p>
+<p>Take one call through both stages.</p>
 
-<h4>Compile time: signature chunna</h4>
+<h4>Compile time: picking the signature</h4>
 <ol>
-<li>Compiler call site pe variable ka <strong>declared type</strong> dekhta hai &mdash; jo tune <code>=</code> ke left me likha hai, right me nahi.</li>
-<li>Us type (aur uske parents) me us naam ke saare methods ikatthe karta hai.</li>
-<li>Jo argument types ke saath <em>fit</em> hote hain, un me se sabse <strong>specific</strong> chunta hai. Teen round me: pehle bina conversion ke, phir widening ke saath (<code>int</code> &rarr; <code>long</code>), phir boxing ke saath (<code>int</code> &rarr; <code>Integer</code>), phir varargs.</li>
-<li>Chuna hua signature <code>.class</code> file me <strong>likh diya jaata hai</strong>. Run pe ye badal nahi sakta.</li>
-<li>Agar do equally specific hain, compiler ruk jaata hai: <em>reference to x is ambiguous</em>.</li>
+<li>The compiler looks at the variable's <strong>declared type</strong> at the call site &mdash; what you wrote on the left of the <code>=</code>, not the right.</li>
+<li>It collects every method of that name on the type and its parents.</li>
+<li>Of the ones the arguments fit, it picks the most <strong>specific</strong>. It tries three rounds: no conversion, then widening (<code>int</code> &rarr; <code>long</code>), then boxing (<code>int</code> &rarr; <code>Integer</code>), then varargs.</li>
+<li>The chosen signature is <strong>written into</strong> the <code>.class</code> file. It cannot change at run time.</li>
+<li>If two are equally specific, the compiler stops: <em>reference to x is ambiguous</em>.</li>
 </ol>
 
-<h4>Run time: implementation chunna</h4>
+<h4>Run time: picking the implementation</h4>
 <ol>
-<li>JVM heap pe object ka header padhta hai, jahan uski <strong>asli class</strong> ka pointer hai.</li>
-<li>Har loaded class ke paas ek <strong>vtable</strong> (virtual method table) hota hai: slot number &rarr; actual method ka address.</li>
-<li>Child class ka vtable parent ka copy karke banta hai, aur jo method override hua hai uska slot child ke apne code se replace ho jaata hai. <em>Slot number wahi rehta hai.</em></li>
-<li>Call bas &ldquo;slot 4 pe jo hai wo chala do&rdquo; ban jaati hai. Isiliye ye fast hai &mdash; koi search nahi hoti.</li>
-<li><code>private</code>, <code>static</code> aur <code>final</code> methods vtable me nahi jaate. Unka address compile pe hi fix ho jaata hai.</li>
+<li>The JVM reads the object header on the heap, which points at its <strong>actual class</strong>.</li>
+<li>Every loaded class has a <strong>vtable</strong>, a virtual method table mapping slot number to the real method address.</li>
+<li>A child's vtable starts as a copy of the parent's, with overridden methods replaced by the child's code. <em>The slot number stays the same.</em></li>
+<li>The call becomes &ldquo;run whatever is in slot 4&rdquo;. That is why it is fast &mdash; there is no searching.</li>
+<li><code>private</code>, <code>static</code> and <code>final</code> methods never enter the vtable. Their address is fixed at compile time.</li>
 </ol>
 
-<p class="note">Isi wajah se tu parent class ko baad me change karke naya method add kar sakta hai aur purani compiled child classes chalti rehti hain &mdash; lookup slot se hota hai, naam se nahi.</p>
+<p class="note">This is also why you can add a method to a parent class later and already-compiled child classes keep working &mdash; the lookup is by slot, not by name.</p>
 
 <!-- section: code -->
-<p>Ek file, dono cheezein saath me.</p>
+<p>One file, both things together.</p>
 
 <pre><code>// PolyDemo.java
 class Payment {
@@ -119,33 +119,33 @@ public class PolyDemo {
         p.pay(100L);       // base long 100   &lt;- overloading
         System.out.println(p.name());  // upi
 
-        // sirf ye wala kaam nahi karega:
-        // p.refund();     // compile error, Payment me refund hai hi nahi
+        // only this one will not compile:
+        // p.refund();     // compile error, Payment has no refund
     }
 }</code></pre>
 
-<p>Teen lines jo pura concept bol deti hain:</p>
+<p>Three lines say the whole thing:</p>
 
 <ul>
-<li><code>p.pay(100)</code> &mdash; compiler ne <code>Payment.pay(int)</code> signature chuna (kyunki <code>p</code> ka declared type <code>Payment</code> hai), aur JVM ne <code>UpiPayment</code> wali body chalayi. <strong>Signature parent se, body child se.</strong></li>
-<li><code>p.pay(100L)</code> &mdash; <code>100L</code> ek <code>long</code> hai, to compiler ne <code>pay(long)</code> chuna. <code>UpiPayment</code> ne wo override kiya hi nahi, to base wala chala. Ek hi line ka farak, aur output badal gaya.</li>
-<li><code>p.refund()</code> &mdash; compile hi nahi hoga. Compiler sirf declared type dekhta hai, chahe object me wo method ho.</li>
+<li><code>p.pay(100)</code> &mdash; the compiler chose the <code>Payment.pay(int)</code> signature, because <code>p</code> is declared as <code>Payment</code>, and the JVM ran <code>UpiPayment</code>'s body. <strong>Signature from the parent, body from the child.</strong></li>
+<li><code>p.pay(100L)</code> &mdash; <code>100L</code> is a <code>long</code>, so the compiler chose <code>pay(long)</code>. <code>UpiPayment</code> never overrode that, so the base version ran. One character of difference changed the output.</li>
+<li><code>p.refund()</code> &mdash; will not compile. The compiler only sees the declared type, even if the object has the method.</li>
 </ul>
 
-<p><code>@Override</code> annotation zaroori nahi hai, par hamesha lagao. Agar tu galti se <code>pay(Integer)</code> likh de, wo override nahi, naya overload ban jaata hai &mdash; aur <code>@Override</code> wahin compile error de dega. Iske bina bug silent rehta hai.</p>
+<p><code>@Override</code> is optional, but always add it. If you accidentally write <code>pay(Integer)</code> you have created a new overload, not an override &mdash; and <code>@Override</code> turns that into a compile error on the spot. Without it the bug stays quiet.</p>
 
 <!-- section: runtime -->
-<p>Bytecode level pe dono alag instructions hain. Ye dekh kar confusion hamesha ke liye khatam ho jaata hai.</p>
+<p>At bytecode level these are different instructions, and seeing that clears the confusion for good.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Instruction</th><th>Kab nikalti hai</th><th>Faisla kab</th></tr>
-<tr><td><code>invokevirtual</code></td><td>Normal instance method pe</td><td>Run time, object ki class ke vtable se</td></tr>
-<tr><td><code>invokeinterface</code></td><td>Interface reference pe call</td><td>Run time, thoda slow (interface table lookup)</td></tr>
-<tr><td><code>invokestatic</code></td><td><code>static</code> method pe</td><td>Compile time, fixed</td></tr>
-<tr><td><code>invokespecial</code></td><td>Constructor, <code>private</code>, <code>super.x()</code></td><td>Compile time, fixed</td></tr>
+<tr><th>Instruction</th><th>Emitted for</th><th>Decided</th></tr>
+<tr><td><code>invokevirtual</code></td><td>A normal instance method</td><td>At run time, from the object's vtable</td></tr>
+<tr><td><code>invokeinterface</code></td><td>A call on an interface reference</td><td>At run time, slightly slower (interface table lookup)</td></tr>
+<tr><td><code>invokestatic</code></td><td>A <code>static</code> method</td><td>At compile time, fixed</td></tr>
+<tr><td><code>invokespecial</code></td><td>Constructors, <code>private</code>, <code>super.x()</code></td><td>At compile time, fixed</td></tr>
 </table></div>
 
-<p>Har <code>invokevirtual</code> ke saath signature bhi bytecode me likha hota hai. Matlab overloading ka faisla us instruction ke andar <strong>freeze</strong> ho chuka hai; vtable sirf ye tay karta hai ki us signature ki kiski body chalegi.</p>
+<p>Every <code>invokevirtual</code> carries the signature with it in the bytecode. So the overloading decision is <strong>frozen</strong> inside that instruction; the vtable only decides whose body runs for that signature.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 210" role="img" aria-label="Payment class vtable has slots for pay(int), pay(long) and name; UpiPayment copies the table and replaces the pay(int) and name slots with its own code while pay(long) still points at the parent">
@@ -171,87 +171,88 @@ public class PolyDemo {
 <line x1="220" y1="87" x2="338" y2="87" class="arr dim" marker-end="url(#ah-poly-vtable)"/>
 <line x1="220" y1="127" x2="338" y2="127" class="arr" marker-end="url(#ah-poly-vtable)"/>
 
-<text x="320" y="180" text-anchor="middle" class="sub">slot number wahi rehta hai; sirf uske andar ka pata badalta hai</text>
-<text x="320" y="198" text-anchor="middle" class="sub">slot 2 override nahi hua, isliye abhi bhi parent pe point karta hai</text>
+<text x="320" y="180" text-anchor="middle" class="sub">the slot number stays; only the address inside it changes</text>
+<text x="320" y="198" text-anchor="middle" class="sub">slot 2 was never overridden, so it still points at the parent</text>
 </svg>
 </div>
 
 <!-- section: variants -->
 <div class="table-wrap"><table>
 <tr><th></th><th>Overloading (compile-time)</th><th>Overriding (runtime)</th></tr>
-<tr><td>Kahan likha jaata hai</td><td>Ek hi class me (ya inherit karke bhi)</td><td>Parent aur child, do alag class me</td></tr>
-<tr><td>Parameters</td><td>Alag hone <em>chahiye</em></td><td>Bilkul same hone chahiye</td></tr>
-<tr><td>Return type</td><td>Kuch bhi ho sakta hai</td><td>Same, ya uska subtype (covariant)</td></tr>
-<tr><td>Kaun decide karta hai</td><td>Compiler</td><td>JVM</td></tr>
-<tr><td>Kis type ko dekh kar</td><td>Reference ka declared type</td><td>Object ki asli class</td></tr>
-<tr><td>Access modifier</td><td>Koi rule nahi</td><td>Ghataya nahi ja sakta (<code>public</code> &rarr; <code>private</code> galat hai)</td></tr>
-<tr><td><code>static</code> methods pe</td><td>Chalta hai</td><td>Nahi. Wo <em>hiding</em> hai, overriding nahi.</td></tr>
-<tr><td><code>private</code> / <code>final</code> pe</td><td>Chalta hai</td><td>Nahi ho sakta</td></tr>
-<tr><td>Checked exceptions</td><td>Koi rule nahi</td><td>Naya ya chaudha checked exception add nahi kar sakte</td></tr>
-<tr><td>Cost</td><td>Zero &mdash; compile pe hi tay</td><td>Ek vtable lookup, lagbhag free</td></tr>
+<tr><td>Where it is written</td><td>In one class (or inherited into it)</td><td>Across a parent and a child</td></tr>
+<tr><td>Parameters</td><td>Must be different</td><td>Must be identical</td></tr>
+<tr><td>Return type</td><td>Anything</td><td>The same, or a subtype (covariant)</td></tr>
+<tr><td>Who decides</td><td>The compiler</td><td>The JVM</td></tr>
+<tr><td>From which type</td><td>The reference's declared type</td><td>The object's actual class</td></tr>
+<tr><td>Access modifier</td><td>No rule</td><td>Cannot be narrowed (<code>public</code> &rarr; <code>private</code> is illegal)</td></tr>
+<tr><td>On <code>static</code> methods</td><td>Works</td><td>No. That is <em>hiding</em>, not overriding.</td></tr>
+<tr><td>On <code>private</code> / <code>final</code></td><td>Works</td><td>Not possible</td></tr>
+<tr><td>Checked exceptions</td><td>No rule</td><td>Cannot add a new or broader checked exception</td></tr>
+<tr><td>Cost</td><td>Zero &mdash; settled at compile time</td><td>One vtable lookup, near free</td></tr>
 </table></div>
 
-<p>Teesra naam jo log is baat-cheet me ghusa dete hain: <strong>method hiding</strong>. Agar parent aur child dono me same signature ka <code>static</code> method ho, to wo override nahi hota. Call reference ke type se jaati hai, object se nahi. Isi me log phasate hain.</p>
+<p>The third name people drag into this conversation is <strong>method hiding</strong>. If a parent and child both have a <code>static</code> method with the same signature, it is not overridden. The call follows the reference type, not the object. That is the trap.</p>
 
 <!-- section: gotchas -->
 <ul>
-<li><strong>&ldquo;<code>null</code> pass karna safe hai.&rdquo;</strong> <code>f(null)</code> pe compiler sabse specific overload chunta hai. <code>f(String)</code> aur <code>f(Integer)</code> dono ho to wo ambiguous bol kar ruk jaata hai; <code>f(Object)</code> aur <code>f(String)</code> ho to chupchaap <code>f(String)</code> chun lega. Fix: cast likho &mdash; <code>f((Object) null)</code>.</li>
-<li><strong>&ldquo;Constructor se overridden method call karna theek hai.&rdquo;</strong> Parent ka constructor pehle chalta hai, aur us waqt child ke fields abhi initialise nahi huye. Us call me child ka override chalega, aur usko apne fields <code>null</code> ya <code>0</code> milenge. Fix: constructor me sirf <code>private</code> ya <code>final</code> methods call karo.</li>
-<li><strong>&ldquo;<code>remove(1)</code> list ka pehla element hata dega.&rdquo;</strong> <code>List</code> me <code>remove(int index)</code> aur <code>remove(Object o)</code> dono hain. <code>remove(1)</code> index 1 hatata hai; <code>remove(Integer.valueOf(1))</code> value 1 hatata hai. Classic overloading trap, aur production me chalta hua milta hai.</li>
-<li><strong>&ldquo;<code>static</code> method bhi override ho jaata hai.&rdquo;</strong> Nahi. <code>Payment p = new UpiPayment(); p.staticMethod();</code> hamesha <code>Payment</code> wala chalayega. Fix: <code>static</code> ko class ke naam se hi call karo.</li>
-<li><strong>&ldquo;<code>@Override</code> optional hai, chhod do.&rdquo;</strong> Bina uske ek typo (<code>equals(MyClass)</code> instead of <code>equals(Object)</code>) override ki jagah naya overload bana deta hai, aur tera <code>HashMap</code> chupchaap galat chalne lagta hai. Hamesha lagao.</li>
+<li><strong>&ldquo;Passing <code>null</code> is safe.&rdquo;</strong> <code>f(null)</code> makes the compiler pick the most specific overload. With <code>f(String)</code> and <code>f(Integer)</code> it stops as ambiguous; with <code>f(Object)</code> and <code>f(String)</code> it quietly picks <code>f(String)</code>. Fix: cast &mdash; <code>f((Object) null)</code>.</li>
+<li><strong>&ldquo;Calling an overridden method from a constructor is fine.&rdquo;</strong> The parent constructor runs first, before the child's fields are initialised. The child's override runs and sees its own fields as <code>null</code> or <code>0</code>. Fix: only call <code>private</code> or <code>final</code> methods from a constructor.</li>
+<li><strong>&ldquo;<code>remove(1)</code> removes the first element.&rdquo;</strong> <code>List</code> has both <code>remove(int index)</code> and <code>remove(Object o)</code>. <code>remove(1)</code> removes index 1; <code>remove(Integer.valueOf(1))</code> removes the value 1. A classic overloading trap, and it ships to production.</li>
+<li><strong>&ldquo;<code>static</code> methods get overridden too.&rdquo;</strong> They do not. <code>Payment p = new UpiPayment(); p.staticMethod();</code> always runs <code>Payment</code>'s. Fix: call <code>static</code> methods on the class name.</li>
+<li><strong>&ldquo;<code>@Override</code> is optional, skip it.&rdquo;</strong> Without it a typo (<code>equals(MyClass)</code> instead of <code>equals(Object)</code>) becomes a new overload, and your <code>HashMap</code> quietly misbehaves. Always add it.</li>
 </ul>
 
 <!-- section: cost -->
-<p>Numbers example ke liye hain, benchmark nahi.</p>
+<p>These numbers are made up for the example, not benchmarks.</p>
 
 <ul>
-<li><strong>Overloading free hai.</strong> Compile ke baad bytecode me ek fixed signature hai. Run pe zero cost.</li>
-<li><strong>Overriding lagbhag free hai.</strong> Ek vtable lookup &mdash; array me ek index. Nanoseconds ka chhota hissa.</li>
-<li><strong>JIT usually isse bhi hata deta hai.</strong> Agar ek call site pe hamesha ek hi class aa rahi hai (<em>monomorphic</em>), JIT uss method ko inline kar deta hai aur lookup bachta hi nahi.</li>
-<li><strong>Jahan cost dikhti hai:</strong> ek hi call site pe teen ya zyada alag classes aana (<em>megamorphic</em>). Tab JIT inline nahi kar paata aur branch predictor bhi miss karta hai. Ye tight loops me matter karta hai, normal web request path me nahi.</li>
-<li><strong>Asli cost code me hai, CPU me nahi.</strong> Pandrah overloads ka API padhne me mushkil hota hai. Do-teen rakho, baaki ke liye alag naam do.</li>
+<li><strong>Overloading is free.</strong> After compiling there is one fixed signature in the bytecode. Zero cost at run time.</li>
+<li><strong>Overriding is nearly free.</strong> One vtable lookup, an index into an array. A fraction of a nanosecond.</li>
+<li><strong>The JIT usually removes even that.</strong> If one call site always sees the same class (<em>monomorphic</em>), the JIT inlines the method and the lookup disappears.</li>
+<li><strong>Where cost does show:</strong> three or more different classes at one call site (<em>megamorphic</em>). The JIT cannot inline and the branch predictor misses. That matters in tight loops, not on a normal web request path.</li>
+<li><strong>The real cost is in the code, not the CPU.</strong> An API with fifteen overloads is hard to read. Keep two or three and give the rest their own names.</li>
 </ul>
 
-<p class="note">&ldquo;Virtual call slow hota hai&rdquo; C++ ki duniya ki baat hai, jahan devirtualization alag tarah hoti hai. HotSpot me polymorphism ke liye design chhodna lagbhag hamesha galat trade hai.</p>
+<p class="note">&ldquo;Virtual calls are slow&rdquo; comes from the C++ world, where devirtualization works differently. Giving up good design for it on HotSpot is almost always a bad trade.</p>
 
 <!-- section: whenToUse -->
 <div class="table-wrap"><table>
-<tr><th>Situation</th><th>Use</th><th>Use mat karo</th></tr>
-<tr><td>Ek hi kaam, alag input types (<code>int</code>, <code>String</code>, <code>List</code>)</td><td>Overloading</td><td>Alag-alag naam, ya ek <code>Object</code> parameter</td></tr>
-<tr><td>Ek hi kaam, alag strategy (card vs UPI vs wallet)</td><td>Interface + overriding</td><td><code>if/else</code> ya <code>switch</code> type ke upar</td></tr>
-<tr><td>Behaviour sirf do tarah ka hai, aur kabhi badhega nahi</td><td>Seedha <code>if</code>. Interface banane ki zaroorat nahi.</td><td>Ek-implementation wala interface &ldquo;future ke liye&rdquo;</td></tr>
-<tr><td>Optional parameters chahiye</td><td>Do-teen overload, har ek agle ko call karta hua</td><td>Har combination ka overload</td></tr>
-<tr><td>Parent ka behaviour child ko tod sakta hai</td><td>Class ko <code>final</code> karo, ya composition use karo</td><td>Inheritance sirf code reuse ke liye</td></tr>
+<tr><th>Situation</th><th>Use</th><th>Not</th></tr>
+<tr><td>One job, different input types (<code>int</code>, <code>String</code>, <code>List</code>)</td><td>Overloading</td><td>Different names, or one <code>Object</code> parameter</td></tr>
+<tr><td>One job, different strategies (card vs UPI vs wallet)</td><td>An interface and overriding</td><td><code>if/else</code> or a <code>switch</code> on a type field</td></tr>
+<tr><td>Only two behaviours, and there will never be more</td><td>A plain <code>if</code>. No interface needed.</td><td>A one-implementation interface &ldquo;for the future&rdquo;</td></tr>
+<tr><td>You want optional parameters</td><td>Two or three overloads, each calling the next</td><td>An overload for every combination</td></tr>
+<tr><td>A parent's behaviour could break the child</td><td>Make the class <code>final</code>, or use composition</td><td>Inheritance purely for code reuse</td></tr>
 </table></div>
 
-<p>Spring me ye rozana dikhta hai: tu <code>PaymentGateway</code> interface inject karta hai, Spring ek concrete bean deta hai, aur teri service ko pata hi nahi chalta kaunsa aaya. Wahi runtime polymorphism hai, bas DI container ne wire kiya hai.</p>
+<p>You see this in Spring every day: you inject a <code>PaymentGateway</code> interface, Spring hands you a concrete bean, and your service never learns which one. That is runtime polymorphism, wired by a DI container.</p>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What is the difference between runtime and compile-time polymorphism?&rdquo;</p>
+<p><strong>How it is asked:</strong> &ldquo;What is the difference between runtime and compile-time polymorphism?&rdquo;</p>
 
-<p><strong>30-second jawab:</strong> &ldquo;Compile-time polymorphism overloading hai &mdash; ek hi naam ke kai methods alag parameters ke saath. Compiler tay karta hai kaunsa chalega, aur wo variable ke declared type aur argument types dekh kar chunta hai. Runtime polymorphism overriding hai &mdash; child class parent ka method dobara likhti hai. Yahan JVM tay karta hai, object ki asli class ke vtable se. Ek line me: overloading reference ke type pe chalti hai, overriding object ke type pe.&rdquo;</p>
+<p><strong>The 30-second answer:</strong> &ldquo;Compile-time polymorphism is overloading &mdash; several methods with one name and different parameters. The compiler decides which runs, from the variable's declared type and the argument types. Runtime polymorphism is overriding &mdash; a child class rewrites a parent's method. There the JVM decides, from the object's actual class, through its vtable. In one line: overloading follows the reference type, overriding follows the object type.&rdquo;</p>
 
-<p><strong>Follow-up jo aage aate hain:</strong></p>
+<p><strong>Follow-ups that come next:</strong></p>
 <ul>
-<li>&ldquo;Can a <code>static</code> method be overridden?&rdquo; &mdash; Nahi. Wo hiding hai, aur reference ke type se resolve hoti hai.</li>
-<li>&ldquo;Can the return type change when you override a method?&rdquo; &mdash; Haan, agar wo subtype ho. Isko covariant return type kehte hain.</li>
-<li>&ldquo;Can a <code>private</code> method be overridden?&rdquo; &mdash; Nahi, wo child ko dikhta hi nahi. Same naam likhna naya method hai.</li>
-<li>&ldquo;How does the JVM do this lookup?&rdquo; &mdash; vtable: slot number compile pe fix, slot ke andar ka address class ke hisaab se.</li>
-<li>&ldquo;Ek example do jahan ye bug banta hai.&rdquo; &mdash; <code>List.remove(1)</code> vs <code>remove(Integer.valueOf(1))</code>, ya constructor se overridden method call karna.</li>
+<li>&ldquo;Can a <code>static</code> method be overridden?&rdquo; &mdash; No. That is hiding, and it resolves from the reference type.</li>
+<li>&ldquo;Can the return type change when you override?&rdquo; &mdash; Yes, if it is a subtype. That is a covariant return type.</li>
+<li>&ldquo;Can a <code>private</code> method be overridden?&rdquo; &mdash; No, the child cannot even see it. Writing the same name creates a new method.</li>
+<li>&ldquo;How does the JVM do this lookup?&rdquo; &mdash; A vtable: the slot number is fixed at compile time, the address in the slot depends on the class.</li>
+<li>&ldquo;Give an example where this becomes a bug.&rdquo; &mdash; <code>List.remove(1)</code> versus <code>remove(Integer.valueOf(1))</code>, or calling an overridden method from a constructor.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Polymorphism = ek naam, kai behaviour. Java me do tarah ka: overloading aur overriding.</li>
-<li>Overloading ek hi class me alag parameters wale methods hain; compiler decide karta hai, compile ke waqt.</li>
-<li>Overriding child class ka parent ka method dobara likhna hai; JVM decide karta hai, run ke waqt.</li>
-<li>Overloading reference ke <em>declared type</em> pe chalti hai; overriding object ki <em>asli class</em> pe.</li>
-<li>Ek hi call me dono hote hain: compiler signature chunta hai, JVM us signature ki body chunta hai.</li>
-<li>JVM vtable use karta hai &mdash; slot number compile pe fix hota hai, slot ke andar ka method address class ke hisaab se badalta hai.</li>
-<li><code>static</code>, <code>private</code> aur <code>final</code> methods override nahi hote; unka target compile pe fix ho jaata hai.</li>
-<li>Same signature ka <code>static</code> method hiding hai, overriding nahi &mdash; wo reference ke type se resolve hota hai.</li>
-<li>Overriding me parameters same hone chahiye, access ghataya nahi ja sakta, aur naya checked exception add nahi kar sakte.</li>
-<li><code>@Override</code> hamesha lagao: typo ko wahin compile error bana deta hai, warna wo chupchaap naya overload ban jaata hai.</li>
-<li>Dono ka runtime cost lagbhag zero hai; asli cost readability ka hai, isliye overloads kam rakho.</li>
+<li>Polymorphism means one name, many behaviours. Java has two kinds: overloading and overriding.</li>
+<li>Overloading is several methods in one class with different parameters; the compiler decides, at compile time.</li>
+<li>Overriding is a child class rewriting a parent's method; the JVM decides, at run time.</li>
+<li>Overloading follows the reference's <em>declared type</em>; overriding follows the object's <em>actual class</em>.</li>
+<li>Both happen on one call: the compiler picks the signature, the JVM picks the body for that signature.</li>
+<li>The JVM uses a vtable &mdash; the slot number is fixed at compile time, the address inside it varies by class.</li>
+<li><code>static</code>, <code>private</code> and <code>final</code> methods are never overridden; their target is fixed at compile time.</li>
+<li>A <code>static</code> method with the same signature is hiding, not overriding, and resolves from the reference type.</li>
+<li>An override must keep the parameters, cannot narrow access, and cannot add a new checked exception.</li>
+<li>Always write <code>@Override</code>: it turns a typo into a compile error instead of a silent new overload.</li>
+<li>Both cost close to nothing at run time; the real cost is readability, so keep overloads few.</li>
 </ul>
+

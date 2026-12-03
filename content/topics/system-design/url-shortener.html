@@ -1,6 +1,6 @@
 <!--
 title: URL Shortener
-summary: Ek 180-character ka link saat characters ka bana do, aur jo bhi us pe click kare use sahi jagah bhej do. Link banana ek database row hai. Link kholna 4,000 cache hits per second hai, jo kabhi galat nahi ho sakte.
+summary: Turn a 180-character link into seven characters, and send everyone who clicks it to the right place. Writing a link is one database row. Reading one is 4,000 cache hits a second that can never be wrong.
 category: Links
 order: 80
 related: caching-and-invalidation, cache-service, database-sharding, indexing-strategies, load-balancer
@@ -8,60 +8,60 @@ tags: concept/System Design, concept/Hashing, concept/Caching, role/Interview
 -->
 
 <!-- section: problem -->
-<p>Tu ek 180-character ka tracking URL message me paste karta hai aur wapas milta hai <code>sho.rt/aK3dPq2</code>. Jo bhi us pe click kare wo original page pe pahunch jaata hai. Bas yahi poora product hai.</p>
-<p>Bitly aur TinyURL iske jaane-pehchaane versions hain. Dekhne me ek single-table CRUD app lagta hai, aur create wala side lagbhag hai bhi. Interesting hissa redirect side hai: wo kisi aur ke page load ke andar baitha hota hai, har ek write ke badle sau baar read hota hai, aur ek baar link poster pe chhap gaya to use wapas nahi le sakte.</p>
-<p class="note">One-line version: link banana ek row hai. Link follow karna ek cache hit hai jo fast ho, sahi ho, aur paanch saal baad bhi chal raha ho.</p>
+<p>You paste a 180-character tracking URL into a message and get back <code>sho.rt/aK3dPq2</code>. Anyone who clicks that lands on the original page. That is the whole product.</p>
+<p>Bitly and TinyURL are the well-known versions. It looks like a one-table CRUD app, and the create side nearly is. The redirect side is the interesting half: it sits inside somebody else&rsquo;s page load, it is read a hundred times for every write, and once a link is printed on a poster you can never take it back.</p>
+<p class="note">One-line version: creating a link is one row. Following one is a cache hit that must be fast, correct, and still working in five years.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Ek lamba URL lo aur uske badle ek short code do.</li>
-<li>Jo browser us code ko maange, use original URL pe bhej do.</li>
-<li>Creator ko apna alias chunne do, jaise <code>/launch</code>.</li>
-<li>Link ke saath ek expiry date rakhne do, jiske baad wo kaam karna band kar de.</li>
-<li>Per link clicks ginno, din aur country ke hisaab se.</li>
+<li>Take a long URL and give back a short code.</li>
+<li>Send a browser that asks for that code to the original URL.</li>
+<li>Let the creator pick their own alias, like <code>/launch</code>.</li>
+<li>Let a link carry an expiry date, after which it stops working.</li>
+<li>Count clicks per link, by day and country.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast:</strong> 99th percentile pe redirect 50 ms ke andar. Ye kisi aur ke page load ka dead time hai.</li>
-<li><strong>Hamesha ke liye sahi:</strong> ek code ek URL pe point karta hai aur kabhi khisak ke doosre pe nahi jaata.</li>
-<li><strong>Up:</strong> redirects pe 99.99%. Hum down hue to ab tak share kiya hua har link toot jaata hai.</li>
-<li><strong>Walkable nahi:</strong> tu agla code guess karke sabke links nahi padh sakta.</li>
-<li><strong>Per click cheap:</strong> ek redirect ki cost ek database write nahi hona chahiye.</li>
+<li><strong>Fast:</strong> redirect in under 50 ms at the 99th percentile. It is dead time in someone else&rsquo;s page load.</li>
+<li><strong>Correct forever:</strong> a code points at one URL and never drifts to another.</li>
+<li><strong>Up:</strong> 99.99% on redirects. Every link ever shared breaks when we are down.</li>
+<li><strong>Not walkable:</strong> you can&rsquo;t guess the next code and read everyone&rsquo;s links.</li>
+<li><strong>Cheap per click:</strong> a redirect should not cost a database write.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Destination safe hai ya nahi, ye check karna.</strong> Hum ek safe-browsing API call karte hain aur uska verdict store kar lete hain. Scanner hum nahi banate.</li>
-<li><strong>Link kahan point karta hai usey badalna.</strong> Short link ek vaada hai. Use badalna hi to phishing ka tareeka hai.</li>
-<li><strong>Link previews.</strong> Target page ko fetch aur render karna ek alag crawler ka kaam hai.</li>
-<li><strong>Poora analytics product.</strong> Hum clicks ginte hain. Funnels aur attribution kisi aur ka kaam hai.</li>
+<li><strong>Checking the destination is safe.</strong> We call a safe-browsing API and store its verdict. We don&rsquo;t build the scanner.</li>
+<li><strong>Editing where a link points.</strong> A short link is a promise. Changing it is how phishing works.</li>
+<li><strong>Link previews.</strong> Fetching and rendering the target page is a separate crawler.</li>
+<li><strong>A full analytics product.</strong> We count clicks. Funnels and attribution are someone else&rsquo;s job.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, sab made up: mahine ke 100 million naye links, har link pe uski poori kaam me 100 clicks, per row 500 bytes, peak 3&times; average.</p>
+<p><strong>Assumptions</strong>, made up: 100 million new links a month, 100 clicks per link over its life, 500 bytes per row, peak 3&times; average.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
-<tr><td>Link writes</td><td>100m &divide; 30 &divide; 86,400</td><td><strong>39/s</strong>, peak pe 120/s</td></tr>
-<tr><td>Redirect reads</td><td>39 &times; 100</td><td><strong>3,900/s</strong>, peak pe 12,000/s</td></tr>
+<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><td>Link writes</td><td>100m &divide; 30 &divide; 86,400</td><td><strong>39/s</strong>, 120/s at peak</td></tr>
+<tr><td>Redirect reads</td><td>39 &times; 100</td><td><strong>3,900/s</strong>, 12,000/s at peak</td></tr>
 <tr><td>Read to write</td><td>3,900 &divide; 39</td><td><strong>100 : 1</strong></td></tr>
-<tr><td>Saal bhar ki rows</td><td>100m &times; 12 &times; 500 bytes</td><td>1.2 billion rows, <strong>600 GB</strong></td></tr>
-<tr><td>Code space, 7 base62 chars</td><td>62<sup>7</sup></td><td><strong>3.5 trillion</strong>, lagbhag 2,900 saal ke links</td></tr>
-<tr><td>Cache me hot set</td><td>10m popular links &times; 300 bytes</td><td><strong>3 GB</strong>, memory me aa jaata hai</td></tr>
+<tr><td>Rows a year</td><td>100m &times; 12 &times; 500 bytes</td><td>1.2 billion rows, <strong>600 GB</strong></td></tr>
+<tr><td>Code space, 7 base62 chars</td><td>62<sup>7</sup></td><td><strong>3.5 trillion</strong>, about 2,900 years of links</td></tr>
+<tr><td>Hot set in cache</td><td>10m popular links &times; 300 bytes</td><td><strong>3 GB</strong>, fits in memory</td></tr>
 </table></div>
 
-<p>Do numbers poora design tay kar dete hain. 39 writes per second kuch bhi nahi hai, toh write path ek simple relational database ho sakta hai. Hot set 3 GB hai, toh lagbhag har redirect memory se hi jawab pa sakta hai, us database ko chhue bina.</p>
+<p>Two numbers decide the design. 39 writes a second is nothing, so the write path can be a plain relational database. The hot set is 3 GB, so almost every redirect can be answered from memory without touching that database at all.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
-<tr><td><code>POST /v1/links</code></td><td>Lamba URL, optional alias, optional expiry</td><td><code>201</code> ke saath code aur short URL</td></tr>
-<tr><td><code>GET /{code}</code></td><td>&mdash;</td><td><code>302</code> ek <code>Location</code> header ke saath</td></tr>
-<tr><td><code>GET /v1/links/{code}</code></td><td>&mdash;</td><td>Lamba URL, owner, expiry</td></tr>
-<tr><td><code>DELETE /v1/links/{code}</code></td><td>&mdash;</td><td><code>204</code>; code jal gaya, dobara kabhi use nahi hoga</td></tr>
-<tr><td><code>GET /v1/links/{code}/stats</code></td><td><code>from</code>, <code>to</code></td><td>Din aur country ke hisaab se clicks</td></tr>
+<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
+<tr><td><code>POST /v1/links</code></td><td>Long URL, optional alias, optional expiry</td><td><code>201</code> with the code and short URL</td></tr>
+<tr><td><code>GET /{code}</code></td><td>&mdash;</td><td><code>302</code> with a <code>Location</code> header</td></tr>
+<tr><td><code>GET /v1/links/{code}</code></td><td>&mdash;</td><td>The long URL, owner, expiry</td></tr>
+<tr><td><code>DELETE /v1/links/{code}</code></td><td>&mdash;</td><td><code>204</code>; the code is burnt, never reused</td></tr>
+<tr><td><code>GET /v1/links/{code}/stats</code></td><td><code>from</code>, <code>to</code></td><td>Clicks by day and country</td></tr>
 </table></div>
 
 <pre><code># creating a link: one write, 39 of these a second
@@ -79,12 +79,12 @@ Location: https://example.com/spring-sale?utm_source=mail
 Cache-Control: private, max-age=0</code></pre>
 
 <ul>
-<li><strong>Redirect koi body return nahi karta.</strong> Wo bas ek header hai. Isiliye use memory se ek millisecond me jawab diya ja sakta hai.</li>
-<li><strong>Delete kiya hua code dobara kabhi issue nahi hota.</strong> Puraane posters abhi bhi usi pe point karte hain, aur unhe <code>410 Gone</code> milna chahiye, kisi aur ka page nahi.</li>
+<li><strong>The redirect returns no body.</strong> It is a header. That is why it can be answered from memory in a millisecond.</li>
+<li><strong>A deleted code is never handed out again.</strong> Old posters still point at it, and they must get <code>410 Gone</code>, not somebody else&rsquo;s page.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> links rakhta hai. 39 writes per second uske liye rounding error hai, humein code pe ek asli unique constraint chahiye taki do custom aliases takra na jaayein, aur saal ka 600 GB usse aaram se sambhal jaata hai. <strong>Redis</strong> hot codes ko simple strings ki tarah rakhta hai, code se URL tak, LRU eviction ke saath &mdash; dekh <em>In-Memory Cache Service</em>. Hit hone pe redirect path sirf Redis padhta hai, aur kuch nahi.</p>
+<p><strong>PostgreSQL</strong> holds the links. 39 writes a second is a rounding error for it, we need a real unique constraint on the code so two custom aliases can&rsquo;t collide, and 600 GB a year is comfortable. <strong>Redis</strong> holds the hot codes as plain strings, code to URL, with LRU eviction &mdash; see <em>In-Memory Cache Service</em>. The redirect path reads Redis and nothing else when it hits.</p>
 
 <pre><code>CREATE TABLE links (
   code       TEXT PRIMARY KEY,        -- 7 base62 chars, or a custom alias
@@ -111,11 +111,11 @@ CREATE TABLE click_daily (
   PRIMARY KEY (code, day, country)
 );</code></pre>
 
-<p><code>long_url</code> pe koi index nahi hai. Hot path pe hum kabhi nahi poochte ki &ldquo;yahan kaunsa code point karta hai&rdquo;, aur 1.2 billion rows gehre ek text column ko sirf iske liye index karna khud table se zyada expensive ho jaata hai.</p>
+<p>There is no index on <code>long_url</code>. We never ask &ldquo;which code points here&rdquo; on a hot path, and indexing a text column 1.2 billion rows deep to answer it would cost more than the table.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 360" role="img" aria-label="Clients ek load balancer tak pahunchte hain, jo redirects ko redirect service par aur creates ko create service par bhejta hai. Redirect service pehle Redis padhti hai aur miss hone par hi PostgreSQL, aur ek click event queue par daal deti hai. Create service PostgreSQL mein likhti hai. Ek counter worker click events ko rollup karke PostgreSQL mein daalta hai.">
+<svg viewBox="0 0 640 360" role="img" aria-label="Clients reach a load balancer, which sends redirects to a redirect service and creates to a create service. The redirect service reads Redis first and PostgreSQL only on a miss, and drops a click event on a queue. The create service writes to PostgreSQL. A counter worker rolls click events up into PostgreSQL.">
 <defs><marker id="ah-us-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="10" y="150" width="110" height="56" rx="8" class="box"/>
@@ -128,7 +128,7 @@ CREATE TABLE click_daily (
 
 <rect x="270" y="30" width="152" height="56" rx="8" class="box hi"/>
 <text x="346" y="52" text-anchor="middle" class="lbl">Redirect service</text>
-<text x="346" y="69" text-anchor="middle" class="sub">sirf reads, body nahi</text>
+<text x="346" y="69" text-anchor="middle" class="sub">reads only, no body</text>
 
 <rect x="270" y="150" width="152" height="56" rx="8" class="box"/>
 <text x="346" y="172" text-anchor="middle" class="lbl">Create service</text>
@@ -136,7 +136,7 @@ CREATE TABLE click_daily (
 
 <rect x="270" y="274" width="152" height="52" rx="8" class="box"/>
 <text x="346" y="296" text-anchor="middle" class="lbl">Click queue</text>
-<text x="346" y="313" text-anchor="middle" class="sub">bhejo aur bhool jao</text>
+<text x="346" y="313" text-anchor="middle" class="sub">fire and forget</text>
 
 <rect x="456" y="30" width="172" height="56" rx="8" class="box hi"/>
 <text x="542" y="52" text-anchor="middle" class="lbl">Redis</text>
@@ -148,7 +148,7 @@ CREATE TABLE click_daily (
 
 <rect x="456" y="274" width="172" height="52" rx="8" class="box"/>
 <text x="542" y="296" text-anchor="middle" class="lbl">Rollup worker</text>
-<text x="542" y="313" text-anchor="middle" class="sub">roz ke clicks</text>
+<text x="542" y="313" text-anchor="middle" class="sub">clicks per day</text>
 
 <line x1="120" y1="178" x2="142" y2="178" class="arr" marker-end="url(#ah-us-arch)"/>
 <line x1="242" y1="164" x2="266" y2="62" class="arr" marker-end="url(#ah-us-arch)"/>
@@ -163,18 +163,18 @@ CREATE TABLE click_daily (
 </svg>
 </div>
 
-<p><strong>Link banana</strong>: create service apne paas pehle se pade block me se agli id uthata hai, use saat base62 characters me encode karta hai (ya caller ne jo alias maanga hai wo le leta hai, isiliye code column unique hai), row insert karta hai, aur code ko turant Redis me likh deta hai taki pehla click hi hit ho.</p>
-<p><strong>Link follow karna</strong>: redirect service Redis se code maangta hai. Hit pe wo expiry check karta hai aur lagbhag ek millisecond me <code>302</code> de deta hai. Miss pe wo PostgreSQL padhta hai, cache bharta hai, aur jawab deta hai. Dono case me wo ek click event queue pe daal ke bhool jaata hai; rollup worker unhe minute me ek baar jod ke <code>click_daily</code> me daal deta hai.</p>
+<p><strong>Creating a link</strong>: the create service takes the next id from the block it already holds, encodes it to seven base62 characters (or takes the alias the caller asked for, which is why the code column is unique), inserts the row, and writes the code into Redis straight away so the first click is a hit.</p>
+<p><strong>Following a link</strong>: the redirect service asks Redis for the code. On a hit it checks the expiry and answers <code>302</code> in about a millisecond. On a miss it reads PostgreSQL, fills the cache, and answers. Either way it drops a click event on the queue and forgets about it; the rollup worker adds those up into <code>click_daily</code> once a minute.</p>
 
 <!-- section: deepDives -->
-<h4>Code aata kahan se hai?</h4>
+<h4>Where does the code come from?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="PostgreSQL ki ek counter row har application server ko das hazaar ids ka ek block de deti hai. Har server apni ids ko base62 mein khud local hi encode karta hai, is liye link banane ke liye na koi coordination chahiye na koi collision check.">
+<svg viewBox="0 0 640 210" role="img" aria-label="One counter row in PostgreSQL hands each application server a block of ten thousand ids. Each server encodes its own ids to base62 locally, so creating a link needs no coordination and no collision check.">
 <defs><marker id="ah-us-code" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="215" y="14" width="210" height="54" rx="8" class="box hi"/>
-<text x="320" y="36" text-anchor="middle" class="lbl">Ek counter row</text>
-<text x="320" y="53" text-anchor="middle" class="sub">UPDATE &hellip; RETURNING, har 10,000 par</text>
+<text x="320" y="36" text-anchor="middle" class="lbl">One counter row</text>
+<text x="320" y="53" text-anchor="middle" class="sub">UPDATE &hellip; RETURNING, once per 10,000</text>
 
 <rect x="18" y="124" width="176" height="60" rx="8" class="box"/>
 <text x="106" y="146" text-anchor="middle" class="lbl">Server A</text>
@@ -194,119 +194,119 @@ CREATE TABLE click_daily (
 </svg>
 </div>
 <ul>
-<li><strong>URL ko hash karo</strong> aur pehle saat characters le lo. Collisions asli hote hain, aur ek hi URL hamesha ek hi code deta hai &mdash; matlab ek page share karne wale do log ek hi click counts aur ek hi expiry share karenge.</li>
-<li><strong>Random saat characters, phir check</strong> database me. Har write se pehle ek read, hamesha ke liye, sirf us collision se bachne ke liye jo lagbhag kabhi hoti hi nahi.</li>
-<li><strong>Ek shared number se ginti badhao.</strong> Collisions construction se hi nahi hongi, par codes order me nikalte hain, toh koi bhi unhe walk karke har link padh sakta hai.</li>
+<li><strong>Hash the URL</strong> and take the first seven characters. Collisions are real, and the same URL always gives the same code &mdash; so two people sharing one page share one set of click counts and one expiry.</li>
+<li><strong>Random seven characters, then check</strong> the database. A read before every write, forever, to guard against a collision that almost never happens.</li>
+<li><strong>Count up from a shared number.</strong> No collisions by construction, but the codes come out in order, so anyone can walk them and read every link.</li>
 </ul>
-<p>Hum ginti badhate hain, par blocks me. Ek server ek <code>UPDATE &hellip; RETURNING</code> me 10,000 ids le leta hai aur phir bina kisi coordination ke 10,000 links bana deta hai. Walking rokne ke liye id ko encode karne se pehle ek fixed reversible scramble se guzaara jaata hai &mdash; ek bade odd number se multiply karo aur 62<sup>7</sup> pe wrap kar do. Ginti wahi, collisions nahi, aur output bikhra hua.</p>
+<p>We count up, but in blocks. A server takes 10,000 ids in one <code>UPDATE &hellip; RETURNING</code> and then creates 10,000 links with no coordination at all. To stop the walking, the id is run through a fixed reversible scramble before encoding &mdash; multiply by a large odd number and wrap at 62<sup>7</sup>. Same count, no collisions, scattered output.</p>
 
-<h4>302 kyun, 301 kyun nahi?</h4>
+<h4>Why 302 and not 301?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 210" role="img" aria-label="301 ke saath browser redirect ko cache kar leta hai, is liye doosra click seedha target par jaata hai aur hum tak kabhi pahunchta hi nahi. 302 ke saath har click pehle hum tak aata hai.">
+<svg viewBox="0 0 640 210" role="img" aria-label="With a 301 the browser caches the redirect, so the second click goes straight to the target and never reaches us. With a 302 every click reaches us first.">
 <defs><marker id="ah-us-redir" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <text x="16" y="16" class="lbl">301 Moved Permanently</text>
 <rect x="16" y="28" width="76" height="40" rx="6" class="box"/><text x="54" y="53" text-anchor="middle" class="sub">Browser</text>
-<rect x="124" y="28" width="68" height="40" rx="6" class="box"/><text x="158" y="53" text-anchor="middle" class="sub">Hum</text>
+<rect x="124" y="28" width="68" height="40" rx="6" class="box"/><text x="158" y="53" text-anchor="middle" class="sub">Us</text>
 <rect x="224" y="28" width="76" height="40" rx="6" class="box"/><text x="262" y="53" text-anchor="middle" class="sub">Target</text>
 <line x1="92" y1="48" x2="120" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="192" y1="48" x2="220" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="16" y="96" class="sub">doosra click</text>
+<text x="16" y="96" class="sub">second click</text>
 <rect x="16" y="104" width="76" height="40" rx="6" class="box"/><text x="54" y="129" text-anchor="middle" class="sub">Browser</text>
-<rect x="124" y="104" width="68" height="40" rx="6" class="box faintbox"/><text x="158" y="129" text-anchor="middle" class="sub">Hum</text>
+<rect x="124" y="104" width="68" height="40" rx="6" class="box faintbox"/><text x="158" y="129" text-anchor="middle" class="sub">Us</text>
 <rect x="224" y="104" width="76" height="40" rx="6" class="box"/><text x="262" y="129" text-anchor="middle" class="sub">Target</text>
 <path d="M92,132 C140,168 196,168 220,136" class="arr warnline" marker-end="url(#ah-us-redir)"/>
-<text x="158" y="192" text-anchor="middle" class="sub">na count, na expiry, na kill switch</text>
+<text x="158" y="192" text-anchor="middle" class="sub">no count, no expiry, no kill switch</text>
 
 <text x="340" y="16" class="lbl">302 Found</text>
 <rect x="340" y="28" width="76" height="40" rx="6" class="box"/><text x="378" y="53" text-anchor="middle" class="sub">Browser</text>
-<rect x="448" y="28" width="68" height="40" rx="6" class="box hi"/><text x="482" y="53" text-anchor="middle" class="sub">Hum</text>
+<rect x="448" y="28" width="68" height="40" rx="6" class="box hi"/><text x="482" y="53" text-anchor="middle" class="sub">Us</text>
 <rect x="548" y="28" width="76" height="40" rx="6" class="box"/><text x="586" y="53" text-anchor="middle" class="sub">Target</text>
 <line x1="416" y1="48" x2="444" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="516" y1="48" x2="544" y2="48" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="340" y="96" class="sub">doosra click</text>
+<text x="340" y="96" class="sub">second click</text>
 <rect x="340" y="104" width="76" height="40" rx="6" class="box"/><text x="378" y="129" text-anchor="middle" class="sub">Browser</text>
-<rect x="448" y="104" width="68" height="40" rx="6" class="box hi"/><text x="482" y="129" text-anchor="middle" class="sub">Hum</text>
+<rect x="448" y="104" width="68" height="40" rx="6" class="box hi"/><text x="482" y="129" text-anchor="middle" class="sub">Us</text>
 <rect x="548" y="104" width="76" height="40" rx="6" class="box"/><text x="586" y="129" text-anchor="middle" class="sub">Target</text>
 <line x1="416" y1="124" x2="444" y2="124" class="arr" marker-end="url(#ah-us-redir)"/>
 <line x1="516" y1="124" x2="544" y2="124" class="arr" marker-end="url(#ah-us-redir)"/>
-<text x="482" y="192" text-anchor="middle" class="sub">har click humara, count aur stop dono</text>
+<text x="482" y="192" text-anchor="middle" class="sub">every click is ours to count and stop</text>
 </svg>
 </div>
-<p><code>301</code> humare liye cheap hai aur user ke liye fast: browser use yaad rakh leta hai aur agli baar humein skip kar deta hai. Lekin wo humse expiry, click counts aur us link ko maar dene ki power chheen leta hai jo baad me malware nikla. Browsers 301 ko kaafi lambe time tak cache karte hain aur use wapas bulaane ka koi tareeka nahi hai. Hum traffic le lete hain aur <code>302</code> bhejte hain.</p>
+<p>A <code>301</code> is cheaper for us and faster for the user: the browser remembers it and skips us next time. It also takes away expiry, click counts and the ability to kill a link that turned out to be malware. Browsers cache a 301 for a long time and there is no way to call it back. We take the traffic and send <code>302</code>.</p>
 
-<h4>Database me likhe bina clicks kaise ginoge?</h4>
-<p>3,900 clicks per second pe har click ke liye ek <code>UPDATE links SET clicks = clicks + 1</code> matlab per second 3,900 row locks, usi rows pe jinhe baaki sab padh rahe hain. Isliye redirect kabhi likhta hi nahi. Wo <code>(code, day, country)</code> ko ek queue pe push karta hai aur jawab de deta hai. Har service apni memory me bhi ginti rakhti hai aur second me ek baar flush karti hai, jisse ek viral link pe hazaar clicks ek message ban jaate hain. Worker unhe <code>click_daily</code> me jod deta hai. Counts lagbhag ek minute peeche chalte hain, aur aaj tak kisi ko isse jaldi ki zaroorat padi nahi.</p>
+<h4>How do you count clicks without writing to the database?</h4>
+<p>At 3,900 clicks a second, one <code>UPDATE links SET clicks = clicks + 1</code> per click is 3,900 row locks a second on the rows everyone else is reading. So the redirect never writes. It pushes <code>(code, day, country)</code> onto a queue and answers. Each service also counts in its own memory and flushes once a second, which turns a thousand clicks on one viral link into one message. The worker adds them into <code>click_daily</code>. Counts run about a minute behind, and nobody has ever needed them sooner.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalta hai</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 39,000 redirects/s</td><td>Redirect tier, data nahi</td><td>Per pod CPU chadh raha hai; Redis ab bhi bore ho raha hai</td><td>Aur redirect pods add kar do. Unke paas koi state hai hi nahi, toh ye bas ginti ka kaam hai</td></tr>
-<tr><td>10&times; &mdash; 30 GB hot set</td><td>Ek Redis node ki memory</td><td>Eviction rate badh rahi hai, hit rate 95% se neeche gir rahi hai</td><td>Redis ko code se shard kar do. Har lookup ek single key hai, toh sharding muft hai &mdash; dekh <em>Database Sharding</em></td></tr>
-<tr><td>10&times; &mdash; 6 TB links ka</td><td>Abhi kuch nahi. Lookups primary key se hote hain</td><td>&mdash;</td><td>Table size nahi, index size pe nazar rakho</td></tr>
-<tr><td>100&times; &mdash; 390,000 redirects/s</td><td>Edge pe bandwidth aur TLS</td><td>Per redirect cost pe connection setup haavi ho jaata hai</td><td>Redirect ka jawab CDN edge pe hi do, 60-second TTL ke saath. Expiry ek minute tak late ho jaati hai, jo chukane layak cost hai</td></tr>
-<tr><td>100&times; &mdash; 60 TB, 3,900 writes/s</td><td>Writes ke liye ek hi PostgreSQL primary</td><td>Write latency aur replication lag, dono chadh rahe hain</td><td><code>links</code> ko code ke pehle character se shard karo. Id blocks pehle se hi servers ko ladne se rokte hain</td></tr>
+<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 39,000 redirects/s</td><td>The redirect tier, not the data</td><td>CPU per pod climbing; Redis still bored</td><td>Add redirect pods. They hold no state, so this is just arithmetic</td></tr>
+<tr><td>10&times; &mdash; 30 GB hot set</td><td>One Redis node&rsquo;s memory</td><td>Eviction rate rising, hit rate falling below 95%</td><td>Shard Redis by code. Every lookup is a single key, so sharding is free &mdash; see <em>Database Sharding</em></td></tr>
+<tr><td>10&times; &mdash; 6 TB of links</td><td>Nothing yet. Lookups are by primary key</td><td>&mdash;</td><td>Watch index size, not table size</td></tr>
+<tr><td>100&times; &mdash; 390,000 redirects/s</td><td>Bandwidth and TLS at the edge</td><td>Cost per redirect dominated by connection setup</td><td>Answer the redirect at a CDN edge with a 60-second TTL. Expiry gets up to a minute late, which is a price worth paying</td></tr>
+<tr><td>100&times; &mdash; 60 TB, 3,900 writes/s</td><td>One PostgreSQL primary for writes</td><td>Write latency and replication lag both climbing</td><td>Shard <code>links</code> by the first character of the code. The id blocks already keep servers from fighting</td></tr>
 </table></div>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
-<tr><td>Redis down</td><td>Redirects slow ho jaate hain, chalte phir bhi hain</td><td>Har miss PostgreSQL read replicas tak gir jaata hai. Sabse hot links ko in-process cache sambhal leta hai</td></tr>
-<tr><td>PostgreSQL primary down</td><td>Naye links fail hote hain; jo link pehle se hain wo sab chalte hain</td><td>Creates <code>503</code> dete hain. Redirects reads hain aur unhe primary ki kabhi zaroorat thi hi nahi</td></tr>
-<tr><td>Counter row tak pahunch hi nahi</td><td>Kuch bhi nahi, kuch der tak</td><td>Har server ke paas ab bhi 10,000 tak unused ids hain. Block khatam hone tak creates chalte rehte hain</td></tr>
-<tr><td>Click queue bhar gayi</td><td>Stats peeche chalti hain</td><td>Redirects pe koi asar nahi. Queue nikal jaati hai aur counts catch up kar lete hain</td></tr>
-<tr><td>Koi scanner random codes walk karta hai</td><td>Kuch nahi</td><td>Misses ko bhi cache karo, taki das lakh guesses das lakh cache hits bane, das lakh database reads nahi</td></tr>
-<tr><td>Ek link viral ho jaata hai</td><td>Kuch nahi</td><td>Ek hot key sabse aasaan case hai: ek second ke andar wo har in-process cache me pahunch jaati hai</td></tr>
-<tr><td>Ek link malware nikal aata hai</td><td><code>410 Gone</code></td><td><code>deleted_at</code> set karo, Redis key delete karo. Code jal gaya aur dobara kabhi issue nahi hoga</td></tr>
+<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
+<tr><td>Redis down</td><td>Redirects get slower, still work</td><td>Every miss falls through to PostgreSQL read replicas. The in-process cache absorbs the hottest links</td></tr>
+<tr><td>PostgreSQL primary down</td><td>New links fail; every existing link still works</td><td>Creates return <code>503</code>. Redirects are reads and never needed the primary</td></tr>
+<tr><td>Counter row unreachable</td><td>Nothing, for a while</td><td>Each server still owns up to 10,000 unused ids. Creates keep working until a block runs out</td></tr>
+<tr><td>Click queue backed up</td><td>Stats lag behind</td><td>Redirects are unaffected. The queue drains and the counts catch up</td></tr>
+<tr><td>A scanner walks random codes</td><td>Nothing</td><td>Cache the misses too, so a million guesses are a million cache hits, not a million database reads</td></tr>
+<tr><td>One link goes viral</td><td>Nothing</td><td>One hot key is the easiest case there is: it is in every in-process cache within a second</td></tr>
+<tr><td>A link turns out to be malware</td><td><code>410 Gone</code></td><td>Set <code>deleted_at</code>, delete the Redis key. The code is burnt and never reissued</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>302 vs 301.</strong> Hum har click lete hain, toh counts, expiry aur kill switch humare paas rehte hain. Badle me traffic ki cost uthate hain aur har visit me ek hop add karte hain.</li>
-<li><strong>Id blocks vs random codes.</strong> Kisi bhi write pe collision check nahi, aur jo server restart hota hai wo apne block ki bachi hui ids phenk deta hai. 3.5 trillion ke code space me gaps se kuch farak nahi padta.</li>
-<li><strong>Cache pehle vs database pehle.</strong> Lagbhag har redirect database se bach jaata hai. Cost ye hai ki delete kiya hua link apni cache key hatne tak alive rehta hai, toh deletes ko dono jagah delete karna padta hai.</li>
-<li><strong>Approximate counts vs exact.</strong> Hot path se hata ke ginti karna redirects ko ek millisecond pe rakhta hai, aur crash hua pod ek second tak ke clicks kho deta hai.</li>
-<li><strong>Ek code space vs per-user namespaces.</strong> Short codes short hi rehte hain. Custom aliases pehle aao pehle pao hain, aur achhe wale khatam ho jaate hain.</li>
+<li><strong>302 vs 301.</strong> We take every click, so we keep counts, expiry and a kill switch. We pay for the traffic and add a hop to every visit.</li>
+<li><strong>Id blocks vs random codes.</strong> No collision check on any write, and a server that restarts throws away the ids left in its block. Gaps in a code space of 3.5 trillion don&rsquo;t matter.</li>
+<li><strong>Cache first vs database first.</strong> Almost every redirect avoids the database. The cost is that a deleted link lives on until its cache key is dropped, so deletes have to delete both.</li>
+<li><strong>Approximate counts vs exact.</strong> Counting off the hot path keeps redirects at a millisecond, and a crashed pod loses up to a second of clicks.</li>
+<li><strong>One code space vs per-user namespaces.</strong> Short codes stay short. Custom aliases are first come, first served, and good ones run out.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 2 min.</strong> Create, redirect, custom alias, expiry, counts. Safety scanning bahar hai.</li>
-<li><strong>Numbers, 4 min.</strong> 39 writes versus 3,900 reads, aur 3 GB ka hot set. Dono jawab inhi se nikal aate hain.</li>
-<li><strong>Codes, 5 min.</strong> Hash, random, ya counter, aur id blocks kyun jeette hain. Interviewers ko yahi hissa chahiye hota hai.</li>
-<li><strong>Diagram, 4 min.</strong> Bana do, phir ek create aur ek click usme se chala ke dikhao.</li>
-<li><strong>Deep dive, 8 min.</strong> 301 versus 302, phir hot path se hata ke clicks ginna.</li>
-<li><strong>Scaling aur failure, 5 min.</strong> 10&times; aur 100&times;, phir Redis gone hone pe ek click ka kya hota hai.</li>
+<li><strong>Scope, 2 min.</strong> Create, redirect, custom alias, expiry, counts. Safety scanning is out.</li>
+<li><strong>Numbers, 4 min.</strong> 39 writes against 3,900 reads, and a 3 GB hot set. Both answers fall out of these.</li>
+<li><strong>Codes, 5 min.</strong> Hash, random, or counter, and why blocks of ids win. Interviewers want this part.</li>
+<li><strong>Diagram, 4 min.</strong> Draw it, then follow a create and a click through it.</li>
+<li><strong>Deep dive, 8 min.</strong> 301 against 302, then counting clicks off the hot path.</li>
+<li><strong>Scaling and failure, 5 min.</strong> 10&times; and 100&times;, then what a click does when Redis is gone.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Link kitna lamba alive rehna chahiye? &ldquo;Hamesha&rdquo; storage ka jawab badal deta hai aur codes ka reuse khatam kar deta hai.</li>
-<li>Custom aliases chahiye? Wo sirf ek generator nahi, ek asli unique constraint maangte hain.</li>
-<li>Counts exact chahiye ya lagbhag sahi chalega?</li>
-<li>Ye ek region ke liye hai ya global? Global hone pe redirect ek edge problem ban jaata hai.</li>
+<li>How long must a link live? Forever changes the storage answer and kills reuse of codes.</li>
+<li>Do we need custom aliases? They force a real unique constraint, not just a generator.</li>
+<li>Are counts exact or roughly right?</li>
+<li>Is this one region or global? Global makes the redirect an edge problem.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>UUID kyun nahi?</strong> 36 characters, us product me jiska poora kaam hi chhota hona hai.</li>
-<li><strong>Do log ek hi URL shorten karein to?</strong> Do codes. Dono ko apni expiry aur apne counts milte hain.</li>
-<li><strong>Expired links delete kaise karoge?</strong> <code>links_expiry_idx</code> pe ek sweeper. Row rehti hai, toh code dobara kabhi issue nahi hota.</li>
-<li><strong>PostgreSQL hata ke sirf ek key-value store rakh sakte ho?</strong> Haan, aur phir custom aliases ko jo unique constraint chahiye wo tu khud haath se banayega.</li>
+<li><strong>Why not a UUID?</strong> 36 characters in a product whose whole job is being short.</li>
+<li><strong>Two people shorten the same URL?</strong> Two codes. Each gets its own expiry and its own counts.</li>
+<li><strong>How do you delete expired links?</strong> A sweeper on <code>links_expiry_idx</code>. The row stays, so the code is never reissued.</li>
+<li><strong>Could you drop PostgreSQL and keep only a key-value store?</strong> Yes, and you would hand-build the unique constraint that custom aliases need.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Shortener matlab 39 writes per second versus 3,900 reads: 100 to 1 ka split, aur design usi ke peeche chalta hai.</li>
-<li>Saat base62 characters 3.5 trillion codes dete hain, saal ke 1.2 billion links pe lagbhag 2,900 saal.</li>
-<li>URL ko hash karne se collisions hoti hain aur do log ek hi link ke counts aur expiry share karne lagte hain.</li>
-<li>Random codes ko har write se pehle collision check karne ke liye ek database read chahiye.</li>
-<li>Ek counter unique codes muft me de deta hai, toh servers 10,000 ids ke blocks lekar akele kaam karte hain.</li>
-<li>Encode karne se pehle ek fixed reversible scramble kisi ko codes order me walk karne se rok deta hai.</li>
-<li>Hot set lagbhag 3 GB hai, toh Redis lagbhag har redirect ka jawab PostgreSQL ko chhue bina de deta hai.</li>
-<li><code>302</code> bhejo, <code>301</code> nahi: cache hua permanent redirect counts, expiry aur kill switch chheen leta hai.</li>
-<li>Clicks queue pe jaate hain aur worker unhe roll up karta hai, toh redirect kabhi database me nahi likhta.</li>
-<li>Delete kiya hua code jal jaata hai, free nahi hota, kyunki puraane links abhi bhi us pe point karte hain aur unhe <code>410</code> milna chahiye.</li>
-<li>100&times; pe redirect CDN edge pe chala jaata hai 60-second TTL ke saath, aur expiry ek minute late ho jaati hai.</li>
+<li>A shortener is 39 writes a second against 3,900 reads: a 100 to 1 split, and the design follows it.</li>
+<li>Seven base62 characters give 3.5 trillion codes, about 2,900 years at 1.2 billion links a year.</li>
+<li>Hashing the URL collides and makes two people share one link&rsquo;s counts and expiry.</li>
+<li>Random codes need a database read before every write to check for a collision.</li>
+<li>A counter gives unique codes for free, so servers take blocks of 10,000 ids and work alone.</li>
+<li>A fixed reversible scramble before encoding stops anyone walking the codes in order.</li>
+<li>The hot set is about 3 GB, so Redis answers nearly every redirect without touching PostgreSQL.</li>
+<li>Send <code>302</code>, not <code>301</code>: a cached permanent redirect takes away counts, expiry and the kill switch.</li>
+<li>Clicks go on a queue and are rolled up by a worker, so a redirect never writes to the database.</li>
+<li>A deleted code is burnt, not freed, because old links still point at it and must get <code>410</code>.</li>
+<li>At 100&times; the redirect moves to a CDN edge with a 60-second TTL, and expiry gets a minute late.</li>
 </ul>

@@ -1,6 +1,6 @@
 <!--
 title: SQL vs NoSQL
-summary: Tables, joins aur transactions wale relational database aur bahut si machines pe faile simple lookups wale non-relational database ke beech chunav. Ye chunav asal me kis cheez pe tika hai.
+summary: Choosing between a relational database with tables, joins and transactions, and a non-relational one built for simple lookups spread across many machines. What the choice really depends on.
 category: Databases
 order: 10
 related: database-sharding, notification-service
@@ -8,93 +8,95 @@ tags: concept/Databases, concept/Trade-offs, tech/PostgreSQL, tech/MongoDB, role
 -->
 
 <!-- section: decision -->
-<p>Har app ko apna data kahin rakhna hi padta hai, aur pehla mod yahi hai. PostgreSQL ya MySQL jaisa <strong>SQL</strong> database, ya MongoDB, DynamoDB ya Cassandra jaisa <strong>NoSQL</strong>? Ye sawaal teen mauke pe aata hai:</p>
+<p>Every app has to keep its data somewhere, and the first fork is this one. A <strong>SQL</strong> database like PostgreSQL or MySQL, or a <strong>NoSQL</strong> one like MongoDB, DynamoDB or Cassandra? It comes up at three moments:</p>
 <ul>
-<li>Project ki shuruaat me, jab data hai hi nahi.</li>
-<li>Jab koi naya feature aisa data le aaye jo baaki sab se alag ho &mdash; shopping app me chat messages.</li>
-<li>Jab database haanf raha ho aur koi bole &ldquo;humein doosra wala use karna chahiye tha&rdquo;.</li>
+<li>At the start of a project, when there is no data yet.</li>
+<li>When a new feature brings data unlike the rest &mdash; chat messages in a shopping app.</li>
+<li>When the database is struggling and someone says &ldquo;we should have used the other kind&rdquo;.</li>
 </ul>
-<p>Ye mushkil ek hi wajah se hai: chhote size pe dono theek chalte hain. Farak tabhi dikhta hai jab data bada ho jaaye, sawaal badal jaayein, ya do cheezein saath badalni pade &mdash; aur tab tak badalna expensive ho chuka hota hai.</p>
-<p class="note">One-line version: SQL ek main machine pe koi bhi sawaal aur safe changes deta hai. NoSQL lagbhag kisi bhi size pe kuch gine-chune planned sawaal deta hai. Chunav isse karo ki data padhega kaise aur asal me badhega kitna.</p>
+<p>It is hard for one reason: at small size both work fine. The differences only show up when the data is big, when the questions change, or when two things must change together &mdash; and by then switching is expensive.</p>
+<p class="note">One-line version: SQL gives you any question and safe changes on one main machine. NoSQL gives you a few planned questions at almost any size. Pick by how you'll read the data and how big it will really get.</p>
 
 <!-- section: options -->
 <h4>SQL (relational)</h4>
-<p>Data fixed columns wale tables me rehta hai, aur rows doosre tables ki rows ko point karti hain. Ek <strong>join</strong> kai tables se matching rows ek hi sawaal me kheench laata hai; ek <strong>transaction</strong> kai rows ko ek hi step me badalta hai, ya sab ya kuch nahi. Behtareen tab jab data me bahut links hon, sawaal pehle se tay na hon, aur changes kabhi aadhe-adhoore na reh sakein.</p>
+<p>Data lives in tables with fixed columns, and rows point at rows in other tables. A <strong>join</strong> pulls matching rows from several tables in one question; a <strong>transaction</strong> changes several rows as one step, all or nothing. Best at data with many links, questions you didn't plan for, and changes that must never be half done.</p>
 
 <h4>NoSQL (non-relational)</h4>
-<p>Ye ek cheez nahi, ek parivaar hai. <strong>Key-value</strong> (Redis, DynamoDB) key se value utha laata hai. <strong>Document</strong> (MongoDB) poore JSON jaise objects rakhta hai. <strong>Wide-column</strong> (Cassandra) per key bahut badi sorted rows ki list rakhta hai. <strong>Graph</strong> (Neo4j) cheezein aur unke beech ke links rakhta hai. Zyadatar me common kya hai: joins nahi, layout teri queries ke hisaab se bana, aur data pehle din se machines pe bata hua. Behtareen tab jab key se simple lookups chahiye us size pe jo ek machine rakh hi nahi sakti.</p>
+<p>A family, not one thing. <strong>Key-value</strong> (Redis, DynamoDB) fetches a value by its key. <strong>Document</strong> (MongoDB) keeps whole JSON-like objects. <strong>Wide-column</strong> (Cassandra) keeps huge sorted lists of rows per key. <strong>Graph</strong> (Neo4j) keeps things and the links between them. What most share: no joins, a shape designed around your queries, data split across machines from day one. Best at simple lookups by key at a size one machine can't hold.</p>
 
 <!-- section: realWorld -->
-<p>Ek shehar ka kaagzi kaam rakhne ke do tareeke. <strong>Ek records office:</strong> har kaagaz standard form pe, sahi cabinet me, aur forms ek doosre ko point karte hue &mdash; ghar ke record me uske maalik ka naam hai, aur maalik ka apna alag record hai. Clerk lagbhag kuch bhi bata sakta hai; &ldquo;is gali ke kaunse gharon ne paanch saal me maalik badla?&rdquo; bas kuch minute ki cross-checking hai. Par bina sahi form ke kuch andar nahi jaata, aur ye ek hi building hai jise bada karna poora project hai.</p>
-<p><strong>Ek self-storage warehouse:</strong> number wala unit jisme jo marzi rakho, kisi bhi shape ka. Number do aur tera box kuch second me haath me; aur jab jagah bhar jaaye to company agli gali me ek aur khol leti hai. Par poochho &ldquo;kaunse units me laal cycle hai?&rdquo; to jawab hai har unit kholo &mdash; jab tak tune shuru se apni khud ki list na banayi ho.</p>
-<p>Records office SQL hai; warehouse NoSQL. Koi behtar nahi hai. Warehouse me land registry ek ghapla ban jaati, aur ghar ke saamaan ke ek crore boxes ka records office kabhi saath nahi de paata.</p>
+<p>Two ways to keep a town's paperwork. <strong>A records office:</strong> every paper on a standard form in the right cabinet, forms pointing at each other &mdash; a house record names its owner, who has a record of their own. A clerk can answer almost anything; &ldquo;which houses on this street changed owner in five years?&rdquo; is a few minutes of cross-checking. But nothing gets in without the right form, and it is one building that is a real project to grow.</p>
+<p><strong>A self-storage warehouse:</strong> a numbered unit holding whatever you like, any shape. Give the number and your box is in your hands in seconds, and when it fills the company opens another down the road. But ask &ldquo;which units hold a red bicycle?&rdquo; and the answer is to open every unit &mdash; unless you kept your own list from the start.</p>
+<p>The records office is SQL; the warehouse is NoSQL. Neither is better. A land registry in a warehouse would be a mess; a records office for ten million boxes of household stuff would never keep up.</p>
 
 <!-- section: criteria -->
-<p>Chhe sawaal ise tay karte hain. Pehla sabse bada hai, kaafi antar se.</p>
+<p>Six questions decide it. The first is by far the biggest.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Sawaal</th><th>SQL ki taraf</th><th>NoSQL ki taraf</th></tr>
-<tr><td><strong>1. Padhoge kaise?</strong></td><td>Bahut saare sawaal, har mahine naye: reports, filters, admin screens</td><td>Kuch fixed reads, jaani-pehchani key se: &ldquo;is user ka cart&rdquo;, &ldquo;is chat ke latest 50&rdquo;</td></tr>
-<tr><td><strong>2. Data ka shape kya hai?</strong></td><td>Kai tarah ki cheezein ek doosre ko point karti hui: customers, orders, payments</td><td>Apne aap me poori items jo poori padhi jaati hain, aksar har ek ke fields alag</td></tr>
-<tr><td><strong>3. Cheezein saath badalni hain?</strong></td><td>Haan, kai records me: paisa move karna, ya stock ghatana aur order banana</td><td>Nahi, har write ek hi item chhoti hai</td></tr>
-<tr><td><strong>4. Kitna bada, kitni writes?</strong></td><td>Saalon tak ek achhi machine me fit</td><td>Ek machine jitna le sakti hai usse aage</td></tr>
-<tr><td><strong>5. Structure kitna jama hua hai?</strong></td><td>Pata hai, aur bahut saare programs isme likhte hain, isliye kharab data darwaze pe hi roka jaata hai</td><td>Abhi hil raha hai, ya har item ka alag. Check tera code karega</td></tr>
-<tr><td><strong>6. Team kya chala sakti hai?</strong></td><td>Chhoti team, general skills &mdash; SQL sabne use kiya hai</td><td>Wo team jo pehle se ek chala rahi ho, ya koi cloud service jo chalaati ho</td></tr>
+<tr><th>Question</th><th>Points to SQL</th><th>Points to NoSQL</th></tr>
+<tr><td><strong>1. How will you read it?</strong></td><td>Many questions, new ones every month: reports, filters, admin screens</td><td>A few fixed reads by a known key: &ldquo;this user's cart&rdquo;, &ldquo;latest 50 in this chat&rdquo;</td></tr>
+<tr><td><strong>2. What shape is it?</strong></td><td>Many kinds of thing pointing at each other: customers, orders, payments</td><td>Self-contained items read whole, often with different fields each</td></tr>
+<tr><td><strong>3. Must things change together?</strong></td><td>Yes, across records: move money, or reduce stock and create the order</td><td>No, each write touches one item</td></tr>
+<tr><td><strong>4. How big, how many writes?</strong></td><td>Fits one good machine for years</td><td>Past what one machine can take</td></tr>
+<tr><td><strong>5. How settled is the structure?</strong></td><td>Known, and many programs write to it, so bad data is refused at the door</td><td>Still moving, or different per item. Your code checks</td></tr>
+<tr><td><strong>6. What can the team run?</strong></td><td>A small team with general skills &mdash; everyone has used SQL</td><td>A team already running one well, or a cloud service that does</td></tr>
 </table></div>
 
-<p>Sawaal 2 ek picture maangta hai: ek hi order, dono tareeke se stored.</p>
+<p>Question 2 is worth a picture: one order, stored both ways.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Baayein taraf, ek order teen SQL tables mein banta hua - orders, customers aur order items - jo read ke time join hote hain. Daayein taraf, wahi order ek single document ke roop mein, jiske andar customer ka naam aur dono items rakhe hain, ek hi lookup mein padh liya jata hai.">
+<svg viewBox="0 0 640 230" role="img" aria-label="On the left, one order split across three SQL tables - orders, customers and order items - joined when read. On the right, the same order as a single document holding the customer name and both items inside it, read in one lookup.">
 <defs><marker id="ah-sql-vs-nosql" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
-<text x="20" y="20" class="lbl">SQL: teen tables, read par join</text>
+<text x="20" y="20" class="lbl">SQL: three tables, joined on read</text>
 <rect x="20" y="34" width="110" height="40" rx="6" class="box hi"/><text x="75" y="52" text-anchor="middle" class="lbl">orders</text><text x="75" y="67" text-anchor="middle" class="sub">id 8812</text>
 <rect x="20" y="104" width="110" height="40" rx="6" class="box"/><text x="75" y="122" text-anchor="middle" class="lbl">customers</text><text x="75" y="137" text-anchor="middle" class="sub">id 42, Asha</text>
 <rect x="20" y="166" width="110" height="40" rx="6" class="box"/><text x="75" y="184" text-anchor="middle" class="lbl">order_items</text><text x="75" y="199" text-anchor="middle" class="sub">2 rows</text>
 <line x1="140" y1="54" x2="175" y2="54" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
 <line x1="140" y1="124" x2="175" y2="124" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
 <line x1="140" y1="186" x2="175" y2="186" class="arr" marker-end="url(#ah-sql-vs-nosql)"/>
-<rect x="180" y="95" width="75" height="54" rx="6" class="box"/><text x="217" y="118" text-anchor="middle" class="lbl">JOIN</text><text x="217" y="134" text-anchor="middle" class="sub">read par</text>
+<rect x="180" y="95" width="75" height="54" rx="6" class="box"/><text x="217" y="118" text-anchor="middle" class="lbl">JOIN</text><text x="217" y="134" text-anchor="middle" class="sub">on read</text>
 
-<text x="350" y="20" class="lbl">Document: ek item, ek lookup</text>
+<text x="350" y="20" class="lbl">Document: one item, one lookup</text>
 <rect x="350" y="34" width="270" height="172" rx="8" class="box hi"/>
 <text x="365" y="56" class="sub">_id: 8812, status: "paid"</text>
 <rect x="362" y="66" width="246" height="38" rx="5" class="box"/><text x="374" y="82" class="sub">customer: { id: 42,</text><text x="374" y="97" class="sub">  name: "Asha", city: "Pune" }   &#8592; a copy</text>
 <rect x="362" y="112" width="246" height="56" rx="5" class="box"/><text x="374" y="130" class="sub">items: [</text><text x="374" y="145" class="sub">  { productId: 7, qty: 2 },</text><text x="374" y="160" class="sub">  { productId: 19, qty: 1 } ]</text>
-<text x="365" y="192" class="sub">ek read, koi join nahi</text>
+<text x="365" y="192" class="sub">one read, no joins</text>
 </svg>
 </div>
 
-<p>Document customer ke naam ki ek <em>copy</em> rakhta hai &mdash; isi ko <strong>denormalising</strong> kehte hain. Read ek hi fast lookup ban jaati hai; cost ye ki Asha apna naam badle to har order me purana naam dikhta rahega jab tak tera code sab update na kar de.</p>
+<p>The document holds a <em>copy</em> of the customer's name &mdash; <strong>denormalising</strong>. The read is one fast lookup; the price is that if Asha changes her name, every order shows the old one until your code updates them all.</p>
 <!-- section: compare -->
 <div class="table-wrap"><table>
 <tr><th></th><th>SQL</th><th>NoSQL</th></tr>
-<tr><td>Padhna</td><td>Koi bhi sawaal, wo bhi jo baad me dimaag me aaye. Tables ke beech joins</td><td>Sirf wo kuch jinke liye tune design kiya, key se, kisi bhi size pe fast. Naye sawaal ko aksar naya layout chahiye</td></tr>
-<tr><td>Shape</td><td>Bahut si judi hui cheezein, har ek ek hi baar stored</td><td>Poori items ek saath, har item ke fields alag. Copies, links nahi</td></tr>
-<tr><td>Saath badalna</td><td>Kisi bhi rows pe transactions, ek main machine se, toh jo abhi likha wahi padhne ko milta hai</td><td>Ek item ke liye safe; items ke beech limited ya slow. Read kisi aisi copy se aa sakti hai jo pal bhar peeche ho &mdash; <strong>eventual consistency</strong></td></tr>
-<tr><td>Size aur writes</td><td>Ek badi machine plus read copies tak simple. Usse aage tu khud baantta hai</td><td>Design se hi bata hua, machines jod ke badhta hai. Chhote pe bhi zyada machines chalani padti hain</td></tr>
-<tr><td>Structure aur chalana</td><td>Schema database enforce karta hai; badalne ko planned step chahiye. Skills har jagah hain, aur sambhalne ko ek main machine</td><td>Fields kabhi bhi jodo, purane aur naye shapes tera code sambhale. Har product apni alag skill hai, plus ek cluster &mdash; jab tak koi service na chalaye</td></tr>
+<tr><td>Reading it</td><td>Any question, including ones you think of later. Joins across tables</td><td>The few you designed for, by key, fast at any size. A new question often needs a new layout</td></tr>
+<tr><td>Shape</td><td>Many linked things, each stored once</td><td>Whole items together, fields differing per item. Copies, not links</td></tr>
+<tr><td>Changes together</td><td>Transactions across any rows, answered from one main machine, so you read what you just wrote</td><td>Safe for one item; across items limited or slower. A read may come from a copy a moment behind &mdash; <strong>eventual consistency</strong></td></tr>
+<tr><td>Size and writes</td><td>Simple up to one big machine, plus read copies. Past that you split it yourself</td><td>Splits by design, grows by adding machines. More machines to run even when small</td></tr>
+<tr><td>Structure and running it</td><td>The database enforces the schema; changes need a planned step. Skills are everywhere, and one main machine to look after</td><td>Add fields any time, with your code handling old and new shapes. Each product is its own skill, plus a cluster unless a service runs it</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p>Ek hi feature &mdash; in-app chat &mdash; aur ek number badal raha hai. <strong>Assumptions</strong>, sab made up: 20 messages per active user per day, 300 bytes ke, peak 5&times; average, ek SQL machine 5,000 chhoti writes per second aur 2 TB tak aaram se, aur main read hamesha &ldquo;is conversation ke latest messages&rdquo;.</p>
+<p>One feature &mdash; in-app chat &mdash; and one number changing. <strong>Assumptions</strong>, made up: 20 messages per active user per day at 300 bytes, peak 5&times; average, one SQL machine comfortable to 5,000 small writes a second and 2 TB, and the main read always &ldquo;latest messages in this conversation&rdquo;.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>50,000 daily users</th><th>50 million daily users</th></tr>
-<tr><td>Messages ek din me</td><td>1 million</td><td>1 billion</td></tr>
-<tr><td>Peak pe writes</td><td><strong>58/s</strong> &mdash; ek machine ka lagbhag 1%</td><td><strong>58,000/s</strong> &mdash; lagbhag 12 machines jitna</td></tr>
-<tr><td>Saal bhar ka storage</td><td><strong>110 GB</strong> &mdash; 2 TB disk 18 saal chalegi</td><td><strong>110 TB</strong> &mdash; <em>har saal</em> 55 machines jitna</td></tr>
-<tr><td>Aasaan chunav</td><td><strong>SQL.</strong> Ek table, conversation aur time pe index. Sender names join se, moderator search muft, aur ek user ke saare messages ek statement me delete</td><td><strong>NoSQL.</strong> Conversation ID partition key, writes khud ko faila leti hain, aur main read ek hi machine pe jahan rows pehle se order me hain</td></tr>
-<tr><td>Doosre ki cost</td><td>110 GB ke liye NoSQL teen machines maangta hai, aur har extra sawaal pe data ki ek aur copy</td><td>SQL matlab khud sharding karna, jiske baad joins aur transactions sirf ek shard ke andar chalte hain</td></tr>
+<tr><td>Messages a day</td><td>1 million</td><td>1 billion</td></tr>
+<tr><td>Writes at peak</td><td><strong>58/s</strong> &mdash; about 1% of one machine</td><td><strong>58,000/s</strong> &mdash; about 12 machines' worth</td></tr>
+<tr><td>Storage a year</td><td><strong>110 GB</strong> &mdash; the 2 TB disk lasts 18 years</td><td><strong>110 TB</strong> &mdash; 55 machines' worth <em>every year</em></td></tr>
+<tr><td>The easy pick</td><td><strong>SQL.</strong> One table indexed on conversation and time. Sender names by join, moderator search free, delete a user's messages in one statement</td><td><strong>NoSQL.</strong> Conversation ID as partition key, writes spreading themselves, the main read hitting one machine with rows already in order</td></tr>
+<tr><td>What the other costs</td><td>NoSQL wants three machines for 110 GB and a second copy of the data per extra question</td><td>SQL means sharding it yourself, after which joins and transactions only work inside one shard</td></tr>
 </table></div>
 
-<p>Palta kahan hai? Pehle storage, baad me writes.</p>
+<p>Where does it flip? Storage first, writes later.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 150" role="img" aria-label="50,000 se 50 million daily users tak ka scale. Lagbhag 900,000 users se neeche SQL hi saaf pasand hai. 900,000 par storage ki limit aa jati hai aur ek machine saal bhar mein bhar jati hai. 4.3 million par write ki limit aa jati hai. Kuch million se upar NoSQL saaf pasand hai, aur beech mein ek aisa zone hai jahan soch kar decide karna padta hai.">
+<svg viewBox="0 0 640 150" role="img" aria-label="A scale from 50,000 to 50 million daily users. Below about 900,000 users SQL is the clear pick. At 900,000 the storage limit is reached and one machine fills within a year. At 4.3 million the write limit is reached. Above a few million NoSQL is the clear pick, with a judgement zone in between.">
 <line x1="40" y1="95" x2="615" y2="95" class="arr"/>
-<rect x="40" y="52" width="220" height="34" rx="6" class="box hi"/><text x="150" y="74" text-anchor="middle" class="lbl">SQL, bina soche</text>
-<rect x="266" y="52" width="150" height="34" rx="6" class="box warn"/><text x="341" y="74" text-anchor="middle" class="lbl">depend karta hai</text>
-<rect x="422" y="52" width="193" height="34" rx="6" class="box hi"/><text x="518" y="74" text-anchor="middle" class="lbl">NoSQL, bina soche</text>
+<rect x="40" y="52" width="220" height="34" rx="6" class="box hi"/><text x="150" y="74" text-anchor="middle" class="lbl">SQL, no second thought</text>
+<rect x="266" y="52" width="150" height="34" rx="6" class="box warn"/><text x="341" y="74" text-anchor="middle" class="lbl">it depends</text>
+<rect x="422" y="52" width="193" height="34" rx="6" class="box hi"/><text x="518" y="74" text-anchor="middle" class="lbl">NoSQL, no second thought</text>
 
 <line x1="263" y1="88" x2="263" y2="102" class="arr warnline"/>
 <line x1="419" y1="88" x2="419" y2="102" class="arr warnline"/>
@@ -104,97 +106,97 @@ tags: concept/Databases, concept/Trade-offs, tech/PostgreSQL, tech/MongoDB, role
 <text x="419" y="133" text-anchor="middle" class="sub">writes flip</text>
 <text x="45" y="118" class="sub">50k</text>
 <text x="612" y="118" text-anchor="end" class="sub">50m</text>
-<text x="330" y="32" text-anchor="middle" class="sub">daily users &mdash; sirf yahi badla hai</text>
+<text x="330" y="32" text-anchor="middle" class="sub">daily users &mdash; the only thing that changed</text>
 </svg>
 </div>
 
-<p>Storage case 1 ke 2,000 &divide; 110 &asymp; 18 guna pe palatta hai, matlab lagbhag 900,000 users. Writes 5,000 &divide; 58 &asymp; 86 guna pe, matlab lagbhag 4.3 million. Beech me ye is pe tika hai ki tu kitni fast badh raha hai aur is data pe kitna join karta hai. Aur ek cheez gaur karo jo kabhi nahi badli: feature.</p>
+<p>Storage flips at 2,000 &divide; 110 &asymp; 18 times case 1, about 900,000 users. Writes flip at 5,000 &divide; 58 &asymp; 86 times, about 4.3 million. In between it depends on how fast you are growing and how much you join on this data. Notice what never changed: the feature.</p>
 
 <!-- section: whenEach -->
-<h4>SQL tab chuno jab</h4>
+<h4>Pick SQL when</h4>
 <ul>
-<li>Tujhe abhi pata hi nahi ki tu kya-kya poochhega.</li>
-<li>Paisa, stock ya bookings ho, jahan aadha-adhoora change hi problem hai.</li>
-<li>Wo saalon tak ek machine me fit baithe. Maan lene se pehle hisaab laga lo.</li>
+<li>You don't know yet what questions you'll ask.</li>
+<li>Money, stock or bookings, where a half-done change is a problem.</li>
+<li>It fits one machine for years. Do the sum before assuming it won't.</li>
 </ul>
 
-<h4>NoSQL tab chuno jab</h4>
+<h4>Pick NoSQL when</h4>
 <ul>
-<li>Tu apni teen-chaar zaroori reads likh ke bata sakta ho, har ek kisi key se.</li>
-<li>Write rate ya data size ek machine se aage ho, ya jald hoga.</li>
-<li>Items ke beech fields bahut alag hon, jaise catalogue products.</li>
-<li>Up aur fast rehna har read ke taaza hone se zyada matter karta ho.</li>
+<li>You can write down the three or four reads you need, each by a key.</li>
+<li>The write rate or data size is past one machine, or soon will be.</li>
+<li>Fields differ a lot between items, like catalogue products.</li>
+<li>Staying up and fast matters more than every read being fresh.</li>
 </ul>
 
-<h4>Dono chuno, ya koi farak hi na ho</h4>
-<p>Ek hi product me aksar do tarah ka data hota hai, toh do databases use karo: Notification Service wale design me settings tables PostgreSQL me hain aur bada inbox Cassandra me. Aur kabhi-kabhi ye matter karta hi nahi &mdash; kuch GB ka simple data saalon tak dono me se kisi pe bhi chal jaata hai, prototype ko wahi use karna chahiye jo aaj ship ho jaaye, aur &ldquo;kuch flexible fields chahiye&rdquo; ka jawab normal table me ek JSON column hai.</p>
+<h4>Pick both, or neither</h4>
+<p>One product often has two kinds of data, so use two databases: the Notification Service design uses PostgreSQL for the settings tables and Cassandra for the huge inbox. And sometimes it barely matters &mdash; a few GB of simple data runs on either for years, a prototype should use whatever ships today, and &ldquo;a few flexible fields&rdquo; is answered by a JSON column in a normal table.</p>
 
 <!-- section: hiddenCosts -->
-<h4>SQL ki wo cost jo baad me dikhti hai</h4>
+<h4>SQL costs that show up later</h4>
 <ul>
-<li><strong>Huge table badalna.</strong> Ek billion rows me column ya index add karna ghanton le sakta hai aur writes rok deta hai.</li>
-<li><strong>Jis din ek machine kaafi na ho.</strong> Machines me baantna mahinon ka kaam hai, aur usme kuch joins aur transactions chhin jaate hain.</li>
-<li><strong>Writes ke liye ek hi main machine.</strong> Wo gire to koi copy sambhaalti hai, aur writes kuch second se kuch minute tak ruk jaati hain &mdash; isliye kisi ne use test kiya hona chahiye.</li>
+<li><strong>Changing a huge table.</strong> Adding a column or index to a billion rows can take hours and block writes.</li>
+<li><strong>The day one machine isn't enough.</strong> Splitting across machines is months of work, and takes away some joins and transactions.</li>
+<li><strong>One main machine for writes.</strong> When it fails a copy takes over, and writes stop for seconds to minutes &mdash; so someone must have tested it.</li>
 </ul>
 
-<h4>NoSQL ki wo cost jo baad me dikhti hai</h4>
+<h4>NoSQL costs that show up later</h4>
 <ul>
-<li><strong>Wo sawaal jiska kisi ne plan hi nahi kiya.</strong> Padhne ka naya tareeka matlab naya table ya index, plus ek job jo use purane saare data se bhare.</li>
-<li><strong>Copies jo alag-alag ho jaati hain.</strong> Ek hi baat speed ke liye kai jagah padi hai, aur tera code ek jagah bhool jaaye to koi shikayat nahi karta.</li>
-<li><strong>Schema gaya nahi</strong>, wo tere code me shift ho gaya. Paanch saal ki items paanch shapes me abhi bhi wahin hain, aur har reader ko har shape sambhalni padti hai.</li>
-<li><strong>Ek busy key.</strong> Agar ek partition key hi zyadatar traffic le le, to ek machine dabi rehti hai aur baaki khaali.</li>
+<li><strong>The question nobody planned for.</strong> A new way to read means a new table or index, plus a job to fill it from all the old data.</li>
+<li><strong>Copies that drift apart.</strong> The same fact lives in several places for speed, and when your code misses one, nothing complains.</li>
+<li><strong>The schema didn't go away</strong>, it moved into your code. Five years of items in five shapes are all still there, and every reader handles each one.</li>
+<li><strong>One busy key.</strong> If one partition key takes most of the traffic, one machine is overloaded while the rest idle.</li>
 </ul>
 
 <!-- section: changing -->
-<p>Move karna dono taraf mumkin hai. Na koi jaldi hota hai, aur ek zyada mushkil hai.</p>
+<p>Moving is possible both ways. Neither is quick, and one is harder.</p>
 
-<h4>SQL se NoSQL</h4>
-<p>Tu shayad hi sab kuch move karta hai &mdash; sirf wo table jo machine se bada ho gaya. Jo code us pe join karta hai ya transactions me use karta hai, use dobara likhna padta hai, aur wahi zyadatar kaam hai. Naya layout apni maujooda reads ke hisaab se design karo, purana data copy karte waqt dono stores me likho aur compare karo, phir reads switch karo, phir purane table me likhna band kar do. Faayda ye hai ki data saaf hai, kyunki schema ne isi ka dhyaan rakha tha.</p>
+<h4>From SQL to NoSQL</h4>
+<p>You rarely move everything &mdash; only the table that outgrew the machine. Rewrite the code that joins to it or uses it in transactions, which is most of the work. Design the new layout around the reads you have, write to both stores while you copy the old data across and compare, switch reads over, stop writing to the old table. What helps: the data is clean, because the schema made sure of it.</p>
 
-<h4>NoSQL se SQL</h4>
-<p>Wahi steps, par aage ek cleaning job ke saath. Saalon me likhi items ke shapes alag hain, har ek ko apni mapping chahiye. Ek hi baat ki copies aapas me nahi milti. Kuch aisi cheezein point karti hain jo kab ki delete ho chuki, aur SQL unhe mana kar dega. Badle me, ek baar andar aa gaya to database in sab ki rakhwali khud karta hai.</p>
+<h4>From NoSQL to SQL</h4>
+<p>Same steps, with a cleaning job in front. Items written over the years have different shapes, each needing a mapping. Copies of the same fact disagree. Some point at things deleted long ago, which SQL will refuse. In return, once it is in, the database guards all of that.</p>
 
-<p><strong>SQL se NoSQL aasaan direction hai</strong>: tu saaf data aur reads ki pakki list se shuru karta hai. Isliye jab samajh hi na aaye ki kya chahiye, to wahi SQL se shuru karne ki wajah hai &mdash; usse nikalna aasaan hai. Darwaza khula rakhne ke liye: ek tarah ke data ke saare database calls ek hi jagah rakho, apni IDs khud banao, save se pehle har item ka shape check karo, aur jo table kal bahar ja sakta hai us pe joins thode kam karo.</p>
+<p><strong>SQL to NoSQL is the easier direction</strong>: you start from clean data and a known list of reads. So when you can't tell which you need, that is a reason to start with SQL &mdash; it is the easier side to leave. To keep the door open: hold all database calls for one kind of data in one place, make your own IDs, check the shape of every item before saving it, and go easy on joins to a table that may move out one day.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Us scale ke liye chunna jo hai hi nahi.</strong> Ek billion rows ke liye bana cluster das lakh rows ke table pe bahut expensive shauk hai.</li>
-<li><strong>Ye samajhna ki NoSQL matlab koi schema nahi.</strong> Data ka structure hamesha hota hai. Sawaal sirf itna hai ki use check database karta hai ya tera code.</li>
-<li><strong>NoSQL ko ek cheez samajhna.</strong> Redis, MongoDB aur Cassandra me aapas me utna bhi common nahi jitna MongoDB aur PostgreSQL me hai. &ldquo;NoSQL use karein kya?&rdquo; poora sawaal hi nahi hai.</li>
-<li><strong>NoSQL store ko SQL ki tarah use karna.</strong> Judi hui collections jinhe tu apne code me join karta hai, matlab dono ke slow hisse ek saath.</li>
-<li><strong>Ye maanna ki SQL badh hi nahi sakta.</strong> Badi machine, read copies aur purana data alag karna ise bahut door tak le jaate hain. Zyadatar apps isse aage jaate hi nahi.</li>
-<li><strong>Purane labels pe chalna.</strong> Kai NoSQL stores ab items ke beech transactions karte hain, aur SQL databases JSON rakhte hain.</li>
+<li><strong>Choosing for scale you don't have.</strong> A cluster built for a billion rows is a lot of cost for a table with a million.</li>
+<li><strong>Thinking NoSQL means no schema.</strong> The data always has a structure. The only question is whether the database checks it or your code does.</li>
+<li><strong>Treating NoSQL as one thing.</strong> Redis, MongoDB and Cassandra have less in common with each other than MongoDB has with PostgreSQL. &ldquo;Should we use NoSQL?&rdquo; is not a full question.</li>
+<li><strong>Using a NoSQL store like a SQL one.</strong> Linked collections joined in your code gives you the slow parts of both.</li>
+<li><strong>Believing SQL can't grow.</strong> A bigger machine, read copies and splitting old data off carry it a long way. Most apps never get past that.</li>
+<li><strong>Going by old labels.</strong> Several NoSQL stores now do transactions across items, and SQL databases store JSON.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>How to answer &ldquo;which would you pick?&rdquo;</h4>
-<p>Database ka naam pehle mat lo. Is order me chalo:</p>
+<p>Don't name a database first. Go in this order:</p>
 <ol>
-<li><strong>Reads.</strong> &ldquo;What are the main queries &mdash; by key, or with filters and joins?&rdquo;</li>
-<li><strong>Size.</strong> Writes per second aur saal bhar ka storage zor se bol ke nikaalo.</li>
-<li><strong>Kya exact hona chahiye.</strong> &ldquo;Is a half-applied change or a stale read a real problem here?&rdquo;</li>
-<li><strong>Phir chuno, wajah ke saath.</strong> &ldquo;Orders PostgreSQL me, kyunki unhe transactions chahiye aur wo ek machine me fit hain. Feed Cassandra me, kyunki wo 50,000 writes per second hai aur hamesha user se padhi jaati hai.&rdquo;</li>
-<li><strong>Bolo ki irada kis baat se badlega.</strong> &ldquo;Sau guna chhota hota to feed bhi main PostgreSQL me hi rakhta.&rdquo;</li>
+<li><strong>The reads.</strong> &ldquo;What are the main queries? By key, or filters and joins?&rdquo;</li>
+<li><strong>The size.</strong> Work out writes per second and storage per year, out loud.</li>
+<li><strong>What must be exact.</strong> &ldquo;Is a half-done change or a stale read a real problem?&rdquo;</li>
+<li><strong>Then pick, with the reason.</strong> &ldquo;Orders in PostgreSQL, because they need transactions and fit on one machine. The feed in Cassandra, because it is 50,000 writes a second and always read by user.&rdquo;</li>
+<li><strong>Say what would change your mind.</strong> &ldquo;A hundred times smaller and I'd keep the feed in PostgreSQL too.&rdquo;</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>ACID ka matlab kya hai?</strong> Transaction ke chaar waade: ya sab ya kuch nahi, schema ke rules hamesha bane rahein, transactions ek doosre me na uljhein, aur ek baar save hua to save hi rahe.</li>
-<li><strong>Kya SQL machines pe scale kar sakta hai?</strong> Haan: copies reads le leti hain, sharding writes baant deta hai. Us store se zyada kaam hai jo isi ke liye bana ho.</li>
-<li><strong>Kya NoSQL transactions kar sakta hai?</strong> Ek item pe hamesha; items ke beech kuch kar lete hain, limits aur speed ki cost ke saath.</li>
+<li><strong>What does ACID mean?</strong> A transaction's four promises: all or nothing, the schema's rules always hold, transactions don't trip over each other, and once saved it stays saved.</li>
+<li><strong>Can SQL scale across machines?</strong> Yes: copies take the reads, sharding splits the writes. More work than in a store built for it.</li>
+<li><strong>Can NoSQL do transactions?</strong> One item always; across items some can, with limits and a speed cost.</li>
 </ul>
 
-<p>Achha jawab chunav se pehle reads aur numbers rakhta hai, NoSQL ka <em>kism</em> bataata hai, apne hi chunav ki ek cost khud bolta hai, aur ye bhi bataata hai ki kya hone pe wo palat jaayega.</p>
+<p>A strong answer puts the reads and the numbers before the choice, names a <em>kind</em> of NoSQL store, volunteers one cost of its own pick, and says what would flip it.</p>
 
 <!-- section: revision -->
 <ul>
-<li>SQL data ko judi hui tables me rakhta hai, schema enforce karke: lagbhag koi bhi sawaal, aur bahut si rows ek hi step me badalna.</li>
-<li>NoSQL ek parivaar hai &mdash; key-value, document, wide-column, graph. Zyadatar joins chhod dete hain aur design se hi data machines pe faila dete hain.</li>
-<li>Sabse bada sawaal hai padhoge kaise: badalte rehne wale bahut saare sawaal SQL ki taraf, key se kuch fixed reads NoSQL ki taraf.</li>
-<li>Judaa hua data aur saath badalne wale changes SQL ki taraf; poori padhi jaane wali self-contained items NoSQL ki taraf.</li>
-<li>Saalon tak ek machine me fit ho to SQL simpler hai. Usse aage NoSQL machines jod ke badhta hai; SQL ko haath se baantna padta hai.</li>
-<li>Wahi chat feature 50,000 users pe aasaan SQL chunav hai aur 50 million pe aasaan NoSQL chunav.</li>
-<li>NoSQL me bhi schema hota hai; wo tere code me rehta hai, saath me copies ko step me rakhne ka kaam bhi.</li>
-<li>Ek table SQL se NoSQL le jaana ulte se aasaan hai, kyunki SQL ka data pehle se saaf hai. Isliye jab samajh na aaye to SQL se shuru karna safe hai.</li>
-<li>Ek hi product dono use kar sakta hai, har data ke liye wo jo us pe sahi baithe.</li>
+<li>SQL keeps data in linked tables with an enforced schema: almost any question, and many rows changed as one step.</li>
+<li>NoSQL is a family &mdash; key-value, document, wide-column, graph. Most drop joins and spread data across machines by design.</li>
+<li>The biggest question is how you'll read it: many changing questions point to SQL, a few fixed reads by key to NoSQL.</li>
+<li>Linked data and changes that go together point to SQL; self-contained items read whole point to NoSQL.</li>
+<li>If it fits one machine for years, SQL is simpler. Past that, NoSQL grows by adding machines; SQL must be split by hand.</li>
+<li>The same chat feature is an easy SQL pick at 50,000 users and an easy NoSQL pick at 50 million.</li>
+<li>NoSQL still has a schema; it lives in your code, with the job of keeping copies in step.</li>
+<li>Moving one table from SQL to NoSQL is easier than the reverse, because SQL data is already clean. So SQL is the safer start when you can't tell.</li>
+<li>One product can use both, each for the data it suits.</li>
 </ul>

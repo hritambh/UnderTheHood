@@ -1,6 +1,6 @@
 <!--
 title: In-Memory Cache Service
-summary: Ek shared cache jo tere API servers aur database ke beech baithta hai aur hot data memory me rakhta hai. Key se sharding, LRU se eviction, aur ek shard mar jaaye to kya hota hai.
+summary: A shared cache that sits between your API servers and the database, keeping hot data in memory. Sharding by key, evicting with LRU, and surviving a shard that dies.
 category: Caching
 order: 40
 related: caching-and-invalidation, redis-persistence, database-sharding, load-balancer
@@ -8,69 +8,69 @@ tags: concept/System Design, concept/Caching, tech/Redis, role/Interview
 -->
 
 <!-- section: problem -->
-<p>Tere API servers baar-baar wahi rows padhte rehte hain: ek user profile, ek product page, ek feature flag. Database har ek ka jawab 20 ms me deta hai aur load chadhta hi ja raha hai &mdash; jabki jawab khud mushkil se kabhi badalte hain.</p>
-<p>Toh hum ek service banate hain jo wo jawab memory me rakhti hai aur ek millisecond se kam me wapas de deti hai. Koi bhi API server usse maang sakta hai, toh ek request ke liye laayi gayi row agli request ke liye pehle se wahan padi hoti hai &mdash; chahe wo doosri machine pe chal rahi ho. Service ke paas memory ki ek fixed amount hai, aur bhar jaane pe jo sabse zyada thanda pada hai use bahar phenk deti hai.</p>
-<p>Redis aur Memcached yahi karte hain: ek key-value store jo RAM me rehta hai, har server ke saath share hota hai, aur jise cheezein bhoolne ki ijaazat hai.</p>
-<p class="note">One-line version: network pe padi ek shared hash table, kuch machines pe bati hui, jo memory khatam hone pe sabse der se use hui key nikaal deti hai.</p>
+<p>Your API servers read the same rows over and over: a user profile, a product page, a feature flag. The database answers each in 20 ms and the load keeps climbing, though the answers barely change.</p>
+<p>So we build a service that holds those answers in memory and hands them back in under a millisecond. Any API server can ask it, so a row fetched for one request is already there for the next, on a different machine. It holds a fixed amount of memory, and when it fills it throws out whatever has gone coldest.</p>
+<p>This is what Redis and Memcached do: a key-value store that lives in RAM, is shared by every server, and is allowed to forget things.</p>
+<p class="note">One-line version: a shared hash table on the network, split across a few machines, that evicts the least recently used key when memory runs out.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Ek key ke neeche value store karo, aur wapas padho.</li>
-<li>Key delete karo, taki database pe hone wali write purani copy hata sake.</li>
-<li>Caller jo time limit de, uske baad key expire karo.</li>
-<li>Memory bhar jaaye to thandi padi keys khud hi bahar phenk do, kisi ke kehne ka wait kiye bina.</li>
-<li>Ek hi call me bahut saari keys padho, taki ek page render ek round trip me nipat jaaye.</li>
+<li>Store a value under a key, and read it back.</li>
+<li>Delete a key, so a write to the database can clear the stale copy.</li>
+<li>Expire a key after a time limit the caller sets.</li>
+<li>Throw out cold keys by itself when memory is full, without being asked.</li>
+<li>Read many keys in one call, so a page render is one round trip.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast.</strong> Data centre ke andar p99 2 ms se neeche. Isse slow hua to database hi theek tha.</li>
-<li><strong>Shared.</strong> Har API server ko ek key ke liye wahi entry dikhe.</li>
-<li><strong>Data khone ki ijaazat ho.</strong> Ek miss ki cost ek database read hai, galat jawab nahi.</li>
-<li><strong>Memory pe predictable.</strong> Apni limit se aage kabhi badhta nahi. Badhne ki jagah evict karta hai.</li>
-<li><strong>Available.</strong> Ek machine marne se hit rate girta hai; site neeche nahi jaati.</li>
+<li><strong>Fast.</strong> p99 under 2 ms inside the data centre. Slower and the database was fine.</li>
+<li><strong>Shared.</strong> Every API server sees the same entry for a key.</li>
+<li><strong>Allowed to lose data.</strong> A miss costs a database read, not a wrong answer.</li>
+<li><strong>Predictable on memory.</strong> It never grows past its limit. It evicts instead.</li>
+<li><strong>Available.</strong> One machine dying lowers the hit rate; it does not take the site down.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Durability.</strong> Restart ke baad kuch nahi bachta. Asli copy database ke paas hai, toh disk latency lega aur badle me kuch khaas dega nahi. Redis ye offer karta hai &mdash; dekh How Redis Saves Data to Disk.</li>
-<li><strong>Keys ke beech transactions.</strong> Ek time pe ek key. Multi-key atomicity database ka kaam hai.</li>
-<li><strong>Queries.</strong> Na scans, na &ldquo;aisi dikhne wali saari keys dhoondo&rdquo;. Sirf exact key.</li>
-<li><strong>Cross-region replication.</strong> Har region me apna ek cluster, aur har ek apne hi database se bharta hai.</li>
+<li><strong>Durability.</strong> Nothing survives a restart. The database is the real copy, so disk would cost latency and buy little. Redis does offer it &mdash; see How Redis Saves Data to Disk.</li>
+<li><strong>Transactions across keys.</strong> One key at a time. Multi-key atomicity is a database&rsquo;s job.</li>
+<li><strong>Queries.</strong> No scans, no &ldquo;find all keys like this&rdquo;. Exact key only.</li>
+<li><strong>Cross-region replication.</strong> One cluster per region, each filled from its own database.</li>
 </ul>
 
 <!-- section: estimates -->
-<p>Ye saare numbers made up hain, sirf cheez ko size karne ke liye. Ye measurements nahi hain.</p>
+<p>All of these are made up, to size the thing. They are not measurements.</p>
 <ul>
-<li>API tier pe peak traffic: <strong>200,000 requests a second</strong>, 95% reads.</li>
-<li>Hot set: <strong>20 million keys</strong>. Average value 2 KB, key 40 bytes, aur har entry pe lagbhag 100 bytes ka bookkeeping.</li>
+<li>Peak traffic to the API tier: <strong>200,000 requests a second</strong>, 95% reads.</li>
+<li>Hot set: <strong>20 million keys</strong>. Average value 2 KB, key 40 bytes, about 100 bytes of bookkeeping per entry.</li>
 <li>Target hit rate: <strong>90%</strong>.</li>
-<li>Ek cache node: <strong>16 GB</strong> usable memory, <strong>100,000 operations a second</strong>.</li>
+<li>One cache node: <strong>16 GB</strong> usable memory, <strong>100,000 operations a second</strong>.</li>
 </ul>
 
-<p><strong>Reads aur writes.</strong> 200,000 &times; 0.95 = <strong>190,000 reads/s</strong>. 200,000 &times; 0.05 = <strong>10,000 writes/s</strong>. Matlab read-to-write ratio <strong>19:1</strong> &mdash; aur isiliye ye cheez cache karne layak hai.</p>
-<p><strong>Misses.</strong> 190,000 &times; 10% = <strong>19,000 reads/s</strong> phir bhi database tak pahunchti hain. Baaki 171,000 cache khud absorb kar leta hai.</p>
-<p><strong>Memory.</strong> Har entry ki cost 2,048 + 40 + 100 &asymp; <strong>2,140 bytes</strong>. 20,000,000 &times; 2,140 = <strong>42.8 GB</strong>.</p>
-<p><strong>Kitne nodes.</strong> Memory kehti hai 42.8 &divide; 16 = 2.7, toh <strong>3</strong>. Throughput kehti hai 200,000 &divide; 100,000 = <strong>2</strong>. Memory ko speed se zyada nodes chahiye, aur aage badhne pe bhi yahi haal rehta hai. Thodi headroom ke liye <strong>4 shards</strong> chalao.</p>
+<p><strong>Reads and writes.</strong> 200,000 &times; 0.95 = <strong>190,000 reads/s</strong>. 200,000 &times; 0.05 = <strong>10,000 writes/s</strong>. That is a read-to-write ratio of <strong>19:1</strong>, which is why this is worth caching at all.</p>
+<p><strong>Misses.</strong> 190,000 &times; 10% = <strong>19,000 reads/s</strong> still reach the database. The cache absorbs the other 171,000.</p>
+<p><strong>Memory.</strong> Each entry costs 2,048 + 40 + 100 &asymp; <strong>2,140 bytes</strong>. 20,000,000 &times; 2,140 = <strong>42.8 GB</strong>.</p>
+<p><strong>How many nodes.</strong> Memory says 42.8 &divide; 16 = 2.7, so <strong>3</strong>. Throughput says 200,000 &divide; 100,000 = <strong>2</strong>. Memory needs more nodes than speed does, and stays that way as we grow. Run <strong>4 shards</strong> for headroom.</p>
 
 <div class="table-wrap"><table>
 <tr><th>Number</th><th>Value</th></tr>
-<tr><td>Ek second me reads / writes</td><td>190,000 / 10,000</td></tr>
+<tr><td>Reads / writes a second</td><td>190,000 / 10,000</td></tr>
 <tr><td>Read-to-write ratio</td><td>19:1</td></tr>
-<tr><td>Database tak pahunchne wali misses</td><td>19,000/s</td></tr>
-<tr><td>Hot set ke liye memory</td><td>42.8 GB</td></tr>
-<tr><td>Shards</td><td>4 (har ek 10.7 GB aur 50,000 ops/s)</td></tr>
+<tr><td>Misses reaching the database</td><td>19,000/s</td></tr>
+<tr><td>Memory for the hot set</td><td>42.8 GB</td></tr>
+<tr><td>Shards</td><td>4 (10.7 GB and 50,000 ops/s each)</td></tr>
 </table></div>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Kya leta hai</th><th>Kya deta hai</th></tr>
-<tr><td><code>GET /v1/keys/:key</code></td><td>&mdash;</td><td><code>200</code> value ke saath, ya miss pe <code>404</code></td></tr>
+<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
+<tr><td><code>GET /v1/keys/:key</code></td><td>&mdash;</td><td><code>200</code> with the value, or <code>404</code> on a miss</td></tr>
 <tr><td><code>PUT /v1/keys/:key</code></td><td>value, <code>ttl_seconds</code></td><td><code>204</code></td></tr>
-<tr><td><code>DELETE /v1/keys/:key</code></td><td>&mdash;</td><td><code>204</code>, key thi ya nahi thi &mdash; dono case me</td></tr>
-<tr><td><code>POST /v1/keys/batch-get</code></td><td>256 tak keys</td><td>jo keys mili wo, misses chhod ke</td></tr>
-<tr><td><code>GET /v1/stats</code></td><td>&mdash;</td><td>hit rate, memory used, ek second me evictions</td></tr>
+<tr><td><code>DELETE /v1/keys/:key</code></td><td>&mdash;</td><td><code>204</code>, whether it was there or not</td></tr>
+<tr><td><code>POST /v1/keys/batch-get</code></td><td>up to 256 keys</td><td>the keys that were found, misses left out</td></tr>
+<tr><td><code>GET /v1/stats</code></td><td>&mdash;</td><td>hit rate, memory used, evictions a second</td></tr>
 </table></div>
 
 <pre><code>// a read, and the write that follows a miss
@@ -80,25 +80,25 @@ GET /v1/keys/user:8821
 PUT /v1/keys/user:8821
 { "value": "{\"id\":8821,\"name\":\"Ada\"}", "ttl_seconds": 300 }
 &rarr; 204 No Content</code></pre>
-<p><code>DELETE</code> us key ke liye bhi <code>204</code> deta hai jo kabhi thi hi nahi. Purani copy hata rahe caller ko isse farak nahi padta ki wahan kuch tha bhi ya nahi.</p>
-<p>HTTP isliye dikhaya hai kyunki padhne me saaf lagta hai. Asli cache ek binary protocol use karta hai, ek khuli rakhi TCP connection pe: 200,000 requests a second pe HTTP headers khud lookup se zyada expensive ho jaate hain.</p>
+<p><code>DELETE</code> returns <code>204</code> even for a key that was never there. The caller clearing a stale copy doesn&rsquo;t care whether one existed.</p>
+<p>Shown as HTTP because it reads clearly. A real cache uses a binary protocol over a kept-open TCP connection: at 200,000 requests a second, HTTP headers cost more than the lookup.</p>
 
 <!-- section: data -->
-<p><strong>Yahan koi database hai hi nahi, aur yahi to design hai.</strong> Store matlab RAM me padi ek hash table. Disk se to hum bhaag hi rahe hain, aur durable copy pehle se peeche wale database me baithi hai.</p>
-<p>Index khud wahi hash table hai: key se entry, ek step, koi scanning nahi. Har entry apne saath ye rakhti hai:</p>
+<p><strong>There is no database here, and that is the design.</strong> The store is a hash table in RAM. Disk is what we are escaping, and the durable copy already sits in the database behind us.</p>
+<p>The index is the hash table itself: key to entry, one step, no scanning. Each entry carries:</p>
 
 <div class="table-wrap"><table>
-<tr><th>Field</th><th>Kya rakhta hai</th><th>Hai kyun</th></tr>
-<tr><td><code>key</code></td><td>key khud, 40 bytes</td><td>eviction ko entry to mil jaati hai, par use hash table se nikaalne ke liye uski key chahiye</td></tr>
-<tr><td><code>value</code></td><td>bytes, average 2 KB</td><td>cache kiya hua jawab, opaque pada rehta hai &mdash; service use kabhi parse nahi karti</td></tr>
-<tr><td><code>expires_at</code></td><td>timestamp</td><td>jo TTL caller ne maanga tha</td></tr>
-<tr><td><code>prev</code>, <code>next</code></td><td>do pointers</td><td>use order me entry ki jagah, eviction ke liye</td></tr>
+<tr><th>Field</th><th>What it holds</th><th>Why it is there</th></tr>
+<tr><td><code>key</code></td><td>the key, 40 bytes</td><td>eviction finds an entry, then needs its key to remove it from the hash table</td></tr>
+<tr><td><code>value</code></td><td>bytes, 2 KB on average</td><td>the cached answer, stored opaque &mdash; the service never parses it</td></tr>
+<tr><td><code>expires_at</code></td><td>timestamp</td><td>the TTL the caller asked for</td></tr>
+<tr><td><code>prev</code>, <code>next</code></td><td>two pointers</td><td>the entry&rsquo;s place in the use order, for eviction</td></tr>
 </table></div>
 
-<p>Wo do pointers har entry ko ek hi list me jod dete hain &mdash; sabse naya aage, sabse thanda peeche. Kisi key ko chhuo, to uski entry list se nikal ke dobara sabse aage lag jaati hai.</p>
+<p>Those two pointers link every entry into one list, newest at the front, coldest at the back. Touching a key unhooks its entry and hooks it back at the front.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Ek shard ke andar, ek hash table jisme keys 3, 1 aur 2 hain, neeche teen entries ko point karta hai jo ek list mein judi hui hain. List front guard se back guard tak chalti hai aur pointers dono taraf jate hain. Front wali entry abhi abhi use hui thi aur back wali entry sabse thandi hai, yahi agli baar evict hogi.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Inside one shard, a hash table holding keys 3, 1 and 2 points down at three entries linked into a list. The list runs from a front guard to a back guard with pointers in both directions. The entry at the front was just used and the entry at the back is the coldest, which is the one evicted next.">
 <defs><marker id="ah-cache-service" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="150" y="14" width="420" height="58" rx="8" class="box"/>
@@ -116,14 +116,14 @@ PUT /v1/keys/user:8821
 
 <rect x="282" y="104" width="76" height="44" rx="6" class="box hi"/>
 <text x="320" y="124" text-anchor="middle" class="lbl">user:3</text>
-<text x="320" y="140" text-anchor="middle" class="sub">abhi padha</text>
+<text x="320" y="140" text-anchor="middle" class="sub">just read</text>
 
 <rect x="382" y="104" width="76" height="44" rx="6" class="box"/>
 <text x="420" y="131" text-anchor="middle" class="lbl">user:1</text>
 
 <rect x="482" y="104" width="76" height="44" rx="6" class="box warn"/>
 <text x="520" y="124" text-anchor="middle" class="lbl">user:2</text>
-<text x="520" y="140" text-anchor="middle" class="sub">sabse cold</text>
+<text x="520" y="140" text-anchor="middle" class="sub">coldest</text>
 
 <rect x="568" y="104" width="58" height="44" rx="6" class="box faintbox"/>
 <text x="597" y="131" text-anchor="middle" class="sub">back</text>
@@ -137,23 +137,23 @@ PUT /v1/keys/user:8821
 <line x1="480" y1="136" x2="458" y2="136" class="arr dim" marker-end="url(#ah-cache-service)"/>
 <line x1="566" y1="136" x2="558" y2="136" class="arr dim" marker-end="url(#ah-cache-service)"/>
 
-<text x="320" y="186" text-anchor="middle" class="lbl">memory full &rarr; peeche wali entry hatao, aur uski key bhi</text>
-<text x="320" y="207" text-anchor="middle" class="sub">ye ek shard hai &mdash; chaaron apna table aur apna order rakhte hain</text>
+<text x="320" y="186" text-anchor="middle" class="lbl">memory full &rarr; drop the entry at the back, and remove its key</text>
+<text x="320" y="207" text-anchor="middle" class="sub">this is one shard &mdash; each of the 4 keeps its own table and its own order</text>
 </svg>
 </div>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 250" role="img" aria-label="Ek API server cache client library ko call karta hai, jo key ko hash karke chaar shards mein se ek se baat karti hai. Miss hone par API server khud database se padhta hai aur phir value wapas cache mein likh deta hai.">
+<svg viewBox="0 0 640 250" role="img" aria-label="An API server calls a cache client library, which hashes the key and talks to one of four shards. On a miss the API server reads the database itself and then writes the value back into the cache.">
 <defs><marker id="ah-cache-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="16" y="48" width="108" height="54" rx="8" class="box"/>
 <text x="70" y="70" text-anchor="middle" class="lbl">API server</text>
-<text x="70" y="88" text-anchor="middle" class="sub">aise kai hain</text>
+<text x="70" y="88" text-anchor="middle" class="sub">many of these</text>
 
 <rect x="156" y="48" width="116" height="54" rx="8" class="box hi"/>
 <text x="214" y="70" text-anchor="middle" class="lbl">cache client</text>
-<text x="214" y="88" text-anchor="middle" class="sub">key hash karta</text>
+<text x="214" y="88" text-anchor="middle" class="sub">hashes the key</text>
 
 <rect x="330" y="10" width="140" height="44" rx="6" class="box"/>
 <text x="400" y="37" text-anchor="middle" class="lbl">shard 1</text>
@@ -173,117 +173,117 @@ PUT /v1/keys/user:8821
 <line x1="272" y1="88" x2="328" y2="138" class="arr" marker-end="url(#ah-cache-arch)"/>
 
 <path d="M70,102 L70,210 L468,210" class="arr warnline" fill="none" marker-end="url(#ah-cache-arch)"/>
-<text x="250" y="202" text-anchor="middle" class="sub">sirf miss par: padho, phir PUT wapas</text>
+<text x="250" y="202" text-anchor="middle" class="sub">only on a miss: read it, then PUT it back</text>
 </svg>
 </div>
 
-<h4>Ek read</h4>
+<h4>A read</h4>
 <ol>
-<li><strong>API server</strong> <strong>cache client</strong> se <code>user:8821</code> maangta hai.</li>
-<li>Client key ko hash karta hai, <strong>shard 2</strong> chunta hai, aur ek aisi connection pe bhej deta hai jo pehle se khuli padi hai.</li>
-<li>Hit: shard us entry ko apni list me sabse aage le aata hai aur value wapas kar deta hai &mdash; ek millisecond se kaafi kam me.</li>
-<li>Miss: shard <code>404</code> deta hai. API server khud <strong>database</strong> padhta hai, phir value ko TTL ke saath wapas <code>PUT</code> kar deta hai.</li>
+<li>The <strong>API server</strong> asks the <strong>cache client</strong> for <code>user:8821</code>.</li>
+<li>The client hashes the key, picks <strong>shard 2</strong>, and sends it over a connection it already holds open.</li>
+<li>Hit: the shard moves the entry to the front of its list and returns the value, well under a millisecond.</li>
+<li>Miss: the shard returns <code>404</code>. The API server reads the <strong>database</strong>, then <code>PUT</code>s the value back with a TTL.</li>
 </ol>
-<p>Cache kabhi database se baat hi nahi karta. Use pata hi nahi ki koi database hai. Isi ko <strong>cache-aside</strong> kehte hain: bharne ka kaam caller ka hai, isliye cache ek seedha-sada, fast box bana rehta hai.</p>
+<p>The cache never talks to the database. It doesn&rsquo;t know one exists. That is <strong>cache-aside</strong>: the caller owns the filling, so the cache stays a dumb, fast box.</p>
 
-<h4>Ek write</h4>
+<h4>A write</h4>
 <ol>
-<li>API server row database me likhta hai.</li>
-<li>Phir <code>DELETE /v1/keys/user:8821</code> bhej deta hai.</li>
+<li>The API server writes the row to the database.</li>
+<li>Then it sends <code>DELETE /v1/keys/user:8821</code>.</li>
 </ol>
-<p>Delete karo, update mat karo. Do servers ek hi key likh rahe hon to race ho jaati hai, aur jo haar gaya wo wahan hamesha ke liye ek stale value chhod sakta hai. Delete ke baad galat hone ke liye koi value bachti hi nahi. Caching and Invalidation isme theek se jaata hai.</p>
+<p>Delete, don&rsquo;t update. Two servers writing the same key race, and the loser can leave a stale value there forever. A delete leaves no value to be wrong. Caching and Invalidation goes into this properly.</p>
 
 <!-- section: deepDives -->
-<h4>Kaunsa shard kaunsi key rakhta hai?</h4>
-<p>Seedha <code>hash(key) % 4</code> tab tak kaam karta hai jab tak hum paanchva shard na jodein &mdash; tab lagbhag har key hil jaati hai aur hit rate seedha gir jaata hai. Isliye client <strong>consistent hashing</strong> use karta hai: shards aur keys dono ek ring pe aa jaate hain, aur ek key clockwise agle shard ki hoti hai. Paanchva jodne pe roughly 1/5 keys hilti hain. Ring khud Database Sharding me cover hai.</p>
-<p>Ye kaam client karta hai, koi proxy nahi. Proxy matlab 200,000 requests a second me se har ek pe ek aur hop, aur ek aur cheez jise alive rakhna padega.</p>
+<h4>Which shard holds a key?</h4>
+<p>Plain <code>hash(key) % 4</code> works until we add a fifth shard, when almost every key moves and the hit rate falls off a cliff. So the client uses <strong>consistent hashing</strong>: shards and keys land on one ring, and a key belongs to the next shard clockwise. Adding a fifth moves roughly 1/5 of the keys. Database Sharding covers the ring itself.</p>
+<p>The client does this, not a proxy. A proxy is another hop on every one of 200,000 requests a second, and another thing to keep alive.</p>
 
-<h4>Memory bhar jaaye to nikaalein kya?</h4>
+<h4>What do we throw out when memory is full?</h4>
 <div class="table-wrap"><table>
-<tr><th>Policy</th><th>Kya bacha ke rakhti hai</th><th>Cost</th></tr>
-<tr><td>Random</td><td>khaas kuch nahi</td><td>free hai, par hot keys bhi gira deti hai</td></tr>
-<tr><td>TTL only</td><td>jo abhi expire nahi hui</td><td>do expiries ke beech memory phir bhi overflow hoti hai</td></tr>
-<tr><td><strong>LRU</strong></td><td>haal hi me use hui keys</td><td>har entry pe do pointers</td></tr>
-<tr><td>LFU</td><td>baar-baar use hone wali keys</td><td>har key pe ek counter, aur ye kal ki hot keys ko pakde rehti hai</td></tr>
+<tr><th>Policy</th><th>Keeps</th><th>Cost</th></tr>
+<tr><td>Random</td><td>nothing in particular</td><td>free, but drops hot keys</td></tr>
+<tr><td>TTL only</td><td>whatever hasn&rsquo;t expired</td><td>memory still overflows between expiries</td></tr>
+<tr><td><strong>LRU</strong></td><td>recently used keys</td><td>two pointers per entry</td></tr>
+<tr><td>LFU</td><td>often-used keys</td><td>a counter per key, and it clings to yesterday&rsquo;s hot keys</td></tr>
 </table></div>
-<p>Hum <strong>LRU</strong> chunte hain: wo key nikaalo jiska last read ya write sabse purana hai. Ye traffic ke asli behaviour se match karta hai &mdash; jo product ek ghante pehle popular tha, wo aam taur pe ab bhi hai.</p>
-<p><code>data</code> wala structure hi ise cheap banata hai. Hash table key ko ek step me dhoondh leti hai; sabse thandi entry bas wahi hai jo peeche padi hai. Read aur eviction dono bas ginti ke pointer writes hain, <strong>O(1)</strong> &mdash; shard me 10 keys hon ya 10 million. Iski jagah har entry pe timestamp lagana aur sabse purani dhoondhne ke liye scan karna matlab har eviction O(n) &mdash; ek shard me 5 million entries pe wo scan hi poora budget kha jaata hai.</p>
-<p>Read bhi ek use maana jaata hai, sirf write nahi. Yahi rule ek hot key ko alive rakhta hai jabki uske aas-paas thandi keys girti rehti hain.</p>
+<p>We pick <strong>LRU</strong>: throw out the key whose last read or write happened longest ago. It matches how traffic actually behaves &mdash; a product that was popular an hour ago usually still is.</p>
+<p>The structure in <code>data</code> is what makes it cheap. The hash table finds the key in one step; the coldest entry is simply the one at the back. Both a read and an eviction are a fixed number of pointer writes, <strong>O(1)</strong>, whether the shard holds 10 keys or 10 million. Stamping each entry with a timestamp and scanning for the oldest instead is O(n) per eviction &mdash; at 5 million entries a shard, that scan is the whole budget.</p>
+<p>A read counts as a use, not just a write. That rule keeps a hot key alive while cold neighbours are dropped around it.</p>
 
-<h4>Cold start pe kya hota hai?</h4>
-<p>Shard restart karo aur uske paas kuch nahi hota. Uski keys ki har request ek saath miss karti hai aur database pe aisa spike aata hai jiske liye wo kabhi size hi nahi hua tha &mdash; isse <strong>stampede</strong> kehte hain. Do bachav: har TTL pe thoda random jitter, taki saath likhi gayi keys saath me expire na ho jaayein, aur miss pe ek chhota per-key lock, taki ek request refill kare aur baaki wait karein.</p>
+<h4>What happens on a cold start?</h4>
+<p>Restart a shard and it holds nothing. Every request for its keys misses at once and the database takes a spike it was never sized for &mdash; a <strong>stampede</strong>. Two defences: a small random jitter on each TTL, so keys written together don&rsquo;t expire together, and a short per-key lock on a miss, so one request refills while the rest wait.</p>
 
 <!-- section: scaling -->
-<p><code>estimates</code> wale numbers ko bada karo, to har baar wahi ek cheez baandhti hai: <strong>memory, speed nahi</strong>.</p>
+<p>Growing the numbers from <code>estimates</code>, the same thing binds every time: <strong>memory, not speed</strong>.</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Abhi</th><th>10&times;</th><th>100&times;</th></tr>
-<tr><td>Ek second me requests</td><td>200,000</td><td>2,000,000</td><td>20,000,000</td></tr>
+<tr><th></th><th>Now</th><th>10&times;</th><th>100&times;</th></tr>
+<tr><td>Requests a second</td><td>200,000</td><td>2,000,000</td><td>20,000,000</td></tr>
 <tr><td>Hot set</td><td>42.8 GB</td><td>428 GB</td><td>4.28 TB</td></tr>
-<tr><td>Memory ko chahiye shards</td><td>3</td><td>27</td><td>268</td></tr>
-<tr><td>Throughput ko chahiye shards</td><td>2</td><td>20</td><td>200</td></tr>
-<tr><td>Database tak pahunchti misses</td><td>19,000/s</td><td>190,000/s</td><td>1,900,000/s</td></tr>
+<tr><td>Shards memory needs</td><td>3</td><td>27</td><td>268</td></tr>
+<tr><td>Shards throughput needs</td><td>2</td><td>20</td><td>200</td></tr>
+<tr><td>Misses hitting the database</td><td>19,000/s</td><td>190,000/s</td><td>1,900,000/s</td></tr>
 </table></div>
 
 <ul>
-<li><strong>10&times; pe sabse pehle kya tootta hai:</strong> cache nahi &mdash; uske peeche wala database. Ek second me 190,000 misses, matlab shuru wale bina-cache ke load se bhi zyada. Tujhe dikhega ki database CPU chadh raha hai jabki hit rate theek lag raha hai. Fix shards jodna nahi, hit rate uthana hai: lambe TTLs, zyada memory, kam jaldi hone wali evictions.</li>
-<li><strong>100&times; pe:</strong> 268 shards ke saath key ka hilna normal baat ho jaati hai, toh client ki ring shared config se aani chahiye &mdash; har API server me baked ek list se nahi.</li>
-<li><strong>Hot key:</strong> ek hi key jo ek second me 50,000 reads le rahi hai, ek hi shard pe girti hai, aur sharding yahan kuch nahi kar sakti &mdash; wo ek hi key to hai. Dikhega ki ek shard 100% CPU pe hai aur baaki khaali baithe hain. Fix client me hai: sabse hot kuch keys ko ek-do second ke liye API server ki apni memory me rakh lo.</li>
+<li><strong>What breaks first at 10&times;:</strong> not the cache &mdash; the database behind it. 190,000 misses a second is more than the original uncached load. You notice database CPU climbing while the hit rate looks fine. The fix raises the hit rate rather than adding shards: longer TTLs, more memory, fewer early evictions.</li>
+<li><strong>At 100&times;:</strong> with 268 shards a key moving is routine, so the client&rsquo;s ring must come from shared config, not a list baked into each API server.</li>
+<li><strong>Hot key:</strong> one key taking 50,000 reads a second lands on one shard, and sharding cannot help &mdash; it is one key. You see one shard at 100% CPU while the rest idle. Fix it in the client: hold the few hottest keys in the API server&rsquo;s own memory for a second or two.</li>
 </ul>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kaise sambhalta hai</th></tr>
-<tr><td>Ek shard mar jaata hai</td><td>Kuch nahi, bas thodi der pages slow</td><td>Chauthai keys miss karti hain aur database se refill ho jaati hain. Replica promote hota hai; ring usse bypass kar deti hai.</td></tr>
-<tr><td>Poora cache chala jaata hai</td><td>Slow pages, ya outage</td><td>19,000 misses/s seedha 190,000 ban jaata hai. Database gir jaata hai. Asli risk yahi hai: client ko cap karna padega ki per key kitni misses aage jaane de.</td></tr>
-<tr><td>Ek shard slow hai, ya pahunch se bahar</td><td>Har page slow</td><td>Mare hue se bhi bura. <strong>Cache client</strong> ek hard timeout rakhta hai, lagbhag 10 ms, aur slow ya na-milne wale shard ko miss gin leta hai. Jis cache tak tu pahunch nahi sakta wo kabhi error nahi banna chahiye.</td></tr>
-<tr><td>Traffic spike</td><td>Hit rate neeche</td><td>Nayi keys purani ko fast evict karti hain, toh cheez slowly-slowly degrade hoti hai. Fixed memory limit ka point hi yahi hai. Har key pe TTL wo backstop hai jo kisi cheez ko hamesha alive nahi rehne deta.</td></tr>
-<tr><td>Database neeche chala jaata hai</td><td>Hits chalte rehte hain, misses fail</td><td>Cache apne 90% memory se serve karta rehta hai, jo thoda time khareed leta hai. Error cache mat karo: key ke neeche likha hua ek <code>500</code> database ke ek chhote blip ko lambe outage me badal deta hai.</td></tr>
+<tr><th>What fails</th><th>What the user sees</th><th>How the system handles it</th></tr>
+<tr><td>One shard dies</td><td>Nothing, for a moment pages are slower</td><td>A quarter of keys miss and refill from the database. The replica is promoted; the ring routes around it.</td></tr>
+<tr><td>The whole cache is gone</td><td>Slow pages, or an outage</td><td>19,000 misses/s becomes 190,000. The database falls over. This is the real risk: the client must cap how many misses it lets through per key.</td></tr>
+<tr><td>A shard is slow, or unreachable</td><td>Every page slow</td><td>Worse than dead. The <strong>cache client</strong> holds a hard timeout, around 10 ms, and counts a slow or unreachable shard as a miss. A cache you cannot reach must never be an error.</td></tr>
+<tr><td>Traffic spike</td><td>Lower hit rate</td><td>New keys evict old ones faster, so it degrades gradually. That is the point of a fixed memory limit. The TTL on every key is the backstop that stops anything living forever.</td></tr>
+<tr><td>The database goes down</td><td>Hits still work, misses fail</td><td>The cache keeps serving its 90% from memory, which buys time. Don&rsquo;t cache the error: a <code>500</code> written back under the key turns a database blip into a long outage.</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Cache-aside vs read-through.</strong> Caller cache bharta hai, toh cache ko database ke baare me kuch pata hi nahi hota &mdash; par har caller ko miss-phir-fill wala kaam sahi karna padega. Read-through ye chhupa leta hai, cost ye ki cache ke paas database credentials aa jaate hain.</li>
-<li><strong>Write pe delete vs update.</strong> Delete galat value chhod hi nahi sakta, par guarantee deta hai ki agla reader ek miss bharega. Update hit rate upar rakhta hai aur risk ye hai ki do writers ulte order me land kar jaayein.</li>
-<li><strong>LRU vs LFU.</strong> LRU matlab do pointers, aur traffic ke peeche jaldi bhaagta hai. LFU thandi keys ke ek scan ko behtar jhel leta, par har key pe ek counter maangta hai aur kal ki hot keys ko pakde rehta hai.</li>
-<li><strong>Client-side routing vs proxy.</strong> Client me routing har request pe ek hop bachata hai. Cost: ring har API server me rehti hai, toh shard ka koi bhi change sab tak pahunchana padta hai.</li>
+<li><strong>Cache-aside vs read-through.</strong> The caller fills the cache, so the cache knows nothing about the database &mdash; but every caller must get the miss-then-fill right. Read-through hides that, at the cost of a cache holding database credentials.</li>
+<li><strong>Delete vs update on a write.</strong> Deleting can&rsquo;t leave a wrong value, but it guarantees the next reader pays for a miss. Updating keeps the hit rate up and risks two writers landing out of order.</li>
+<li><strong>LRU vs LFU.</strong> LRU is two pointers and follows traffic quickly. LFU would survive a scan of cold keys better, but needs a counter per key and holds on to keys that were hot yesterday.</li>
+<li><strong>Client-side routing vs a proxy.</strong> Routing in the client saves a hop on every request. The cost: the ring lives in every API server, so a shard change must reach all of them.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> Key-value, memory me, data khone ki ijaazat. &ldquo;Ye nahi kar rahe&rdquo; wali list zor se bolo: na durability, na transactions, na queries.</li>
-<li><strong>Numbers, 5 min.</strong> 19:1 reads to writes, 42.8 GB hot set, 4 shards. Ye bhi bolo ki shard count memory decide karti hai, throughput nahi.</li>
-<li><strong>API aur read path, 5 min.</strong> Paanch endpoints, phir diagram pe ek hit aur ek miss follow karo.</li>
-<li><strong>Sharding aur eviction, 10 min.</strong> Consistent hashing, phir LRU aur ye ki hash table plus linked list ise O(1) kaise banate hain.</li>
-<li><strong>Failures, 5 min.</strong> Shuruaat poore cache ke mar jaane se karo, aur uske peeche wale database se.</li>
+<li><strong>Scope it, 3 min.</strong> Key-value, in memory, allowed to lose data. Say &ldquo;Not doing&rdquo; out loud: no durability, no transactions, no queries.</li>
+<li><strong>Numbers, 5 min.</strong> 19:1 reads to writes, 42.8 GB hot set, 4 shards. Say that memory decides the shard count, not throughput.</li>
+<li><strong>API and the read path, 5 min.</strong> Five endpoints, then follow a hit and a miss through the diagram.</li>
+<li><strong>Sharding and eviction, 10 min.</strong> Consistent hashing, then LRU and why the hash table plus linked list makes it O(1).</li>
+<li><strong>Failures, 5 min.</strong> Lead with the whole cache dying and the database behind it.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Cache ka chala jaana chalega, ya ise restart ke baad bhi bachna hai?</li>
-<li>Bharta kaun hai &mdash; caller, ya cache khud?</li>
-<li>Ek read kitni stale ho sakti hai? Yahi TTL set karta hai aur delete vs update ka faisla karta hai.</li>
+<li>Is losing the cache acceptable, or does this need to survive a restart?</li>
+<li>Who fills it &mdash; the caller, or the cache itself?</li>
+<li>How stale may a read be? That sets the TTL and decides delete versus update.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Eviction ko O(1) banao.</strong> Lookup ke liye hash table, order ke liye linked list. Har entry apni key khud rakhti hai, warna eviction sabse thandi entry to dhoondh legi par use table se nikaal nahi paayegi.</li>
-<li><strong>Do servers ek saath ek hi key likh dein to?</strong> Update ki jagah delete karo, taki stale hone ke liye koi value bache hi nahi.</li>
-<li><strong>Sab kuch khoye bina ek shard add karo.</strong> Consistent hashing: lagbhag 1/n keys hilti hain, saari nahi.</li>
-<li><strong>Deploy ke time ise warm rakho.</strong> Ek time pe ek shard restart karo, aur har ek ko pehle refill hone do.</li>
-<li><strong>Value ek node se badi ho to?</strong> Chunks ko apni-apni keys ke neeche cache karo, aur ek hi batch call me padh lo.</li>
+<li><strong>Make eviction O(1).</strong> Hash table for lookup, linked list for order. Each entry stores its own key, or eviction finds the coldest entry but can&rsquo;t remove it from the table.</li>
+<li><strong>Two servers write the same key at once.</strong> Delete rather than update, so there is no value left to be stale.</li>
+<li><strong>Add a shard without losing everything.</strong> Consistent hashing: about 1/n of keys move, not all of them.</li>
+<li><strong>Keep it warm through a deploy.</strong> Restart one shard at a time, letting each refill first.</li>
+<li><strong>A value bigger than one node?</strong> Cache the pieces under their own keys, read them in one batch call.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Cache service matlab API servers aur database ke beech RAM me padi ek shared hash table, jise cheezein bhoolne ki ijaazat hai.</li>
-<li>Har write pe 19 reads wale case me ye ek second ki 190,000 database reads me se 171,000 hata deta hai, aur 19,000 bachti hain.</li>
-<li>Shard count memory decide karti hai, throughput nahi: 42.8 GB ko 3 nodes chahiye, jabki traffic ko sirf 2.</li>
-<li>Cache-aside matlab miss pe caller database padhta hai aur value wapas likh deta hai, toh cache simple bana rehta hai.</li>
-<li>Database write pe key ko update nahi, delete karo &mdash; taki peeche koi galat value chhoot hi na sake.</li>
-<li>Client me consistent hashing se tu shard add kar sakta hai aur saari ki jagah lagbhag 1/n keys hilti hain.</li>
-<li>LRU wo key nikaalta hai jo sabse der pehle use hui thi, aur read bhi ek use ginta hai. Hash table plus doubly linked list se read aur eviction dono O(1) ho jaate hain, kyunki sabse thandi entry wahi hai jo peeche padi hai.</li>
-<li>Har entry apni key khud rakhti hai, taki use evict karte waqt hash table se bhi hataya ja sake.</li>
-<li>Asli khatra poora cache kho dena hai: jo misses wo absorb kar raha tha, wo sab ek saath database pe gir jaati hain.</li>
+<li>A cache service is a shared hash table in RAM between the API servers and the database, and it is allowed to forget things.</li>
+<li>At 19 reads per write it removes 171,000 of 190,000 database reads a second, leaving 19,000.</li>
+<li>Memory decides the shard count, not throughput: 42.8 GB needs 3 nodes, while the traffic needs only 2.</li>
+<li>Cache-aside means the caller reads the database on a miss and writes the value back, so the cache stays simple.</li>
+<li>On a database write, delete the key rather than update it, so no wrong value can be left behind.</li>
+<li>Consistent hashing in the client lets you add a shard and move about 1/n of the keys instead of all of them.</li>
+<li>LRU evicts the key used longest ago, and a read counts as a use. A hash table plus a doubly linked list makes both a read and an eviction O(1), because the coldest entry is the one at the back.</li>
+<li>Every entry stores its own key, so evicting it can also remove it from the hash table.</li>
+<li>Losing the whole cache is the real danger: the misses it was absorbing all hit the database at once.</li>
 </ul>

@@ -1,6 +1,6 @@
 <!--
 title: Pagination in Backend Systems
-summary: Ek API badi list ko chhote chunks me kaise lautati hai: offset, page-number, keyset (seek), cursor, time-based aur hybrid pagination, aur kyun kuch tareeke slow ho jaate hain ya duplicates dikha dete hain.
+summary: How an API returns a big list in small pieces: offset, page-number, keyset (seek), cursor, time-based, and hybrid pagination, and why some get slow or show duplicates.
 category: APIs and Databases
 order: 5
 related: database-sharding
@@ -8,37 +8,37 @@ tags: concept/Pagination, concept/APIs, concept/Databases, role/Interview
 -->
 
 <!-- section: what -->
-<p><strong>Pagination</strong> matlab ek badi list ko ek saath dene ki jagah chhote chunks me lautana &mdash; un chunks ko <strong>pages</strong> kehte hain.</p>
-<p>Instagram khol, wo 20 posts load karta hai, duniya ki saari posts nahi. Neeche scroll kar, to wo agle 20 maang leta hai. Har request kisi na kisi tareeke se yahi keh rahi hai: &ldquo;list ka agla hissa do, <em>yahan</em> se shuru karke&rdquo;.</p>
-<p>Pagination ke jitne types hain, wo bas us &ldquo;yahan&rdquo; ko batane ke alag-alag tareeke hain:</p>
+<p><strong>Pagination</strong> means returning a large list in small pieces, called <strong>pages</strong>, instead of all at once.</p>
+<p>Open Instagram and it loads 20 posts, not every post ever made. Scroll near the bottom and it asks for the next 20. Every request says, in some way, “give me the next part of the list, starting from <em>here</em>”.</p>
+<p>The pagination types are just different ways of describing that “here”:</p>
 <ul>
-<li><strong>Offset / page number</strong>: &ldquo;pehle 40 chhod do&rdquo;. Position <em>gin ke</em> batayi.</li>
-<li><strong>Keyset / seek</strong>: &ldquo;id 9812 ke baad wale items do&rdquo;. Position <em>value</em> se batayi.</li>
-<li><strong>Cursor</strong>: &ldquo;is token se aage chalo&rdquo;. Server position ko uske andar chhupa deta hai.</li>
-<li><strong>Time-based</strong>: &ldquo;10:42 se pehle bane items&rdquo;. Position <em>time</em> se batayi.</li>
+<li><strong>Offset / page number</strong>: “skip the first 40”. A position by <em>counting</em>.</li>
+<li><strong>Keyset / seek</strong>: “give me items after id 9812”. A position by <em>value</em>.</li>
+<li><strong>Cursor</strong>: “continue from this token”. The server hides the position inside it.</li>
+<li><strong>Time-based</strong>: “items created before 10:42”. A position by <em>time</em>.</li>
 </ul>
-<p class="note">One-line version: asal me sirf do hi methods hain, <strong>rows ginna</strong> aur <strong>kisi value tak seek karna</strong>. Baaki har naam inhi do me se ek hai, bas doosre wrapper me.</p>
+<p class="note">One-line version: there are only two real methods, <strong>counting rows</strong> and <strong>seeking to a value</strong>. Every other name is one of those two in a different wrapper.</p>
 
 <!-- section: why -->
-<p>Pagination ke bina <code>GET /orders</code> saari rows laut ata hai. 5 million orders ke saath database laakhon rows padhta hai, tera Node server ek dabba bhar JSON memory me banata hai, network sau-sau megabytes dhota hai, aur phone usse render karte-karte jam jaata hai. User ko chahiye kya tha? Top ke 20.</p>
-<p>Aur <em>method</em> utna hi matter karta hai jitna pagination hona. Ek seedha-saada tareeka page 1 pe theek chalta hai aur page 50,000 pe dard deta hai &mdash; aur scroll ke beech naya data aa jaaye to wahi item do baar dikha deta hai. Toh asli sawaal ye hai: log kitna gehre jaate hain, aur jab page ke neeche ka data badal jaaye to us page ka kya hota hai.</p>
+<p>Without pagination, <code>GET /orders</code> returns every row. With 5 million orders the database reads millions of rows, your Node server builds one giant JSON in memory, the network carries hundreds of megabytes, and the phone freezes rendering it. The user wanted the top 20.</p>
+<p>The <em>method</em> matters as much as having one: a naive one is fine on page 1 and painful on page 50,000, and it shows the same item twice when new data arrives mid-scroll. So the real question is how deep people go, and what happens to a page when the data under it changes.</p>
 
 <!-- section: realWorld -->
-<p>Bank me ek lambi queue lagi hai, aur tu 10-10 ke group me logon se baat karna chahta hai.</p>
+<p>A long queue at a bank, and you want to talk to people in groups of 10.</p>
 <ul>
-<li><strong>Offset style:</strong> &ldquo;pehle 40 chhod, agle 10 bhej&rdquo;. Guard queue me neeche chalta hai aur 40 log <em>ginta</em> hai. Group 1,000 ke liye wo pehle 9,990 ginega.</li>
-<li>Isse bhi bura: tu baat kar raha tha tab tak 3 log aage ghus gaye, toh &ldquo;skip 40&rdquo; ab 3 pehle aake rukta hai aur tu 3 logon se dobara mil leta hai. Aur agar 3 log chale jaate, to 3 aise reh jaate jinse tu kabhi mila hi nahi.</li>
-<li><strong>Keyset style:</strong> har aadmi ke haath me ek numbered token hai. &ldquo;Token #540 ke baad wale 10 bhej.&rdquo; Koi ginti nahi &mdash; tokens order me hain, toh guard seedha wahin pahunch jaata hai. Group 1,000 ki cost group 1 jitni hi hai, aur aage se log ghuste rahein to bhi kuch nahi badalta.</li>
-<li>Pench ye hai: tu ye nahi keh sakta ki &ldquo;seedha group 700 pe jaao&rdquo;. Bina gine kisi ko nahi pata ki group 700 kaunse token se shuru hota hai.</li>
+<li><strong>Offset style:</strong> “skip the first 40, send me the next 10”. The guard walks down the queue <em>counting</em> 40 people. For group 1,000 he counts 9,990 first.</li>
+<li>Worse: 3 people join the front while you talk, so “skip 40” now lands 3 earlier and you meet 3 people twice. If 3 leave instead, you miss 3 you never met.</li>
+<li><strong>Keyset style:</strong> everyone holds a numbered token. “Send me the 10 after token #540.” No counting — tokens are in order, so the guard goes straight there. Group 1,000 costs the same as group 1, and people joining the front change nothing.</li>
+<li>The catch: you can’t say “jump to group 700”. Nobody knows which token group 700 starts at without counting.</li>
 </ul>
 
 <!-- section: software -->
-<p>PostgreSQL me ek <code>posts</code> table, newest first.</p>
+<p>A <code>posts</code> table in PostgreSQL, newest first.</p>
 <pre><code>-- offset: GET /posts?limit=20&amp;offset=40
 SELECT id, title, created_at FROM posts
 ORDER BY created_at DESC, id DESC
 LIMIT 20 OFFSET 40;</code></pre>
-<p>Simple hai, aur kahin bhi jump kar sakta hai. Par database phir bhi pehli 40 rows dhoondhta hai aur phenk deta hai. <code>OFFSET 1000000</code> pe wo ek million rows ke upar se chalke aata hai.</p>
+<p>Simple, and it can jump anywhere. But the database still finds and throws away the first 40 rows. At <code>OFFSET 1000000</code> it walks past a million.</p>
 <pre><code>-- keyset: start after the last row we returned
 SELECT id, title, created_at FROM posts
 WHERE (created_at, id) &lt; ($1, $2)    -- last row's values
@@ -46,162 +46,162 @@ ORDER BY created_at DESC, id DESC
 LIMIT 21;                            -- one extra tells us if more exist
 
 CREATE INDEX posts_created_id_idx ON posts (created_at DESC, id DESC);</code></pre>
-<p><code>id</code> bhi kyun? Do posts ka timestamp same ho sakta hai. Ek unique <strong>tiebreaker</strong> ke bina, same timestamp wali rows page ke kinaaron pe ya to skip ho jaati hain ya repeat.</p>
-<p>Clients ko <code>created_at</code> aur <code>id</code> ka pata hona hi nahi chahiye, toh dono ko ek opaque token me pack kar de &mdash; yahi <strong>cursor</strong> hai:</p>
+<p>Why <code>id</code> too? Two posts can share a timestamp. Without a unique <strong>tiebreaker</strong>, rows with equal times get skipped or repeated at page edges.</p>
+<p>Clients shouldn’t have to know about <code>created_at</code> and <code>id</code>, so pack them into an opaque token, the <strong>cursor</strong>:</p>
 <pre><code>// posts.service.ts
 limit = Math.min(Math.max(limit, 1), 100);   // never trust client limits
 const hasMore = rows.length &gt; limit;
 const items = rows.slice(0, limit);
 const encode = (c) =&gt; Buffer.from(JSON.stringify(c)).toString('base64url');
 return { items, nextCursor: hasMore ? encode(lastOf(items)) : null };</code></pre>
-<p class="note">Base64 encryption nahi hai. Wo cursor koi bhi padh sakta hai. Sort values ke liye theek hai, par usse validate karo, aur agar usme tenant id jaisi koi cheez rakhni ho to sign bhi karo.</p>
+<p class="note">Base64 is not encryption. Anyone can read that cursor. Fine for sort values, but validate it, and sign it if it ever holds something like a tenant id.</p>
 
 <!-- section: internals -->
-<p><strong>Offset:</strong> database index ko shuru se chalta hai, rows 1&ndash;40 padhta hai, phenkta hai, phir 41&ndash;60 padhta hai. &ldquo;40vi row&rdquo; tak pahunchne ka koi shortcut hai hi nahi &mdash; row ki position kahin store nahi hoti, isliye wo ginta hai.</p>
-<p><strong>Keyset:</strong> server cursor ko decode karke last seen <code>(created_at, id)</code> nikaalta hai, aur index &mdash; ek B-tree, jo values ko sorted rakhta hai &mdash; seedha wahin kood jaata hai, jaise dictionary ko sahi letter pe khol dena. Ek jump plus 20 rows, chahe kitni bhi gehrai ho.</p>
+<p><strong>Offset:</strong> the database walks the index from the start, reads rows 1–40, throws them away, then reads 41–60. There is no shortcut to “the 40th row” — row positions aren’t stored, so it counts.</p>
+<p><strong>Keyset:</strong> the server decodes the cursor into the last seen <code>(created_at, id)</code>, and the index — a B-tree, which keeps values sorted — jumps straight there, like opening a dictionary at the right letter. One jump plus 20 rows, at any depth.</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 280" role="img" aria-label="Offset rows ko padhta hai aur phir phenk deta hai; keyset index ke through seedha sahi jagah pe jump karta hai">
+<svg viewBox="0 0 640 280" role="img" aria-label="Offset reads and discards rows; keyset jumps to the right spot through the index">
 <defs><marker id="ah-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-pg2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
 <text x="150" y="20" text-anchor="middle" class="lbl">OFFSET 40 LIMIT 20</text>
-<rect x="90" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="150" y="95" text-anchor="middle" class="sub">rows 1–40</text><text x="150" y="113" text-anchor="middle" class="sub">padh ke phenk diye</text>
+<rect x="90" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="150" y="95" text-anchor="middle" class="sub">rows 1–40</text><text x="150" y="113" text-anchor="middle" class="sub">read, then thrown away</text>
 <rect x="90" y="170" width="120" height="60" rx="6" class="box hi"/><text x="150" y="205" text-anchor="middle" class="lbl">rows 41–60</text>
 <line x1="60" y1="40" x2="60" y2="225" class="arr warnline" marker-end="url(#ah-pg2)"/>
-<text x="30" y="255" class="sub">Offset badhe, kaam badhe</text>
+<text x="30" y="255" class="sub">Work grows with the offset</text>
 
 <text x="470" y="20" text-anchor="middle" class="lbl">WHERE (created_at, id) &lt; cursor</text>
-<rect x="410" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="470" y="95" text-anchor="middle" class="sub">purane rows</text><text x="470" y="113" text-anchor="middle" class="sub">chhue hi nahi</text>
-<rect x="410" y="170" width="120" height="60" rx="6" class="box hi"/><text x="470" y="205" text-anchor="middle" class="lbl">agle 20 rows</text>
+<rect x="410" y="35" width="120" height="130" rx="6" class="box faintbox"/><text x="470" y="95" text-anchor="middle" class="sub">earlier rows</text><text x="470" y="113" text-anchor="middle" class="sub">never touched</text>
+<rect x="410" y="170" width="120" height="60" rx="6" class="box hi"/><text x="470" y="205" text-anchor="middle" class="lbl">next 20 rows</text>
 <rect x="560" y="110" width="70" height="40" rx="6" class="box"/><text x="595" y="135" text-anchor="middle" class="sub">index</text>
 <line x1="578" y1="150" x2="532" y2="185" class="arr" marker-end="url(#ah-pg)"/>
-<text x="350" y="255" class="sub">Index seedha cursor ki jagah pe jaata hai</text>
+<text x="350" y="255" class="sub">Index jumps straight to the cursor position</text>
 </svg>
 </div>
 
-<p>Offset ki doosri problem hai drift:</p>
+<p>Offset’s other problem is drift:</p>
 <ol>
-<li>User page 1 load karta hai: posts 1&ndash;20, newest first.</li>
-<li>3 nayi posts publish hoti hain aur sabse upar aa jaati hain.</li>
-<li>Page 2 <code>OFFSET 20</code> maangta hai. Sab kuch 3 se neeche khisak chuka hai, toh page 2 unhi aakhri 3 posts se shuru hota hai jo user pehle hi dekh chuka hai. <strong>Duplicates.</strong> Agar 3 posts delete ho jaatin, to 3 posts kabhi dikhti hi nahi. <strong>Skips.</strong></li>
+<li>User loads page 1: posts 1–20, newest first.</li>
+<li>3 new posts are published, and go to the top.</li>
+<li>Page 2 asks for <code>OFFSET 20</code>. Everything shifted down by 3, so it starts with the last 3 posts the user already saw. <strong>Duplicates.</strong> Had 3 posts been deleted, 3 would never be shown. <strong>Skips.</strong></li>
 </ol>
-<p>&ldquo;Is exact post se puraani posts&rdquo; drift nahi karta, isliye keyset stable rehta hai.</p>
+<p>“Posts older than this exact post” doesn’t drift, which is why keyset is stable.</p>
 
 <!-- section: types -->
-<p>Chhe naam, andar sirf do methods:</p>
+<p>Six names, two methods underneath:</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Page number aur offset ka matlab hai rows ginna; seek, keyset, cursor aur time-based ka matlab hai ek value tak seek karna">
+<svg viewBox="0 0 640 230" role="img" aria-label="Page number and offset map to counting rows; seek, keyset, cursor and time-based map to seeking a value">
 <defs><marker id="ah3-pg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<text x="90" y="22" text-anchor="middle" class="lbl">Naam</text>
+<text x="90" y="22" text-anchor="middle" class="lbl">The names</text>
 <rect x="20" y="36" width="140" height="34" rx="6" class="box"/><text x="90" y="58" text-anchor="middle" class="sub">Page number</text>
 <rect x="20" y="78" width="140" height="34" rx="6" class="box"/><text x="90" y="100" text-anchor="middle" class="sub">Offset</text>
 <rect x="20" y="124" width="140" height="34" rx="6" class="box"/><text x="90" y="146" text-anchor="middle" class="sub">Seek / Keyset</text>
 <rect x="20" y="166" width="140" height="34" rx="6" class="box"/><text x="90" y="188" text-anchor="middle" class="sub">Cursor / Time-based</text>
 
-<text x="400" y="22" text-anchor="middle" class="lbl">Database kya karta hai</text>
+<text x="400" y="22" text-anchor="middle" class="lbl">What the database does</text>
 <rect x="300" y="50" width="200" height="50" rx="8" class="box warn"/>
-<text x="400" y="72" text-anchor="middle" class="lbl">Rows gin ke chhodo</text>
-<text x="400" y="90" text-anchor="middle" class="sub">jitna gehra, utna slow</text>
+<text x="400" y="72" text-anchor="middle" class="lbl">Count rows to skip</text>
+<text x="400" y="90" text-anchor="middle" class="sub">slower the deeper you go</text>
 <rect x="300" y="140" width="200" height="50" rx="8" class="box hi"/>
-<text x="400" y="162" text-anchor="middle" class="lbl">Value tak seek</text>
-<text x="400" y="180" text-anchor="middle" class="sub">har depth pe same cost</text>
+<text x="400" y="162" text-anchor="middle" class="lbl">Seek to a value</text>
+<text x="400" y="180" text-anchor="middle" class="sub">same cost at any depth</text>
 
 <line x1="162" y1="53" x2="298" y2="68" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="95" x2="298" y2="82" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="141" x2="298" y2="155" class="arr" marker-end="url(#ah3-pg)"/>
 <line x1="162" y1="183" x2="298" y2="172" class="arr" marker-end="url(#ah3-pg)"/>
-<text x="510" y="215" class="sub">Row chuno, phir wrapper chuno</text>
+<text x="510" y="215" class="sub">Pick the row, then pick the wrapper</text>
 </svg>
 </div>
 
 <ul>
-<li><strong>Offset</strong>: <code>?offset=40&amp;limit=20</code>. Kahin bhi jump, kisi bhi sort ke saath chalta hai. Gehrai me slow, aur drift karta hai.</li>
-<li><strong>Page number</strong>: offset hi hai, bas thoda maths, <code>offset = (page &minus; 1) &times; pageSize</code>. Links share ho jaate hain, par &ldquo;page 3 of 2,481&rdquo; ke liye <code>COUNT(*)</code> chahiye, jiska jawab PostgreSQL scan karke deta hai.</li>
-<li><strong>Keyset</strong>, jise <strong>seek</strong> bhi kehte hain: last row ki sort values se compare karo. Cost flat rehti hai, inserts pe stable rehta hai. Page N pe jump nahi hota, aur sort se match karta ek index chahiye.</li>
-<li><strong>Cursor</strong>: keyset hi hai, ek opaque token ke andar, taki tu internals badal sake bina clients ko toda. Stripe <code>starting_after</code> use karta hai, Slack <code>next_cursor</code>.</li>
-<li><strong>Time-based</strong>: value ek timestamp hai, <code>?before=2026-11-04T10:42:00Z</code>. Logs ke liye natural hai, par tiebreaker chahiye.</li>
-<li><strong>Hybrid</strong>: pehle das pages numbered, uske baad keyset. Elasticsearch <code>from + size</code> ko 10,000 pe cap kar deta hai aur tujhe <code>search_after</code> ki taraf bhej deta hai.</li>
+<li><strong>Offset</strong>: <code>?offset=40&amp;limit=20</code>. Jumps anywhere, works with any sort. Slow deep, and drifts.</li>
+<li><strong>Page number</strong>: offset with maths, <code>offset = (page − 1) × pageSize</code>. Shareable links, but “page 3 of 2,481” needs a <code>COUNT(*)</code>, which PostgreSQL answers by scanning.</li>
+<li><strong>Keyset</strong>, also called <strong>seek</strong>: compare against the last row’s sort values. Flat cost, stable on inserts. No jumping to page N, and it needs an index matching the sort.</li>
+<li><strong>Cursor</strong>: keyset inside an opaque token, so you can change internals without breaking clients. Stripe uses <code>starting_after</code>, Slack <code>next_cursor</code>.</li>
+<li><strong>Time-based</strong>: the value is a timestamp, <code>?before=2026-11-04T10:42:00Z</code>. Natural for logs, but needs a tiebreaker.</li>
+<li><strong>Hybrid</strong>: numbered pages for the first ten, keyset after. Elasticsearch caps <code>from + size</code> at 10,000 and points you to <code>search_after</code>.</li>
 </ul>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Offset / page</th><th>Keyset / seek</th><th>Cursor</th><th>Time-based</th></tr>
-<tr><td>Position kya hai</td><td>Kitni rows chhodni hain</td><td>Last row ki values</td><td>Ek token</td><td>Ek timestamp</td></tr>
-<tr><td>Gehre pages</td><td>Slow hote jaate hain</td><td>Flat</td><td>Flat</td><td>Flat</td></tr>
-<tr><td>Page N pe jump</td><td>Haan</td><td>Nahi</td><td>Nahi</td><td>Ek time tak</td></tr>
-<tr><td>Scroll ke beech nayi rows</td><td>Duplicates ya skips</td><td>Stable</td><td>Stable</td><td>Tiebreaker ke saath stable</td></tr>
-<tr><td>Kiske liye best</td><td>Admin tables</td><td>Exports, batch jobs</td><td>Public APIs, feeds</td><td>Logs, changes sync karna</td></tr>
+<tr><td>Position is</td><td>Rows to skip</td><td>Last row’s values</td><td>A token</td><td>A timestamp</td></tr>
+<tr><td>Deep pages</td><td>Slower</td><td>Flat</td><td>Flat</td><td>Flat</td></tr>
+<tr><td>Jump to page N</td><td>Yes</td><td>No</td><td>No</td><td>To a time</td></tr>
+<tr><td>Rows added mid-scroll</td><td>Duplicates or skips</td><td>Stable</td><td>Stable</td><td>Stable with tiebreaker</td></tr>
+<tr><td>Best for</td><td>Admin tables</td><td>Exports, batch jobs</td><td>Public APIs, feeds</td><td>Logs, syncing changes</td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p><strong>Assumptions</strong>, sirf samajhne ke liye: 10 million posts, 20 per page, <code>(created_at DESC, id DESC)</code> pe index.</p>
+<p><strong>Assumptions</strong>, illustrative: 10 million posts, 20 per page, index on <code>(created_at DESC, id DESC)</code>.</p>
 <div class="table-wrap"><table>
-<tr><th>Page</th><th>Offset kitni rows chhuta hai</th><th>Keyset kitni rows chhuta hai</th></tr>
-<tr><td>1</td><td>20 rows</td><td>lagbhag 20</td></tr>
-<tr><td>100</td><td>2,000 rows</td><td>lagbhag 20</td></tr>
-<tr><td>10,000</td><td>200,000 rows</td><td>lagbhag 20</td></tr>
-<tr><td>500,000</td><td>10,000,000 rows</td><td>lagbhag 20</td></tr>
+<tr><th>Page</th><th>Offset touches</th><th>Keyset touches</th></tr>
+<tr><td>1</td><td>20 rows</td><td>about 20</td></tr>
+<tr><td>100</td><td>2,000 rows</td><td>about 20</td></tr>
+<tr><td>10,000</td><td>200,000 rows</td><td>about 20</td></tr>
+<tr><td>500,000</td><td>10,000,000 rows</td><td>about 20</td></tr>
 </table></div>
-<p>Row counts exact hain; per row time tere hardware aur cache pe depend karta hai, toh <code>EXPLAIN (ANALYZE, BUFFERS)</code> se measure karo. Point shape ka hai, numbers ka nahi.</p>
-<p><strong>&ldquo;Par page 10,000 pe jaata kaun hai.&rdquo;</strong> Insaan nahi jaate. Tera export job jaata hai. 10 million rows ko 1,000 ke batches me offset se chalna matlab 10,000 queries, aur aakhri queries lagbhag poori table scan karti hain: total milake lagbhag <strong>50 billion rows</strong> chhui jaati hain (1,000 + 2,000 + &hellip; + 10,000,000). Wahi walk keyset se karo to lagbhag <strong>1 crore</strong> rows.</p>
-<p>Page size ek trade hai requests aur response size ke beech: ek post lagbhag 1 KB ka ho to 20 per page matlab 20 KB, aur 1,000 matlab 1 MB. Zyadatar APIs default 20&ndash;50 rakhte hain aur 100 pe cap.</p>
+<p>Row counts are exact; time per row depends on your hardware and cache, so measure with <code>EXPLAIN (ANALYZE, BUFFERS)</code>. The shape is the point.</p>
+<p><strong>“But nobody visits page 10,000.”</strong> Humans don’t. Your export job does. Walking 10 million rows in batches of 1,000 with offset means 10,000 queries, the last ones scanning almost everything: about <strong>50 billion rows touched</strong> in total (1,000 + 2,000 + … + 10,000,000). The same walk with keyset touches about <strong>10 million</strong>.</p>
+<p>Page size trades requests for response size: at about 1 KB per post, 20 per page is 20 KB and 1,000 is 1 MB. Most APIs default to 20–50 and cap at 100.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Flexibility vs speed.</strong> Offset kahin bhi jump karta hai aur kisi bhi sort ke saath chal jaata hai. Keyset fast aur stable hai, par jahan tu khada hai wahan se bas aage ya peeche hi chal sakta hai.</li>
-<li><strong>Total counts vs cost.</strong> &ldquo;Page 3 of 2,481&rdquo; dekhne me achha lagta hai, par ek bade filtered result ko ginna khud page se zyada expensive ho sakta hai.</li>
-<li><strong>Opaque vs transparent.</strong> Cursor se tu internals badal sakta hai aur clients apni marzi ki position banana band kar dete hain &mdash; cost ye ki debug karna mushkil ho jaata hai aur &ldquo;page 7&rdquo; wale links chale jaate hain.</li>
-<li><strong>Stability vs snapshots.</strong> Koi bhi method list ko requests ke beech freeze nahi karta. Offset duplicates aur skips deta hai; keyset us row ko miss kar sakta hai jiski sort value badal gayi. Asli snapshot ke liye database snapshot ya ek temporary table chahiye.</li>
-<li><strong>Speed vs write cost.</strong> Keyset tabhi fast hai jab sort se match karta index ho, aur har extra sort option ka matlab ek aur index maintain karna.</li>
+<li><strong>Flexibility vs speed.</strong> Offset jumps anywhere and works with any sort. Keyset is fast and stable, but only moves forward or backward from where you are.</li>
+<li><strong>Total counts vs cost.</strong> “Page 3 of 2,481” is friendly, but counting a large filtered result can cost more than the page itself.</li>
+<li><strong>Opaque vs transparent.</strong> Cursors let you change internals and stop clients inventing positions, at the price of debuggability and “page 7” links.</li>
+<li><strong>Stability vs snapshots.</strong> No method freezes the list across requests. Offset duplicates and skips; keyset can miss a row whose sort value changes. A real snapshot needs a database snapshot or a temporary table.</li>
+<li><strong>Speed vs write cost.</strong> Keyset is only fast with an index matching the sort, and every extra sort option is another index to maintain.</li>
 </ul>
 
 <!-- section: whenToUse -->
 <ul>
-<li><strong>Chhoti list, admin ya internal screen:</strong> offset ya page numbers. Kaafi hai.</li>
-<li><strong>Badi table pe numbered pages:</strong> pehle kuch pages offset se, phir ya to depth cap karo ya keyset pe switch kar jao.</li>
-<li><strong>Infinite scroll, mobile, public API:</strong> cursor, jiske andar keyset ho.</li>
-<li><strong>Exports, backfills, poori table chalne wala koi bhi kaam:</strong> primary key pe keyset, <code>WHERE id &gt; $last ORDER BY id LIMIT 1000</code>. Offset kabhi nahi.</li>
-<li><strong>Logs aur &ldquo;mere last sync ke baad kya badla&rdquo;:</strong> time-based, ek tiebreaker aur thode se overlap window ke saath, ya ek sequence number.</li>
+<li><strong>Small list, admin or internal screen:</strong> offset or page numbers. Good enough.</li>
+<li><strong>Numbered pages on a big table:</strong> offset for the first pages, then cap depth or switch to keyset.</li>
+<li><strong>Infinite scroll, mobile, public API:</strong> cursor with keyset inside.</li>
+<li><strong>Exports, backfills, anything walking a whole table:</strong> keyset on the primary key, <code>WHERE id &gt; $last ORDER BY id LIMIT 1000</code>. Never offset.</li>
+<li><strong>Logs and “what changed since my last sync”:</strong> time-based with a tiebreaker and a small overlap window, or a sequence number.</li>
 </ul>
-<p><strong>Jab inme se kisi ki zaroorat hi nahi:</strong> jo list kuch sau rows se aage badh hi nahi sakti &mdash; saved addresses, countries &mdash; usse bas return kar do. 12 rows ke liye cursor pagination matlab code jiska koi faayda nahi.</p>
-<p><strong>Tip:</strong> offset pe bhi <code>offset</code> ki jagah ek <code>nextCursor</code> field expose karo, taki baad me andar ka tareeka badal sake bina clients tode.</p>
+<p><strong>When you don’t need any of this:</strong> a list that can’t grow past a few hundred rows — saved addresses, countries — just gets returned. Cursor pagination for 12 rows is code with no payoff.</p>
+<p><strong>Tip:</strong> even on offset, expose a <code>nextCursor</code> field rather than <code>offset</code>, so you can switch the inside later without breaking clients.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Stable sort na hona.</strong> Akela <code>ORDER BY created_at</code> unique nahi hai, toh equal values wali rows har request me alag order me aa jaati hain. Hamesha ek unique tiebreaker add karo.</li>
-<li><strong>Keyset condition haath se, galat likh dena.</strong> <code>created_at &lt; $1 AND id &lt; $2</code> <em>wo nahi hai</em> jo <code>(created_at, id) &lt; ($1, $2)</code> hai, aur ye chupchaap rows skip kar deta hai. Row comparison use karo, ya lamba form: <code>created_at &lt; $1 OR (created_at = $1 AND id &lt; $2)</code>.</li>
-<li><strong>Row comparison ke saath ulte sort directions.</strong> <code>(a, b) &lt; (x, y)</code> tabhi sahi hai jab dono columns ek hi direction me sort ho rahe hon. <code>ORDER BY a DESC, b ASC</code> ke liye lamba form chahiye.</li>
-<li><strong>Keyset bina matching index ke.</strong> Chalega to sahi, bas scan aur sort karega &mdash; wahi cheez jisse tu bachna chah raha tha.</li>
-<li><strong>Page size ka maximum na rakhna.</strong> <code>?limit=1000000</code> tera server free me load karne ka tareeka hai.</li>
-<li><strong>Time-based ke saath late commits.</strong> Ek transaction <code>updated_at = 10:00:00</code> set karta hai par commit 10:00:05 pe hota hai. Jo sync pehle hi &ldquo;10:00:03 tak&rdquo; padh chuka hai, wo usse hamesha ke liye miss kar deta hai. Thoda overlap dobara padho, ya sequence use karo.</li>
+<li><strong>No stable sort.</strong> <code>ORDER BY created_at</code> alone isn’t unique, so equal rows come back in different orders between requests. Always add a unique tiebreaker.</li>
+<li><strong>Writing the keyset condition by hand, wrong.</strong> <code>created_at &lt; $1 AND id &lt; $2</code> is <em>not</em> <code>(created_at, id) &lt; ($1, $2)</code>, and it silently skips rows. Use the row comparison, or the long form: <code>created_at &lt; $1 OR (created_at = $1 AND id &lt; $2)</code>.</li>
+<li><strong>Mixed sort directions with a row comparison.</strong> <code>(a, b) &lt; (x, y)</code> only holds when both columns sort the same way. <code>ORDER BY a DESC, b ASC</code> needs the long form.</li>
+<li><strong>Keyset without a matching index.</strong> It still works, it just scans and sorts — the thing you were avoiding.</li>
+<li><strong>No maximum page size.</strong> <code>?limit=1000000</code> is a free way to overload your server.</li>
+<li><strong>Time-based with late commits.</strong> A transaction sets <code>updated_at = 10:00:00</code> but commits at 10:00:05. A sync that already read “up to 10:00:03” misses it forever. Re-read a small overlap, or use a sequence.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>&ldquo;How would you paginate a news feed?&rdquo;</strong><br>
-Cursor, jiske andar keyset ho: <code>(created_at, id)</code> pe descending sort, last item se ek <code>nextCursor</code> return karo, aur usse match karta index banao. Offset do jagah haarta hai: gehrai ke saath slow, aur nayi posts aate hi duplicates.</p>
-<p><strong>&ldquo;Offset vs cursor?&rdquo;</strong><br>
-Offset chhodne wali rows ginta hai, toh kaam gehrai ke saath badhta hai aur inserts results ko khiska dete hain. Cursor value se yaad rakhta hai ki tu kahan tha. Cost ye ki kisi bhi page pe jump nahi kar sakte.</p>
-<p><strong>&ldquo;Ek badi table pe &lsquo;page 5 of 300&rsquo; kaise dikhaoge?&rdquo;</strong><br>
-Shallow pages offset se chal jaate hain; expensive hissa count hai. Usse cache karo, estimate karo, ya sirf &ldquo;Next&rdquo; dikhao.</p>
+<p><strong>“How would you paginate a news feed?”</strong><br>
+Cursor with keyset inside: sort by <code>(created_at, id)</code> descending, return a <code>nextCursor</code> from the last item, index to match. Offset loses twice: slower with depth, duplicates when new posts arrive.</p>
+<p><strong>“Offset vs cursor?”</strong><br>
+Offset counts rows to skip, so work grows with depth and inserts shift the results. Cursor remembers where you were by value. The cost is no arbitrary page jumps.</p>
+<p><strong>“How do you show ‘page 5 of 300’ on a huge table?”</strong><br>
+Offset handles shallow pages; the count is the expensive part. Cache it, estimate it, or show “Next” only.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Sort me <code>id</code> kyun add kiya? (Equal timestamps ke liye tiebreaker.)</li>
-<li>Kaunsa index? (Jo <code>ORDER BY</code> ke columns aur directions se match kare, equality filters pehle.)</li>
-<li>Ek page peeche kaise jaoge? (Comparison aur sort dono ulte karo, phir rows ko ulta kar do.)</li>
-<li>Shards ke across? (Har shard cursor ke baad wali rows deta hai; server unhe merge karta hai.)</li>
+<li>Why add <code>id</code> to the sort? (Tiebreaker for equal timestamps.)</li>
+<li>What index? (One matching the <code>ORDER BY</code> columns and directions, equality filters first.)</li>
+<li>How do you go back a page? (Reverse the comparison and the sort, then reverse the rows.)</li>
+<li>Across shards? (Each shard returns rows after the cursor; the server merges.)</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>Har design sawaal jisme ek list hai &mdash; feeds, chat history, notifications &mdash; usme ek pagination decision chhupa hai. Achha jawab method ka naam leta hai, sort key aur uska tiebreaker, index, aur API ki shape: <code>items</code>, <code>nextCursor</code>, aur ek capped <code>limit</code>.</p>
+<p>Every design question with a list in it — feeds, chat history, notifications — has a pagination decision. A strong answer names the method, the sort key with its tiebreaker, the index, and the API shape: <code>items</code>, <code>nextCursor</code>, a capped <code>limit</code>.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Pagination badi list ko pages me laut ata hai, taki database, server aur client teeno bache rahein.</li>
-<li>Andar sirf do methods hain: chhodne wali rows ginna (offset), aur kisi value tak seek karna (keyset).</li>
-<li>Page number bas offset plus thoda maths hai. Seek keyset ka doosra naam hai.</li>
-<li>Cursor matlab keyset ek token me chhupa hua. Time-based matlab timestamp pe keyset.</li>
-<li>Offset gehrai ke saath slow hota hai, aur rows add ya delete hone pe duplicates ya skips deta hai.</li>
-<li>Keyset matching index ke saath flat rehta hai, par page N pe jump nahi kar sakta.</li>
-<li>Hamesha kisi unique cheez pe sort karo, page size cap karo, aur cursors ko validate karo.</li>
-<li>Batch jobs aur exports me hamesha keyset use karo.</li>
+<li>Pagination returns a big list in pages, to protect the database, the server and the client.</li>
+<li>Two methods underneath: counting rows to skip (offset), and seeking to a value (keyset).</li>
+<li>Page number is offset with maths. Seek is another name for keyset.</li>
+<li>Cursor is keyset hidden in a token. Time-based is keyset on a timestamp.</li>
+<li>Offset gets slower with depth, and duplicates or skips when rows are added or removed.</li>
+<li>Keyset stays flat with a matching index, but can’t jump to page N.</li>
+<li>Always sort on something unique, cap the page size, and validate cursors.</li>
+<li>Batch jobs and exports should always use keyset.</li>
 </ul>

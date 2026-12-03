@@ -1,6 +1,6 @@
 <!--
 title: Chat Service
-summary: Tu type karta hai, saamne wale ko aadhe second me dikh jaata hai, aur sent, delivered, read ke ticks bhi. Mushkil kaam message bhejna nahi hai. Mushkil ye hai ki pachaas million khule sockets me se theek kaunsa wala dhoondhna hai, aur jab koi socket hai hi nahi tab kya karna hai.
+summary: You type, they see it in half a second, with ticks for sent, delivered and read. The hard part is not sending the message. It is knowing which of fifty million open sockets to send it to, and what to do when none of them is there.
 category: Messaging
 order: 100
 related: realtime-communication, notification-service, sql-vs-nosql, pagination, database-sharding
@@ -8,63 +8,63 @@ tags: concept/System Design, concept/Messaging, tech/WebSockets, concept/Realtim
 -->
 
 <!-- section: problem -->
-<p>Tu &ldquo;on my way&rdquo; type karta hai, send dabata hai, aur ek grey tick do blue ticks ban jaata hai. Saamne wala banda train me hai, signal ki ek hi bar, ya uska phone do din se band pada hai. Dono case me use message milta hai &mdash; ek hi baar, sahi order me &mdash; aur app sab kuch yaad rakhta hai.</p>
-<p>WhatsApp, Slack aur Telegram wale versions sabne dekhe hain. Screen pe bas ek text box aur ek list hai. Andar jo interesting problems hain, wo messages ke baare me hain hi nahi: wo hain pachaas million khule connections pakde rakhna, unme se theek ek ko kuch milliseconds me dhoondhna, aur order pe sabko raazi karna jab har phone ki clock thodi-thodi galat hai.</p>
-<p class="note">One-line version: message store karna cheap hai aur bhejna bhi cheap hai. Sara cost uske aage wali connection layer me hai.</p>
+<p>You type &ldquo;on my way&rdquo;, hit send, and a grey tick turns into two blue ones. The other person is on a train with one bar of signal, or their phone has been off for two days. Either way they get it, once, in the right order, and the app remembers everything.</p>
+<p>WhatsApp, Slack and Telegram are the versions everyone knows. On screen it is a text box and a list. Underneath, the interesting problems are not about messages at all: they are about holding fifty million open connections, finding exactly one of them in a few milliseconds, and agreeing on an order when every phone&rsquo;s clock is slightly wrong.</p>
+<p class="note">One-line version: a message is cheap to store and cheap to send. Everything expensive is in the connection layer in front of it.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Do logon ke beech message bhejna, aur dono online hon to ek second ke andar screen pe dikhana.</li>
-<li>Wahi kaam 200 tak ke group ke liye.</li>
-<li>Jo offline hai uske messages rok ke rakhna, aur wapas aane pe poora backlog, order me, de dena.</li>
-<li>Delivery aur read receipts dikhana.</li>
-<li>Kaun online hai ye dikhana, aur baaki log last seen kab the.</li>
+<li>Send a message between two people and show it in under a second when both are online.</li>
+<li>Do the same for a group of up to 200 people.</li>
+<li>Hold messages for someone who is offline and give them the backlog, in order, when they return.</li>
+<li>Show delivery and read receipts.</li>
+<li>Show who is online, and when the rest were last seen.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Fast:</strong> send se screen tak 500 ms ke andar, 95th percentile pe, jab recipient online ho.</li>
-<li><strong>Ek hi order:</strong> ek conversation me sabko wahi messages usi order me dikhein.</li>
-<li><strong>Kabhi lost nahi:</strong> sender ko tick dikh gaya, matlab message crash, restart aur ek kharab deploy &mdash; teeno jhel jaayega.</li>
-<li><strong>Ek message, ek bubble:</strong> flaky network pe retry karta phone do bubbles nahi bana sakta.</li>
-<li><strong>Up:</strong> 99.95%. Chat app down ho to log seconds me pakad lete hain.</li>
+<li><strong>Fast:</strong> under 500 ms from send to screen at the 95th percentile, for an online recipient.</li>
+<li><strong>In one order:</strong> everyone in a conversation sees the same messages in the same order.</li>
+<li><strong>Never lost:</strong> once the sender sees a tick, the message survives a crash, a restart and a bad deploy.</li>
+<li><strong>One bubble per message:</strong> a phone that retries on a flaky network must not produce two.</li>
+<li><strong>Up:</strong> 99.95%. People notice a chat app being down within seconds.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Voice aur video calls.</strong> Live media move karna ek alag system hai, alag hardware ke saath.</li>
-<li><strong>End-to-end encryption.</strong> Transport me ye mushkil se kuch badalta hai, par server-side search, server-side moderation, aur phone kho jaane pe user ki madad karne ki koi bhi gunjaish &mdash; sab chheen leta hai. Ye product decision hai, design detail nahi.</li>
-<li><strong>Photos aur files.</strong> Phone seedha storage pe upload karta hai aur ek link bhejta hai &mdash; wahi pattern jo kisi bhi upload-heavy product me hota hai.</li>
-<li><strong>Poori history me search.</strong> Unhi messages ke upar ek alag index.</li>
+<li><strong>Voice and video calls.</strong> Moving live media is a different system with different hardware.</li>
+<li><strong>End-to-end encryption.</strong> It barely changes the transport, but it takes away server-side search, server-side moderation and any ability to help a user who lost their phone. That is a product decision, not a design detail.</li>
+<li><strong>Photos and files.</strong> The phone uploads to storage directly and sends a link, the same pattern as any upload-heavy product.</li>
+<li><strong>Search across history.</strong> A separate index over the same messages.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, sab made up: 100 million daily users, peak pe 50 million connected, har user 40 messages per day bhejta hai, har stored message 300 bytes, peak average ka 3&times;. Dus me se ek message group me jaata hai, aur groups me average 50 log hain, toh ek send lagbhag chhe deliveries ban jaata hai.</p>
+<p><strong>Assumptions</strong>, made up: 100 million daily users, 50 million connected at peak, 40 messages sent per user per day, 300 bytes per stored message, peak 3&times; average. One in ten messages goes to a group, and groups average 50 people, so one send becomes about six deliveries.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
-<tr><td>Messages sent</td><td>100m &times; 40 &divide; 86,400</td><td><strong>46,000/s</strong>, peak pe 140,000/s</td></tr>
-<tr><td>Deliveries</td><td>46,000 &times; 6</td><td><strong>276,000/s</strong>, peak pe 830,000/s</td></tr>
-<tr><td>Open connections</td><td>peak pe 50m</td><td><strong>50 million sockets</strong></td></tr>
-<tr><td>Connection servers</td><td>50m &divide; 100,000 per box</td><td><strong>500 boxes</strong>, jo sirf sockets pakad ke baithe hain</td></tr>
+<tr><th>Number</th><th>Working</th><th>Result</th></tr>
+<tr><td>Messages sent</td><td>100m &times; 40 &divide; 86,400</td><td><strong>46,000/s</strong>, 140,000/s at peak</td></tr>
+<tr><td>Deliveries</td><td>46,000 &times; 6</td><td><strong>276,000/s</strong>, 830,000/s at peak</td></tr>
+<tr><td>Open connections</td><td>50m at peak</td><td><strong>50 million sockets</strong></td></tr>
+<tr><td>Connection servers</td><td>50m &divide; 100,000 per box</td><td><strong>500 boxes</strong>, doing nothing but holding sockets</td></tr>
 <tr><td>Storage</td><td>4bn a day &times; 300 bytes</td><td><strong>1.2 TB a day</strong>, 438 TB a year</td></tr>
 </table></div>
 
-<p>Isme se do baatein nikalti hain. Pehli, fan-out chhe se ek hai, toh cheap rakhna delivery path ko hai, write path ko nahi. Doosri, ek bhi message process hone se pehle 500 machines sirf khule connections pakadne ke liye khadi hain. Yahi is product ki asli cost hai, aur yahi wajah hai ki connection layer ko apna alag tier milta hai.</p>
+<p>Two things fall out of this. First, the fan-out is six to one, so the delivery path is the one that has to be cheap, not the write path. Second, 500 machines exist purely to hold open connections before a single message is processed. That is the real cost of this product, and it is why the connection layer gets its own tier.</p>
 
 <!-- section: api -->
-<p>Zyadatar traffic REST hai hi nahi. Phone ek WebSocket pakde rehta hai aur usi pe frames bhejta hai &mdash; kyun ye yahan polling se behtar hai, wo <em>WebSockets vs Polling vs SSE</em> me hai. REST sirf wo cheezein handle karta hai jo ek baar hoti hain, lagatar nahi.</p>
+<p>Most of the traffic is not REST. The phone holds one WebSocket and sends frames down it &mdash; see <em>WebSockets vs Polling vs SSE</em> for why that beats polling here. REST handles the things that happen once, not continuously.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Call</th><th>Leta kya hai</th><th>Deta kya hai</th></tr>
-<tr><td>WS frame <code>send</code></td><td>Client id, conversation, body</td><td>Ek <code>ack</code>, server id aur sequence number ke saath</td></tr>
-<tr><td>WS frame <code>msg</code> (client ki taraf)</td><td>&mdash;</td><td>Ek message, push kiya hua</td></tr>
-<tr><td>WS frame <code>receipt</code></td><td>Message id, delivered ya read</td><td>Kuch nahi; ye sirf ek notification hai</td></tr>
-<tr><td>WS frame <code>presence</code></td><td>&mdash;</td><td>Abhi kaun online hai, aur baaki last seen kab the</td></tr>
-<tr><td><code>GET /v1/conversations</code></td><td>&mdash;</td><td>Inbox, unread counts ke saath</td></tr>
-<tr><td><code>GET /v1/conversations/{id}/messages</code></td><td><code>before</code> sequence, <code>limit</code></td><td>History ka ek page, newest first</td></tr>
-<tr><td><code>POST /v1/conversations</code></td><td>Member ids, kind</td><td>Nayi conversation</td></tr>
+<tr><th>Call</th><th>Takes</th><th>Returns</th></tr>
+<tr><td>WS frame <code>send</code></td><td>Client id, conversation, body</td><td>An <code>ack</code> with the server id and sequence number</td></tr>
+<tr><td>WS frame <code>msg</code> (to the client)</td><td>&mdash;</td><td>One message, pushed</td></tr>
+<tr><td>WS frame <code>receipt</code></td><td>Message id, delivered or read</td><td>Nothing; it is a notification</td></tr>
+<tr><td>WS frame <code>presence</code></td><td>&mdash;</td><td>Who is online now, and when the rest were last seen</td></tr>
+<tr><td><code>GET /v1/conversations</code></td><td>&mdash;</td><td>The inbox, with unread counts</td></tr>
+<tr><td><code>GET /v1/conversations/{id}/messages</code></td><td><code>before</code> sequence, <code>limit</code></td><td>A page of history, newest first</td></tr>
+<tr><td><code>POST /v1/conversations</code></td><td>Member ids, kind</td><td>The new conversation</td></tr>
 </table></div>
 
 <pre><code># client -> server. clientId is made by the phone, before sending.
@@ -78,13 +78,13 @@ tags: concept/System Design, concept/Messaging, tech/WebSockets, concept/Realtim
   "from": "u_77", "body": "on my way" }</code></pre>
 
 <ul>
-<li><strong>Ack ke saath sequence number aata hai.</strong> Wahi phone store karta hai, aur reconnect pe wahi wapas bhejta hai ye batane ke liye ki wo kahan tak pahuncha tha.</li>
-<li><strong>Client id hi retries ko ek bubble rakhta hai.</strong> Phone pehli koshish se pehle hi ise bana leta hai aur har retry pe wahi dobara bhejta hai. Server recent client ids Redis me kuch minute rakhta hai aur doosra message likhne ke bajaye original <code>msgId</code> wapas kar deta hai.</li>
-<li><strong>History cursor se chalti hai, page number se nahi.</strong> Tu scroll kar raha hota hai aur beech me naye messages aate rehte hain, toh offsets tere neeche se khisak jaate hain &mdash; dekh <em>Pagination in Backend Systems</em>.</li>
+<li><strong>The ack carries the sequence number.</strong> That is what the phone stores, and what it sends back on reconnect to say how far it got.</li>
+<li><strong>The client id is how retries stay one bubble.</strong> The phone makes it before the first attempt and reuses it on every retry. The server keeps recent client ids in Redis for a few minutes and returns the original <code>msgId</code> instead of writing a second message.</li>
+<li><strong>History is a cursor, not a page number.</strong> Messages arrive while you scroll, so offsets shift under you &mdash; see <em>Pagination in Backend Systems</em>.</li>
 </ul>
 
 <!-- section: data -->
-<p>Teen stores, kyunki teen bilkul alag kaam hain. <strong>Cassandra</strong> messages rakhta hai: 46,000 writes a second jo kabhi rukti nahi, 438 TB a year, aur har read bas &ldquo;is conversation ke last 50&rdquo; hai. Ye ek single partition read hai, sorted order me &mdash; aur yahi ek cheez hai jisme wide-column store ko koi nahi hara sakta. <strong>PostgreSQL</strong> conversations aur membership rakhta hai: chhota, relational, aur yahi wo jagah hai jahan ek asli foreign key ka faayda hai. <strong>Redis</strong> presence aur connection registry rakhta hai, jo heartbeat wala throwaway data hai. General choice <em>SQL vs NoSQL</em> me cover hai.</p>
+<p>Three stores, because three very different jobs. <strong>Cassandra</strong> holds messages: 46,000 writes a second that never stop, 438 TB a year, and every read is &ldquo;the last 50 of this conversation&rdquo;. That is a single partition read in sorted order, which is the one thing a wide-column store is unbeatable at. <strong>PostgreSQL</strong> holds conversations and membership: small, relational, and the place a real foreign key is worth having. <strong>Redis</strong> holds presence and the connection registry, which is throwaway data with a heartbeat. <em>SQL vs NoSQL</em> covers the general choice.</p>
 
 <pre><code>-- messages, in Cassandra. One conversation is one partition, and the
 -- rows inside it are already stored in the order we read them.
@@ -108,11 +108,11 @@ CREATE TABLE members (
 );
 CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
-<p><code>last_read_seq</code> pe ek minute rukna banta hai. Read receipts dekhne me aise lagte hain jaise har message ke liye har insaan ki ek row chahiye &mdash; 200 ke group me matlab har message pe 200 writes. Ek number per member wahi baat keh deta hai: 8829 tak sab padha ja chuka hai. Unread counts ek subtraction hai, query nahi.</p>
+<p><code>last_read_seq</code> is worth stopping on. Read receipts look like they need a row per message per person &mdash; in a group of 200 that is 200 writes for every message anyone sends. One number per member says the same thing: everything up to 8829 has been read. Unread counts are subtraction, not a query.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 350" role="img" aria-label="Phones load balancer ke through paanch sau gateway servers se judte hain, aur WebSockets inhi gateways ke paas hote hain. Gateways message chat service ko dete hain, jo use Cassandra mein likhta hai, har recipient ka gateway Redis mein dhundta hai, membership PostgreSQL se padhta hai, aur jo log offline hain unhe push service ko de deta hai. Delivery wapas inhi gateways ke through jaati hai.">
+<svg viewBox="0 0 640 350" role="img" aria-label="Phones connect through a load balancer to five hundred gateway servers that hold the WebSockets. Gateways pass messages to the chat service, which writes to Cassandra, looks up each recipient's gateway in Redis, reads membership from PostgreSQL, and hands offline recipients to the push service. Delivery goes back out through the gateways.">
 <defs><marker id="ah-chat-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="6" y="150" width="92" height="66" rx="8" class="box"/>
@@ -130,8 +130,8 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <rect x="370" y="144" width="134" height="78" rx="8" class="box hi"/>
 <text x="437" y="170" text-anchor="middle" class="lbl">Chat service</text>
-<text x="437" y="188" text-anchor="middle" class="sub">seq lagata,</text>
-<text x="437" y="204" text-anchor="middle" class="sub">phir fan out</text>
+<text x="437" y="188" text-anchor="middle" class="sub">stamps seq,</text>
+<text x="437" y="204" text-anchor="middle" class="sub">then fans out</text>
 
 <rect x="524" y="10" width="110" height="56" rx="8" class="box"/>
 <text x="579" y="33" text-anchor="middle" class="lbl">Cassandra</text>
@@ -139,7 +139,7 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <rect x="524" y="86" width="110" height="56" rx="8" class="box"/>
 <text x="579" y="109" text-anchor="middle" class="lbl">Redis</text>
-<text x="579" y="127" text-anchor="middle" class="sub">kaun kahan</text>
+<text x="579" y="127" text-anchor="middle" class="sub">who is where</text>
 
 <rect x="524" y="204" width="110" height="56" rx="8" class="box"/>
 <text x="579" y="227" text-anchor="middle" class="lbl">PostgreSQL</text>
@@ -147,13 +147,13 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <rect x="524" y="280" width="110" height="58" rx="8" class="box"/>
 <text x="579" y="304" text-anchor="middle" class="lbl">Push service</text>
-<text x="579" y="322" text-anchor="middle" class="sub">offline log</text>
+<text x="579" y="322" text-anchor="middle" class="sub">offline people</text>
 
 <line x1="98" y1="183" x2="114" y2="183" class="arr" marker-end="url(#ah-chat-arch)"/>
 <line x1="192" y1="183" x2="208" y2="183" class="arr" marker-end="url(#ah-chat-arch)"/>
 <line x1="350" y1="166" x2="366" y2="166" class="arr" marker-end="url(#ah-chat-arch)"/>
 <line x1="366" y1="202" x2="350" y2="202" class="arr dim" marker-end="url(#ah-chat-arch)"/>
-<text x="358" y="228" text-anchor="middle" class="sub">bhejo</text>
+<text x="358" y="228" text-anchor="middle" class="sub">deliver</text>
 <line x1="504" y1="158" x2="520" y2="48" class="arr" marker-end="url(#ah-chat-arch)"/>
 <line x1="504" y1="168" x2="520" y2="118" class="arr" marker-end="url(#ah-chat-arch)"/>
 <line x1="504" y1="198" x2="520" y2="230" class="arr dim" marker-end="url(#ah-chat-arch)"/>
@@ -161,18 +161,18 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 </svg>
 </div>
 
-<p><strong>Message bhejna.</strong> Phone jo socket pehle se khuli hai usi pe ek frame likh deta hai. Uska gateway wo frame chat service ko de deta hai, jo us conversation ka agla sequence number uthata hai, row Cassandra me likhta hai, aur sender ko ack bhejta hai. Uske baad hi fan-out hota hai: member list PostgreSQL se padhta hai, Redis se poochta hai ki har member kahan connected hai, aur message un gateways ko push karta hai, jo use theek sockets pe likh dete hain.</p>
-<p><strong>Jo connected nahi hai</strong> use push service ko de diya jaata hai &mdash; wahi wali jo <em>Notification Service</em> me hai &mdash; aur uske liye aur kuch nahi hota. Uske naam ki koi queue wait nahi kar rahi hoti. <strong>Receipts</strong> ulta usi raste se chalti hain: ek <code>receipt</code> frame <code>last_read_seq</code> ko aage badhata hai aur sender ko push ho jaata hai. <strong>Presence</strong> usi heartbeat pe chalti hai jo registry ko alive rakhta hai &mdash; Redis key alive hai matlab online, key nahi hai aur ek timestamp hai matlab last seen &mdash; aur badlav <code>presence</code> frames ki tarah un logon ko push hote hain jo us chat ko dekh rahe hain.</p>
+<p><strong>Sending a message.</strong> The phone writes one frame down the socket it already has. Its gateway hands it to the chat service, which takes the next sequence number for that conversation, writes the row to Cassandra, and acks the sender. Only then does it fan out: it reads the member list from PostgreSQL, asks Redis where each member is connected, and pushes the message to those gateways, which write it down the right sockets.</p>
+<p><strong>Anyone not connected</strong> is handed to the push service &mdash; the one in <em>Notification Service</em> &mdash; and nothing else happens for them. There is no queue waiting with their name on it. <strong>Receipts</strong> travel the same way in reverse: a <code>receipt</code> frame moves <code>last_read_seq</code> forward and is pushed to the sender. <strong>Presence</strong> rides on the same heartbeat that keeps the registry alive &mdash; a live Redis key means online, its absence plus a timestamp means last seen &mdash; and changes are pushed as <code>presence</code> frames to whoever is looking at that chat.</p>
 
 <!-- section: deepDives -->
-<h4>Pachaas million me se ek socket dhoondhoge kaise?</h4>
+<h4>How do you find one socket out of fifty million?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 215" role="img" aria-label="Chat service Redis se poochta hai ki user u_77 kis gateway ke paas hai, jawab milta hai gateway 214, aur wo message sirf usi ek gateway ko bhej deta hai, jo use socket par phone tak likh deta hai. Baaki chaar sau ninyaanve gateways ko koi khabar hi nahi hoti.">
+<svg viewBox="0 0 640 215" role="img" aria-label="The chat service asks Redis which gateway holds user u_77, gets back gateway 214, and pushes the message to that one gateway, which writes it down the socket to the phone. The other four hundred and ninety-nine gateways are never contacted.">
 <defs><marker id="ah-chat-reg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="10" y="78" width="124" height="60" rx="8" class="box hi"/>
 <text x="72" y="102" text-anchor="middle" class="lbl">Chat service</text>
-<text x="72" y="120" text-anchor="middle" class="sub">u_77 ka message hai</text>
+<text x="72" y="120" text-anchor="middle" class="sub">has a message for u_77</text>
 
 <rect x="186" y="14" width="162" height="58" rx="8" class="box hi"/>
 <text x="267" y="37" text-anchor="middle" class="lbl">Redis registry</text>
@@ -180,14 +180,14 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <rect x="186" y="140" width="162" height="58" rx="8" class="box"/>
 <text x="267" y="163" text-anchor="middle" class="lbl">Gateway gw-214</text>
-<text x="267" y="181" text-anchor="middle" class="sub">socket iske paas</text>
+<text x="267" y="181" text-anchor="middle" class="sub">holds the socket</text>
 
 <rect x="404" y="140" width="120" height="58" rx="8" class="box"/>
 <text x="464" y="173" text-anchor="middle" class="lbl">Phone</text>
 
 <rect x="404" y="14" width="162" height="58" rx="8" class="box faintbox"/>
-<text x="485" y="37" text-anchor="middle" class="sub">baaki 499 gateways</text>
-<text x="485" y="55" text-anchor="middle" class="sub">ko pata hi nahi</text>
+<text x="485" y="37" text-anchor="middle" class="sub">the other 499 gateways</text>
+<text x="485" y="55" text-anchor="middle" class="sub">never hear about it</text>
 
 <line x1="134" y1="94" x2="182" y2="52" class="arr" marker-end="url(#ah-chat-reg)"/>
 <text x="152" y="62" class="sub">1</text>
@@ -200,23 +200,23 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 </svg>
 </div>
 <ul>
-<li><strong>Har gateway se poochho.</strong> Per delivery 500 internal calls, aur peak pe 830,000 deliveries a second. Matlab ek socket dhoondhne ke liye 415 million calls a second.</li>
-<li><strong>User id ko hash karke gateway pe daal do.</strong> Lookup bilkul nahi, par ek box mara to uske users neighbours pe rehash ho jaate hain, jabki wo abhi reconnect hi kar rahe hote hain.</li>
-<li><strong>Ek registry rakho</strong> Redis me: user id se gateway, connect pe likhi jaati hai, heartbeat se refresh hoti hai, aur 60-second TTL ke saath, taki mare hue box ki entries khud saaf ho jaayein.</li>
+<li><strong>Ask every gateway.</strong> 500 internal calls per delivery, 830,000 deliveries a second at peak. That is 415 million calls a second to find one socket.</li>
+<li><strong>Hash the user id to a gateway.</strong> No lookup at all, and a box that dies rehashes its users onto neighbours while they are still reconnecting.</li>
+<li><strong>Keep a registry</strong> in Redis: user id to gateway, written on connect, refreshed by a heartbeat, with a 60-second TTL so a dead box&rsquo;s entries clean themselves up.</li>
 </ul>
-<p>Hum registry lete hain. Wo stale ho sakti hai, aur stale hona cheap hai: push aise gateway pe jaata hai jo kehta hai &ldquo;mera nahi hai&rdquo;, aur message offline path pe gir jaata hai &mdash; jahan wo waise bhi jaana chahiye tha.</p>
+<p>We take the registry. It can be stale, and being stale is cheap: the push goes to a gateway that answers &ldquo;not mine&rdquo;, and the message falls through to the offline path, which is where it belonged anyway.</p>
 
-<h4>Sabko ek hi order kaise dikhta hai?</h4>
+<h4>How does everyone see the same order?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 225" role="img" aria-label="Teen phone ek hi waqt par message bhejte hain aur unke clock alag-alag hain. Chat service har conversation ke liye ek counter badhata hai aur messages par 8831, 8832 aur 8833 unke aane ke order mein lagata hai, isliye har member ko wahi ek order dikhta hai, phone ke clock se koi fark nahi padta.">
+<svg viewBox="0 0 640 225" role="img" aria-label="Three phones send at the same moment with clocks that disagree. The chat service increments one counter per conversation and stamps the messages 8831, 8832 and 8833 in the order they arrived, so every member renders the same order regardless of phone clocks.">
 <defs><marker id="ah-chat-seq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="10" y="26" width="158" height="44" rx="6" class="box"/>
-<text x="20" y="46" class="lbl">A: &ldquo;aa raha&rdquo;</text>
+<text x="20" y="46" class="lbl">A: &ldquo;on my way&rdquo;</text>
 <text x="20" y="62" class="sub">phone clock 10:04:01</text>
 
 <rect x="10" y="86" width="158" height="44" rx="6" class="box"/>
-<text x="20" y="106" class="lbl">B: &ldquo;kahan?&rdquo;</text>
+<text x="20" y="106" class="lbl">B: &ldquo;where?&rdquo;</text>
 <text x="20" y="122" class="sub">phone clock 10:03:58</text>
 
 <rect x="10" y="146" width="158" height="44" rx="6" class="box"/>
@@ -225,14 +225,14 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 
 <rect x="226" y="80" width="156" height="56" rx="8" class="box hi"/>
 <text x="304" y="104" text-anchor="middle" class="lbl">INCR seq:g_19</text>
-<text x="304" y="122" text-anchor="middle" class="sub">per chat ek counter</text>
+<text x="304" y="122" text-anchor="middle" class="sub">one counter per chat</text>
 
 <rect x="430" y="26" width="196" height="164" rx="8" class="box"/>
-<text x="528" y="52" text-anchor="middle" class="lbl">sabko ye dikhta</text>
-<text x="452" y="88" class="sub">8831   A   &ldquo;aa raha&rdquo;</text>
+<text x="528" y="52" text-anchor="middle" class="lbl">what everyone sees</text>
+<text x="452" y="88" class="sub">8831   A   &ldquo;on my way&rdquo;</text>
 <text x="452" y="116" class="sub">8832   C   &ldquo;5 min&rdquo;</text>
-<text x="452" y="144" class="sub">8833   B   &ldquo;kahan?&rdquo;</text>
-<text x="528" y="176" text-anchor="middle" class="sub">arrival order, clock ka nahi</text>
+<text x="452" y="144" class="sub">8833   B   &ldquo;where?&rdquo;</text>
+<text x="528" y="176" text-anchor="middle" class="sub">arrival order, not clock order</text>
 
 <line x1="168" y1="48" x2="222" y2="98" class="arr" marker-end="url(#ah-chat-seq)"/>
 <line x1="168" y1="108" x2="222" y2="108" class="arr" marker-end="url(#ah-chat-seq)"/>
@@ -240,86 +240,86 @@ CREATE INDEX members_user_idx ON members (user_id);</code></pre>
 <line x1="382" y1="108" x2="426" y2="108" class="arr" marker-end="url(#ah-chat-seq)"/>
 </svg>
 </div>
-<p>Phone clocks seconds ke hisaab se alag hoti hain, aur network waise bhi cheezein aage-peeche kar deta hai. Toh koi clock kuch decide karti hi nahi. Chat service ek conversation ke ek counter se agla number uthata hai &mdash; <code>seq:g_19</code> pe ek Redis <code>INCR</code> &mdash; aur wahi number hi order <em>hai</em>.</p>
-<p>Ek global counter har conversation ke liye ek saath bottleneck ban jaata. Per conversation rakhne se contention sirf un logon ke beech hai jo ek hi chat me type kar rahe hain, jo busy group me bhi second me gini-chuni writes hain. Ye numbers ek doosra kaam muft me kar dete hain: jis client ke paas 8829 hai aur use 8831 mil gaya, wo samajh jaata hai ki ek chhoot gaya, aur chupchaap ek gap dikhane ke bajaye wo missing wala maang leta hai.</p>
+<p>Phone clocks disagree by seconds, and the network reorders things anyway. So no clock decides anything. The chat service takes the next number from one counter per conversation &mdash; a single Redis <code>INCR</code> on <code>seq:g_19</code> &mdash; and that number <em>is</em> the order.</p>
+<p>A global counter would be a bottleneck for every conversation at once. Per conversation, the contention is only between people typing in the same chat, which is a handful of writes a second even in a busy group. The numbers do a second job for free: a client holding 8829 that receives 8831 knows it missed one, and asks for the gap instead of silently showing a hole.</p>
 
-<h4>Jo banda do din se offline tha, uska kya?</h4>
-<p>Seedha jawab lagta hai: per user ek queue. 100 million users matlab 100 million queues, jisme lagbhag sab khaali, aur sabko banana, drain karna aur clean up karna padega.</p>
-<p>Hamare paas pehle se isse behtar cheez hai. Messages Cassandra me hain, order me, conversation ke hisaab se grouped, aur har member row pe <code>last_read_seq</code> pada hai. Toh backlog kahin store hota hi nahi &mdash; wo nikala jaata hai. Phone reconnect karta hai aur kehta hai &ldquo;conversation g_19, mere paas 8829 tak hai&rdquo;, aur server wahan se aage padh leta hai. Do din offline aur do minute offline &mdash; dono ek hi code path hain, aur teen devices wala user sirf teen alag numbers hai.</p>
+<h4>What about someone who was offline for two days?</h4>
+<p>The tempting answer is a queue per user. With 100 million users that is 100 million queues, nearly all empty, all needing to be created, drained and cleaned up.</p>
+<p>We already have something better. The messages are in Cassandra, in order, grouped by conversation, and every member row carries <code>last_read_seq</code>. So the backlog is not stored anywhere &mdash; it is computed. The phone reconnects and says &ldquo;conversation g_19, I have up to 8829&rdquo;, and the server reads forward from there. Two days offline and two minutes offline are the same code path, and a user on three devices is just three different numbers.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>Sabse pehle kya tootega</th><th>Pata kaise chalega</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 500m connections</td><td>5,000 gateway boxes, aur unke peeche wali registry</td><td>Redis memory chadh rahi hai; peak pe connect latency badh rahi hai</td><td>Registry ko user id se shard karo. Har lookup ek hi key hai, toh kuch bhi shard paar nahi karta</td></tr>
-<tr><td>10&times; &mdash; 2.8m deliveries/s</td><td>Chat service ka fan-out loop</td><td>Writes flat hain par delivery lag badhta ja raha hai</td><td>Pushes ko gateway ke hisaab se group karo: 200 calls ke bajaye ek internal call jo 200 messages le jaaye</td></tr>
-<tr><td>10&times; &mdash; 4.4 PB a year</td><td>Ye sab fast disks pe rakhna</td><td>Storage cost, koi bhi query slow hone se bahut pehle</td><td>Lagbhag har read last 50 messages hai. Ek saal se purana sab cheap storage pe tier kar do</td></tr>
-<tr><td>100&times; &mdash; 100,000 member ka channel</td><td>Fan-out on write. Ek message 100,000 pushes ban jaata hai</td><td>Ek send poore chat service worker ko atka deta hai</td><td>Kuch hazaar members ke upar push karna band kar do. Clients open pe khud pull karein &mdash; wahi trade jo news feed celebrities ke liye karta hai</td></tr>
-<tr><td>100&times; &mdash; do continents pe users</td><td>Har delivery ek samundar paar kar rahi hai</td><td>Latency bimodal: local fast, paar 200 ms</td><td>Har conversation ko ek home region do aur uska counter wahin rakho. Baaki jagah ke members paar se padh lenge, aur sirf counter remote rahega</td></tr>
+<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 500m connections</td><td>5,000 gateway boxes, and the registry behind them</td><td>Redis memory climbing; connect latency rising at peak</td><td>Shard the registry by user id. Every lookup is one key, so nothing crosses a shard</td></tr>
+<tr><td>10&times; &mdash; 2.8m deliveries/s</td><td>The fan-out loop in the chat service</td><td>Delivery lag growing while writes stay flat</td><td>Group the pushes by gateway: one internal call carrying 200 messages, not 200 calls</td></tr>
+<tr><td>10&times; &mdash; 4.4 PB a year</td><td>Keeping all of it on fast disks</td><td>Storage cost, long before any query is slow</td><td>Almost every read is the last 50 messages. Tier anything older than a year to cheap storage</td></tr>
+<tr><td>100&times; &mdash; a 100,000-member channel</td><td>Fan-out on write. One message becomes 100,000 pushes</td><td>One send stalls a whole chat service worker</td><td>Stop pushing above a few thousand members. Clients pull on open instead, which is the same trade the news feed makes for celebrities</td></tr>
+<tr><td>100&times; &mdash; users on two continents</td><td>Every delivery crossing an ocean</td><td>Latency bimodal: fast locally, 200 ms across</td><td>Give each conversation a home region and keep its counter there. Members elsewhere read across, and only the counter is remote</td></tr>
 </table></div>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
-<tr><td>Ek gateway box mar gaya</td><td>100,000 phones ek second ke liye &ldquo;connecting&rdquo; dikhate hain</td><td>Clients backoff <em>aur jitter</em> ke saath reconnect karte hain, phir apne last sequence number se resume. Jitter na ho to sab ek saath wapas aate hain aur agla box bhi maar dete hain</td></tr>
-<tr><td>Redis registry down</td><td>Messages instantly nahi, push notifications ki tarah aate hain</td><td>Koi mil hi nahi sakta, toh sab kuch offline path se jaata hai. Degraded hai, toota nahi</td></tr>
-<tr><td>Ek Cassandra node mar gaya</td><td>Kuch nahi</td><td>Writes aur reads abhi bhi teen replicas me se quorum tak pahunch jaati hain</td></tr>
-<tr><td>PostgreSQL down</td><td>Nayi conversations nahi banengi; purani chalti rahengi</td><td>Member lists chat service me cached hain. Fan-out ko hot path pe database chahiye hi nahi</td></tr>
-<tr><td>Push provider down</td><td>Online log theek hain; offline logon ko app kholne pe messages dikh jaate hain</td><td>Backoff ke saath retry. Message kabhi push service me tha hi nahi, sirf uski ek copy thi</td></tr>
-<tr><td>Phone flaky network pe retry karta hai</td><td>Ek hi bubble</td><td>Wahi client id dobara aata hai, toh server doosri row likhne ke bajaye original message id wapas kar deta hai</td></tr>
-<tr><td>Ek deploy har gateway ko restart kar deta hai</td><td>Ya ek blip, ya ek outage &mdash; ek setting pe tika hai</td><td>Chhote batches me restart karo, beech me drain period ke saath. Saare 500 ek saath restart matlab ek second me 50 million reconnects</td></tr>
+<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
+<tr><td>A gateway box dies</td><td>100,000 phones show &ldquo;connecting&rdquo; for a second</td><td>Clients reconnect with backoff <em>and jitter</em>, then resume from their last sequence number. Without jitter they all come back at once and kill the next box</td></tr>
+<tr><td>Redis registry down</td><td>Messages arrive as push notifications, not instantly</td><td>Nobody can be found, so everything takes the offline path. Degraded, not broken</td></tr>
+<tr><td>A Cassandra node dies</td><td>Nothing</td><td>Writes and reads still reach a quorum of the three replicas</td></tr>
+<tr><td>PostgreSQL down</td><td>No new conversations; existing ones keep working</td><td>Member lists are cached in the chat service. Fan-out does not need the database on the hot path</td></tr>
+<tr><td>Push provider down</td><td>Online people are fine; offline people see messages when they open the app</td><td>Retry with backoff. The message was never in the push service, only a copy of it</td></tr>
+<tr><td>A phone retries on a flaky network</td><td>One bubble</td><td>The same client id comes back, so the server returns the original message id instead of writing a second row</td></tr>
+<tr><td>A deploy restarts every gateway</td><td>A blip, or an outage, depending on one setting</td><td>Restart in small batches with a drain period. Restarting all 500 at once is 50 million reconnects in one second</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Per-conversation order vs global order.</strong> Ek counter per chat scale karta hai, aur reader ko isse zyada dikh bhi nahi sakta. Hum conversations ke beech ka sachcha global ordering chhod rahe hain, jiski product me zaroorat kisi ko nahi.</li>
-<li><strong>Registry lookup vs users ko gateways pe hash karna.</strong> Per delivery ek Redis read ki cost pe kahin se bhi free reconnection mil jaati hai. Hashing wo read bacha leta, par ek mara hua box sabki problem bana deta.</li>
-<li><strong>Computed backlog vs per user queue.</strong> Per-user storage bilkul nahi, aur do minute ya do din offline &mdash; dono ke liye ek hi code path. Cost ye hai ki har reconnect pe drain ke bajaye ek Cassandra read hoti hai.</li>
-<li><strong>Messages ke liye Cassandra vs PostgreSQL.</strong> Lagatar writes aur single-partition reads milte hain, cost ye hai ki na joins hain na message rows pe transactions.</li>
-<li><strong>Push on write vs pull on open.</strong> Push ki wajah se hi chat instant lagti hai. Kuch hazaar members ke upar ye profit me rehta hi nahi, aur wahin se broadcast channels shuru hote hain.</li>
-<li><strong>Readable messages vs end-to-end encryption.</strong> Hum search kar sakte hain, moderate kar sakte hain, history restore kar sakte hain. Hum sab kuch padh bhi sakte hain &mdash; aur wahi koi bhi padh sakta hai jo database utha le jaaye.</li>
+<li><strong>Per-conversation order vs global order.</strong> One counter per chat scales and is all a reader can perceive. We give up any true global ordering across conversations, which nothing in the product needs.</li>
+<li><strong>Registry lookup vs hashing users to gateways.</strong> One Redis read per delivery buys free reconnection anywhere. Hashing would skip the read and make a dead box everyone else&rsquo;s problem.</li>
+<li><strong>Computed backlog vs a queue per user.</strong> No per-user storage, and one code path for two minutes or two days offline. The cost is a Cassandra read on every reconnect instead of a drain.</li>
+<li><strong>Cassandra vs PostgreSQL for messages.</strong> Sustained writes and single-partition reads, at the price of no joins and no transactions over message rows.</li>
+<li><strong>Push on write vs pull on open.</strong> Pushing is why chat feels instant. It stops paying above a few thousand members, which is where broadcast channels start.</li>
+<li><strong>Readable messages vs end-to-end encryption.</strong> We can search, moderate and restore history. We can also read everything, and so can anyone who takes the database.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> One-to-one, 200 tak ke groups, offline backlog, receipts. Calls, media aur encryption bahar.</li>
-<li><strong>Numbers, 4 min.</strong> 46,000 sends, har ek pe chhe deliveries, aur 500 boxes jo sirf sockets pakad ke baithe hain. Aakhri wala poori problem ko naye tareeke se dikha deta hai.</li>
-<li><strong>Diagram, 4 min.</strong> Gateways chat service se alag. Ek send ko poora follow karo, doosre phone tak.</li>
-<li><strong>Socket dhoondhna, 6 min.</strong> Broadcast, hashing, registry. Registry chuno aur batao ki stale hona cheap kyun hai.</li>
-<li><strong>Ordering, 5 min.</strong> Clocks kyun haar jaati hain, aur counter per conversation kyun hai.</li>
-<li><strong>Offline, 4 min.</strong> Koi queue nahi. <code>last_read_seq</code> plus ek read forward.</li>
-<li><strong>Failure, 4 min.</strong> Ek gateway marta hai, aur reconnect pe jitter sirf ek detail kyun nahi hai.</li>
+<li><strong>Scope, 3 min.</strong> One-to-one, groups to 200, offline backlog, receipts. Calls, media and encryption are out.</li>
+<li><strong>Numbers, 4 min.</strong> 46,000 sends, six deliveries each, and 500 boxes holding nothing but sockets. The last one reframes the problem.</li>
+<li><strong>Diagram, 4 min.</strong> Gateways separate from the chat service. Follow one send all the way to a second phone.</li>
+<li><strong>Finding the socket, 6 min.</strong> Broadcast, hashing, registry. Pick the registry and say why stale is cheap.</li>
+<li><strong>Ordering, 5 min.</strong> Why clocks lose, and why the counter is per conversation.</li>
+<li><strong>Offline, 4 min.</strong> No queues. <code>last_read_seq</code> plus a read forward.</li>
+<li><strong>Failure, 4 min.</strong> A gateway dies, and why jitter on reconnect is not a detail.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Group kitna bada ho sakta hai? 200 aur 100,000 alag designs hain, aur wahi number tay karta hai ki push kahan ruk jaayega.</li>
-<li>History hamesha ke liye rakhni hai ya expire hoti hai? Yahi 438 TB a year aur lagbhag kuch nahi &mdash; dono ke beech ka farak hai.</li>
-<li>Ek user ka ek device ya kai? Kai hon to <code>last_read_seq</code> per device ho jaata hai, per user nahi.</li>
-<li>End-to-end encryption chahiye? Agar haan, to shuru me hi bata do ki wo kya-kya chheen leta hai.</li>
+<li>How big can a group get? 200 and 100,000 are different designs, and the number decides where push stops.</li>
+<li>Is history kept for ever, or does it expire? It is the difference between 438 TB a year and almost nothing.</li>
+<li>One device per user, or several? Several makes <code>last_read_seq</code> per device, not per user.</li>
+<li>Is end-to-end encryption required? If yes, say early what it takes away.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>&ldquo;typing&hellip;&rdquo; kaise chalta hai?</strong> Ek chhote TTL wala frame jo kabhi store hota hi nahi. Kho gaya to kuch bigda nahi.</li>
-<li><strong>50 million logon ka online status?</strong> Ek Redis key with TTL, jo heartbeat se refresh hoti hai. Key nahi hai matlab &ldquo;offline&rdquo;, aur last seen ek aur field hai.</li>
-<li><strong>Gateways aur chat service ke beech Kafka kyun nahi?</strong> Wo durability add karta jo Cassandra se pehle hi mil rahi hai, aur us path pe das-bees milliseconds jod deta jiska humne 500 ka vaada kiya hai.</li>
-<li><strong>Sabke liye message delete karna?</strong> Ek tombstone row, zyada sequence number ke saath. Jin clients ke paas message pehle se hai wo use chhupa dete hain; history padhne wale use dekhte hi nahi.</li>
+<li><strong>How does &ldquo;typing&hellip;&rdquo; work?</strong> A frame with a short TTL that is never stored. If it is lost, nothing is wrong.</li>
+<li><strong>Online status for 50 million people?</strong> A Redis key with a TTL refreshed by the heartbeat. Absence of the key is &ldquo;offline&rdquo;, and last seen is one more field.</li>
+<li><strong>Why not Kafka between the gateways and the chat service?</strong> It would add durability we already have from Cassandra, and tens of milliseconds to a path we promised in 500.</li>
+<li><strong>Deleting a message for everyone?</strong> A tombstone row with a higher sequence number. Clients that already have it hide it; clients reading history never see it.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Chat me expensive hissa messages nahi, 50 million khule sockets pakadna hai: kaam shuru hone se pehle hi 500 machines.</li>
-<li>Ek send lagbhag chhe deliveries ban jaata hai, toh cheap rakhna delivery path ko hai.</li>
-<li>Gateways sirf sockets pakadte hain aur kuch nahi; sochne ka kaam chat service karta hai. Dono alag-alag scale hote hain.</li>
-<li>Ek Redis registry user se gateway map karti hai, heartbeat aur 60-second TTL ke saath, toh delivery ek lookup aur ek hop hai.</li>
-<li>Saare 500 gateways se poochna peak pe 415 million internal calls a second hota.</li>
-<li>Stale registry entry se kuch nahi bigadta: push miss ho jaata hai aur message usi offline path pe chala jaata hai jahan use jaana hi tha.</li>
-<li>Order ek counter per conversation se aata hai, kisi phone ki clock se nahi.</li>
-<li>Sequence numbers gaps bhi dikha dete hain, toh jis client se ek chhoot gaya wo use maang sakta hai.</li>
-<li>Per-user queues hain hi nahi. Backlog <code>last_read_seq</code> aur Cassandra me ek read forward se nikalta hai.</li>
-<li>Read receipts ek number per member hain, har message ke liye har insaan ki ek row nahi.</li>
-<li>Messages Cassandra me isliye hain kyunki ek conversation ek hi partition read hai, sorted order me.</li>
-<li>Reconnects ko backoff <em>aur</em> jitter dono chahiye, warna ek mara hua gateway agle ko bhi le dubega.</li>
-<li>Push on write kuch hazaar members ke upar kaam karna band kar deta hai; uske aage clients open pe pull karte hain.</li>
+<li>The expensive part of chat is not messages, it is holding 50 million open sockets: 500 machines before any work happens.</li>
+<li>One send becomes about six deliveries, so the delivery path is the one that must be cheap.</li>
+<li>Gateways hold the sockets and nothing else; the chat service does the thinking. They scale separately.</li>
+<li>A Redis registry maps user to gateway, with a heartbeat and a 60-second TTL, so delivery is one lookup and one hop.</li>
+<li>Asking all 500 gateways would be 415 million internal calls a second at peak.</li>
+<li>A stale registry entry is harmless: the push misses and the message takes the offline path it belonged on.</li>
+<li>Order comes from one counter per conversation, not from any phone&rsquo;s clock.</li>
+<li>Sequence numbers also expose gaps, so a client that skips one can ask for it.</li>
+<li>There are no per-user queues. The backlog is computed from <code>last_read_seq</code> and a read forward in Cassandra.</li>
+<li>Read receipts are one number per member, not one row per message per person.</li>
+<li>Messages live in Cassandra because one conversation is one partition read in sorted order.</li>
+<li>Reconnects need backoff <em>and</em> jitter, or a dead gateway takes the next one with it.</li>
+<li>Push on write stops working above a few thousand members; past that, clients pull on open.</li>
 </ul>

@@ -1,6 +1,6 @@
 <!--
 title: Vector Databases
-summary: Text, images ya audio ko numbers ki list me store karna jo matlab pakadti hai, aur phir sabse paas wale dhoondhna. Similarity search chalti kaise hai, aur fast rehne ke liye wo exact answers kyun chhod deti hai.
+summary: Storing text, images or audio as lists of numbers that capture meaning, then finding the nearest ones. How similarity search works, and why it gives up exact answers to stay fast.
 category: Search
 order: 50
 related: inverted-indexes, indexing-strategies, sql-vs-nosql, table-partitioning
@@ -8,18 +8,18 @@ tags: concept/Search, concept/Embeddings, concept/Databases
 -->
 
 <!-- section: what -->
-<p>Ek <strong>embedding</strong> numbers ki list hai jo kisi text, image ya sound ko represent karti hai. Ek model use banata hai, aur jin cheezon ka matlab milta-julta hai unke numbers bhi milte-julte nikalte hain. &ldquo;Cancel my subscription&rdquo; aur &ldquo;end my plan&rdquo; paas-paas aa jaate hain, jabki ek bhi word common nahi.</p>
-<p>Ek <strong>vector database</strong> wo lists store karta hai aur ek hi sawaal ka jawab fast deta hai: <em>is vector ke sabse paas kaunse stored vectors hain?</em> Isi ko <strong>similarity search</strong> kehte hain, aur bas yahi uska poora kaam hai.</p>
-<p>Ye tujhe alag product ki tarah milta hai (Pinecone, Milvus, Qdrant, Weaviate) ya us database ke add-on ki tarah jo tu pehle se chala raha hai. Examples <strong>PostgreSQL 16 plus pgvector</strong> ke hain, taki tu har line khud chala sake.</p>
-<p class="note">One-line version: vector database wo rows dhoondhta hai jo matlab me sabse paas hain, na ki wo jo word match karti hain. Aur fast wo isliye hai kyunki <em>shayad</em> sabse paas wali rows deta hai, pakka sabse paas wali nahi.</p>
+<p>An <strong>embedding</strong> is a list of numbers standing for a piece of text, an image or a sound. A model produces it, and things that mean similar things get similar numbers. &ldquo;Cancel my subscription&rdquo; and &ldquo;end my plan&rdquo; land close together, with no word in common.</p>
+<p>A <strong>vector database</strong> stores those lists and answers one question fast: <em>which stored vectors are nearest to this one?</em> That is <strong>similarity search</strong>, and it is the whole job.</p>
+<p>You get it as its own product (Pinecone, Milvus, Qdrant, Weaviate) or as an add-on to a database you already run. Examples use <strong>PostgreSQL 16 with pgvector</strong>, so you can run every line.</p>
+<p class="note">One-line version: a vector database finds the rows closest in meaning, not the rows that match a word. It gets fast by returning <em>probably</em> the nearest rows instead of certainly the nearest ones.</p>
 
 <!-- section: why -->
-<p>Normal indexes &ldquo;ye value kahan hai&rdquo; ka jawab dete hain. B-tree <code>customer_id = 4242</code> dhoondh leta hai; text index <em>refund</em> word. Par &ldquo;iske paas kya hai&rdquo; ka jawab koi nahi deta, kyunki paas hona koi aisi value nahi jise pehle se sort kiya ja sake.</p>
-<p>Maan le ek help centre pe aata hai &ldquo;how do I stop paying you&rdquo;. Sahi article hai &ldquo;Cancel your subscription&rdquo;. Word search kuch nahi dhoondh paati &mdash; ek bhi word match nahi karta. Embeddings dono ko lagbhag ek hi jagah rakh dete hain, isliye wahi sabse pehle aata hai.</p>
-<p>Catch cost ka hai. Kuch sorted hai hi nahi, toh sahi jawab ka matlab hai query ko har stored vector se compare karna &mdash; 10,000 rows pe theek hai, 10 million pe bekaar. Neeche jo kuch hai, wo sab isi se bachne ke liye hai.</p>
+<p>Normal indexes answer &ldquo;where is this value?&rdquo;. A B-tree finds <code>customer_id = 4242</code>; a text index finds the word <em>refund</em>. Neither answers &ldquo;what is close to this?&rdquo;, because closeness isn't a value you can sort by in advance.</p>
+<p>Say a help centre gets &ldquo;how do I stop paying you&rdquo;. The right article is &ldquo;Cancel your subscription&rdquo;. Word search finds nothing &mdash; not one word matches. Embeddings put both in nearly the same place, so it comes first.</p>
+<p>The catch is cost. Nothing is sorted, so the honest answer means comparing the query with every stored vector &mdash; fine at 10,000 rows, hopeless at 10 million. Everything below exists to avoid that.</p>
 
 <!-- section: example -->
-<p>Chaar help articles. Asli embeddings me sau se zyada numbers hote hain; hum do use kar rahe hain taki wo page pe dikh sakein.</p>
+<p>Four help articles. Real embeddings have hundreds of numbers; we use two so you can see them on a page.</p>
 <pre><code>CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TABLE docs (
@@ -34,7 +34,7 @@ INSERT INTO docs (title, embedding) VALUES
   ('Change your billing card', '[0.5, 0.6]'),
   ('Reset your password',      '[0.1, 0.9]');</code></pre>
 
-<p>Model us sawaal ko <code>[0.85, 0.2]</code> bana deta hai. <code>&lt;=&gt;</code> cosine distance hai: 0 matlab ek hi direction, 1 matlab koi rishta nahi.</p>
+<p>The model turns that question into <code>[0.85, 0.2]</code>. <code>&lt;=&gt;</code> is cosine distance: 0 is the same direction, 1 is unrelated.</p>
 
 <pre><code>SELECT title, round((embedding &lt;=&gt; '[0.85,0.2]')::numeric, 4) AS distance
 FROM docs
@@ -47,18 +47,19 @@ LIMIT 3;
   Ending a plan early      |   0.0412
   Change your billing card |   0.2009</code></pre>
 
-<p>&ldquo;Reset your password&rdquo; 0.6649 pe baitha hai aur top teen me kabhi nahi aata. Chaaron rows aur sawaal ko ek grid pe rakho to ordering bas distance hi hai:</p>
+<p>&ldquo;Reset your password&rdquo; sits at 0.6649 and never makes the top three. Put the four rows and the question on a grid and the ordering is just distance:</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 260" role="img" aria-label="Chaar help articles ek grid pe points ki tarah rakhe hain. Sawaal ka point lagbhag Cancel your subscription ke upar hi baitha hai, Ending a plan early ke paas hai, Change your billing card se thoda door, aur Reset your password se kaafi door.">
+<svg viewBox="0 0 640 260" role="img" aria-label="Four help articles plotted as points on a grid, with the question point sitting almost on top of Cancel your subscription, close to Ending a plan early, further from Change your billing card, and far from Reset your password.">
 <defs><marker id="ah-vector-databases" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <line x1="60" y1="230" x2="600" y2="230" class="arr dim"/>
 <line x1="60" y1="230" x2="60" y2="20" class="arr dim"/>
-<text x="596" y="248" text-anchor="end" class="sub">&ldquo;paise aur plans&rdquo; taraf</text>
+<text x="596" y="248" text-anchor="end" class="sub">&ldquo;money and plans&rdquo; direction</text>
 <text x="52" y="28" text-anchor="end" class="sub">&ldquo;account&rdquo;</text>
 
 <circle cx="485" cy="182" r="9" class="box hi"/>
-<text x="485" y="166" text-anchor="middle" class="lbl">sawaal</text>
+<text x="485" y="166" text-anchor="middle" class="lbl">question</text>
 <text x="485" y="206" text-anchor="middle" class="sub">[0.85, 0.2]</text>
 
 <circle cx="510" cy="201" r="6" class="box"/>
@@ -81,14 +82,15 @@ LIMIT 3;
 </div>
 
 <!-- section: internals -->
-<p>Bina index ke PostgreSQL har row padhta hai, distance nikaalta hai aur sabse achhi teen rakhta hai. Ek million rows matlab ek million distance ke hisaab, har query pe.</p>
-<p>Index ise bachata hai, par exact hona chhod ke. Isi ko <strong>approximate nearest neighbour</strong> search kehte hain, chhota naam ANN: aisi rows jo lagbhag hamesha sabse paas wali hoti hain, bahut kam time me. pgvector ka default hai <strong>HNSW</strong>, ek layered graph jisme har vector apne paas wale vectors se juda hota hai.</p>
+<p>With no index, PostgreSQL reads every row, works out the distance and keeps the best three. A million rows means a million distance sums, on every query.</p>
+<p>An index avoids that by giving up on being exact. This is <strong>approximate nearest neighbour</strong> search, ANN for short: rows that are almost always the nearest, in a fraction of the time. pgvector's default is <strong>HNSW</strong>, a layered graph where every vector links to the ones near it.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 300" role="img" aria-label="HNSW index teen layers mein banaya gaya hai. Sabse upar wali layer mein thode aur door-door nodes hain, beech wali mein usse zyada, aur sabse neeche wali mein har vector hai. Search upar se shuru hoti hai, sabse paas wale node pe hop karti hai, ek layer neeche utarti hai, phir hop karti hai, aur neeche wali layer mein chhote chhote hops ke saath khatam hoti hai.">
+<svg viewBox="0 0 640 300" role="img" aria-label="An HNSW index drawn as three layers. The top layer has a few far-apart nodes, the middle layer has more, and the bottom layer has every vector. The search enters at the top, hops to the nearest node, drops a layer, hops again, and finishes with short hops in the bottom layer.">
 <defs><marker id="ah2-vector-databases" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="20" y="16" width="600" height="72" rx="8" class="box faintbox"/>
-<text x="34" y="36" class="sub">Layer 2 &mdash; kam nodes, bade hops</text>
+<text x="34" y="36" class="sub">Layer 2 &mdash; few nodes, long hops</text>
 <circle cx="110" cy="64" r="8" class="box hi"/><text x="110" y="84" text-anchor="middle" class="sub">entry</text>
 <circle cx="330" cy="62" r="8" class="box"/><circle cx="520" cy="66" r="8" class="box hi"/>
 <line x1="120" y1="64" x2="320" y2="62" class="arr faint"/>
@@ -96,7 +98,7 @@ LIMIT 3;
 <path d="M118,62 Q320,30 512,64" class="arr" marker-end="url(#ah2-vector-databases)"/>
 
 <rect x="20" y="104" width="600" height="72" rx="8" class="box faintbox"/>
-<text x="34" y="124" class="sub">Layer 1 &mdash; zyada nodes, chhote hops</text>
+<text x="34" y="124" class="sub">Layer 1 &mdash; more nodes, shorter hops</text>
 <circle cx="150" cy="152" r="7" class="box"/><circle cx="280" cy="150" r="7" class="box"/>
 <circle cx="420" cy="154" r="7" class="box"/><circle cx="520" cy="152" r="7" class="box hi"/>
 <circle cx="574" cy="150" r="7" class="box hi"/>
@@ -106,7 +108,7 @@ LIMIT 3;
 <line x1="527" y1="152" x2="567" y2="150" class="arr" marker-end="url(#ah2-vector-databases)"/>
 
 <rect x="20" y="192" width="600" height="92" rx="8" class="box faintbox"/>
-<text x="34" y="212" class="sub">Layer 0 &mdash; har vector, sirf paas ke links</text>
+<text x="34" y="212" class="sub">Layer 0 &mdash; every vector, nearest links only</text>
 <circle cx="120" cy="246" r="6" class="box"/><circle cx="190" cy="252" r="6" class="box"/>
 <circle cx="258" cy="244" r="6" class="box"/><circle cx="322" cy="254" r="6" class="box"/>
 <circle cx="388" cy="246" r="6" class="box"/><circle cx="452" cy="252" r="6" class="box"/>
@@ -120,7 +122,7 @@ LIMIT 3;
 <line x1="458" y1="252" x2="514" y2="244" class="arr faint"/>
 <line x1="526" y1="245" x2="568" y2="250" class="arr" marker-end="url(#ah2-vector-databases)"/>
 <line x1="580" y1="249" x2="598" y2="242" class="arr" marker-end="url(#ah2-vector-databases)"/>
-<text x="330" y="276" text-anchor="middle" class="sub">baaki graph ko haath tak nahi lagta</text>
+<text x="330" y="276" text-anchor="middle" class="sub">the rest of the graph is never touched</text>
 
 <line x1="520" y1="76" x2="520" y2="142" class="arr dim" marker-end="url(#ah2-vector-databases)"/>
 <line x1="574" y1="160" x2="574" y2="240" class="arr dim" marker-end="url(#ah2-vector-databases)"/>
@@ -128,63 +130,64 @@ LIMIT 3;
 </div>
 
 <ol>
-<li>Sabse upar wali layer ke akele entry node se shuru karo.</li>
-<li>Jo neighbour query ke zyada paas ho, uspe hop karo. Jab tak koi neighbour aur paas na mile, ye dohraate raho.</li>
-<li>Ek layer neeche utro aur wahi kaam karo, ab zyada nodes aur chhote hops ke saath.</li>
-<li>Layer 0 me ab tak ke sabse achhe <code>ef_search</code> candidates ki shortlist rakho, phir unme se top <code>LIMIT</code> wapas kar do.</li>
+<li>Start at the single entry node in the top layer.</li>
+<li>Hop to whichever neighbour is nearer the query. Repeat until no neighbour is nearer.</li>
+<li>Drop one layer and do the same, now with more nodes and shorter hops.</li>
+<li>In layer 0, keep a shortlist of the best <code>ef_search</code> candidates found so far, then return the top <code>LIMIT</code> of them.</li>
 </ol>
-<p>Upar wali layers ek mota-moti naksha hain jo kuch hi jumps me sahi mohalle tak pahuncha deta hai; dhyaan se karne wala kaam layer 0 karta hai. Is baat ki koi guarantee nahi ki asli sabse paas wali row usi mohalle me thi jahan tu utra. Yahi approximation hai.</p>
+<p>The top layers are a rough map that reaches the right neighbourhood in a few jumps; layer 0 does the careful part. Nothing guarantees the true nearest row was in the neighbourhood you landed in. That is the approximation.</p>
 
 <!-- section: types -->
-<p>Query ka jawab dene ke teen tareeke. Chunav isse hota hai ki tu kitni galti bardasht kar sakta hai.</p>
+<p>Three ways to answer the query. You choose by how much wrongness you can take.</p>
 
-<h4>Exact (koi index nahi)</h4>
-<p>Query ko har row se compare karo. Hamesha sahi, aur ye akela option hai jo hamesha sahi hai. Kuch das-bees hazaar rows tak theek hai.</p>
+<h4>Exact (no index)</h4>
+<p>Compare the query with every row. Always right, and the only option that is. Fine up to a few tens of thousands of rows.</p>
 
 <h4>IVFFlat</h4>
-<p>Vectors ko ek baar <code>lists</code> clusters me baant do, har cluster ka ek centre point. Query pehle centres check karti hai, phir sirf sabse paas wale <code>probes</code> clusters me dhoondhti hai.</p>
+<p>Group the vectors into <code>lists</code> clusters once, each with a centre point. A query checks the centres, then searches only the nearest <code>probes</code> clusters.</p>
+
 <div class="diagram">
-<svg viewBox="0 0 640 190" role="img" aria-label="Vectors ko paanch clusters mein baanta gaya hai, har cluster ka ek centre point hai. Query ko paanchon centres se compare kiya jaata hai, phir sirf sabse paas wale do clusters mein dhoonda jaata hai; baaki teen chhod diye jaate hain.">
-<circle cx="100" cy="100" r="46" class="box faintbox"/><circle cx="100" cy="100" r="4" class="box"/><text x="100" y="162" text-anchor="middle" class="sub">chhoda</text>
-<circle cx="215" cy="70" r="40" class="box faintbox"/><circle cx="215" cy="70" r="4" class="box"/><text x="215" y="124" text-anchor="middle" class="sub">chhoda</text>
-<circle cx="340" cy="105" r="44" class="box hi"/><circle cx="340" cy="105" r="4" class="box"/><text x="340" y="166" text-anchor="middle" class="sub">dhoonda</text>
-<circle cx="455" cy="68" r="40" class="box hi"/><circle cx="455" cy="68" r="4" class="box"/><text x="455" y="20" text-anchor="middle" class="sub">dhoonda</text>
-<circle cx="565" cy="112" r="38" class="box faintbox"/><circle cx="565" cy="112" r="4" class="box"/><text x="565" y="166" text-anchor="middle" class="sub">chhoda</text>
+<svg viewBox="0 0 640 190" role="img" aria-label="Vectors grouped into five clusters, each with a centre point. The query is compared with the five centres, then only the two nearest clusters are searched; the other three are skipped.">
+<circle cx="100" cy="100" r="46" class="box faintbox"/><circle cx="100" cy="100" r="4" class="box"/><text x="100" y="162" text-anchor="middle" class="sub">skipped</text>
+<circle cx="215" cy="70" r="40" class="box faintbox"/><circle cx="215" cy="70" r="4" class="box"/><text x="215" y="124" text-anchor="middle" class="sub">skipped</text>
+<circle cx="340" cy="105" r="44" class="box hi"/><circle cx="340" cy="105" r="4" class="box"/><text x="340" y="166" text-anchor="middle" class="sub">searched</text>
+<circle cx="455" cy="68" r="40" class="box hi"/><circle cx="455" cy="68" r="4" class="box"/><text x="455" y="20" text-anchor="middle" class="sub">searched</text>
+<circle cx="565" cy="112" r="38" class="box faintbox"/><circle cx="565" cy="112" r="4" class="box"/><text x="565" y="166" text-anchor="middle" class="sub">skipped</text>
 <circle cx="398" cy="88" r="8" class="box hi"/><text x="398" y="46" text-anchor="middle" class="lbl">query</text>
-<text x="20" y="30" class="sub">probes = 5 me se 2</text>
+<text x="20" y="30" class="sub">probes = 2 of 5 clusters</text>
 </svg>
 </div>
 
-<p>Banana cheap aur disk pe chhota. Kamzori: cluster ke kinaare pe padi query un neighbours ko miss kar deti hai jo kisi aise cluster me the jise tune probe hi nahi kiya.</p>
+<p>Cheap to build and small on disk. The weak spot: a query on the edge between clusters misses neighbours that fell inside a cluster you didn't probe.</p>
 
 <h4>HNSW</h4>
-<p>Upar wala layered graph. Usi speed pe behtar recall, aur nayi rows aate hi le leta hai. Banane me expensive hai aur poora graph memory me chahta hai.</p>
+<p>The layered graph above. Better recall at the same speed, and it takes new rows as they arrive. It costs more to build and wants the whole graph in memory.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Exact</th><th>IVFFlat</th><th>HNSW</th></tr>
-<tr><td>Sahi jawab?</td><td>Hamesha</td><td>Aam taur pe</td><td>Lagbhag hamesha</td></tr>
-<tr><td>Query cost</td><td>Har row ke saath badhta hai</td><td>Rows &divide; lists &times; probes</td><td>Kuch sau hops</td></tr>
-<tr><td>Build</td><td>Banana hi nahi</td><td>Fast</td><td>Slow</td></tr>
-<tr><td>Index size</td><td>Kuch nahi</td><td>Chhota</td><td>Bada</td></tr>
-<tr><td>Nayi rows</td><td>Kuch karna hi nahi</td><td>Kisi purane cluster me chali jaati hain, recall girta hai</td><td>Theek se link ho jaati hain</td></tr>
+<tr><td>Correct answer?</td><td>Always</td><td>Usually</td><td>Nearly always</td></tr>
+<tr><td>Query cost</td><td>Grows with every row</td><td>Rows &divide; lists &times; probes</td><td>A few hundred hops</td></tr>
+<tr><td>Build</td><td>Nothing to build</td><td>Fast</td><td>Slow</td></tr>
+<tr><td>Index size</td><td>None</td><td>Small</td><td>Large</td></tr>
+<tr><td>New rows</td><td>Nothing to do</td><td>Go to an existing cluster, recall drifts</td><td>Linked in properly</td></tr>
 <tr><td>Knob</td><td>&mdash;</td><td><code>probes</code></td><td><code>ef_search</code></td></tr>
 </table></div>
 
 <!-- section: numbers -->
-<p><strong>Assumptions, sab made up:</strong> 1,000,000 articles, har embedding me 768 numbers, har number 4 bytes plus 8 bytes header, disk read 2 GB/s, aur database ke liye 8 GB memory wali machine.</p>
+<p><strong>Assumptions, made up:</strong> 1,000,000 articles, 768 numbers per embedding, 4 bytes each plus 8 bytes of header, disk read at 2 GB/s, and a machine with 8 GB of memory for the database.</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Hisaab</th><th>Result</th></tr>
-<tr><td>Ek vector</td><td>768 &times; 4 + 8</td><td><strong>3,080 bytes</strong></td></tr>
-<tr><td>Saare vectors</td><td>1,000,000 &times; 3,080</td><td><strong>3.1 GB</strong></td></tr>
-<tr><td>Exact search</td><td>3.1 GB &divide; 2 GB/s, har query pe</td><td>behtareen haalat me <strong>~1.5 s</strong></td></tr>
-<tr><td>IVFFlat, 1,000 lists, 10 probes</td><td>1,000,000 &divide; 1,000 &times; 10</td><td><strong>10,000 rows</strong> compare, table ka 1%</td></tr>
+<tr><th></th><th>Working</th><th>Result</th></tr>
+<tr><td>One vector</td><td>768 &times; 4 + 8</td><td><strong>3,080 bytes</strong></td></tr>
+<tr><td>All vectors</td><td>1,000,000 &times; 3,080</td><td><strong>3.1 GB</strong></td></tr>
+<tr><td>Exact search</td><td>3.1 GB &divide; 2 GB/s, every query</td><td><strong>~1.5 s</strong> at best</td></tr>
+<tr><td>IVFFlat, 1,000 lists, 10 probes</td><td>1,000,000 &divide; 1,000 &times; 10</td><td><strong>10,000 rows</strong> compared, 1% of the table</td></tr>
 </table></div>
 
-<p>Exact search ek disk-speed problem hai jo har nayi row ke saath aur bigadti hai. Dono index types ise kuch gine-chune comparisons me badal dete hain. HNSW index khud vectors se bada nikalega, toh plan aisa banao ki graph aur data dono memory me rahein &mdash; jis din hops disk reads ban gaye, speed gayi.</p>
+<p>Exact search is a disk-speed problem that gets worse with every row. Both index types turn it into a small number of comparisons. The HNSW index itself will be bigger than the vectors, so plan for graph and data to sit in memory &mdash; once the hops become disk reads, the speed is gone.</p>
 
 <!-- section: commands -->
-<h4>Index banao</h4>
+<h4>Build an index</h4>
 <pre><code>-- cosine distance, the usual choice for text embeddings
 CREATE INDEX docs_embed_hnsw ON docs
   USING hnsw (embedding vector_cosine_ops);
@@ -192,84 +195,84 @@ CREATE INDEX docs_embed_hnsw ON docs
 -- IVFFlat: build only once the table has real data
 CREATE INDEX docs_embed_ivf ON docs
   USING ivfflat (embedding vector_cosine_ops) WITH (lists = 1000);</code></pre>
-<p>Operator class us operator se match karni chahiye jisse tu query karta hai: <code>&lt;=&gt;</code> ke liye <code>vector_cosine_ops</code>, <code>&lt;-&gt;</code> ke liye <code>vector_l2_ops</code>. Galat ho gaya to index kabhi use hi nahi hoga.</p>
+<p>The operator class has to match the operator you query with: <code>vector_cosine_ops</code> for <code>&lt;=&gt;</code>, <code>vector_l2_ops</code> for <code>&lt;-&gt;</code>. Get it wrong and the index is simply never used.</p>
 
-<h4>Check karo ki wo use ho raha hai</h4>
+<h4>Check that it is used</h4>
 <pre><code>EXPLAIN ANALYZE
 SELECT title FROM docs ORDER BY embedding &lt;=&gt; '[0.85,0.2]' LIMIT 3;
 
  Limit
    -&gt;  Index Scan using docs_embed_hnsw on docs
          Order By: (embedding &lt;=&gt; '[0.85,0.2]'::vector)</code></pre>
-<p>Step ka naam padho. <code>Order By:</code> line wala <code>Index Scan</code> matlab kaam index ne kiya. Agar uski jagah <code>Seq Scan</code> aur <code>Sort</code> dikhe, to wo sab kuch padh raha hai: aam taur pe galat operator, ya <code>LIMIT</code> lagana bhool gaye.</p>
+<p>Read the step name. <code>Index Scan</code> with an <code>Order By:</code> line means the index did the work. If you see <code>Seq Scan</code> and a <code>Sort</code> instead, it is reading everything: usually the wrong operator, or a <code>LIMIT</code> you forgot.</p>
 
-<h4>Recall dekar speed kharido</h4>
+<h4>Trade recall for speed</h4>
 <pre><code>SET hnsw.ef_search = 100;   -- default 40; bigger = better recall, slower
 SET ivfflat.probes = 10;    -- default 1; bigger = better recall, slower
 
 SELECT pg_size_pretty(pg_relation_size('docs_embed_hnsw'));</code></pre>
-<p>Dono session settings hain, toh inhe ek query ke liye bhi badha sakte ho. Recall naapne ke liye wahi query index band karke dobara chalao (<code>SET enable_indexscan = off;</code>) aur gino ki exact top 10 me se kitni indexed query ne di thi.</p>
+<p>Both are session settings, so you can raise them for one query. To measure recall, run the query again with the index off (<code>SET enable_indexscan = off;</code>) and count how many of the exact top 10 the indexed query returned.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Recall vs speed.</strong> Yahi ek knob matter karta hai. <code>ef_search</code> ya <code>probes</code> badhane se asli neighbours zyada milte hain aur utna hi time lagta hai.</li>
-<li><strong>Build time vs query time.</strong> HNSW banane me slow aur query me fast. IVFFlat ulta.</li>
-<li><strong>Memory vs disk.</strong> ANN indexes maan ke chalte hain ki wo memory me hain. Jis din graph disk pe girta hai, random reads zyadatar faayda kha jaate hain.</li>
-<li><strong>Matlab vs exactness.</strong> Embeddings wo cheezein dhoondh lete hain jo kisi keyword se match nahi hoti, par ye waada nahi kar sakte ki row me koi word, price ya date hai. Wahan keyword search hi jeetta hai.</li>
-<li><strong>Ek database vs specialist database.</strong> pgvector vectors ko teri rows ke bagal me rakhta hai, toh ek hi query filter aur search dono kar leti hai. Dedicated vector database billions aur sharding sambhalta hai, cost ye ki do stores ko step me rakhna padta hai.</li>
+<li><strong>Recall vs speed.</strong> The only knob that matters. Raising <code>ef_search</code> or <code>probes</code> finds more of the true neighbours and costs time in direct proportion.</li>
+<li><strong>Build time vs query time.</strong> HNSW is slow to build and fast to query. IVFFlat is the other way round.</li>
+<li><strong>Memory vs disk.</strong> ANN indexes assume they are in memory. Once the graph spills to disk, random reads cancel most of the gain.</li>
+<li><strong>Meaning vs exactness.</strong> Embeddings find things no keyword matches, but can't promise a row containing a word, a price or a date. Keyword search still wins there.</li>
+<li><strong>One database vs a specialist one.</strong> pgvector keeps vectors next to your rows, so one query does filter plus search. A dedicated vector database handles billions and sharding, at the cost of keeping two stores in step.</li>
 </ul>
 
 <!-- section: whenToUse -->
-<h4>Ise tab uthao jab</h4>
+<h4>Reach for it when</h4>
 <ul>
-<li>Users apne shabdon me dhoondhte hon aur sahi jawab me sawaal ka ek bhi word na ho.</li>
-<li>Tu language model ko feed kar raha ho: 5 sabse relevant chunks nikaalo aur prompt me daal do.</li>
-<li>Tujhe &ldquo;isse milta-julta aur&rdquo; chahiye &mdash; related articles, duplicate detection, image ya song lookup.</li>
-<li>Jo cheez tu dhoondh raha hai usme kaam ke keywords hain hi nahi, jaise photo ya audio clip.</li>
+<li>Users search in their own words and the right answer shares no words with the question.</li>
+<li>You are feeding a language model: find the 5 most relevant chunks, put them in the prompt.</li>
+<li>You want &ldquo;more like this&rdquo; &mdash; related articles, duplicate detection, image or song lookup.</li>
+<li>The thing you search has no useful keywords at all, like a photo or an audio clip.</li>
 </ul>
 
-<h4>Zaroorat nahi hai jab</h4>
+<h4>You don't need one when</h4>
 <ul>
-<li><strong>Keyword search pehle se kaam kar rahi hai.</strong> Product codes, names aur tags ko inverted index chahiye, matlab nahi.</li>
-<li><strong>Set chhota hai.</strong> Lagbhag 10,000 rows se kam pe plain table me exact search fast hai, hamesha sahi hai, aur usme koi knob hi nahi.</li>
-<li><strong>Jawab bilkul sahi hona chahiye.</strong> Legal, financial ya rules wale kisi bhi kaam ka jawab &ldquo;shayad sabse paas wala&rdquo; se nahi dena chahiye.</li>
-<li><strong>Tu dobara embed nahi kar sakta.</strong> Har vector ek hi model pe tika hai. Use dobara chalane ka plan na hona matlab plan hai hi nahi.</li>
+<li><strong>Keyword search already works.</strong> Product codes, names and tags want an inverted index, not meaning.</li>
+<li><strong>The set is small.</strong> Under about 10,000 rows, exact search in a plain table is quick, always right and has no knobs.</li>
+<li><strong>The answer must be exactly right.</strong> Anything legal, financial or rules-based should not be answered by &ldquo;probably the nearest&rdquo;.</li>
+<li><strong>You can't re-embed.</strong> Every vector depends on one model. No plan for re-running it is no plan at all.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Models mila dena.</strong> Do models ke vectors compare karne layak nahi hote, chahe size ek hi ho. Model badalna matlab har row dobara embed karna.</li>
-<li><strong>Galat operator class.</strong> <code>vector_l2_ops</code> se bana index <code>&lt;=&gt;</code> wali query ke kisi kaam ka nahi. Plan chupchaap full scan pe gir jaata hai.</li>
-<li><strong>Khaali table pe IVFFlat banana.</strong> Clusters build ke waqt maujood rows se nikaale jaate hain. Khaali table pe banaoge to baad ki har row galat jagah girti hai; bade load ke baad rebuild karo.</li>
-<li><strong>Zor se filter karna aur phir sochna ki results gaye kahan.</strong> ANN search ke upar <code>WHERE lang = 'de'</code> un rows ko phenk deta hai jo index pehle hi chun chuka tha: tu 10 maangta hai aur 2 milte hain. Ya <code>ef_search</code> badhao, ya pehle filter karke exact search karo.</li>
-<li><strong>Recall kabhi na naapna.</strong> Approximate search kabhi error nahi deta. Wo chupchaap thode kharab jawab deta rehta hai, aur mahino tak kisi ko pata nahi chalta.</li>
+<li><strong>Mixing models.</strong> Vectors from two models are not comparable, even at the same size. Changing the model means re-embedding every row.</li>
+<li><strong>The wrong operator class.</strong> An index built with <code>vector_l2_ops</code> does nothing for a <code>&lt;=&gt;</code> query. The plan silently falls back to a full scan.</li>
+<li><strong>Building IVFFlat on an empty table.</strong> The clusters are worked out from the rows present at build time. Build it on an empty table and every later row lands badly; rebuild after a big load.</li>
+<li><strong>Filtering hard, then wondering where the results went.</strong> <code>WHERE lang = 'de'</code> on top of an ANN search throws away rows the index already picked: you ask for 10 and get 2. Raise <code>ef_search</code>, or filter first and search exactly.</li>
+<li><strong>Never measuring recall.</strong> Approximate search never errors. It quietly returns slightly worse answers, and nobody notices for months.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 <ul>
-<li><strong>B-tree ye kyun nahi kar sakta?</strong> Wo ek dimension me value se sort karta hai. 768 dimensions me &ldquo;paas&rdquo; hona sorted list me koi position nahi hai, toh neeche chalne ko kuch hai hi nahi.</li>
-<li><strong>&ldquo;Approximate&rdquo; ki cost kya hai?</strong> Recall. Index us asli neighbour ko miss kar sakta hai jahan wo gaya hi nahi. <code>ef_search</code> aur <code>probes</code> use wapas kharidte hain.</li>
-<li><strong>HNSW ya IVFFlat?</strong> Rows lagatar aati rahein to HNSW. Index jaldi banna chahiye ya chhota rehna chahiye aur data batches me aata ho, to IVFFlat.</li>
-<li><strong>Filters ke saath kaise milaoge?</strong> Chhota filtered set: pehle filter, phir exact search. Bada set: <code>ef_search</code> badhao, phir jo aaye use filter karo.</li>
+<li><strong>Why can't a B-tree do this?</strong> It sorts by value in one dimension. &ldquo;Near&rdquo; in 768 dimensions is not a position in a sorted list, so there is nothing to walk down.</li>
+<li><strong>What does &ldquo;approximate&rdquo; cost you?</strong> Recall. The index can miss a true neighbour it never visited. <code>ef_search</code> and <code>probes</code> buy it back.</li>
+<li><strong>HNSW or IVFFlat?</strong> HNSW for rows arriving all the time. IVFFlat when the index must build fast or stay small, and data is loaded in batches.</li>
+<li><strong>How do you combine it with filters?</strong> Small filtered set: filter first, then search exactly. Large one: raise <code>ef_search</code>, then filter what comes back.</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Model badalne ke baad search behtar hui ya nahi, ye kaise naapoge?</li>
-<li>Embeddings bante kahan hain, aur wo call fail ho jaaye to kya hota hai?</li>
+<li>How would you measure whether search got better after a model change?</li>
+<li>Where do the embeddings get generated, and what happens when that call fails?</li>
 </ul>
 
 <h4>How it fits a bigger design</h4>
-<p>Vector search aam taur pe search service ka aadha hissa hoti hai: keyword search exact words sambhalti hai, vector search matlab, aur ranking se pehle dono lists merge ho jaati hain. Writes ko doosra raasta chahiye &mdash; document badle to kisi ko use dobara embed karna hai. Wo ek queue aur ek worker hai, database feature nahi.</p>
+<p>Vector search is usually one half of a search service: keyword search handles exact words, vector search handles meaning, and the lists are merged before ranking. Writes need a second path &mdash; when a document changes, something has to re-embed it. That is a queue and a worker, not a database feature.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Embedding numbers ki list hai jo text, image ya sound ko represent karti hai; milte-julte matlab milte-julte numbers dete hain. Vector database ek hi sawaal ka jawab deta hai: is vector ke sabse paas kaunse vectors hain.</li>
-<li>Kuch sorted hai hi nahi, toh exact jawab matlab query ko har row se compare karna &mdash; ek million 768-number vectors pe lagbhag 1.5 second. ANN indexes usi exactness ko dekar speed kharidte hain.</li>
-<li>HNSW ek layered graph hai. Upar se andar ghuso, query ki taraf hop karo, aur layers utarte jao, aakhir me layer 0 ki dhyaan wali search tak.</li>
-<li>IVFFlat vectors ko clusters me baant deta hai aur sirf sabse paas wale kuch me dhoondhta hai. Banana cheap, cluster ke kinaaron pe kamzor.</li>
-<li><code>ef_search</code> aur <code>probes</code> recall ke knobs hain: zyada rakho to asli neighbours zyada milte hain aur time bhi zyada lagta hai.</li>
-<li>Index ki operator class query ke operator se match honi chahiye, warna index kabhi use nahi hota. Vectors ek hi model se bandhe hain, toh model badalna matlab sab kuch dobara embed karna.</li>
-<li>Keyword search aur vector search alag problems hal karte hain; asli systems aam taur pe dono chalate hain aur results merge kar dete hain.</li>
+<li>An embedding is a list of numbers standing for text, an image or a sound; similar meanings give similar numbers. A vector database answers one question: which stored vectors are nearest to this one.</li>
+<li>Nothing is sorted, so an exact answer means comparing the query with every row &mdash; about 1.5 seconds for a million 768-number vectors. ANN indexes trade that exactness for speed.</li>
+<li>HNSW is a layered graph. You enter at the top, hop towards the query, and drop layers until the careful search in layer 0.</li>
+<li>IVFFlat groups vectors into clusters and searches only the nearest few. Cheap to build, weaker at cluster edges.</li>
+<li><code>ef_search</code> and <code>probes</code> are the recall knobs: higher finds more true neighbours and takes longer.</li>
+<li>The index operator class must match the query operator, or the index is never used. Vectors are tied to one model, so changing the model means re-embedding everything.</li>
+<li>Keyword search and vector search solve different problems; real systems usually run both and merge the results.</li>
 </ul>

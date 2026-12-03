@@ -1,6 +1,6 @@
 <!--
 title: Filters vs Interceptors in Spring Boot
-summary: Dono request ke beech me ghuste hain, par alag jagah pe. Filter Servlet container ka hai aur DispatcherServlet se pehle chalta hai; Interceptor Spring ka hai aur controller ke aas-paas chalta hai — aur ye farak tay karta hai ki tu kya dekh sakta hai.
+summary: Both step into the middle of a request, but at different points. A Filter belongs to the servlet container and runs before DispatcherServlet; an Interceptor belongs to Spring and runs around the controller — and that gap decides what each one can see.
 category: Spring Boot
 order: 40
 related: spring-boot-request, authentication-authorisation, cors
@@ -8,36 +8,36 @@ tags: tech/Spring Boot, tech/Java, concept/Request Lifecycle, concept/Middleware
 -->
 
 <!-- section: what -->
-<p>Har request pe kuch cheezein karni hoti hain: logging, auth check, correlation id, timing. Tu ye har controller me nahi likhna chahta. Spring Boot do jagah deta hai jahan ye code ek baar likh ke sab pe laga sakte ho.</p>
+<p>Some things have to happen on every request: logging, an auth check, a correlation id, timing. You do not want that in every controller. Spring Boot gives you two places to write it once and have it apply everywhere.</p>
 
 <ul>
-<li><strong>Filter</strong> &mdash; ye <em>Servlet spec</em> ka hissa hai, Spring ka nahi. Tomcat usse <code>DispatcherServlet</code> ke bhi pehle chalata hai. Isko raw <code>HttpServletRequest</code> aur <code>HttpServletResponse</code> milte hain. Spring ki duniya ka kuch nahi pata usko.</li>
-<li><strong>Interceptor</strong> (<code>HandlerInterceptor</code>) &mdash; ye <em>Spring MVC</em> ka hai. <code>DispatcherServlet</code> ye tay karne ke baad ki kaunsa controller method chalega, interceptor ko bulata hai. Isko wo <strong>handler</strong> object bhi milta hai &mdash; matlab usko pata hai kaunsa method chalne wala hai.</li>
+<li><strong>Filter</strong> &mdash; part of the <em>Servlet spec</em>, not of Spring. Tomcat runs it before <code>DispatcherServlet</code> even sees the request. It gets the raw <code>HttpServletRequest</code> and <code>HttpServletResponse</code>, and knows nothing about Spring.</li>
+<li><strong>Interceptor</strong> (<code>HandlerInterceptor</code>) &mdash; part of <em>Spring MVC</em>. Once <code>DispatcherServlet</code> has worked out which controller method will run, it calls the interceptor. That means the interceptor also gets the <strong>handler</strong> &mdash; it knows which method is about to run.</li>
 </ul>
 
-<p>Ye Spring Boot 3.2 (Jakarta EE 10, <code>jakarta.servlet.*</code> package) ki baat hai. Spring Boot 2.x me yahi cheez <code>javax.servlet.*</code> thi.</p>
+<p>This is Spring Boot 3.2 on Jakarta EE 10, so the package is <code>jakarta.servlet.*</code>. On Spring Boot 2.x the same thing was <code>javax.servlet.*</code>.</p>
 
-<p class="note">One-line version: Filter <code>DispatcherServlet</code> ke bahar baithta hai aur har request dekhta hai; Interceptor uske andar baithta hai aur jaanta hai ki kaunsa controller method chalega.</p>
+<p class="note">One-line version: a Filter sits outside <code>DispatcherServlet</code> and sees every request; an Interceptor sits inside it and knows which controller method will run.</p>
 
 <!-- section: why -->
-<p>Dono ke bina tu har controller ke shuru me wahi paanch lines likhega, aur ek jagah bhoolega. Par sawaal ye nahi &mdash; sawaal ye hai ki <em>dono kyun hain</em>.</p>
+<p>Without either you would write the same five lines at the top of every controller, and forget one. But that is not the question. The question is why there are <em>two</em>.</p>
 
-<p>Jawab: dono alag cheezein <em>dekh</em> sakte hain.</p>
+<p>The answer: they can <em>see</em> different things.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Kaam</th><th>Kahan likhna theek hai</th><th>Kyun</th></tr>
-<tr><td>Request/response body padhna ya badalna</td><td>Filter</td><td>Raw stream sirf yahan milta hai</td></tr>
-<tr><td>Correlation id set karna (MDC)</td><td>Filter</td><td>Taaki baaki har log line me bhi aaye, errors wale bhi</td></tr>
-<tr><td>CORS, compression, security headers</td><td>Filter</td><td>Ye routing se pehle lagne chahiye</td></tr>
-<tr><td>Ek endpoint pe role check</td><td>Interceptor</td><td>Usko handler method aur uske annotations dikhte hain</td></tr>
-<tr><td>Sirf controller ka time measure karna</td><td>Interceptor</td><td>Filter me filter chain ka time bhi mil jaata hai</td></tr>
-<tr><td>View render hone ke baad cleanup</td><td>Interceptor</td><td><code>afterCompletion</code> yahi deta hai</td></tr>
+<tr><th>Job</th><th>Where it belongs</th><th>Why</th></tr>
+<tr><td>Read or change the request/response body</td><td>Filter</td><td>The raw stream is only here</td></tr>
+<tr><td>Set a correlation id (MDC)</td><td>Filter</td><td>So every later log line has it, errors included</td></tr>
+<tr><td>CORS, compression, security headers</td><td>Filter</td><td>These must apply before routing</td></tr>
+<tr><td>A role check on one endpoint</td><td>Interceptor</td><td>It can see the handler method and its annotations</td></tr>
+<tr><td>Time only the controller</td><td>Interceptor</td><td>A filter would include the whole filter chain</td></tr>
+<tr><td>Cleanup after the view renders</td><td>Interceptor</td><td>Only <code>afterCompletion</code> gives you that</td></tr>
 </table></div>
 
-<p>Doosri wajah practical hai: exception handling. Agar controller exception phenke, Spring ka <code>@ExceptionHandler</code> usko pakad ke 500 response bana deta hai. Interceptor ko wo exception <code>afterCompletion</code> me milta hai, par <strong>filter ko kuch nahi dikhta</strong> &mdash; usko to ek normal 500 response dikhta hai. Ye farak jaane bina error logging galat jagah lag jaati hai.</p>
+<p>The second reason is practical: exception handling. If a controller throws, Spring's <code>@ExceptionHandler</code> catches it and builds a 500. The interceptor gets that exception in <code>afterCompletion</code>, but <strong>the filter sees nothing</strong> &mdash; just an ordinary 500 response. Not knowing that puts your error logging in the wrong place.</p>
 
 <!-- section: mentalModel -->
-<p>Ek hi picture, aur isme sab aa jaata hai: <strong>filter bahar, interceptor andar.</strong></p>
+<p>One picture covers nearly all of it: <strong>filter outside, interceptor inside.</strong></p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 290" role="img" aria-label="A request passes through the servlet filter chain, then DispatcherServlet, then handler interceptors preHandle, then the controller; the response travels back out through interceptor postHandle and afterCompletion and then back through the filters">
@@ -49,21 +49,21 @@ tags: tech/Spring Boot, tech/Java, concept/Request Lifecycle, concept/Middleware
 <rect x="30" y="60" width="110" height="130" rx="8" class="box hi"/>
 <text x="85" y="110" text-anchor="middle" class="lbl">Filters</text>
 <text x="85" y="128" text-anchor="middle" class="sub">raw request</text>
-<text x="85" y="144" text-anchor="middle" class="sub">har URL pe</text>
+<text x="85" y="144" text-anchor="middle" class="sub">on every URL</text>
 
 <rect x="170" y="60" width="130" height="130" rx="8" class="box"/>
 <text x="235" y="104" text-anchor="middle" class="lbl">Dispatcher</text>
 <text x="235" y="121" text-anchor="middle" class="lbl">Servlet</text>
-<text x="235" y="140" text-anchor="middle" class="sub">handler dhoondta hai</text>
+<text x="235" y="140" text-anchor="middle" class="sub">finds the handler</text>
 
 <rect x="330" y="60" width="130" height="130" rx="8" class="box hi"/>
 <text x="395" y="104" text-anchor="middle" class="lbl">Interceptors</text>
-<text x="395" y="122" text-anchor="middle" class="sub">handler pata hai</text>
+<text x="395" y="122" text-anchor="middle" class="sub">knows the handler</text>
 <text x="395" y="138" text-anchor="middle" class="sub">preHandle</text>
 
 <rect x="490" y="60" width="120" height="130" rx="8" class="box"/>
 <text x="550" y="112" text-anchor="middle" class="lbl">Controller</text>
-<text x="550" y="130" text-anchor="middle" class="sub">tera method</text>
+<text x="550" y="130" text-anchor="middle" class="sub">your method</text>
 
 <line x1="140" y1="95" x2="168" y2="95" class="arr" marker-end="url(#ah-fvi-model)"/>
 <line x1="300" y1="95" x2="328" y2="95" class="arr" marker-end="url(#ah-fvi-model)"/>
@@ -73,45 +73,45 @@ tags: tech/Spring Boot, tech/Java, concept/Request Lifecycle, concept/Middleware
 <line x1="328" y1="165" x2="302" y2="165" class="arr dim" marker-end="url(#ah-fvi-model)"/>
 <line x1="168" y1="165" x2="142" y2="165" class="arr dim" marker-end="url(#ah-fvi-model)"/>
 
-<text x="320" y="238" text-anchor="middle" class="sub">andar jaate waqt: filter → dispatcher → preHandle → controller</text>
-<text x="320" y="258" text-anchor="middle" class="sub">wapas aate waqt: postHandle → afterCompletion → filter ka baaki hissa</text>
-<text x="320" y="278" text-anchor="middle" class="sub">filter static files aur error pages pe bhi chalta hai; interceptor sirf mapped controllers pe</text>
+<text x="320" y="238" text-anchor="middle" class="sub">on the way in: filter → dispatcher → preHandle → controller</text>
+<text x="320" y="258" text-anchor="middle" class="sub">on the way out: postHandle → afterCompletion → the rest of the filter</text>
+<text x="320" y="278" text-anchor="middle" class="sub">a filter runs on static files and error pages too; an interceptor only on mapped controllers</text>
 </svg>
 </div>
 
-<p>Is picture se teen baatein apne aap nikalti hain:</p>
+<p>Three things fall out of that picture:</p>
 
 <ul>
-<li>Filter ko <strong>har</strong> request dikhti hai &mdash; static files, 404s, error pages, sab. Interceptor sirf tab chalta hai jab koi handler mila ho.</li>
-<li>Interceptor ko <strong>handler</strong> pata hai, isliye wo method pe lagi annotation padh sakta hai. Filter ko sirf URL pata hai.</li>
-<li>Filter ka code <code>chain.doFilter()</code> ke dono taraf hai &mdash; ek hi method me before aur after. Interceptor me teen alag methods hain.</li>
+<li>A filter sees <strong>every</strong> request &mdash; static files, 404s, error pages, all of it. An interceptor only runs when a handler was found.</li>
+<li>An interceptor knows the <strong>handler</strong>, so it can read an annotation on the method. A filter only knows the URL.</li>
+<li>A filter's code sits on both sides of <code>chain.doFilter()</code> &mdash; before and after in one method. An interceptor has three separate methods.</li>
 </ul>
 
 <!-- section: howItWorks -->
-<p>Ek <code>GET /orders/42</code> ko shuru se aakhir tak follow karte hain.</p>
+<p>Follow one <code>GET /orders/42</code> all the way through.</p>
 
 <ol>
-<li><strong>Tomcat ko request milti hai</strong> aur wo <code>FilterChain</code> banata hai: jin filters ka URL pattern match karta hai, order ke hisaab se.</li>
-<li><strong>Filter 1 chalta hai.</strong> Uska code <code>chain.doFilter(req, res)</code> tak chalta hai. Wo line hi &ldquo;ab agla chalao&rdquo; hai.</li>
-<li><strong>Filter 2, 3 &hellip;</strong> wahi cheez, ek ke andar ek. Agar koi filter <code>doFilter</code> call <em>na</em> kare, request wahin ruk jaati hai &mdash; yahi auth reject karne ka tareeka hai.</li>
-<li><strong><code>DispatcherServlet</code> ko request milti hai.</strong> Wo <code>HandlerMapping</code> se poochhta hai: is URL ke liye kaunsa controller method hai?</li>
-<li><strong>Handler mil gaya.</strong> Uske saath interceptors ki list bhi aati hai, ek <code>HandlerExecutionChain</code> me.</li>
-<li><strong>Har interceptor ka <code>preHandle</code> chalta hai</strong>, registration ke order me. Koi bhi <code>false</code> return kare to request wahin ruk jaati hai &mdash; <em>aur jitne <code>preHandle</code> ab tak pass huye the, unke <code>afterCompletion</code> ulte order me chal jaate hain.</em></li>
-<li><strong>Argument resolution.</strong> Spring <code>@PathVariable</code>, <code>@RequestBody</code> wagairah bharta hai, aur controller method call hota hai.</li>
-<li><strong>Controller return karta hai.</strong> <code>postHandle</code> chalta hai, <strong>ulte order me</strong>. Yahan <code>ModelAndView</code> milta hai, to view-based apps me model badal sakte ho.</li>
-<li><strong>Response likh diya jaata hai</strong> (REST me <code>@ResponseBody</code> ke through JSON).</li>
-<li><strong><code>afterCompletion</code> chalta hai</strong>, ulte order me. Ye <em>hamesha</em> chalta hai &mdash; exception aaye tab bhi &mdash; aur exception object bhi deta hai. Cleanup ki jagah yahi hai.</li>
-<li><strong>Control filters me wapas jaata hai</strong>, ulte order me. Har filter ka <code>doFilter</code> ke baad wala code ab chalta hai.</li>
+<li><strong>Tomcat receives the request</strong> and builds a <code>FilterChain</code> of the filters whose URL patterns match, in order.</li>
+<li><strong>Filter 1 runs.</strong> Its code runs up to <code>chain.doFilter(req, res)</code>. That line means &ldquo;now run the next one&rdquo;.</li>
+<li><strong>Filter 2, 3 and so on</strong>, nested inside each other. If a filter does <em>not</em> call <code>doFilter</code>, the request stops there &mdash; which is how you reject one.</li>
+<li><strong><code>DispatcherServlet</code> gets the request.</strong> It asks <code>HandlerMapping</code> which controller method this URL maps to.</li>
+<li><strong>The handler is found</strong>, along with the list of interceptors for it, in a <code>HandlerExecutionChain</code>.</li>
+<li><strong>Each interceptor's <code>preHandle</code> runs</strong>, in registration order. If any returns <code>false</code> the request stops there &mdash; <em>and every <code>preHandle</code> that already passed gets its <code>afterCompletion</code> called in reverse order.</em></li>
+<li><strong>Argument resolution.</strong> Spring fills in <code>@PathVariable</code>, <code>@RequestBody</code> and the rest, then calls the controller method.</li>
+<li><strong>The controller returns.</strong> <code>postHandle</code> runs, in <strong>reverse order</strong>. It gets the <code>ModelAndView</code>, so in view-based apps you can still change the model.</li>
+<li><strong>The response is written</strong> (as JSON through <code>@ResponseBody</code> in a REST app).</li>
+<li><strong><code>afterCompletion</code> runs</strong>, in reverse order. It <em>always</em> runs &mdash; even after an exception &mdash; and it receives the exception. This is where cleanup belongs.</li>
+<li><strong>Control returns through the filters</strong>, in reverse order. The code after each <code>doFilter</code> call runs now.</li>
 </ol>
 
-<p class="note">Step 8 me ek catch hai: agar controller exception phenke, <code>postHandle</code> <strong>skip</strong> ho jaata hai. Isliye &ldquo;response time log karo&rdquo; <code>postHandle</code> me likhoge to error wali requests kabhi log nahi hongi. Wo code <code>afterCompletion</code> me jaata hai.</p>
+<p class="note">There is a catch in step 8: if the controller throws, <code>postHandle</code> is <strong>skipped</strong>. So if you log response time there, you will never log the requests that failed. That code belongs in <code>afterCompletion</code>.</p>
 
 <!-- section: code -->
-<p>Pehle filter, phir interceptor, phir unko register karna.</p>
+<p>A filter first, then an interceptor, then registering them.</p>
 
-<pre><code>// CorrelationIdFilter.java  —  har request pe ek id
+<pre><code>// CorrelationIdFilter.java  —  one id per request
 @Component
-@Order(1)   // chhota number pehle chalta hai
+@Order(1)   // lower number runs first
 public class CorrelationIdFilter implements Filter {
 
     @Override
@@ -123,14 +123,14 @@ public class CorrelationIdFilter implements Filter {
         ((HttpServletResponse) res).setHeader("X-Correlation-Id", id);
 
         try {
-            chain.doFilter(req, res);   // &lt;- yahan se andar ka sab chalta hai
+            chain.doFilter(req, res);   // &lt;- everything inside runs from here
         } finally {
-            org.slf4j.MDC.remove("cid");  // finally zaroori hai
+            org.slf4j.MDC.remove("cid");  // the finally matters
         }
     }
 }</code></pre>
 
-<pre><code>// AuditInterceptor.java  —  handler pata hai, isliye annotation padh sakte hain
+<pre><code>// AuditInterceptor.java  —  it knows the handler, so it can read annotations
 @Component
 public class AuditInterceptor implements HandlerInterceptor {
 
@@ -141,7 +141,7 @@ public class AuditInterceptor implements HandlerInterceptor {
                 && hm.hasMethodAnnotation(Audited.class)) {
             req.setAttribute("startedAt", System.nanoTime());
         }
-        return true;   // false = request yahin ruk jaayegi
+        return true;   // false = the request stops here
     }
 
     @Override
@@ -155,7 +155,7 @@ public class AuditInterceptor implements HandlerInterceptor {
     }
 }</code></pre>
 
-<pre><code>// WebConfig.java  —  interceptor register karna padta hai, filter ko nahi
+<pre><code>// WebConfig.java  —  interceptors must be registered, filters need not be
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
@@ -170,30 +170,30 @@ public class WebConfig implements WebMvcConfigurer {
     }
 }</code></pre>
 
-<p>Chaar lines jo asli farak dikhati hain:</p>
+<p>Four lines show the real difference:</p>
 
 <ul>
-<li><code>chain.doFilter(req, res)</code> &mdash; filter me ek hi method hai, aur before/after is line ke dono taraf hain. Ise call karna bhool gaye to request chupchaap mar jaati hai.</li>
-<li><code>finally { MDC.remove(...) }</code> &mdash; filter me cleanup hamesha <code>finally</code> me. Thread pool se thread reuse hoti hai, aur chhoda hua MDC agli request me dikhega.</li>
-<li><code>handler instanceof HandlerMethod hm</code> &mdash; yahi interceptor ki asli power hai. Filter ye kabhi nahi kar sakta.</li>
-<li><code>afterCompletion(..., Exception ex)</code> &mdash; ye hamesha chalta hai aur exception deta hai. <code>postHandle</code> dono me se kuch nahi deta.</li>
+<li><code>chain.doFilter(req, res)</code> &mdash; a filter has one method, and before and after sit on either side of this line. Forget to call it and the request dies silently.</li>
+<li><code>finally { MDC.remove(...) }</code> &mdash; cleanup in a filter always goes in a <code>finally</code>. Threads come from a pool, and leftover MDC will show up on the next request.</li>
+<li><code>handler instanceof HandlerMethod hm</code> &mdash; this is the interceptor's real power. A filter can never do it.</li>
+<li><code>afterCompletion(..., Exception ex)</code> &mdash; always runs, and hands you the exception. <code>postHandle</code> gives you neither.</li>
 </ul>
 
-<p>Ek practical note: ek <code>@Component</code> jo <code>Filter</code> implement karta hai, Spring Boot usse apne aap register kar deta hai, har URL ke liye. URL pattern chahiye to <code>FilterRegistrationBean</code> use karo.</p>
+<p>One practical note: a <code>@Component</code> that implements <code>Filter</code> is registered automatically by Spring Boot, for every URL. If you want a URL pattern, use <code>FilterRegistrationBean</code>.</p>
 
 <!-- section: runtime -->
-<p>Andar dono bilkul alag cheezein hain, aur yahi saari gotchas ki jadd hai.</p>
+<p>Underneath they are completely different things, and that is where every gotcha comes from.</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Filter</th><th>Interceptor</th></tr>
-<tr><td>Kiska code chalata hai</td><td>Tomcat (Servlet container)</td><td><code>DispatcherServlet</code></td></tr>
-<tr><td>Kaise chain banta hai</td><td><code>FilterChain</code>, recursive &mdash; ek filter agle ko call karta hai</td><td>Ek list, jisme <code>DispatcherServlet</code> loop chalata hai</td></tr>
-<tr><td>Order</td><td><code>@Order</code>, ya <code>FilterRegistrationBean.setOrder()</code></td><td><code>addInterceptor()</code> call ka order</td></tr>
-<tr><td>Spring ke beans mil sakte hain?</td><td>Haan, agar wo khud bean ho</td><td>Haan, hamesha</td></tr>
-<tr><td>Spring Security kahan hai</td><td>Yahan &mdash; ek hi <code>FilterChainProxy</code> filter, jisme uski apni chain hai</td><td>Yahan nahi</td></tr>
+<tr><td>Who runs the code</td><td>Tomcat, the servlet container</td><td><code>DispatcherServlet</code></td></tr>
+<tr><td>How the chain is built</td><td>A <code>FilterChain</code>, recursive &mdash; each filter calls the next</td><td>A list that <code>DispatcherServlet</code> loops over</td></tr>
+<tr><td>Ordering</td><td><code>@Order</code>, or <code>FilterRegistrationBean.setOrder()</code></td><td>The order of the <code>addInterceptor()</code> calls</td></tr>
+<tr><td>Can it get Spring beans?</td><td>Yes, if it is a bean itself</td><td>Yes, always</td></tr>
+<tr><td>Where Spring Security lives</td><td>Here &mdash; one <code>FilterChainProxy</code> filter with its own chain inside</td><td>Not here</td></tr>
 </table></div>
 
-<p>Spring Security pura filter level pe hai. Isiliye agar authentication fail ho, teri <code>preHandle</code> kabhi chalti hi nahi &mdash; request <code>DispatcherServlet</code> tak pahunchti hi nahi.</p>
+<p>Spring Security is entirely at the filter level. That is why, if authentication fails, your <code>preHandle</code> never runs &mdash; the request never reaches <code>DispatcherServlet</code>.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 200" role="img" aria-label="Timeline of one request showing filter start, preHandle, controller, postHandle, afterCompletion and filter end, with a second line showing that on an exception postHandle is skipped">
@@ -214,7 +214,7 @@ public class WebConfig implements WebMvcConfigurer {
 <circle cx="590" cy="48" r="5" class="box"/>
 <text x="590" y="38" text-anchor="middle" class="sub">filter out</text>
 
-<text x="20" y="118" class="sub">Controller ne exception phenka</text>
+<text x="20" y="118" class="sub">The controller threw</text>
 <line x1="20" y1="144" x2="620" y2="144" class="arr warnline" marker-end="url(#ah-fvi-time)"/>
 <circle cx="60" cy="144" r="5" class="box"/>
 <text x="60" y="134" text-anchor="middle" class="sub">filter in</text>
@@ -225,11 +225,11 @@ public class WebConfig implements WebMvcConfigurer {
 <circle cx="410" cy="144" r="5" class="box faintbox"/>
 <text x="410" y="134" text-anchor="middle" class="sub">postHandle skipped</text>
 <circle cx="510" cy="144" r="5" class="box hi"/>
-<text x="510" y="166" text-anchor="middle" class="sub">afterCompletion(ex) chalta hai</text>
+<text x="510" y="166" text-anchor="middle" class="sub">afterCompletion(ex) still runs</text>
 <circle cx="590" cy="144" r="5" class="box"/>
 <text x="590" y="134" text-anchor="middle" class="sub">filter out</text>
 
-<text x="320" y="192" text-anchor="middle" class="sub">filter ko sirf final response dikhta hai — exception nahi, kyunki Spring usse 500 bana chuka hota hai</text>
+<text x="320" y="192" text-anchor="middle" class="sub">the filter only sees the final response — not the exception, because Spring already turned it into a 500</text>
 </svg>
 </div>
 
@@ -237,91 +237,92 @@ public class WebConfig implements WebMvcConfigurer {
 <div class="table-wrap"><table>
 <tr><th></th><th>Filter</th><th>Interceptor</th></tr>
 <tr><td>Spec</td><td>Servlet (<code>jakarta.servlet.Filter</code>)</td><td>Spring MVC (<code>HandlerInterceptor</code>)</td></tr>
-<tr><td>Kahan chalta hai</td><td><code>DispatcherServlet</code> ke bahar</td><td>Uske andar</td></tr>
-<tr><td>Methods</td><td>Ek: <code>doFilter</code></td><td>Teen: <code>preHandle</code>, <code>postHandle</code>, <code>afterCompletion</code></td></tr>
-<tr><td>Handler dikhta hai?</td><td>Nahi, sirf URL</td><td>Haan &mdash; method, uski annotations, uska controller</td></tr>
-<tr><td>Request/response badal sakta hai?</td><td>Haan, wrap karke body tak</td><td>Nahi, sirf attributes aur headers</td></tr>
-<tr><td>Kaunsi requests pe</td><td>Sab &mdash; static files, 404, error pages bhi</td><td>Sirf jinko handler mila</td></tr>
-<tr><td>Exception dikhta hai?</td><td>Nahi (Spring usse response bana chuka hota hai)</td><td>Haan, <code>afterCompletion</code> me</td></tr>
-<tr><td>Rokna</td><td><code>doFilter</code> call mat karo</td><td><code>preHandle</code> se <code>false</code> return karo</td></tr>
-<tr><td>Register kaise</td><td><code>@Component</code> ya <code>FilterRegistrationBean</code></td><td><code>WebMvcConfigurer.addInterceptors</code></td></tr>
-<tr><td>Framework se azaadi</td><td>Kisi bhi servlet app me chalega</td><td>Sirf Spring MVC me</td></tr>
+<tr><td>Where it runs</td><td>Outside <code>DispatcherServlet</code></td><td>Inside it</td></tr>
+<tr><td>Methods</td><td>One: <code>doFilter</code></td><td>Three: <code>preHandle</code>, <code>postHandle</code>, <code>afterCompletion</code></td></tr>
+<tr><td>Can it see the handler?</td><td>No, only the URL</td><td>Yes &mdash; the method, its annotations, its controller</td></tr>
+<tr><td>Can it change request/response?</td><td>Yes, down to the body, by wrapping</td><td>No, only attributes and headers</td></tr>
+<tr><td>Which requests</td><td>All &mdash; static files, 404s, error pages</td><td>Only those with a handler</td></tr>
+<tr><td>Can it see the exception?</td><td>No (Spring already made it a response)</td><td>Yes, in <code>afterCompletion</code></td></tr>
+<tr><td>Stopping a request</td><td>Do not call <code>doFilter</code></td><td>Return <code>false</code> from <code>preHandle</code></td></tr>
+<tr><td>Registration</td><td><code>@Component</code> or <code>FilterRegistrationBean</code></td><td><code>WebMvcConfigurer.addInterceptors</code></td></tr>
+<tr><td>Framework independence</td><td>Runs in any servlet app</td><td>Spring MVC only</td></tr>
 </table></div>
 
-<h4>Teesra option: AOP aspect</h4>
+<h4>A third option: an AOP aspect</h4>
 
-<p>Ek <code>@Around</code> aspect bhi &ldquo;beech me ghusne&rdquo; ka tareeka hai, par wo aur andar hai: usko method ke <strong>actual arguments</strong> aur return value milti hai, par <code>HttpServletRequest</code> nahi (jab tak tu usse maango na). Teeno ko ek line me rakho:</p>
+<p>An <code>@Around</code> aspect is another way to step in the middle, but it sits further in: it gets the method's <strong>actual arguments</strong> and return value, but not the <code>HttpServletRequest</code> unless you ask for it. All three in one line:</p>
 
 <ul>
-<li><strong>Filter</strong> &mdash; HTTP level. Bytes aur headers.</li>
-<li><strong>Interceptor</strong> &mdash; MVC level. URL + kaunsa method chalega.</li>
-<li><strong>Aspect</strong> &mdash; Java level. Arguments aur return value. Service layer pe bhi chalta hai, sirf web pe nahi.</li>
+<li><strong>Filter</strong> &mdash; HTTP level. Bytes and headers.</li>
+<li><strong>Interceptor</strong> &mdash; MVC level. The URL plus which method will run.</li>
+<li><strong>Aspect</strong> &mdash; Java level. Arguments and return value. It works on the service layer too, not just the web.</li>
 </ul>
 
 <!-- section: gotchas -->
 <ul>
-<li><strong>&ldquo;Request body filter me padh liya, controller phir bhi padh lega.&rdquo;</strong> Nahi. <code>getInputStream()</code> ek hi baar padhi ja sakti hai. Padhne ke baad controller ko <code>@RequestBody</code> me khaali ya error milta hai. <strong>Fix:</strong> <code>ContentCachingRequestWrapper</code> se wrap karo aur usko <code>chain.doFilter</code> me aage pass karo.</li>
-<li><strong>&ldquo;<code>postHandle</code> me response time log kar lete hain.&rdquo;</strong> Exception wali requests pe <code>postHandle</code> chalta hi nahi &mdash; matlab tere metrics se exactly wo requests gone hain jo matter karti hain. <strong>Fix:</strong> <code>afterCompletion</code>.</li>
-<li><strong>&ldquo;<code>preHandle</code> se <code>false</code> return kar diya, response apne aap ban jaayega.&rdquo;</strong> Nahi banta. <code>false</code> ka matlab sirf &ldquo;aage mat badho&rdquo;. Tune response nahi likha to client ko khaali 200 milta hai. <strong>Fix:</strong> <code>false</code> se pehle status aur body khud likho.</li>
-<li><strong>&ldquo;<code>ThreadLocal</code> / MDC set kar diya, bas.&rdquo;</strong> Thread pool se thread dobara use hoti hai. Clear nahi kiya to agli request ka log doosre user ki correlation id ke saath aayega. <strong>Fix:</strong> hamesha <code>finally</code> me clear karo.</li>
-<li><strong>&ldquo;Interceptor <code>@RestController</code> ke exception handler se pehle chalega.&rdquo;</strong> Ulta hai. <code>@ExceptionHandler</code> pehle chalta hai aur response bana deta hai; uske baad <code>afterCompletion</code> ko exception milta hai. Isliye tu <code>afterCompletion</code> se response status badal nahi sakta &mdash; wo likha ja chuka hota hai.</li>
-<li><strong>&ldquo;Filter se authentication karte hain, simple hai.&rdquo;</strong> Spring Security apni poori filter chain already deti hai. Apna auth filter uske saath lagane se order ke bugs aate hain. <strong>Fix:</strong> Security use karo to uske andar custom filter add karo, parallel me nahi.</li>
-<li><strong>&ldquo;Interceptor static files pe bhi chalega.&rdquo;</strong> Nahi &mdash; wahan handler mapping alag hai, aur aksar interceptor skip ho jaata hai. Har cheez pe chahiye to filter use karo.</li>
+<li><strong>&ldquo;I read the body in a filter, the controller can still read it.&rdquo;</strong> It cannot. <code>getInputStream()</code> can be read once. After that <code>@RequestBody</code> is empty or fails. <strong>Fix:</strong> wrap it in a <code>ContentCachingRequestWrapper</code> and pass that wrapper down <code>chain.doFilter</code>.</li>
+<li><strong>&ldquo;I'll log response time in <code>postHandle</code>.&rdquo;</strong> It does not run when there is an exception &mdash; so exactly the requests that matter are missing from your metrics. <strong>Fix:</strong> <code>afterCompletion</code>.</li>
+<li><strong>&ldquo;Returning <code>false</code> from <code>preHandle</code> builds the response.&rdquo;</strong> It does not. <code>false</code> only means &ldquo;stop here&rdquo;. If you wrote nothing, the client gets an empty 200. <strong>Fix:</strong> write the status and body yourself before returning <code>false</code>.</li>
+<li><strong>&ldquo;I set the <code>ThreadLocal</code>, done.&rdquo;</strong> Threads are reused from a pool. Without a clear, the next request logs under someone else's correlation id. <strong>Fix:</strong> always clear in a <code>finally</code>.</li>
+<li><strong>&ldquo;The interceptor runs before <code>@RestController</code>'s exception handler.&rdquo;</strong> The other way round. <code>@ExceptionHandler</code> runs first and builds the response; <code>afterCompletion</code> gets the exception afterwards. So you cannot change the status from <code>afterCompletion</code> &mdash; it has already been written.</li>
+<li><strong>&ldquo;I'll do authentication in a filter, it's simple.&rdquo;</strong> Spring Security already gives you a whole filter chain. Adding your own alongside it creates ordering bugs. <strong>Fix:</strong> if you use Security, add your filter inside its chain, not next to it.</li>
+<li><strong>&ldquo;The interceptor will run on static files too.&rdquo;</strong> It will not &mdash; those use a different handler mapping and often skip interceptors. If you need it everywhere, use a filter.</li>
 </ul>
 
 <!-- section: cost -->
-<p>Numbers example ke liye hain, benchmark nahi.</p>
+<p>These numbers are made up for the example, not benchmarks.</p>
 
 <ul>
-<li><strong>Dono lagbhag free hain.</strong> Ek filter = ek extra method call. Ek interceptor = ek list me ek entry. Microseconds ka hissa.</li>
-<li><strong>Jahan cost aata hai: body buffering.</strong> <code>ContentCachingRequestWrapper</code> poori body memory me rakhta hai. 2&nbsp;MB upload &times; 100 concurrent = 200&nbsp;MB. Bina size limit ke ye OOM ka raasta hai.</li>
-<li><strong>Dusri jagah: har request pe DB call.</strong> Ek interceptor jo har call pe user ka role DB se laata hai, tera DB QPS double kar deta hai. Cache karo, ya token me claim rakho.</li>
-<li><strong>Logging ka cost asli hai.</strong> Har request ki poori body log karna disk aur log-pipeline cost hai, aur aksar PII leak bhi. Sirf metadata log karo.</li>
-<li><strong>Chain ki length matter nahi karti.</strong> 20 filters bhi theek hain. Problem har filter ke andar ka kaam hai, unka count nahi.</li>
+<li><strong>Both are nearly free.</strong> One filter is one extra method call. One interceptor is one entry in a list. A fraction of a microsecond.</li>
+<li><strong>Where cost appears: body buffering.</strong> <code>ContentCachingRequestWrapper</code> holds the whole body in memory. A 2&nbsp;MB upload times 100 concurrent is 200&nbsp;MB. Without a size limit that is a path to an out-of-memory error.</li>
+<li><strong>The other place: a database call per request.</strong> An interceptor that loads a user's role from the database on every call doubles your database QPS. Cache it, or put the claim in the token.</li>
+<li><strong>Logging costs are real.</strong> Logging full request bodies costs disk and log pipeline, and usually leaks PII. Log metadata only.</li>
+<li><strong>Chain length does not matter.</strong> Twenty filters is fine. The problem is the work inside each one, not how many there are.</li>
 </ul>
 
 <!-- section: whenToUse -->
 <div class="table-wrap"><table>
-<tr><th>Kaam</th><th>Use</th><th>Kyun</th></tr>
-<tr><td>Correlation id, MDC setup</td><td>Filter</td><td>Error path ko bhi cover karta hai</td></tr>
-<tr><td>Request/response body padhna ya badalna</td><td>Filter + wrapper</td><td>Raw stream sirf yahan hai</td></tr>
-<tr><td>CORS, gzip, security headers</td><td>Filter</td><td>Routing se pehle lagna chahiye</td></tr>
-<tr><td>Authentication</td><td>Spring Security ki filter chain</td><td>Pehle hi bani hui hai; usme add karo</td></tr>
-<tr><td>Per-endpoint authorization (custom annotation)</td><td>Interceptor</td><td>Method ki annotation padh sakta hai</td></tr>
-<tr><td>Rate limit per endpoint</td><td>Interceptor</td><td>Handler pata hai, to key banani aasaan</td></tr>
-<tr><td>Controller ka apna timing</td><td>Interceptor (<code>afterCompletion</code>)</td><td>Isme filter chain ka time nahi aata</td></tr>
-<tr><td>Method arguments pe kuch karna</td><td>AOP aspect</td><td>Dono me arguments dikhte hi nahi</td></tr>
-<tr><td>Ek hi controller pe chhota check</td><td>Seedha controller me likho</td><td>Ek jagah ke liye poora infrastructure mat banao</td></tr>
+<tr><th>Job</th><th>Use</th><th>Why</th></tr>
+<tr><td>Correlation id, MDC setup</td><td>Filter</td><td>It covers the error path too</td></tr>
+<tr><td>Reading or changing the body</td><td>Filter plus a wrapper</td><td>The raw stream is only there</td></tr>
+<tr><td>CORS, gzip, security headers</td><td>Filter</td><td>They must apply before routing</td></tr>
+<tr><td>Authentication</td><td>Spring Security's filter chain</td><td>It already exists; add to it</td></tr>
+<tr><td>Per-endpoint authorization with a custom annotation</td><td>Interceptor</td><td>It can read the method's annotation</td></tr>
+<tr><td>Per-endpoint rate limiting</td><td>Interceptor</td><td>It knows the handler, so the key is easy</td></tr>
+<tr><td>Timing the controller itself</td><td>Interceptor, in <code>afterCompletion</code></td><td>It excludes the filter chain's time</td></tr>
+<tr><td>Doing something with method arguments</td><td>An AOP aspect</td><td>Neither of the others can see them</td></tr>
+<tr><td>A small check on one controller</td><td>Write it in the controller</td><td>Don't build infrastructure for one place</td></tr>
 </table></div>
 
-<p><a href="spring-boot-request.html">Spring Boot ek request kaise serve karta hai</a> poora raasta dikhata hai; ye topic uske do hooks pe focus karta hai.</p>
+<p><a href="spring-boot-request.html">How Spring Boot serves a request</a> shows the whole path; this topic zooms in on two of its hooks.</p>
 
 <!-- section: interview -->
-<p><strong>Jaise poochha jaata hai:</strong> &ldquo;What is the difference between a Filter and an Interceptor?&rdquo; Uske saath aksar &ldquo;What is the <code>DispatcherServlet</code>?&rdquo; bhi aata hai.</p>
+<p><strong>How it is asked:</strong> &ldquo;What is the difference between a Filter and an Interceptor?&rdquo; often followed by &ldquo;What is the <code>DispatcherServlet</code>?&rdquo;</p>
 
-<p><strong>30-second jawab:</strong> &ldquo;Filter Servlet spec ka hai, Spring ka nahi. Wo <code>DispatcherServlet</code> ke bahar chalta hai, to usko har request dikhti hai &mdash; static files aur error pages bhi &mdash; aur usko raw request aur response stream milta hai, jo wo wrap karke badal sakta hai. Par usko ye nahi pata ki kaunsa controller chalega. Interceptor Spring MVC ka hai aur <code>DispatcherServlet</code> ke andar chalta hai, handler resolve hone ke baad. Isliye usko handler method milta hai aur wo uski annotations padh sakta hai. Usme teen hooks hain: <code>preHandle</code>, <code>postHandle</code> aur <code>afterCompletion</code>. Rule of thumb: HTTP level ka kaam filter me, controller se juda kaam interceptor me.&rdquo;</p>
+<p><strong>The 30-second answer:</strong> &ldquo;A Filter is from the Servlet spec, not Spring. It runs outside <code>DispatcherServlet</code>, so it sees every request &mdash; static files and error pages included &mdash; and it gets the raw request and response streams, which it can wrap and change. But it does not know which controller will run. An Interceptor is Spring MVC's, and runs inside <code>DispatcherServlet</code> after the handler is resolved. So it gets the handler method and can read its annotations. It has three hooks: <code>preHandle</code>, <code>postHandle</code> and <code>afterCompletion</code>. Rule of thumb: HTTP-level work in a filter, controller-related work in an interceptor.&rdquo;</p>
 
-<p><strong>Follow-up jo aage aate hain:</strong></p>
+<p><strong>Follow-ups that come next:</strong></p>
 <ul>
-<li>&ldquo;<code>postHandle</code> kab nahi chalta?&rdquo; &mdash; Jab controller exception phenke. <code>afterCompletion</code> tab bhi chalta hai.</li>
-<li>&ldquo;Request body dono jagah padh sakte ho?&rdquo; &mdash; Filter me, aur sirf wrapper ke saath, warna controller ko khaali body milti hai.</li>
-<li>&ldquo;Where does Spring Security sit?&rdquo; &mdash; Filter level pe, ek <code>FilterChainProxy</code> ke roop me. Isiliye auth fail hone pe interceptor chalta hi nahi.</li>
-<li>&ldquo;How would you control the order?&rdquo; &mdash; Filters me <code>@Order</code> / <code>FilterRegistrationBean</code>; interceptors me registration ka order.</li>
-<li>&ldquo;Why not use an aspect?&rdquo; &mdash; Aspect ko HTTP nahi dikhta, par arguments dikhte hain. Teeno alag layer hain.</li>
-<li>&ldquo;How would you write a filter that rejects a request?&rdquo; &mdash; <code>chain.doFilter</code> call hi mat karo, aur response pe status khud likho.</li>
+<li>&ldquo;When does <code>postHandle</code> not run?&rdquo; &mdash; When the controller throws. <code>afterCompletion</code> still does.</li>
+<li>&ldquo;Can you read the body in both?&rdquo; &mdash; In a filter, and only with a wrapper, or the controller gets an empty body.</li>
+<li>&ldquo;Where does Spring Security sit?&rdquo; &mdash; At the filter level, as a <code>FilterChainProxy</code>. That is why a failed auth means the interceptor never runs.</li>
+<li>&ldquo;How do you control the order?&rdquo; &mdash; <code>@Order</code> or <code>FilterRegistrationBean</code> for filters; registration order for interceptors.</li>
+<li>&ldquo;Why not an aspect?&rdquo; &mdash; An aspect cannot see HTTP, but it can see arguments. Three different layers.</li>
+<li>&ldquo;How would you write a filter that rejects a request?&rdquo; &mdash; Simply do not call <code>chain.doFilter</code>, and write the status yourself.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Filter Servlet spec ka hai aur <code>DispatcherServlet</code> ke bahar chalta hai; Interceptor Spring MVC ka hai aur uske andar.</li>
-<li>Filter ko har request dikhti hai &mdash; static files, 404, error pages bhi. Interceptor sirf tab chalta hai jab handler mila ho.</li>
-<li>Interceptor ko handler method milta hai, to wo uski annotations padh sakta hai. Filter ko sirf URL pata hai.</li>
-<li>Filter me ek method hai, <code>doFilter</code>, aur <code>chain.doFilter()</code> ke dono taraf tera code chalta hai.</li>
-<li>Interceptor me teen hooks hain: <code>preHandle</code>, <code>postHandle</code>, <code>afterCompletion</code>.</li>
-<li>Controller exception phenke to <code>postHandle</code> skip ho jaata hai; <code>afterCompletion</code> hamesha chalta hai aur exception deta hai.</li>
-<li><code>preHandle</code> se <code>false</code> return karna sirf aage badhna rokta hai &mdash; response khud likhna padta hai.</li>
-<li>Request body sirf ek baar padhi ja sakti hai; filter me padhni ho to <code>ContentCachingRequestWrapper</code> se wrap karo.</li>
-<li>MDC ya <code>ThreadLocal</code> hamesha <code>finally</code> me clear karo, kyunki thread pool se thread reuse hoti hai.</li>
-<li>Spring Security poori tarah filter level pe hai, isliye auth fail hone pe interceptor chalta hi nahi.</li>
-<li>Rule of thumb: HTTP ka kaam filter me, controller se juda kaam interceptor me, method arguments ka kaam AOP aspect me.</li>
+<li>A Filter is from the Servlet spec and runs outside <code>DispatcherServlet</code>; an Interceptor is Spring MVC's and runs inside it.</li>
+<li>A filter sees every request &mdash; static files, 404s, error pages. An interceptor only runs when a handler was found.</li>
+<li>An interceptor gets the handler method, so it can read its annotations. A filter only knows the URL.</li>
+<li>A filter has one method, <code>doFilter</code>, with your code on both sides of <code>chain.doFilter()</code>.</li>
+<li>An interceptor has three hooks: <code>preHandle</code>, <code>postHandle</code> and <code>afterCompletion</code>.</li>
+<li>If the controller throws, <code>postHandle</code> is skipped; <code>afterCompletion</code> always runs and receives the exception.</li>
+<li>Returning <code>false</code> from <code>preHandle</code> only stops the request &mdash; you still have to write the response yourself.</li>
+<li>The request body can be read once; to read it in a filter, wrap it in a <code>ContentCachingRequestWrapper</code>.</li>
+<li>Always clear MDC or <code>ThreadLocal</code> in a <code>finally</code>, because threads are reused from a pool.</li>
+<li>Spring Security lives entirely at the filter level, so a failed auth means the interceptor never runs.</li>
+<li>Rule of thumb: HTTP work in a filter, controller work in an interceptor, argument work in an AOP aspect.</li>
 </ul>
+

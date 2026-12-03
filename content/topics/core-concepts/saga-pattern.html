@@ -1,6 +1,6 @@
 <!--
 title: Saga Pattern and Two-Phase Commit (2PC)
-summary: Ek business action ko poora karne ke do tareeke, jab wo kai databases ya services ka data badalta ho: 2PC use all-or-nothing banata hai, saga steps ek-ek karke chalata hai aur kuch fail hone pe unhe undo kar deta hai.
+summary: Two ways to complete one business action that changes data in several databases or services: 2PC makes it all-or-nothing, a saga runs steps one by one and undoes them if something fails.
 category: Distributed transactions
 order: 30
 related: database-sharding
@@ -8,37 +8,37 @@ tags: concept/Distributed Transactions, concept/Microservices, concept/Consisten
 -->
 
 <!-- section: what -->
-<p>Kabhi-kabhi ek user action ko <strong>ek se zyada database</strong> me data badalna padta hai. Order place karna matlab order banana, payment lena aur stock reserve karna &mdash; aur in teeno me se har ek alag service me baitha hai, apne alag database ke saath.</p>
-<p>Tu chahta hai ki ye sab ek unit ki tarah behave kare: ya poora, ya bilkul nahi. Isi ko <strong>distributed transaction</strong> kehte hain, aur wahan pahunchne ke do raaste hain.</p>
+<p>Sometimes one user action has to change data in <strong>more than one database</strong>. Placing an order creates the order, takes payment and reserves stock, and each of those lives in a different service with its own database.</p>
+<p>You want it to behave like one unit: all of it, or none of it. That is a <strong>distributed transaction</strong>, and there are two ways to get there.</p>
 <ul>
-<li><strong>Two-Phase Commit (2PC)</strong>: ek coordinator har database se poochta hai “commit kar sakte ho?”. <em>Sab</em> haan bolein tabhi wo kehta hai “ab commit karo”. Sach me all-or-nothing.</li>
-<li><strong>Saga</strong>: steps ek-ek karke chalao, har step turant commit ho jaata hai. Koi baad wala step fail ho jaaye to <strong>compensating actions</strong> chala ke pehle wale steps undo karo &mdash; payment refund, stock release.</li>
+<li><strong>Two-Phase Commit (2PC)</strong>: a coordinator asks every database “can you commit?”. Only if <em>all</em> say yes does it say “commit now”. Truly all-or-nothing.</li>
+<li><strong>Saga</strong>: run the steps one by one, each committing immediately. If a later step fails, run <strong>compensating actions</strong> to undo the earlier ones — refund the payment, release the stock.</li>
 </ul>
-<p class="note">One-line version: 2PC = “pehle sab agree karein, phir sab saath me commit karein”. Saga = “step by step commit karo, aur kuch bigde to saaf kar do”.</p>
+<p class="note">One-line version: 2PC = “everyone agrees first, then everyone commits together”. Saga = “commit step by step, and clean up if something goes wrong”.</p>
 
 <!-- section: why -->
-<p>Bina kisi plan ke tu services ko ek-ek karke call karta hai aur dua karta hai. Order ban gaya ✔, ₹2,000 charge ho gaye ✔, inventory bolta hai “out of stock” ✘. Ab customer ne us cheez ke paise de diye hain jo tu bhej hi nahi sakta, aur kisi insaan ko ye dhoondh ke theek karna padega.</p>
-<p>Dono approaches isse bachati hain, par waada dono ka alag hai:</p>
+<p>Without a plan you call the services in order and hope. Order created ✔, ₹2,000 charged ✔, inventory says “out of stock” ✘. The customer has now paid for something you can’t ship, and a human has to find it and fix it.</p>
+<p>Both approaches prevent that, but they promise different things:</p>
 <ul>
-<li><strong>2PC</strong> waada karta hai ki aadha-adhoora state kisi ko dikhega hi nahi. Cost ye hai ki network calls ke beech locks pakde rehte hain, aur coordinator atak gaya to sab jam jaate hain.</li>
-<li><strong>Saga</strong> waada karta hai ki system <em>aakhir me</em> sahi ho jaayega. Cost ye hai ki aadha-adhoora state asli hai aur sabko dikhta hai, aur undo tujhe khud likhna padta hai.</li>
+<li><strong>2PC</strong> promises nobody ever sees the half-done state. It pays with locks held across network calls, and a stuck coordinator freezes everyone.</li>
+<li><strong>A saga</strong> promises the system <em>ends up</em> correct. It pays by letting the half-done state be real and visible, and you write the undo yourself.</li>
 </ul>
-<p>Toh sawaal ye hai: tujhe har pal all-or-nothing chahiye, ya “aakhir me sahi ho jaaye” kaafi hai? Services ke beech wale business workflows me aam taur pe kaafi hota hai, isiliye microservices me sagas jeet gaye.</p>
+<p>So the question is: do you need all-or-nothing at every instant, or is “correct in the end” enough? For business workflows across services it is usually enough, which is why sagas won in microservices.</p>
 
 <!-- section: realWorld -->
-<p><strong>2PC ek shaadi hai.</strong> Pandit ji coordinator hain, dulha-dulhan participants. Phase one me dono se poocha jaata hai “kabool hai?” &mdash; aur ek baar haan bol di to tu peeche nahi hat sakta. Phase two me, dono ne haan boli tabhi pandit ji shaadi pakki karte hain.</p>
-<p>Ab pandit ji do phases ke beech me behosh ho jaate hain. Koi utth ke ja nahi sakta, kyunki sabne haan bol di hai. Koi khud ko shaadi-shuda bhi declare nahi kar sakta, kyunki decide sirf pandit ji karte hain. Sab bas wait karte rehte hain. Yahi 2PC ki mashhoor kamzori hai: <strong>blocking</strong>.</p>
-<p><strong>Saga ek trip book karna hai</strong>, teen alag companies se, jo aapas me kabhi coordinate nahi karengi. Flight ✔, hotel ✔, car ek bhi nahi bachi ✘. Toh tu pehle hotel cancel karta hai, phir flight. Dhyaan de: wo seat aur wo room tune sach me kuch der ke liye rok rakhe the, cancel karna “ye kabhi hua hi nahi” wali baat nahi hai (airline apni fee kaat leti hai), aur unki line busy ho to tu tab tak try karta rehta hai jab tak cancellation ho na jaaye.</p>
+<p><strong>2PC is a wedding.</strong> The officiant is the coordinator, the couple are the participants. Phase one, each is asked “do you take…?” — and once you say “I do”, you can’t walk away. Phase two, only if both said yes, the officiant pronounces them married.</p>
+<p>Now the officiant faints between the two phases. Nobody can leave, because they promised. Nobody can declare themselves married, because only the officiant decides. They wait. That is 2PC’s famous weakness: <strong>blocking</strong>.</p>
+<p><strong>A saga is booking a trip</strong> from three companies that will never coordinate with each other. Flight ✔, hotel ✔, no cars left ✘. So you cancel the hotel, then the flight. Notice that you really did hold that seat and that room for a while, that cancelling isn’t “it never happened” (the airline keeps a fee), and that if their line is busy you keep trying until the cancellation goes through.</p>
 
 <!-- section: software -->
-<p><strong>Do PostgreSQL databases ke beech 2PC</strong>, A ke ek account se B ke ek account me ₹500 bhejna. Tera app hi coordinator hai.</p>
+<p><strong>2PC between two PostgreSQL databases</strong>, moving ₹500 from an account in A to one in B. Your app is the coordinator.</p>
 <pre><code>// transfer-2pc.ts (simplified)
 -- on each database, after doing its half of the work:
 PREPARE TRANSACTION 'tx-a';     -- phase 1: vote yes, hold the locks
 -- app saves its COMMIT decision durably, then:
 COMMIT PREPARED 'tx-a';         -- phase 2</code></pre>
-<p><code>PREPARE TRANSACTION</code> ke baad changes disk pe to aa jaate hain par dikhte nahi, aur rows <strong>locked</strong> padi rehti hain. Agar tera app yahin mar gaya, to wo prepared transactions PostgreSQL ke andar locks pakde baithe rehte hain jab tak koi recovery job unhe khatam na kare &mdash; <code>pg_prepared_xacts</code> pe nazar rakh. Ye by default off hai (<code>max_prepared_transactions = 0</code>).</p>
-<p><strong>Usi order ke liye ek saga</strong>, orchestrated: ek hi jagah steps chalati hai aur jaanti hai ki har step ko undo kaise karna hai.</p>
+<p>After <code>PREPARE TRANSACTION</code> the changes are on disk but invisible, and the rows stay <strong>locked</strong>. If your app dies here, those prepared transactions sit in PostgreSQL holding locks until a recovery job finishes them — watch <code>pg_prepared_xacts</code>. It is off by default (<code>max_prepared_transactions = 0</code>).</p>
+<p><strong>A saga for the same order</strong>, orchestrated: one place runs the steps and knows how to undo each one.</p>
 <pre><code>// place-order.saga.ts (simplified)
 const steps = [
   { run: ctx =&gt; orders.create(ctx.id, 'PENDING'),
@@ -56,22 +56,22 @@ for (const step of steps) {
     return { status: 'FAILED' };
   }
 }</code></pre>
-<p>Ye order kyun? Stock release karna cheap undo hai. Paise refund karna nahi. Expensive undo sabse aakhir me jaata hai, jab cheap checks pehle hi pass ho chuke hon.</p>
-<p class="note">Is sketch me progress ek chalte hue function ke andar padi hai, toh crash hote hi chali jaati hai. Asli systems saga state database me rakhte hain, ya <strong>Temporal</strong>, <strong>Camunda</strong> ya <strong>AWS Step Functions</strong> jaisa workflow engine use karte hain.</p>
+<p>Why that order? Releasing stock is cheap to undo. Refunding money is not. The expensive undo goes last, after the cheap checks pass.</p>
+<p class="note">This sketch holds progress in a running function, so a crash loses it. Real systems store saga state in a database, or use a workflow engine like <strong>Temporal</strong>, <strong>Camunda</strong> or <strong>AWS Step Functions</strong>.</p>
 
 <!-- section: internals -->
-<p><strong>2PC.</strong> Ek coordinator decide karta hai, participants kaam karte hain.</p>
+<p><strong>2PC.</strong> One coordinator decides, the participants do the work.</p>
 <ol>
-<li>Coordinator sabko “prepare” bhejta hai.</li>
-<li>Har participant apna kaam karta hai, use disk pe flush karta hai, rows lock karta hai, aur vote deta hai &mdash; <strong>YES</strong> (“crash ho jaun tab bhi commit kar sakta hoon”) ya <strong>NO</strong>.</li>
-<li>Sabne haan boli? Coordinator apne log me COMMIT likhta hai. <em>Wahi write asli decision hai.</em></li>
-<li>Sab commit karte hain aur locks chhod dete hain. Ek bhi NO, ya ek bhi chuppi, sabko abort kara deti hai.</li>
+<li>Coordinator sends “prepare” to everyone.</li>
+<li>Each does the work, flushes it to disk, locks the rows, and votes <strong>YES</strong> (“I can commit even if I crash”) or <strong>NO</strong>.</li>
+<li>All yes? The coordinator writes COMMIT to its own log. <em>That write is the decision.</em></li>
+<li>Everyone commits and releases locks. One NO, or one silence, aborts all.</li>
 </ol>
 
 <div class="diagram">
-<svg viewBox="0 0 640 270" role="img" aria-label="Two-phase commit: pehle prepare aur vote, phir commit">
+<svg viewBox="0 0 640 270" role="img" aria-label="Two-phase commit: prepare and vote, then commit">
 <defs><marker id="ah-2pc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
-<rect x="20" y="105" width="140" height="56" rx="8" class="box hi"/><text x="90" y="129" text-anchor="middle" class="lbl">Coordinator</text><text x="90" y="147" text-anchor="middle" class="sub">faisla karta hai</text>
+<rect x="20" y="105" width="140" height="56" rx="8" class="box hi"/><text x="90" y="129" text-anchor="middle" class="lbl">Coordinator</text><text x="90" y="147" text-anchor="middle" class="sub">decides</text>
 <rect x="460" y="30" width="160" height="56" rx="8" class="box"/><text x="540" y="54" text-anchor="middle" class="lbl">Database A</text><text x="540" y="72" text-anchor="middle" class="sub">participant</text>
 <rect x="460" y="180" width="160" height="56" rx="8" class="box"/><text x="540" y="204" text-anchor="middle" class="lbl">Database B</text><text x="540" y="222" text-anchor="middle" class="sub">participant</text>
 <line x1="160" y1="115" x2="458" y2="50" class="arr" marker-end="url(#ah-2pc)"/>
@@ -83,139 +83,139 @@ for (const step of steps) {
 <text x="250" y="198" class="sub">1. prepare?</text>
 <text x="300" y="170" class="sub">2. vote YES</text>
 <text x="20" y="200" class="lbl">3. log COMMIT</text>
-<text x="20" y="218" class="sub">4. sabko commit bhejo</text>
-<text x="320" y="262" text-anchor="middle" class="sub">YES vote aur decision sunne ke beech, har database apni rows locked rakhta hai.</text>
+<text x="20" y="218" class="sub">4. send commit to all</text>
+<text x="320" y="262" text-anchor="middle" class="sub">Between voting YES and hearing the decision, each database keeps its rows locked.</text>
 </svg>
 </div>
 
 <div class="table-wrap"><table>
-<tr><th>Failure</th><th>Kya hota hai</th></tr>
-<tr><td>Koi participant NO bolta hai, ya vote karne se pehle crash ho jaata hai</td><td>Coordinator sabko abort kara deta hai. Safe.</td></tr>
-<tr><td>Koi participant YES bolne ke baad crash hota hai</td><td>Restart pe wo coordinator se poochta hai ki decide kya hua. Akele decide karna allowed nahi hai.</td></tr>
-<tr><td>Coordinator COMMIT log karne ke baad crash hota hai</td><td>Restart pe apna log padhta hai aur dobara “commit” bhej deta hai. Participants tab tak wait karte hain.</td></tr>
-<tr><td>Coordinator votes ke baad, decide karne se pehle crash hota hai</td><td><strong>Yahi bura case hai.</strong> Participants abort nahi kar sakte (ho sakta hai usne commit decide kiya ho) aur commit bhi nahi kar sakte (ho sakta hai abort decide kiya ho). Wo <strong>blocked</strong> baithe rehte hain, locks pakde hue.</td></tr>
+<tr><th>Failure</th><th>What happens</th></tr>
+<tr><td>A participant votes NO, or crashes before voting</td><td>Coordinator aborts everyone. Safe.</td></tr>
+<tr><td>A participant crashes after voting YES</td><td>On restart it asks the coordinator what was decided. It must not decide alone.</td></tr>
+<tr><td>Coordinator crashes after logging COMMIT</td><td>On restart it reads its log and resends “commit”. Participants wait.</td></tr>
+<tr><td>Coordinator crashes after the votes, before deciding</td><td><strong>The bad case.</strong> Participants can’t abort (it may have decided commit) and can’t commit (it may have decided abort). They sit <strong>blocked</strong>, holding locks.</td></tr>
 </table></div>
-<p>Yahi aakhri row wajah hai ki 2PC ko blocking protocol kehte hain. Safe wo hamesha rehta hai. Bas aage badhna band kar deta hai.</p>
+<p>That last row is why 2PC is called a blocking protocol. It is always safe. It just stops making progress.</p>
 
-<p><strong>Ek saga</strong> aage chalta hai, aur fail hone pe ulta peeche:</p>
+<p><strong>A saga</strong> runs forward and, on failure, backward:</p>
 
 <div class="diagram">
-<svg viewBox="0 0 640 260" role="img" aria-label="Saga ke steps aage chalte hain aur compensation ulti taraf chalta hai">
+<svg viewBox="0 0 640 260" role="img" aria-label="Saga steps forward and compensation backward">
 <defs>
 <marker id="ah-sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
 <marker id="ah-sg2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker>
 </defs>
-<text x="20" y="30" class="sub">Forward steps (har ek local transaction jo turant commit karta hai)</text>
-<rect x="20" y="45" width="130" height="54" rx="8" class="box"/><text x="85" y="68" text-anchor="middle" class="lbl">Order banao</text><text x="85" y="86" text-anchor="middle" class="sub">PENDING</text>
-<rect x="180" y="45" width="130" height="54" rx="8" class="box"/><text x="245" y="68" text-anchor="middle" class="lbl">Stock reserve</text><text x="245" y="86" text-anchor="middle" class="sub">Inventory</text>
-<rect x="340" y="45" width="130" height="54" rx="8" class="box warn"/><text x="405" y="68" text-anchor="middle" class="lbl">Payment charge</text><text x="405" y="86" text-anchor="middle" class="sub">✘ declined</text>
-<rect x="500" y="45" width="120" height="54" rx="8" class="box faintbox"/><text x="560" y="76" text-anchor="middle" class="sub">Order confirm</text>
+<text x="20" y="30" class="sub">Forward steps (each one is a local transaction that commits immediately)</text>
+<rect x="20" y="45" width="130" height="54" rx="8" class="box"/><text x="85" y="68" text-anchor="middle" class="lbl">Create order</text><text x="85" y="86" text-anchor="middle" class="sub">PENDING</text>
+<rect x="180" y="45" width="130" height="54" rx="8" class="box"/><text x="245" y="68" text-anchor="middle" class="lbl">Reserve stock</text><text x="245" y="86" text-anchor="middle" class="sub">Inventory</text>
+<rect x="340" y="45" width="130" height="54" rx="8" class="box warn"/><text x="405" y="68" text-anchor="middle" class="lbl">Charge payment</text><text x="405" y="86" text-anchor="middle" class="sub">✘ declined</text>
+<rect x="500" y="45" width="120" height="54" rx="8" class="box faintbox"/><text x="560" y="76" text-anchor="middle" class="sub">Confirm order</text>
 <line x1="150" y1="72" x2="178" y2="72" class="arr" marker-end="url(#ah-sg)"/>
 <line x1="310" y1="72" x2="338" y2="72" class="arr" marker-end="url(#ah-sg)"/>
 <line x1="470" y1="72" x2="498" y2="72" class="arr faint" marker-end="url(#ah-sg)"/>
-<text x="20" y="160" class="sub">Compensations (ulte order mein, jo steps pure ho chuke)</text>
-<rect x="20" y="175" width="130" height="54" rx="8" class="box"/><text x="85" y="198" text-anchor="middle" class="lbl">Order cancel</text><text x="85" y="216" text-anchor="middle" class="sub">CANCELLED</text>
-<rect x="180" y="175" width="130" height="54" rx="8" class="box"/><text x="245" y="198" text-anchor="middle" class="lbl">Stock release</text><text x="245" y="216" text-anchor="middle" class="sub">Inventory</text>
+<text x="20" y="160" class="sub">Compensations (run in reverse, for the steps that finished)</text>
+<rect x="20" y="175" width="130" height="54" rx="8" class="box"/><text x="85" y="198" text-anchor="middle" class="lbl">Cancel order</text><text x="85" y="216" text-anchor="middle" class="sub">CANCELLED</text>
+<rect x="180" y="175" width="130" height="54" rx="8" class="box"/><text x="245" y="198" text-anchor="middle" class="lbl">Release stock</text><text x="245" y="216" text-anchor="middle" class="sub">Inventory</text>
 <line x1="405" y1="99" x2="312" y2="190" class="arr warnline" marker-end="url(#ah-sg2)"/>
 <line x1="180" y1="202" x2="152" y2="202" class="arr warnline" marker-end="url(#ah-sg2)"/>
 </svg>
 </div>
 
-<p><strong>Outbox problem.</strong> Har step apna database update karta hai <em>aur</em> ek message bhejta hai. Commit ho gaya par message na gaya, to saga wahin atak jaata hai; message chala gaya par commit nahi hua, to doosre us cheez pe react karte hain jo hui hi nahi. Fix ye hai: message ko <em>usi</em> transaction me ek <code>outbox</code> table me likho, aur ek relay use publish kare.</p>
+<p><strong>The outbox problem.</strong> Each step updates its database <em>and</em> sends a message. Commit without the message and the saga stalls; send without committing and others react to something that never happened. The fix: write the message into an <code>outbox</code> table in the <em>same</em> transaction, and let a relay publish it.</p>
 <pre><code>BEGIN;
   UPDATE stock SET reserved = reserved + 2 WHERE sku = 'SKU-1';
   INSERT INTO outbox (id, topic, payload)
   VALUES (gen_random_uuid(), 'stock.reserved', '{"orderId":"o-42"}');
 COMMIT;</code></pre>
-<p>Relay ek row ko do baar bhi publish kar sakta hai, isliye consumers ka <strong>idempotent</strong> hona zaroori hai: handle kiye hue message ids store karo aur repeat skip kar do.</p>
+<p>The relay can publish a row twice, so consumers must be <strong>idempotent</strong>: store handled message ids and skip repeats.</p>
 
 <!-- section: types -->
 <div class="table-wrap"><table>
 <tr><th></th><th>2PC</th><th>Saga</th></tr>
-<tr><td>Idea</td><td>Vote karo, phir sab saath me commit</td><td>Step by step commit, fail hone pe undo</td></tr>
-<tr><td>Consistency</td><td>Strong, har pal</td><td>Eventual, jab steps ya undos khatam ho jaayein</td></tr>
-<tr><td>Isolation</td><td>Haan</td><td>Nahi. Aadha-adhoora kaam dikhta hai</td></tr>
-<tr><td>Systems ke beech locks</td><td>Prepare se decision tak pakde rehte hain</td><td>Kuch nahi</td></tr>
-<tr><td>Sab participants ek saath up</td><td>Zaroori hai</td><td>Nahi. Steps queue me wait kar sakte hain</td></tr>
-<tr><td>External APIs</td><td>Nahi. Wo “prepare” kar hi nahi sakte</td><td>Haan</td></tr>
-<tr><td>Undo</td><td>Andar se milta hai</td><td>Compensations tu khud likhta hai</td></tr>
-<tr><td>Kahan fit hota hai</td><td>Ek distributed database ke andar</td><td>Services ke beech wale workflows</td></tr>
+<tr><td>Idea</td><td>Vote, then commit together</td><td>Commit step by step, undo on failure</td></tr>
+<tr><td>Consistency</td><td>Strong, at every moment</td><td>Eventual, once steps or undos finish</td></tr>
+<tr><td>Isolation</td><td>Yes</td><td>No. Half-done work is visible</td></tr>
+<tr><td>Cross-system locks</td><td>Held from prepare to decision</td><td>None</td></tr>
+<tr><td>All participants up at once</td><td>Required</td><td>No. Steps can wait in a queue</td></tr>
+<tr><td>External APIs</td><td>No. They can’t “prepare”</td><td>Yes</td></tr>
+<tr><td>Undo</td><td>Built in</td><td>You write compensations</td></tr>
+<tr><td>Fits</td><td>Inside a distributed database</td><td>Workflows across services</td></tr>
 </table></div>
 
-<h4>Saga ke do style</h4>
-<p><strong>Choreography</strong> me koi controller hota hi nahi: har service events pe react karti hai. <code>OrderCreated</code> → Inventory stock reserve karta hai → <code>StockReserved</code> publish karta hai → Payment charge karta hai. Loosely coupled, do-teen steps tak theek hai, par poora flow kahin likha hua nahi hota, toh “order 42 atka kahan hai?” ka jawab dena mushkil ho jaata hai.</p>
-<p><strong>Orchestration</strong> me ek component commands bhejta hai aur state apne paas rakhta hai. Timeouts, retries aur debugging aasaan ho jaate hain; cost ek aur service hai, durable state ke saath.</p>
-<p class="note">Distributed SQL databases (Spanner, CockroachDB) 2PC hi chalate hain, bas wahan har role ek consensus-replicated group hota hai. Isi se wo practical ban jaata hai &mdash; aur ye tujhe wo database use karne se milta hai, khud banane se nahi.</p>
+<h4>Two styles of saga</h4>
+<p><strong>Choreography</strong> has no controller: each service reacts to events. <code>OrderCreated</code> → Inventory reserves → publishes <code>StockReserved</code> → Payment charges. Loosely coupled, fine for two or three steps, but the flow isn’t written down anywhere, so “where is order 42 stuck?” is hard to answer.</p>
+<p><strong>Orchestration</strong> has one component sending commands and holding the state. Timeouts, retries and debugging get easy; the price is another service with durable state.</p>
+<p class="note">Distributed SQL databases (Spanner, CockroachDB) run 2PC where every role is a consensus-replicated group. That is what makes it practical — you get it by using the database, not by building it.</p>
 
 <!-- section: numbers -->
-<p><strong>2PC locks kitni der pakadta hai.</strong> Assumptions, sirf samajhne ke liye, ek hi data centre ke andar: ek network round trip karib 2 ms, aur ek disk flush karib 3 ms.</p>
+<p><strong>How long 2PC holds locks.</strong> Assumptions, illustrative, inside one data centre: a network round trip is about 2 ms and a disk flush about 3 ms.</p>
 <ul>
-<li>Prepare 2 + 3 = <strong>5 ms</strong>, decision log <strong>3 ms</strong>, commit round <strong>2 ms</strong>: ek row karib <strong>10 ms</strong> locked rehti hai, jabki locally ye 1–3 ms hota.</li>
-<li><em>Usi</em> row pe chalne wali transactions uske peeche line me lag jaati hain, toh ek hot row karib <strong>100 transactions/s</strong> pe hi ruk jaati hai. Regions ke beech ye single digits me aa jaata hai.</li>
-<li>Coordinator crash ho jaaye aur wapas aane me 2 minute lagein, to wo rows 2 minute tak locked padi rehti hain.</li>
+<li>Prepare 2 + 3 = <strong>5 ms</strong>, decision log <strong>3 ms</strong>, commit round <strong>2 ms</strong>: a row stays locked about <strong>10 ms</strong>, against 1–3 ms locally.</li>
+<li>Transactions on the <em>same</em> row queue behind that, so one hot row tops out near <strong>100 transactions/s</strong>. Across regions it falls to single digits.</li>
+<li>If the coordinator crashes and takes 2 minutes to return, those rows stay locked for 2 minutes.</li>
 </ul>
-<p><strong>Availability.</strong> 2PC ko sab ek saath up chahiye. Teen services, har ek 99.9% &mdash; sab ek saath up rehti hain karib 0.999³ ≈ <strong>99.7%</strong>, matlab saal ke karib 26 ghante aise jab ye action chal hi nahi sakta, ek akeli service ke 9 ghante ke muqable. Queue wala saga order le leta hai aur Payment wapas aane pe charge kar deta hai.</p>
-<p><strong>Compensations kitni baar chalti hain.</strong> Chaar steps, har ek 99.9%, 1,000 orders ek minute me: 0.999⁴ ≈ 0.996, toh <strong>0.4% kahin na kahin fail hoti hain</strong> &mdash; ek minute me 4 sagas, ek din me 5,700. Compensation koi edge case nahi hai. Temporary failures ko compensate karne se pehle retry karo, aur har saga ko ek deadline do.</p>
+<p><strong>Availability.</strong> 2PC needs everyone up at once. Three services at 99.9% each are all up about 0.999³ ≈ <strong>99.7%</strong> — roughly 26 hours a year when the action can’t run at all, against 9 hours for one service. A queue-based saga takes the order anyway and charges when Payment returns.</p>
+<p><strong>How often compensations run.</strong> Four steps at 99.9%, 1,000 orders a minute: 0.999⁴ ≈ 0.996, so <strong>0.4% fail somewhere</strong> — 4 sagas a minute, 5,700 a day. Compensation is not an edge case. Retry temporary failures before compensating, and give every saga a deadline.</p>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Isolation vs availability.</strong> 2PC beech wala state chhupa leta hai. Saga use dikha deta hai, par koi participant down ho tab bhi chalta rehta hai.</li>
-<li><strong>Locks vs compensations.</strong> 2PC network calls ke beech locks pakadta hai, toh contention hi uski limit ban jaati hai. Saga ek bhi lock nahi pakadta, par har undo tujhe khud likhna aur test karna padta hai.</li>
-<li><strong>Built-in undo vs asli duniya ka undo.</strong> Rollback exact hota hai. Compensation ek business action hai: refund me paise jaate hain, aur bheja hua email sirf correct kiya ja sakta hai, wapas nahi liya ja sakta.</li>
-<li><strong>Pahunch kitni hai.</strong> 2PC ko “prepare” chahiye, isliye payment gateways, brokers aur zyadatar SaaS APIs bahar ho jaate hain.</li>
-<li><strong>Debugging.</strong> Saga me correlation ids, stored state aur tracing pehle se chahiye, tabhi tu simple sawaalon ka jawab de paayega. Teams missing isolation ko <strong>semantic locks</strong> se patch bhi karti hain: ek <code>PENDING</code> status, jise baaki code respect karne pe raazi ho.</li>
+<li><strong>Isolation vs availability.</strong> 2PC hides the in-between state. A saga shows it, but keeps working when a participant is down.</li>
+<li><strong>Locks vs compensations.</strong> 2PC holds locks across network calls, so contention is the limit. A saga holds none, but you write and test every undo.</li>
+<li><strong>Built-in undo vs real-world undo.</strong> Rollback is exact. Compensation is a business action: a refund costs money, a sent email can only be corrected.</li>
+<li><strong>Reach.</strong> 2PC needs “prepare”, ruling out payment gateways, brokers and most SaaS APIs.</li>
+<li><strong>Debuggability.</strong> A saga needs correlation ids, stored state and tracing before you can answer simple questions. Teams also patch the missing isolation with <strong>semantic locks</strong>: a <code>PENDING</code> status other code agrees to respect.</li>
 </ul>
 
 <!-- section: whenToUse -->
 <ol>
-<li><strong>Saara data ek hi database me hai?</strong> Normal transaction use kar. Dono se simple bhi hai aur strong bhi. Yahin ruk ja.</li>
-<li><strong>Ek hi system ke shards ke beech transactions chahiye?</strong> Aisa database use kar jo ye khud kar deta ho &mdash; CockroachDB, YugabyteDB, Spanner, Citus. Wo andar hi 2PC chalate hain, mushkil hisse solve karke.</li>
-<li><strong>Kuch databases jo tere apne control me hain, fast network, kam volume?</strong> 2PC chal sakta hai &mdash; ek asli transaction manager ke saath, aur atke hue transactions ke liye ek recovery job ke saath.</li>
-<li><strong>Kai services, external APIs, ya aise steps jo minuton lete hain?</strong> Saga.</li>
+<li><strong>All the data in one database?</strong> Use a normal transaction. Simpler and stronger than both. Stop here.</li>
+<li><strong>Need transactions across shards of one system?</strong> Use a database that does it for you — CockroachDB, YugabyteDB, Spanner, Citus. They run 2PC internally with the hard parts solved.</li>
+<li><strong>A few databases you control, fast network, low volume?</strong> 2PC can work, with a real transaction manager and a recovery job for stuck transactions.</li>
+<li><strong>Several services, external APIs, or steps that take minutes?</strong> Saga.</li>
 </ol>
-<p><strong>Saga ke signals:</strong> ek action do ya zyada services ka data badalta ho, partial success ko saaf karna zaroori ho, steps aise systems ko call karte hon jo transaction me ja hi nahi sakte, ya process minuton chalta ho.</p>
-<p><strong>Jab in dono me se kuch nahi chahiye:</strong> aisa fail hua step jo bas retry kar dene se chal jaata ho &mdash; search index update, analytics &mdash; use sirf ek reliable message chahiye. Aur agar do services hamesha saath me hi badalti hain, to shayad unke beech ki boundary hi galat jagah pe hai.</p>
+<p><strong>Signals for a saga:</strong> one action changes data owned by two or more services, partial success must be cleaned up, steps call systems that can’t join a transaction, or the process runs for minutes.</p>
+<p><strong>When you need neither:</strong> a failed step that can simply be retried — a search index update, analytics — only needs a reliable message. And if two services always change together, the boundary between them may be wrong.</p>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>Atke hue prepared transactions ke liye koi recovery na rakhna.</strong> Wo hamesha ke liye locks pakde rehte hain aur vacuum block kar dete hain. <code>pg_prepared_xacts</code> monitor karo.</li>
-<li><strong>2PC ka decision bhejne se pehle log na karna.</strong> Crash ke baad coordinator ko pata hi nahi chalega ki usne decide kya tha.</li>
-<li><strong>Compensation ko rollback samajh lena.</strong> Us data ko doosre pehle hi dekh chuke hain. Compensations business actions hain.</li>
-<li><strong>Non-idempotent steps.</strong> Messages do baar aate hain, aur customer do baar charge ho jaata hai. Idempotency keys use karo.</li>
-<li><strong>Transaction ke bahar messages bhejna.</strong> Ya message gone, ya aisa event jo hua hi nahi. Outbox use karo.</li>
-<li><strong>Saga state sirf memory me rakhna.</strong> Ek deploy har chalti hui saga kha jaata hai.</li>
-<li><strong>Steps ka galat order.</strong> Charge karna aur email bhejna un steps ke baad aate hain jo aasaani se undo ho jaate hain.</li>
-<li><strong>Jab ek database se kaam ban jaata, tab bhi in dono me se koi utha lena.</strong></li>
+<li><strong>No recovery for stuck prepared transactions.</strong> They hold locks forever and block vacuum. Monitor <code>pg_prepared_xacts</code>.</li>
+<li><strong>Not logging the 2PC decision before sending it.</strong> After a crash the coordinator can’t know what it decided.</li>
+<li><strong>Treating compensation as rollback.</strong> Others already saw the data. Compensations are business actions.</li>
+<li><strong>Non-idempotent steps.</strong> Messages arrive twice, so customers get charged twice. Use idempotency keys.</li>
+<li><strong>Messages sent outside the transaction.</strong> Lost or phantom events. Use the outbox.</li>
+<li><strong>Saga state only in memory.</strong> A deploy loses every in-flight saga.</li>
+<li><strong>Bad step order.</strong> Charging and emailing belong after the easy-to-undo steps.</li>
+<li><strong>Reaching for either when one database would do.</strong></li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
-<p><strong>“Order place karte waqt microservices ke beech data consistent kaise rakhoge?”</strong><br>
-Saga: local transactions, compensations ke saath. Steps ek-ek karke bata, bol ki kaun sa fail ho sakta hai aur uspe kya undo hoga, phir outbox, idempotency aur <code>PENDING</code> status ka zikr kar.</p>
-<p><strong>“Two-phase commit samjhao.”</strong><br>
-Coordinator sabse prepare karne ko kehta hai; har ek apna kaam karta hai, rows lock karta hai aur vote deta hai. Sab haan bolein to wo commit log karta hai aur sabko commit karne bolta hai. Atomic hai, par votes ke baad wo mar jaaye to sab block ho jaate hain.</p>
-<p><strong>“Microservices ke beech 2PC kyun nahi?”</strong><br>
-Network calls ke beech locks, sabka ek saath up hona zaroori, coordinator fail hua to sab block, aur brokers aur external APIs ismein hissa hi nahi le sakte.</p>
+<p><strong>“How do you keep data consistent across microservices when placing an order?”</strong><br>
+A saga: local transactions with compensations. Walk the steps, say which can fail and what gets undone, then mention the outbox, idempotency and a <code>PENDING</code> status.</p>
+<p><strong>“Explain two-phase commit.”</strong><br>
+Coordinator asks everyone to prepare; each does the work, locks rows and votes. All yes, it logs commit and tells them to commit. Atomic, but they block if it dies after the votes.</p>
+<p><strong>“Why not 2PC between microservices?”</strong><br>
+Locks across network calls, everyone up at once, coordinator failure blocks all of them, and brokers and external APIs can’t take part.</p>
 <h4>Follow-ups to expect</h4>
 <ul>
-<li>Saare YES votes ke baad coordinator crash ho jaaye to? (Sab block ho jaate hain; restart pe wo apna log padhta hai, aur koi decision logged na mile to abort kar deta hai.)</li>
-<li>YES bolne ke baad participant akele decide kyun nahi kar sakta?</li>
-<li>Compensation hi fail ho jaaye to? (Backoff ke saath retry, state store karo, insaan ko alert bhejo.)</li>
-<li>Do baar charge hone se kaise bachoge? (Idempotency keys.)</li>
-<li>Kaun sa step compensate nahi ho sakta, aur use kahan rakhoge?</li>
+<li>Coordinator crashes after all YES votes? (They block; on restart it reads its log, and with no decision logged it aborts.)</li>
+<li>Why can’t a participant decide alone after voting yes?</li>
+<li>What if a compensation fails? (Retry with backoff, store state, alert a human.)</li>
+<li>How do you avoid charging twice? (Idempotency keys.)</li>
+<li>Which step can’t be compensated, and where do you put it?</li>
 </ul>
 <h4>How it fits a bigger design</h4>
-<p>Checkout, booking ya wallet transfers me asli baat ye hai ki tune notice kiya ki ye action ek service boundary cross kar raha hai, aur soch-samajh ke chuna: ho sake to ek database aur ek plain transaction, services ke beech saga, aur 2PC us database ke andar jo ye khud sambhal leta ho.</p>
+<p>In checkout, booking or wallet transfers, the point is that you noticed the action crosses a service boundary and chose deliberately: one database and a plain transaction if you can, a saga across services, 2PC inside a database that handles it for you.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Distributed transaction matlab ek se zyada database ya service ka data ek hi action me badalna.</li>
-<li>2PC: prepare aur vote, phir saath me commit ya abort. Atomic bhi, isolated bhi.</li>
-<li>Uski kamzori: network calls ke beech pakde hue locks, aur votes ke baad coordinator mar jaaye to blocking.</li>
-<li>Saga: local transactions ki ek chain, jisme compensations pehle wale steps ko undo karti hain.</li>
-<li>Sagas eventual consistency dete hain, aur steps ke beech koi isolation nahi hoti.</li>
-<li>Choreography matlab services events pe react karti hain; orchestration matlab ek component sab chalata hai.</li>
-<li>Outbox plus idempotent consumers saga ki messaging ko reliable bana dete hain.</li>
-<li>Steps ka order aisa rakho ki mushkil-se-undo hone wale sabse aakhir me aayein.</li>
-<li>Jab bhi mumkin ho, ek database aur ek normal transaction in dono se behtar hai.</li>
+<li>A distributed transaction changes data in more than one database or service.</li>
+<li>2PC: prepare and vote, then commit or abort together. Atomic and isolated.</li>
+<li>Its weakness: locks held across network calls, and blocking if the coordinator dies after the votes.</li>
+<li>Saga: a chain of local transactions, with compensations undoing the earlier ones.</li>
+<li>Sagas give eventual consistency and no isolation between steps.</li>
+<li>Choreography means services react to events; orchestration means one component drives.</li>
+<li>Outbox plus idempotent consumers make saga messaging reliable.</li>
+<li>Order the steps so the hard-to-undo ones come last.</li>
+<li>One database and a normal transaction beats both, whenever it is possible.</li>
 </ul>

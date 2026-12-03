@@ -1,6 +1,6 @@
 <!--
 title: Property Listing Service
-summary: Owners photos ke saath flats daalte hain; buyers map drag karke price aur bedrooms se filter karte hain. Listing ka text 20 GB hai aur aasaan hai. Photos 80 TB hain aur lagbhag poora traffic wahi hai.
+summary: Owners post flats with photos; buyers drag a map and filter by price and bedrooms. The listing text is 20 GB and easy. The photos are 80 TB and almost all the traffic.
 category: Marketplace
 order: 50
 related: inverted-indexes, indexing-strategies, pagination, caching-and-invalidation, database-sharding
@@ -8,62 +8,62 @@ tags: concept/System Design, concept/Search, concept/Pagination, role/Interview
 -->
 
 <!-- section: problem -->
-<p>Maan le tu naye sheher shift ho raha hai. Tu map ko apne office ke paas wale area pe drag karta hai, rent &#8377;30,000 se &#8377;60,000 set karta hai aur do bedrooms chunta hai, aur tujhe flats ki ek list milti hai &mdash; har ek pe ek photo aur ek price. Tu ek pe tap karta hai, bees photos swipe karta hai, aur owner ko apna number bhej deta hai.</p>
-<p>Zillow, Rightmove aur 99acres iske jaane-pehchaane version hain. Upar se dekho to ye bas ek map ke upar ek search box hai. Asli wazan kahin aur hai: ek crore listings ka text 20 GB me aa jaata hai, jabki pictures 80 TB hain aur traffic ka lagbhag poora hissa wahi hai.</p>
-<p class="note">One-line version: ek hi coat pehne do problems. Flats dhoondhna ek map problem hai; unhe dikhana ek bytes problem hai &mdash; aur wo bytes kabhi tere API ke through nahi jaane chahiye.</p>
+<p>You are moving to a new city. You drag the map to the area near your office, set rent between &#8377;30,000 and &#8377;60,000 and two bedrooms, and get a list of flats with a photo and a price. You tap one, swipe through twenty photos, and send the owner your number.</p>
+<p>Zillow, Rightmove and 99acres are the well-known versions. On the surface it is a search box over a map. The weight is somewhere else: the text of ten million listings fits in 20 GB, while the pictures are 80 TB and almost all the traffic.</p>
+<p class="note">One-line version: two problems wearing one coat. Finding flats is a map problem; showing them is a bytes problem, and the bytes must never travel through your API.</p>
 
 <!-- section: requirements -->
 <h4>Must do</h4>
 <ol>
-<li>Ek listing post karo: price, bedrooms, area, map pe ek point, 20 tak photos.</li>
-<li>Map area plus filters se search &mdash; deal, price, bedrooms &mdash; newest ya cheapest se sorted.</li>
-<li>Ek listing kholo aur sab kuch dekho, photos samet.</li>
-<li>Owner ko apne number ke saath ek enquiry bhejo.</li>
-<li>Listing ko sold ya rented mark karo, aur koi haath na lagaye to use expire kar do.</li>
+<li>Post a listing: price, bedrooms, area, a point on the map, up to 20 photos.</li>
+<li>Search by map area plus filters &mdash; deal, price, bedrooms &mdash; sorted by newest or cheapest.</li>
+<li>Open one listing and see everything, photos included.</li>
+<li>Send the owner an enquiry with your number.</li>
+<li>Mark a listing sold or rented, and expire it if nobody touches it.</li>
 </ol>
 
 <h4>Must be</h4>
 <ul>
-<li><strong>Search:</strong> 95th percentile pe 300 ms se neeche, taki map alive lage.</li>
-<li><strong>Photos:</strong> pehli photo ek second se kam me screen pe, kahin se bhi.</li>
-<li><strong>Fresh:</strong> approve hui listing ek minute ke andar search me dikhe.</li>
-<li><strong>Uptime:</strong> browsing ke liye 99.9%. Posting kuch minute ke liye down reh sakti hai.</li>
-<li><strong>Durable:</strong> photo ek baar accept ho gayi to wo kabhi nahi khoti.</li>
+<li><strong>Search:</strong> under 300 ms at the 95th percentile, so the map feels live.</li>
+<li><strong>Photos:</strong> the first photo on screen in under a second, anywhere.</li>
+<li><strong>Fresh:</strong> an approved listing is searchable within a minute.</li>
+<li><strong>Uptime:</strong> 99.9% for browsing. Posting can be down for a few minutes.</li>
+<li><strong>Durable:</strong> once a photo is accepted, it is never lost.</li>
 </ul>
 
 <h4>Not doing</h4>
 <ul>
-<li><strong>Payments aur deposits.</strong> Paise ke apne rules hain aur apna system.</li>
-<li><strong>In-app chat.</strong> Hum ek phone number hand over kar dete hain; messaging apne aap me ek alag design hai.</li>
-<li><strong>Price estimates.</strong> Wo ek model hai, service nahi.</li>
-<li><strong>Fraud aur duplicate scoring.</strong> Hum moderators ko ek queue dete hain; scoring apna alag project hai.</li>
+<li><strong>Payments and deposits.</strong> Money has its own rules and its own system.</li>
+<li><strong>In-app chat.</strong> We hand over a phone number; messaging is its own design.</li>
+<li><strong>Price estimates.</strong> That is a model, not a service.</li>
+<li><strong>Fraud and duplicate scoring.</strong> We give moderators a queue; the scoring is its own project.</li>
 </ul>
 
 <!-- section: estimates -->
-<p><strong>Assumptions</strong>, sab made up: 10 million live listings, mahine me 600,000 nayi, din ke 40 million searches (map drag karna bhi ek search ginta hai), din ke 8 million listing views, har listing pe 20 photos jo resize ke baad 400 KB ki hain, har listing row 2 KB, aur peak average ka 4&times;.</p>
+<p><strong>Assumptions</strong>, made up: 10 million live listings, 600,000 new ones a month, 40 million searches a day (dragging the map counts as a search), 8 million listing views a day, 20 photos per listing at 400 KB after resizing, 2 KB per listing row, peak 4&times; average.</p>
 
 <div class="table-wrap"><table>
-<tr><th>Number</th><th>Hisaab</th><th>Result</th></tr>
+<tr><th>Number</th><th>Working</th><th>Result</th></tr>
 <tr><td>Searches</td><td>40,000,000 &divide; 86,400</td><td><strong>463/s</strong></td></tr>
 <tr><td>Peak searches</td><td>463 &times; 4</td><td><strong>1,850/s</strong></td></tr>
-<tr><td>Nayi listings</td><td>600,000 &divide; 30 days</td><td>din ke <strong>20,000</strong>, 0.23/s</td></tr>
+<tr><td>New listings</td><td>600,000 &divide; 30 days</td><td><strong>20,000 a day</strong>, 0.23/s</td></tr>
 <tr><td>Read to write</td><td>48m reads &divide; 20,000 posts</td><td><strong>2,400 : 1</strong></td></tr>
 <tr><td>Listing rows</td><td>10m &times; 2 KB</td><td><strong>20 GB</strong></td></tr>
 <tr><td>Photos stored</td><td>10m &times; 20 &times; 400 KB</td><td><strong>80 TB</strong></td></tr>
-<tr><td>Bahar jaane wale photo bytes</td><td>8m views &times; 6 photos &times; 400 KB</td><td><strong>19.2 TB/day</strong>, peak pe 890 MB/s</td></tr>
+<tr><td>Photo bytes out</td><td>8m views &times; 6 photos &times; 400 KB</td><td><strong>19.2 TB/day</strong>, 890 MB/s at peak</td></tr>
 </table></div>
 
-<p>Do numbers hi sab kuch decide karte hain. Listing ka text <strong>20 GB</strong> hai, toh ek database hi truth rakhta hai aur ek second me chauthai write pe use zor bhi nahi padta. Photos <strong>80 TB</strong> hain &mdash; chaar hazaar guna zyada &mdash; aur peak pe <strong>890 MB/s</strong> dho rahi hain. Design ka zyadatar hissa bas yahi hai ki wo bytes hamare servers se door rahein.</p>
+<p>Two numbers decide everything. The listing text is <strong>20 GB</strong>, so one database holds the truth and never strains at a quarter of a write a second. The photos are <strong>80 TB</strong> &mdash; four thousand times as much &mdash; carrying <strong>890 MB/s</strong> at peak. The design is mostly about keeping those bytes away from our servers.</p>
 
 <!-- section: api -->
 <div class="table-wrap"><table>
-<tr><th>Method and path</th><th>Kya leta hai</th><th>Kya deta hai</th></tr>
-<tr><td><code>POST /v1/listings</code></td><td>Price, beds, area, lat aur lng</td><td><code>201</code> ek id ke saath, status <code>draft</code></td></tr>
-<tr><td><code>POST /v1/listings/{id}/photos</code></td><td>File name, content type</td><td>Ek photo id aur thodi der chalne wala upload URL</td></tr>
-<tr><td><code>GET /v1/listings</code></td><td>Map box, filters, sort, cursor</td><td>Listing cards ka ek page</td></tr>
-<tr><td><code>GET /v1/listings/{id}</code></td><td>&mdash;</td><td>Poori listing aur uske photo URLs</td></tr>
-<tr><td><code>POST /v1/listings/{id}/enquiries</code></td><td>Name, phone, message</td><td><code>202</code>, owner ko bata diya jaata hai</td></tr>
-<tr><td><code>PATCH /v1/listings/{id}</code></td><td><code>status: sold</code> ya <code>rented</code></td><td>Updated listing</td></tr>
+<tr><th>Method and path</th><th>Takes</th><th>Returns</th></tr>
+<tr><td><code>POST /v1/listings</code></td><td>Price, beds, area, lat and lng</td><td><code>201</code> with an id, status <code>draft</code></td></tr>
+<tr><td><code>POST /v1/listings/{id}/photos</code></td><td>File name, content type</td><td>A photo id and a short-lived upload URL</td></tr>
+<tr><td><code>GET /v1/listings</code></td><td>Map box, filters, sort, cursor</td><td>A page of listing cards</td></tr>
+<tr><td><code>GET /v1/listings/{id}</code></td><td>&mdash;</td><td>The full listing and its photo URLs</td></tr>
+<tr><td><code>POST /v1/listings/{id}/enquiries</code></td><td>Name, phone, message</td><td><code>202</code>, the owner is told</td></tr>
+<tr><td><code>PATCH /v1/listings/{id}</code></td><td><code>status: sold</code> or <code>rented</code></td><td>The updated listing</td></tr>
 </table></div>
 
 <pre><code>GET /v1/listings?bbox=19.05,72.82,19.14,72.90&amp;deal=rent
@@ -79,12 +79,12 @@ tags: concept/System Design, concept/Search, concept/Pagination, role/Interview
 }</code></pre>
 
 <ul>
-<li><strong><code>bbox</code> matlab map ka rectangle</strong>: screen pe bottom-left aur top-right corners. Client ko ye pehle se pata hai, isliye search kabhi radius ka andaaza nahi lagata.</li>
-<li><strong>Page number nahi, cursor</strong>, kyunki tere scroll karte-karte nayi listings aati rehti hain. Dekh <em>Pagination</em>.</li>
+<li><strong><code>bbox</code> is the map rectangle</strong>: the bottom-left and top-right corners on screen. The client already knows them, so search never guesses a radius.</li>
+<li><strong>A cursor, not a page number</strong>, because new listings arrive while you scroll. See <em>Pagination</em>.</li>
 </ul>
 
 <!-- section: data -->
-<p><strong>PostgreSQL</strong> truth rakhta hai. Ek second me 0.23 writes aur 20 GB rows pe kisi aur cheez ke liye scale wala koi argument hai hi nahi, aur ek listing ka apna lifecycle hai &mdash; draft, pending, live, sold, expired &mdash; jiske liye constraints aur transactions bane hain. Photos <strong>object storage</strong> me rehti hain; search ek alag <strong>search index</strong> pe chalti hai jisme ek geo field hai.</p>
+<p><strong>PostgreSQL</strong> holds the truth. At 0.23 writes a second and 20 GB of rows there is no scale argument for anything else, and a listing has a lifecycle &mdash; draft, pending, live, sold, expired &mdash; which is what constraints and transactions are for. Photos live in <strong>object storage</strong>; search runs on a separate <strong>search index</strong> with a geo field.</p>
 
 <pre><code>CREATE TABLE listings (
   id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -124,24 +124,24 @@ CREATE INDEX listings_expiry_idx ON listings (expires_at)
   WHERE status = 'live';
 CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
-<p>Dhyaan de ki yahan kya <em>nahi</em> hai: <code>lat</code> ya <code>lng</code> pe koi index nahi. Deep dive me ye bhi aata hai ki kyun nahi.</p>
+<p>Note what is <em>not</em> here: any index on <code>lat</code> or <code>lng</code>. The deep dive says why.</p>
 
 <!-- section: highLevel -->
 <div class="diagram">
-<svg viewBox="0 0 640 320" role="img" aria-label="Clients photos CDN se lete hain, aur miss hone par CDN object storage se le aata hai. Clients ke API calls load balancer par jaate hain, jo searches ko search service ko bhejta hai (uske peeche search index hai), aur posts aur enquiries ko listing service ko bhejta hai (uske peeche PostgreSQL hai). Ek change feed listing ke changes PostgreSQL se search index mein copy karta rehta hai.">
+<svg viewBox="0 0 640 320" role="img" aria-label="Clients fetch photos from a CDN, which fetches from object storage on a miss. Clients send API calls to a load balancer, which routes searches to a search service backed by a search index, and posts and enquiries to a listing service backed by PostgreSQL. A change feed copies listing changes from PostgreSQL into the search index.">
 <defs><marker id="ah-pls-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="16" width="150" height="46" rx="8" class="box"/>
 <text x="89" y="37" text-anchor="middle" class="lbl">Object storage</text>
-<text x="89" y="54" text-anchor="middle" class="sub">80 TB photos</text>
+<text x="89" y="54" text-anchor="middle" class="sub">80 TB of photos</text>
 
 <rect x="14" y="96" width="150" height="46" rx="8" class="box hi"/>
 <text x="89" y="117" text-anchor="middle" class="lbl">CDN</text>
-<text x="89" y="134" text-anchor="middle" class="sub">peak pe 890 MB/s</text>
+<text x="89" y="134" text-anchor="middle" class="sub">890 MB/s at peak</text>
 
 <rect x="14" y="180" width="150" height="48" rx="8" class="box"/>
 <text x="89" y="202" text-anchor="middle" class="lbl">Clients</text>
-<text x="89" y="219" text-anchor="middle" class="sub">app, web, map</text>
+<text x="89" y="219" text-anchor="middle" class="sub">app, web, the map</text>
 
 <rect x="200" y="180" width="110" height="48" rx="8" class="box"/>
 <text x="255" y="199" text-anchor="middle" class="lbl">Load</text>
@@ -149,24 +149,24 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <rect x="348" y="118" width="130" height="48" rx="8" class="box hi"/>
 <text x="413" y="140" text-anchor="middle" class="lbl">Search service</text>
-<text x="413" y="157" text-anchor="middle" class="sub">peak pe 1,850/s</text>
+<text x="413" y="157" text-anchor="middle" class="sub">1,850/s at peak</text>
 
 <rect x="348" y="238" width="130" height="48" rx="8" class="box"/>
 <text x="413" y="260" text-anchor="middle" class="lbl">Listing service</text>
-<text x="413" y="277" text-anchor="middle" class="sub">roz 20,000 posts</text>
+<text x="413" y="277" text-anchor="middle" class="sub">20,000 posts a day</text>
 
 <rect x="500" y="118" width="130" height="48" rx="8" class="box"/>
 <text x="565" y="140" text-anchor="middle" class="lbl">Search index</text>
-<text x="565" y="157" text-anchor="middle" class="sub">geo + filters</text>
+<text x="565" y="157" text-anchor="middle" class="sub">geo plus filters</text>
 
 <rect x="500" y="238" width="130" height="52" rx="8" class="box"/>
 <text x="565" y="258" text-anchor="middle" class="lbl">PostgreSQL</text>
 <text x="565" y="274" text-anchor="middle" class="sub">listings, photo rows</text>
-<text x="565" y="287" text-anchor="middle" class="sub">asli sach</text>
+<text x="565" y="287" text-anchor="middle" class="sub">the truth</text>
 
 <line x1="89" y1="178" x2="89" y2="146" class="arr dim" marker-end="url(#ah-pls-arch)"/>
 <line x1="89" y1="94" x2="89" y2="66" class="arr dim" marker-end="url(#ah-pls-arch)"/>
-<text x="172" y="86" class="sub">sirf miss pe</text>
+<text x="172" y="86" class="sub">only on a miss</text>
 
 <line x1="164" y1="204" x2="196" y2="204" class="arr" marker-end="url(#ah-pls-arch)"/>
 <line x1="310" y1="194" x2="344" y2="162" class="arr" marker-end="url(#ah-pls-arch)"/>
@@ -176,18 +176,18 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 
 <path d="M565,236 L565,170" class="arr warnline" marker-end="url(#ah-pls-arch)"/>
 <text x="556" y="198" text-anchor="end" class="sub">change feed:</text>
-<text x="556" y="212" text-anchor="end" class="sub">live, sold ya hata</text>
+<text x="556" y="212" text-anchor="end" class="sub">live, sold or gone</text>
 </svg>
 </div>
 
-<p><strong>Ek map search</strong>: load balancer ek search service box chunta hai, jo rectangle ko ek fixed grid pe round karta hai aur apna cache check karta hai. Miss hone pe wo search index se poochhta hai, jo ek hi query me box, deal, price aur beds pe filter karke 20 cards wapas de deta hai. Client har cover photo CDN se kheenchta hai, aur CDN sirf miss pe object storage tak jaata hai.</p>
-<p><strong>Listing post karna</strong>: listing service ek <code>draft</code> row likhta hai, upload URLs wapas deta hai, aur photos ready hote hi row ko <code>pending</code> pe le jaata hai. Moderator approve karta hai, row <code>live</code> ban jaati hai, aur change feed use kuch seconds me search index tak pahuncha deta hai. Enquiries aur <code>sold</code> wala flip bhi isi raaste se jaate hain: listing service, ek row, khatam.</p>
+<p><strong>A map search</strong>: the load balancer picks a search service box, which rounds the rectangle to a fixed grid and checks its cache. On a miss it asks the search index, which filters by box, deal, price and beds in one query and returns 20 cards. The client pulls each cover photo from the CDN, which only reaches back to object storage on a miss.</p>
+<p><strong>Posting a listing</strong>: the listing service writes a <code>draft</code> row, hands back upload URLs, and moves the row to <code>pending</code> once the photos are ready. A moderator approves it, the row becomes <code>live</code>, and the change feed carries it into the search index within seconds. Enquiries and a <code>sold</code> flip take the same path: listing service, one row, done.</p>
 
 <!-- section: deepDives -->
-<h4>Map ke ek rectangle me search kaise karte hain?</h4>
+<h4>How do you search a map rectangle?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 240" role="img" aria-label="Map ke ek rectangle mein listings dhundne ke do tarike. Sirf latitude ka index map ki ek poori chaudi stripe wapas deta hai, jise phir row by row filter karna padta hai. Geo index sirf wahi rectangle wapas deta hai jo user dekh raha hai.">
-<text x="20" y="22" class="lbl">Sirf latitude ka index</text>
+<svg viewBox="0 0 640 240" role="img" aria-label="Two ways to find listings in a map rectangle. An index on latitude alone returns a wide horizontal stripe of the map, which then has to be filtered row by row. A geo index returns only the rectangle the user is looking at.">
+<text x="20" y="22" class="lbl">Index on latitude only</text>
 <rect x="20" y="34" width="270" height="150" rx="6" class="box faintbox"/>
 <rect x="20" y="88" width="270" height="48" class="box warn"/>
 <rect x="140" y="96" width="74" height="32" rx="4" class="box hi"/>
@@ -198,41 +198,41 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <circle cx="192" cy="118" r="3" class="box"/>
 <circle cx="240" cy="106" r="3" class="box"/>
 <circle cx="268" cy="126" r="3" class="box"/>
-<text x="155" y="204" text-anchor="middle" class="sub">index poori stripe wapas deta hai</text>
-<text x="155" y="220" text-anchor="middle" class="sub">phir har row ka longitude check</text>
+<text x="155" y="204" text-anchor="middle" class="sub">the index hands back the whole stripe</text>
+<text x="155" y="220" text-anchor="middle" class="sub">then every row is checked for longitude</text>
 
-<text x="350" y="22" class="lbl">Geo index: dono saath</text>
+<text x="350" y="22" class="lbl">Geo index: both at once</text>
 <rect x="350" y="34" width="270" height="150" rx="6" class="box faintbox"/>
 <rect x="470" y="96" width="74" height="32" rx="4" class="box hi"/>
 <circle cx="490" cy="112" r="3" class="box"/>
 <circle cx="522" cy="118" r="3" class="box"/>
-<text x="485" y="204" text-anchor="middle" class="sub">sirf rectangle hi padha</text>
-<text x="485" y="220" text-anchor="middle" class="sub">price aur bedrooms usi pass mein filter</text>
+<text x="485" y="204" text-anchor="middle" class="sub">only the rectangle is read</text>
+<text x="485" y="220" text-anchor="middle" class="sub">price and bedrooms filter in the same pass</text>
 </svg>
 </div>
-<p>B-tree index ek hi cheez pe sort karta hai, toh <code>lat</code> pe laga index sirf ek dimension chhota karta hai. City zoom pe wo stripe phir bhi ek lakh rows ki hoti hai &mdash; aur ye ek second me 1,850 baar.</p>
+<p>A B-tree index sorts on one thing, so an index on <code>lat</code> narrows one dimension only. At city zoom that stripe is still a hundred thousand rows, 1,850 times a second.</p>
 <ul>
-<li><strong>Geohash prefix.</strong> Har point ko ek chhoti string me badal do jisme paas-paas ki jagahein ek hi prefix share karti hain, phir ek normal index pe prefix match karo. Cheap hai, par ek screen kai cells pe fail jaati hai, aur cell ki border ke dono taraf wale do flats ka koi prefix common nahi hota.</li>
-<li><strong>Asli geo index</strong> &mdash; PostGIS GiST, ya search engine me ek <code>geo_point</code> field. Ye dono dimensions ko saath me split karta hai, toh ek rectangle ek hi lookup ban jaata hai.</li>
+<li><strong>Geohash prefix.</strong> Turn each point into a short string where near places share a prefix, then match on prefix with an ordinary index. Cheap, but one screen covers several cells, and two flats either side of a cell border share no prefix.</li>
+<li><strong>A real geo index</strong> &mdash; PostGIS GiST, or a <code>geo_point</code> field in a search engine. It splits both dimensions together, so a rectangle is one lookup.</li>
 </ul>
-<p>Hum geo index lete hain, aur wo bhi search index me, database me nahi. Har asli query ek box hai <em>aur</em> ek price range <em>aur</em> ek bedroom count <em>aur</em> ek sort. Inhe do systems me baant do, to ek se dus lakh ids nikaal ke doosre ke against filter karni padengi.</p>
+<p>We take the geo index, in the search index rather than the database. Every real query is a box <em>and</em> a price range <em>and</em> a bedroom count <em>and</em> a sort. Split those across two systems and you pull a million ids out of one to filter against the other.</p>
 
-<h4>80 TB photos hamare API se bahar kaise rehti hain?</h4>
+<h4>How do 80 TB of photos stay out of our API?</h4>
 <div class="diagram">
-<svg viewBox="0 0 640 230" role="img" aria-label="Photo upload ka flow. Client listing service se upload URL maangta hai, file seedha object storage mein daal deta hai, storage ek event photo worker ko bhejta hai, aur worker image ko resize karke PostgreSQL mein us photo ki row ko ready kar deta hai.">
+<svg viewBox="0 0 640 230" role="img" aria-label="Photo upload flow. The client asks the listing service for an upload URL, puts the file straight into object storage, which raises an event to a photo worker, which resizes the image and flips the photo row in PostgreSQL to ready.">
 <defs><marker id="ah-pls-photo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
 
 <rect x="14" y="88" width="104" height="54" rx="8" class="box"/>
 <text x="66" y="112" text-anchor="middle" class="lbl">Client</text>
-<text x="66" y="129" text-anchor="middle" class="sub">8 MB photos</text>
+<text x="66" y="129" text-anchor="middle" class="sub">8 MB of photos</text>
 
 <rect x="180" y="20" width="150" height="48" rx="8" class="box"/>
 <text x="255" y="42" text-anchor="middle" class="lbl">Listing service</text>
-<text x="255" y="59" text-anchor="middle" class="sub">5-minute signed URL</text>
+<text x="255" y="59" text-anchor="middle" class="sub">signs a 5-minute URL</text>
 
 <rect x="180" y="160" width="150" height="48" rx="8" class="box hi"/>
 <text x="255" y="182" text-anchor="middle" class="lbl">Object storage</text>
-<text x="255" y="199" text-anchor="middle" class="sub">bytes yahan aate</text>
+<text x="255" y="199" text-anchor="middle" class="sub">the bytes land here</text>
 
 <rect x="390" y="160" width="150" height="48" rx="8" class="box"/>
 <text x="465" y="182" text-anchor="middle" class="lbl">Photo worker</text>
@@ -243,10 +243,10 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <text x="465" y="59" text-anchor="middle" class="sub">photos table</text>
 
 <line x1="118" y1="100" x2="176" y2="66" class="arr" marker-end="url(#ah-pls-photo)"/>
-<text x="14" y="72" class="sub">1. URL maango</text>
+<text x="14" y="72" class="sub">1. ask for a URL</text>
 
 <line x1="118" y1="130" x2="176" y2="164" class="arr" marker-end="url(#ah-pls-photo)"/>
-<text x="14" y="172" class="sub">2. file PUT</text>
+<text x="14" y="172" class="sub">2. PUT the file</text>
 
 <line x1="330" y1="184" x2="386" y2="184" class="arr" marker-end="url(#ah-pls-photo)"/>
 <text x="358" y="174" text-anchor="middle" class="sub">3. event</text>
@@ -255,93 +255,93 @@ CREATE INDEX photos_listing_idx ON photos (listing_id, position);</code></pre>
 <text x="474" y="118" class="sub">4. state = ready</text>
 </svg>
 </div>
-<p>Bees photos matlab per listing 8 MB ka upload, aur peak pe 890 MB/s ka download. In dono me se koi bhi API server pe nahi hona chahiye.</p>
+<p>Twenty photos is 8 MB of upload per listing, and 890 MB/s of download at peak. Neither belongs on an API server.</p>
 <ol>
-<li><strong>Andar jaate waqt:</strong> ek <strong>pre-signed URL</strong> client ko paanch minute tak sirf ek object likhne deta hai. Hamare servers wo bytes kabhi dekhte hi nahi.</li>
-<li><strong>Bahar aate waqt:</strong> key file ka hash hai, toh ek URL ka matlab kabhi badalta nahi aur CDN use ek saal tak cache kar leta hai.</li>
+<li><strong>Going in:</strong> a <strong>pre-signed URL</strong> lets the client write exactly one object, for five minutes. Our servers never see the bytes.</li>
+<li><strong>Coming out:</strong> the key is a hash of the file, so a URL never changes meaning and the CDN caches it for a year.</li>
 </ol>
-<p>Files ko database me daalna matlab 20 GB ke liye size kiye gaye system me 80 TB &mdash; jise har backup aur har replica apne saath ghaseetega.</p>
+<p>Putting the files in the database would mean 80 TB in a system sized for 20 GB, dragged along by every backup and replica.</p>
 
-<h4>Pichhle mahine nikal chuke flat ko map se kaun hatata hai?</h4>
-<p>Har property portal ki wahi purani shikayat: owner kabhi wapas aa ke flat ko gaya hua mark karta hi nahi, toh listings sadhti rehti hain.</p>
+<h4>What keeps a flat that went last month off the map?</h4>
+<p>The standard complaint about every property portal: owners never come back to mark a flat gone, so listings rot.</p>
 <ul>
-<li><strong>Expiry</strong>: <code>expires_at</code> 60 din aage hota hai. Raat ka ek sweep <code>listings_expiry_idx</code> ke upar chalta hai aur peeche reh gayi listings ko <code>expired</code> kar deta hai, aur change feed unhe hata deta hai.</li>
-<li><strong>Renewal</strong>: owner ko pehle ek hi sawaal jaata hai &mdash; abhi bhi available hai? Ek tap me 60 din aur jud jaate hain.</li>
-<li><strong>Buyer reports</strong>: ek hafte me kuch &ldquo;ye to ja chuka&rdquo; wali reports use moderation queue me upar le aati hain.</li>
+<li><strong>Expiry</strong>: <code>expires_at</code> is 60 days out. A nightly sweep over <code>listings_expiry_idx</code> flips stragglers to <code>expired</code>, and the change feed drops them.</li>
+<li><strong>Renewal</strong>: the owner gets one question first &mdash; still available? One tap adds 60 days.</li>
+<li><strong>Buyer reports</strong>: a few &ldquo;already gone&rdquo; reports in a week push it up the moderation queue.</li>
 </ul>
-<p>Cost asli hai: expiry un live flats ko bhi maar deti hai jinke owner ne prompt ignore kar diya. Isiliye renewal ek tap hona chahiye, ek form nahi.</p>
+<p>The cost is real: expiry also kills live flats whose owner ignored the prompt. That is why renewal has to be one tap and not a form.</p>
 
 <!-- section: scaling -->
 <div class="table-wrap"><table>
-<tr><th>Growth</th><th>Sabse pehle kya tootta hai</th><th>Pata kaise chalega</th><th>Fix</th></tr>
-<tr><td>10&times; &mdash; 18,500 searches/s</td><td>Search nodes ka CPU khatam</td><td>Search p95 300 ms ke paar; cache hit rate girta hua</td><td>Aur index replicas; map box ko ek fixed grid pe snap karo taki do pans ek hi cache key share karein</td></tr>
-<tr><td>10&times; &mdash; 8.9 GB/s photos</td><td>CDN ka bill, aur origin pe miss rate</td><td>Per view egress cost; origin fetches/s</td><td>Lambi cache life, chhota default size, AVIF. Origin ko sirf misses dikhti hain</td></tr>
-<tr><td>10&times; &mdash; 800 TB stored</td><td>Bill pe sabse badi line storage ban jaati hai</td><td>Bytes listings se fast badhte hue</td><td>Listing band hone ke 90 din baad photos delete karo; baaki ko cold tier me daalo</td></tr>
-<tr><td>100&times; &mdash; 1 billion listings</td><td>Search index ek cluster se bada ho jaata hai</td><td>Shards kuch sau GB ke paar; merges slow</td><td>City se shard karo. Ek map box do-teen se zyada cities pe kam hi failta hai, toh box dekh ke route karo</td></tr>
-<tr><td>100&times; &mdash; 23 posts/s</td><td>Database nahi &mdash; change feed</td><td>Feed lag; nayi listings aane me minute lagte hain</td><td>Feed ko batch karo aur city se partition karo</td></tr>
+<tr><th>Growth</th><th>What breaks first</th><th>How you notice</th><th>Fix</th></tr>
+<tr><td>10&times; &mdash; 18,500 searches/s</td><td>Search nodes run out of CPU</td><td>Search p95 past 300 ms; cache hit rate falls</td><td>More index replicas; snap the map box to a fixed grid so two pans share a cache key</td></tr>
+<tr><td>10&times; &mdash; 8.9 GB/s of photos</td><td>The CDN bill, and the miss rate at the origin</td><td>Egress cost per view; origin fetches/s</td><td>Longer cache life, smaller default size, AVIF. The origin only sees misses</td></tr>
+<tr><td>10&times; &mdash; 800 TB stored</td><td>Storage is the largest line on the bill</td><td>Bytes growing faster than listings</td><td>Delete photos 90 days after a listing closes; cold-tier the rest</td></tr>
+<tr><td>100&times; &mdash; 1 billion listings</td><td>The search index outgrows one cluster</td><td>Shards past a few hundred GB; slow merges</td><td>Shard by city. A map box rarely spans more than two or three, so route by the box</td></tr>
+<tr><td>100&times; &mdash; 23 posts/s</td><td>Not the database &mdash; the change feed</td><td>Feed lag; new listings take minutes to appear</td><td>Batch and partition the feed by city</td></tr>
 </table></div>
 
-<p>Dhyaan de ki wahan kabhi kya nahi aata: write path. Ek second ki chauthai write 23 ban jaati hai, aur PostgreSQL ko farak hi nahi padta. Jo bhi tootta hai wo ya to ek read hai ya ek byte.</p>
+<p>Notice what never appears there: the write path. A quarter of a write a second becomes 23, and PostgreSQL does not care. Everything that breaks is a read or a byte.</p>
 
 <!-- section: failures -->
 <div class="table-wrap"><table>
-<tr><th>Kya fail hota hai</th><th>User ko kya dikhta hai</th><th>System kya karta hai</th></tr>
-<tr><td>Search index down</td><td>Map search nahi; sheher ke sabse naye flats ki ek plain list</td><td>PostgreSQL me <code>listings_live_idx</code> pe fall back karo, map filter band, aur ek banner jo ye bata de</td></tr>
-<tr><td>PostgreSQL primary down</td><td>Browsing aur photos theek; posting aur enquiries ek saaf error dete hain</td><td>Ek replica promote karo. Search apni copy se chalti rehti hai</td></tr>
-<tr><td>CDN down</td><td>Photos slowly load hoti hain ya hoti hi nahi; text phir bhi chalta hai</td><td>Cards ek placeholder dikhate hain; client sirf cover ke liye origin retry karta hai</td></tr>
-<tr><td>Object storage down</td><td>Purani photos CDN se ab bhi load hoti hain; naye uploads fail</td><td>Pre-signed PUT client pe hi fail hota hai, aur wo retry karta hai. Listing <code>draft</code> hi rehti hai</td></tr>
-<tr><td>Photo worker ka backlog</td><td>Nayi listing pe &ldquo;photos processing&rdquo; dikhta hai</td><td>Queue events ko pakde rehti hai; cover <code>ready</code> hue bina wo <code>live</code> ja hi nahi sakti</td></tr>
-<tr><td>Listing service post ke beech me crash</td><td>Koi confirmation nahi; dobara kholne pe draft wahan padi hai</td><td>Kuch nahi khota &mdash; draft row photos se pehle hi commit ho chuki thi</td></tr>
-<tr><td>TV ad ke baad traffic spike</td><td>Search slow; photos pe koi asar nahi</td><td>Per IP rate limit, cached grid tiles serve karo, aur images CDN ko absorb karne do</td></tr>
+<tr><th>What fails</th><th>What the user sees</th><th>What the system does</th></tr>
+<tr><td>Search index down</td><td>No map search; a plain list of the newest flats in the city</td><td>Fall back to <code>listings_live_idx</code> in PostgreSQL, map filter off, with a banner saying so</td></tr>
+<tr><td>PostgreSQL primary down</td><td>Browsing and photos fine; posting and enquiries return a clear error</td><td>Promote a replica. Search keeps serving from its own copy</td></tr>
+<tr><td>CDN down</td><td>Photos load slowly or not at all; text still works</td><td>Cards render a placeholder; the client retries the origin for the cover only</td></tr>
+<tr><td>Object storage down</td><td>Old photos still load from the CDN; new uploads fail</td><td>The pre-signed PUT fails at the client, which retries. The listing stays <code>draft</code></td></tr>
+<tr><td>Photo worker backlog</td><td>A new listing shows &ldquo;photos processing&rdquo;</td><td>The queue holds the events; it cannot go <code>live</code> until the cover is <code>ready</code></td></tr>
+<tr><td>Listing service crashes mid-post</td><td>No confirmation; the draft is there on reopening</td><td>Nothing is lost &mdash; the draft row committed before the photos</td></tr>
+<tr><td>Traffic spike after a TV ad</td><td>Slower search; photos unaffected</td><td>Rate limit per IP, serve cached grid tiles, let the CDN absorb the images</td></tr>
 </table></div>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Search index vs PostgreSQL se query karna.</strong> Humein ek map query milti hai jo ek hi pass me filter aur sort bhi kar deti hai, aur cost ek doosri copy plus ek feed hai jo peeche reh sakti hai.</li>
-<li><strong>Geo index vs geohash prefix.</strong> Geo index ek rectangle ko theek se handle karta hai, cells se uska andaaza nahi lagata &mdash; par uske liye aisa system chahiye jisme ye ho.</li>
-<li><strong>Pre-signed upload vs API ke through.</strong> Hamare servers image bytes kabhi nahi dhote. Cost ek do-step upload hai, aur ek row jo thodi der <code>awaiting</code> rehti hai jiske peeche koi file hoti hi nahi.</li>
-<li><strong>Expiry vs owners pe trust.</strong> Expiry mare hue flats ko map se hata deti hai aur kabhi-kabhi ek alive flat ko bhi maar deti hai. Owners pe trust karo to poora index sad jaata hai.</li>
-<li><strong>Grid pe snap kiya cache vs exact boxes.</strong> Snapping se alag-alag pans ek hi cache key share karte hain aur hit rate bahut upar jaata hai, aur badle me tujhe screen se thoda bahar ke kuch flats bhi mil jaate hain.</li>
+<li><strong>Search index vs querying PostgreSQL.</strong> We get a map query that also filters and sorts in one pass, and pay with a second copy and a feed that can fall behind.</li>
+<li><strong>Geo index vs geohash prefix.</strong> The geo index handles a rectangle properly instead of approximating it with cells, but needs a system that has one.</li>
+<li><strong>Pre-signed upload vs through the API.</strong> Our servers never carry image bytes. The price is a two-step upload and a row that is briefly <code>awaiting</code> with no file behind it.</li>
+<li><strong>Expiry vs trusting owners.</strong> Expiry keeps dead flats off the map and sometimes kills a live one. Trusting owners rots the whole index.</li>
+<li><strong>Grid-snapped cache vs exact boxes.</strong> Snapping makes pans share cache keys and hit far more often, and returns a few flats just outside your screen.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>The order to go in</h4>
 <ol>
-<li><strong>Scope, 3 min.</strong> Wo paanch cheezein jo ye karta hai, phir wo jo tu chhod raha hai.</li>
-<li><strong>Numbers, 5 min.</strong> 20 GB rows ke saamne 80 TB photos. Yahi gap design hai.</li>
-<li><strong>API aur schema, 6 min.</strong> Search call me <code>bbox</code> dikhao aur photos pe <code>state</code>.</li>
-<li><strong>Diagram, 5 min.</strong> Bana ke dikhao, phir ek search aur ek post use me se chala ke dikhao.</li>
-<li><strong>Deep dive, 10 min.</strong> Pehle map search, phir photos. Yahi do wo sunna chahte hain.</li>
-<li><strong>Scaling aur failure, 5 min.</strong> 10&times; aur 100&times;, phir har box marne pe kya marta hai.</li>
+<li><strong>Scope, 3 min.</strong> The five things it does, then what you are leaving out.</li>
+<li><strong>Numbers, 5 min.</strong> 20 GB of rows against 80 TB of photos. That gap is the design.</li>
+<li><strong>API and schema, 6 min.</strong> Show <code>bbox</code> in the search call and <code>state</code> on photos.</li>
+<li><strong>Diagram, 5 min.</strong> Draw it, then walk a search and a post through it.</li>
+<li><strong>Deep dive, 10 min.</strong> Map search first, photos second. Those are the two they want.</li>
+<li><strong>Scaling and failure, 5 min.</strong> 10&times; and 100&times;, then what dies when each box does.</li>
 </ol>
 
 <h4>Questions to ask first</h4>
 <ul>
-<li>Rent, sale, ya dono? Dono ko alag filters aur alag lifetimes chahiye.</li>
-<li>Ranking bhi isme hai, ya bas filter aur sort?</li>
-<li>Owners khud post karte hain, ya agents ek feed se bulk me?</li>
-<li>Ek country ya kai, un saari languages aur currencies ke saath?</li>
+<li>Rent, sale or both? They need different filters and different lifetimes.</li>
+<li>Is ranking part of this, or just filter and sort?</li>
+<li>Do owners post directly, or agents in bulk through a feed?</li>
+<li>One country or many, with the languages and currencies that implies?</li>
 </ul>
 
 <h4>Follow-ups to expect</h4>
 <ul>
-<li><strong>Alerts ke saath saved searches?</strong> Filters store karo aur har nayi live listing ko city ke hisaab se unke against match karo.</li>
-<li><strong>Sorting ki jagah ranking?</strong> Index me hi freshness, photo count aur completeness ka score nikaalo, phir score pe sort karo.</li>
-<li><strong>Scraping kaise rokoge?</strong> IP aur account dono pe rate limit, aur list response me kabhi phone number mat daalo.</li>
-<li><strong>Zoom out pe pins ki clustering?</strong> Index se har grid cell ka count maango, taki poore country ka view kuch sau numbers bhar ho.</li>
+<li><strong>Saved searches with alerts?</strong> Store the filters and match every new live listing against them by city.</li>
+<li><strong>Ranking instead of sorting?</strong> Score freshness, photo count and completeness in the index, then sort on the score.</li>
+<li><strong>How do you stop scraping?</strong> Rate limit by IP and account, and never put a phone number in a list response.</li>
+<li><strong>Clustering pins when zoomed out?</strong> Ask the index for counts per grid cell, so a country view is a few hundred numbers.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Property portal asal me do systems hain: ek map search problem aur ek photo delivery problem.</li>
-<li>Made-up numbers: peak pe ek second me 1,850 searches, aur uske saamne 0.23 nayi listings &mdash; ratio 2,400 to 1.</li>
-<li>Text 20 GB hai; photos 80 TB, chaar hazaar guna zyada, aur peak pe 890 MB/s dhoti hain.</li>
-<li>Writes bahut chhoti hain, isliye PostgreSQL truth aur lifecycle rakhta hai: draft, pending, live, sold, expired.</li>
-<li>Sirf latitude pe laga index map ke aar-paar ek stripe deta hai, jise baad me row by row filter karna padta hai. Geo index dono dimensions ek saath split karta hai, toh rectangle plus price plus bedrooms ek hi query ban jaata hai.</li>
-<li>Photos API ko chhuti hi nahi: ek pre-signed URL se client seedha storage me ek object likh deta hai.</li>
-<li>Storage ek event uthata hai, ek worker teen sizes banata hai, aur row <code>ready</code> pe flip ho jaati hai.</li>
-<li>Keys content hashes hain, toh CDN unhe ek saal cache karta hai aur hamara API sirf links deta hai.</li>
-<li>Listings 60 din baad expire hoti hain aur renewal ek tap ka hai, kyunki owners flat gaya hua kabhi mark nahi karte.</li>
-<li>10&times; pe sabse pehle search nodes aur CDN ka bill tootte hain; 100&times; pe index city se shard hota hai.</li>
-<li>Search down ho to browsing PostgreSQL se har city ki sabse nayi listings pe fall back kar jaati hai.</li>
+<li>A property portal is two systems: a map search problem and a photo delivery problem.</li>
+<li>Made-up numbers: 1,850 searches a second at peak against 0.23 new listings, a 2,400 to 1 ratio.</li>
+<li>The text is 20 GB; the photos are 80 TB, four thousand times as much, carrying 890 MB/s at peak.</li>
+<li>Writes are tiny, so PostgreSQL holds the truth and the lifecycle: draft, pending, live, sold, expired.</li>
+<li>An index on latitude alone returns a stripe across the map, filtered row by row after. A geo index splits both dimensions at once, so a rectangle plus price plus bedrooms is one query.</li>
+<li>Photos never touch the API: a pre-signed URL lets the client write one object straight into storage.</li>
+<li>Storage raises an event, a worker makes three sizes, and the row flips to <code>ready</code>.</li>
+<li>Keys are content hashes, so the CDN caches them for a year and our API only returns links.</li>
+<li>Listings expire after 60 days with one-tap renewal, since owners never mark a flat gone.</li>
+<li>At 10&times; the search nodes and the CDN bill break first; at 100&times; the index is sharded by city.</li>
+<li>When search is down, browsing falls back to the newest listings per city from PostgreSQL.</li>
 </ul>
