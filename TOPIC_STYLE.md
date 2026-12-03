@@ -162,7 +162,7 @@ Every track ends with `revision`, and the rules are the same everywhere. It is o
 
 This list has a second job. The build collects every topic's `revision` into `/revise/<track>.html`, the page for revising a whole track before an interview, so these points are read on their own, away from the topic that explains them. That is why each one has to stand up by itself.
 
-- It is one `<ul>` list of 6 to 10 points. No headings, no paragraphs around it.
+- It is one `<ul>` list of 6 to 10 points. No headings, no paragraphs around it. A topic that answers a cluster of questions at once &mdash; most of `languages`, and a `dsa` pattern topic covering several problems &mdash; runs to 12 or 13, because every question it answers needs a point someone can revise from. That is the only reason to go past 10: never padding, and never a second point making the first one's case again.
 - Each point is one idea, in one or two short sentences.
 - Follow the order the topic taught things.
 - Each point must make sense by itself, so the list works as a quick refresher a week later.
