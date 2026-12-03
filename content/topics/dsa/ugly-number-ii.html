@@ -1,6 +1,6 @@
 <!--
 title: Ugly Number II and Multi-Pointer DP
-summary: Nth aisa number dhoondho jiske prime factors sirf 2, 3 aur 5 hon. Har number test karna slow hai — asli trick ye hai ki agla ugly number hamesha kisi purane ugly number se banta hai.
+summary: Find the nth number whose only prime factors are 2, 3 and 5. Testing every number is far too slow — the trick is that the next ugly number is always built from an earlier one.
 category: Dynamic Programming
 order: 90
 related: binary-search-on-answer, two-sum, b-tree
@@ -8,52 +8,52 @@ tags: concept/Dynamic Programming, concept/Two Pointers, role/LeetCode, role/Int
 -->
 
 <!-- section: problem -->
-<p>Ek number <strong>ugly</strong> hai agar usme sirf <code>2</code>, <code>3</code> aur <code>5</code> prime factors hain. <code>1</code> bhi ugly maana jaata hai (usme koi prime factor hi nahi).</p>
+<p>A number is <strong>ugly</strong> if its only prime factors are <code>2</code>, <code>3</code> and <code>5</code>. By convention <code>1</code> counts as ugly too, since it has no prime factors at all.</p>
 
-<h4>Problem: Ugly Number II (LeetCode 264)</h4>
+<h4>The problem: Ugly Number II (LeetCode 264)</h4>
 
-<p><code>n</code>-wan ugly number dhoondho.</p>
+<p>Find the <code>n</code>-th ugly number.</p>
 
 <ul>
-<li><strong>Input:</strong> <code>n</code>, ek number.</li>
-<li><strong>Output:</strong> <code>n</code>-wan ugly number (1 se ginti shuru).</li>
+<li><strong>Input:</strong> <code>n</code>, a number.</li>
+<li><strong>Output:</strong> the <code>n</code>-th ugly number, counting from 1.</li>
 <li><strong>Limits:</strong> <code>1 &lt;= n &lt;= 1690</code>.</li>
 </ul>
 
-<p>Pehle 12 ugly numbers: <code>1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16</code>. Dhyaan de <code>7</code> nahi hai (7 khud ek prime hai), aur <code>11</code>, <code>13</code>, <code>14</code> bhi nahi.</p>
+<p>The first twelve are <code>1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15, 16</code>. Note that <code>7</code> is missing (it is its own prime), and so are <code>11</code>, <code>13</code> and <code>14</code>.</p>
 
-<p><code>n = 1690</code> ka jawab <code>2123366400</code> hai &mdash; dhai arab se zyada. Ye number hi bata raha hai ki &ldquo;1 se ginte jao&rdquo; wala tareeka kaam nahi karega.</p>
+<p>The answer for <code>n = 1690</code> is <code>2123366400</code> &mdash; over two billion. That number alone tells you that counting upwards will not work.</p>
 
-<p class="note">One-line version: har ugly number kisi chhote ugly number ka 2, 3 ya 5 guna hai &mdash; to numbers ko test mat karo, unhe <em>banao</em>, sorted order me.</p>
+<p class="note">One-line version: every ugly number is some smaller ugly number times 2, 3 or 5 &mdash; so do not test numbers, <em>build</em> them, in sorted order.</p>
 
 <!-- section: examples -->
 <div class="table-wrap"><table>
-<tr><th>n</th><th>Output</th><th>Kyun</th></tr>
-<tr><td>1</td><td>1</td><td><code>1</code> definition se ugly hai.</td></tr>
-<tr><td>10</td><td>12</td><td>Pehle 10: <code>1,2,3,4,5,6,8,9,10,12</code>. <code>7</code> aur <code>11</code> chhoot gaye.</td></tr>
-<tr><td>11</td><td>15</td><td>Yahan <code>14</code> (2&times;7) chhoot jaata hai, par <code>15</code> (3&times;5) aata hai. Ye wo jagah hai jahan &ldquo;sabse chhota agla&rdquo; wala logic test hota hai.</td></tr>
+<tr><th>n</th><th>Output</th><th>Why</th></tr>
+<tr><td>1</td><td>1</td><td><code>1</code> is ugly by definition.</td></tr>
+<tr><td>10</td><td>12</td><td>The first ten are <code>1,2,3,4,5,6,8,9,10,12</code>. <code>7</code> and <code>11</code> drop out.</td></tr>
+<tr><td>11</td><td>15</td><td><code>14</code> drops out (2&times;7) but <code>15</code> arrives (3&times;5). This is where the &ldquo;smallest next&rdquo; logic gets tested.</td></tr>
 </table></div>
 
-<p>Teesra case dhyaan se: <code>12</code> ke baad agla candidate <code>16</code> (8&times;2), <code>15</code> (5&times;3) aur <code>15</code> (3&times;5) hain &mdash; aur do rastey se wahi <code>15</code> bana. Duplicate ko handle karna hi is problem ka asli hissa hai.</p>
+<p>Look closely at the third case: after <code>12</code> the candidates are <code>16</code> (8&times;2), <code>15</code> (5&times;3) and <code>15</code> (3&times;5) &mdash; the same <code>15</code> arriving by two routes. Handling that duplicate is the real heart of this problem.</p>
 
 <!-- section: think -->
-<p>Code se pehle teen cheezein.</p>
+<p>Three things before any code.</p>
 
 <ul>
-<li><strong>Test karna expensive hai, banana cheap.</strong> &ldquo;Kya <code>x</code> ugly hai&rdquo; poochhne ke liye usse 2, 3, 5 se baar-baar divide karna padta hai. Par ek ugly number se naya ugly number banana sirf ek multiplication hai.</li>
-<li><strong>Har ugly number kisi chhote se banta hai.</strong> Agar <code>u</code> ugly hai aur <code>u &gt; 1</code>, to <code>u/2</code>, <code>u/3</code> ya <code>u/5</code> me se koi ek integer hai, aur wo bhi ugly hai. To list ko shuru se aage badhate jao.</li>
-<li><strong>Order sambhalna padega.</strong> Agar tu sirf &ldquo;har ugly number ko 2, 3, 5 se guna karo&rdquo; kare, numbers mil jaayenge par bikhre huye. Humein sorted order me <code>n</code>-wan chahiye, to har step pe <strong>sabse chhota next</strong> chunna hoga.</li>
+<li><strong>Testing is expensive, building is cheap.</strong> Asking &ldquo;is <code>x</code> ugly?&rdquo; means dividing it by 2, 3 and 5 repeatedly. Making a new ugly number from an existing one is a single multiplication.</li>
+<li><strong>Every ugly number comes from a smaller one.</strong> If <code>u</code> is ugly and <code>u &gt; 1</code>, then one of <code>u/2</code>, <code>u/3</code> or <code>u/5</code> is a whole number and is itself ugly. So you can walk the list forward from the start.</li>
+<li><strong>Order has to be maintained.</strong> Just multiplying every ugly number by 2, 3 and 5 gives you the numbers but out of order. You need the <code>n</code>-th in sorted order, so each step must pick the <strong>smallest next</strong>.</li>
 </ul>
 
-<p>Interviewer se poochhne wale sawaal:</p>
+<p>Questions worth asking the interviewer:</p>
 <ul>
-<li>&ldquo;1 ugly hai?&rdquo; &mdash; Haan, aur ye poochhna zaroori hai; definition pe aadha problem tika hai.</li>
-<li>&ldquo;Primes hamesha 2, 3, 5 rahenge?&rdquo; &mdash; Super Ugly Number (LeetCode 313) me ek list di jaati hai; tab code generalise karna padta hai.</li>
-<li>&ldquo;Overflow?&rdquo; &mdash; <code>n = 1690</code> pe 2.1 &times; 10<sup>9</sup>, jo 32-bit <code>int</code> ki limit ke bilkul paas hai. Java/C++ me <code>long</code> use karo.</li>
+<li>&ldquo;Is 1 ugly?&rdquo; &mdash; yes, and asking matters, because half the problem rests on the definition.</li>
+<li>&ldquo;Will the primes always be 2, 3 and 5?&rdquo; &mdash; in Super Ugly Number (LeetCode 313) you get a list, and the code has to generalise.</li>
+<li>&ldquo;Overflow?&rdquo; &mdash; at <code>n = 1690</code> the answer is 2.1 &times; 10<sup>9</sup>, right up against the 32-bit limit. Use a <code>long</code> in Java or C++.</li>
 </ul>
 
 <!-- section: brute -->
-<p>1 se ginte jao, har number ko test karo.</p>
+<p>Count from 1 upwards and test each number.</p>
 
 <pre><code>// ugly-slow.ts
 function nthUglySlow(n: number): number {
@@ -72,20 +72,20 @@ function nthUglySlow(n: number): number {
   return x;
 }</code></pre>
 
-<p>Sahi hai, par numbers dekho:</p>
+<p>Correct, but look at the numbers:</p>
 
 <ul>
-<li><code>n = 1690</code> ka jawab <code>2123366400</code> hai. Matlab loop <strong>2.1 arab</strong> baar chalega.</li>
-<li>Har baar <code>isUgly</code> me ~30 divisions tak lag sakte hain.</li>
-<li>Total lagbhag <strong>6 &times; 10<sup>10</sup></strong> operations &mdash; kai minute.</li>
+<li>The answer for <code>n = 1690</code> is <code>2123366400</code>, so the loop runs <strong>2.1 billion</strong> times.</li>
+<li>Each pass can do up to about 30 divisions inside <code>isUgly</code>.</li>
+<li>Around <strong>6 &times; 10<sup>10</sup></strong> operations &mdash; several minutes.</li>
 </ul>
 
-<p>Aur wajah saaf hai: ugly numbers bahut <em>rare</em> hain. 2.1 arab numbers me se sirf 1,690 ugly hain. Hum 99.9999% waqt un numbers pe laga rahe hain jo jawab hai hi nahi.</p>
+<p>And the reason is clear: ugly numbers are <em>rare</em>. Out of 2.1 billion numbers only 1,690 are ugly. We spend 99.9999% of the time on numbers that are not the answer.</p>
 
 <!-- section: idea -->
-<p>Ulta kar do: <strong>numbers ko test mat karo, sirf ugly numbers banao.</strong></p>
+<p>Turn it around: <strong>do not test numbers, only build ugly ones.</strong></p>
 
-<p>Teen pointers rakho &mdash; <code>i2</code>, <code>i3</code>, <code>i5</code> &mdash; jo sab hamari apni ugly list me point karte hain. Har pointer ka matlab hai: &ldquo;is list me se mera agla candidate yahan se banega.&rdquo;</p>
+<p>Keep three pointers &mdash; <code>i2</code>, <code>i3</code>, <code>i5</code> &mdash; all pointing into the list you are building. Each one means: &ldquo;my next candidate is made from this position in the list.&rdquo;</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 250" role="img" aria-label="Three pointers walk the growing ugly list; each produces a candidate by multiplying by two, three or five, the smallest candidate becomes the next ugly number, and every pointer that produced it moves forward">
@@ -120,36 +120,36 @@ function nthUglySlow(n: number): number {
 </svg>
 </div>
 
-<p>Teen rules, bas:</p>
+<p>Three rules, and that is all:</p>
 
 <ol>
-<li>Teen candidates banao: <code>ugly[i2] &times; 2</code>, <code>ugly[i3] &times; 3</code>, <code>ugly[i5] &times; 5</code>.</li>
-<li>Sabse chhota utha lo &mdash; wahi agla ugly number hai.</li>
-<li><strong>Har</strong> us pointer ko aage badhao jisne wo value banayi thi. Ek nahi &mdash; sab.</li>
+<li>Build three candidates: <code>ugly[i2] &times; 2</code>, <code>ugly[i3] &times; 3</code>, <code>ugly[i5] &times; 5</code>.</li>
+<li>Take the smallest &mdash; that is the next ugly number.</li>
+<li>Move <strong>every</strong> pointer that produced that value. Not one &mdash; all of them.</li>
 </ol>
 
-<p>Teesra rule hi duplicates ko rokta hai. Agar tu sirf <code>else if</code> likhega, <code>6</code> do baar list me aa jaayega aur poora answer khisak jaayega.</p>
+<p>Rule three is what stops duplicates. Write <code>else if</code> instead and <code>6</code> enters the list twice, shifting every answer after it.</p>
 
 <!-- section: walkthrough -->
-<p><code>n = 11</code>. Shuru: <code>ugly = [1]</code>, <code>i2 = i3 = i5 = 0</code>.</p>
+<p><code>n = 11</code>. Starting state: <code>ugly = [1]</code>, <code>i2 = i3 = i5 = 0</code>.</p>
 
 <div class="table-wrap"><table>
-<tr><th>i</th><th>Candidates (&times;2, &times;3, &times;5)</th><th>Chuna</th><th>Kaun aage badha</th><th>i2, i3, i5</th></tr>
+<tr><th>i</th><th>Candidates (&times;2, &times;3, &times;5)</th><th>Chosen</th><th>Which pointers moved</th><th>i2, i3, i5</th></tr>
 <tr><td>1</td><td>2, 3, 5</td><td><strong>2</strong></td><td>i2</td><td>1, 0, 0</td></tr>
 <tr><td>2</td><td>4, 3, 5</td><td><strong>3</strong></td><td>i3</td><td>1, 1, 0</td></tr>
 <tr><td>3</td><td>4, 6, 5</td><td><strong>4</strong></td><td>i2</td><td>2, 1, 0</td></tr>
 <tr><td>4</td><td>6, 6, 5</td><td><strong>5</strong></td><td>i5</td><td>2, 1, 1</td></tr>
-<tr><td>5</td><td>6, 6, 10</td><td><strong>6</strong></td><td>i2 <em>aur</em> i3</td><td>3, 2, 1</td></tr>
+<tr><td>5</td><td>6, 6, 10</td><td><strong>6</strong></td><td>i2 <em>and</em> i3</td><td>3, 2, 1</td></tr>
 <tr><td>6</td><td>8, 9, 10</td><td><strong>8</strong></td><td>i2</td><td>4, 2, 1</td></tr>
 <tr><td>7</td><td>10, 9, 10</td><td><strong>9</strong></td><td>i3</td><td>4, 3, 1</td></tr>
-<tr><td>8</td><td>10, 12, 10</td><td><strong>10</strong></td><td>i2 <em>aur</em> i5</td><td>5, 3, 2</td></tr>
-<tr><td>9</td><td>12, 12, 15</td><td><strong>12</strong></td><td>i2 <em>aur</em> i3</td><td>6, 4, 2</td></tr>
-<tr><td>10</td><td>16, 15, 15</td><td><strong>15</strong></td><td>i3 <em>aur</em> i5</td><td>6, 5, 3</td></tr>
+<tr><td>8</td><td>10, 12, 10</td><td><strong>10</strong></td><td>i2 <em>and</em> i5</td><td>5, 3, 2</td></tr>
+<tr><td>9</td><td>12, 12, 15</td><td><strong>12</strong></td><td>i2 <em>and</em> i3</td><td>6, 4, 2</td></tr>
+<tr><td>10</td><td>16, 15, 15</td><td><strong>15</strong></td><td>i3 <em>and</em> i5</td><td>6, 5, 3</td></tr>
 </table></div>
 
-<p>Final list: <code>[1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15]</code>. 11-wan ugly number <strong>15</strong> hai.</p>
+<p>The final list is <code>[1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 15]</code>, so the 11th ugly number is <strong>15</strong>.</p>
 
-<p><code>i = 5</code>, <code>8</code>, <code>9</code> aur <code>10</code> &mdash; chaar jagah do pointers ek saath badhe. Agar in me se ek bhi jagah tune <code>else if</code> likha hota, duplicate aa jaata.</p>
+<p>At <code>i = 5</code>, <code>8</code>, <code>9</code> and <code>10</code> two pointers moved together. Write <code>else if</code> at any one of those and you get a duplicate.</p>
 
 <div class="diagram">
 <svg viewBox="0 0 640 170" role="img" aria-label="Pointer positions after ten steps, showing i2 at index six, i3 at index five and i5 at index three, all lagging behind the end of the list">
@@ -201,17 +201,17 @@ function nthUgly(n: number): number {
   return ugly[n - 1];
 }</code></pre>
 
-<p>Teen cheezein jo matter karti hain:</p>
+<p>Three things matter:</p>
 
 <ul>
-<li><strong>Teen alag <code>if</code>, <code>else if</code> nahi.</strong> Ye poore solution ka sabse zaroori detail hai. <code>6</code> do tareeke se banta hai (<code>3&times;2</code> aur <code>2&times;3</code>); dono pointers na badhe to <code>6</code> dobara list me aa jaayega.</li>
-<li><strong>Pointers list me point karte hain, numbers me nahi.</strong> List khud ban rahi hai, aur pointers hamesha uske end se peeche rehte hain &mdash; isliye kabhi undefined nahi padhte.</li>
-<li><strong>Poori list rakhni padti hai.</strong> <code>ugly[i2]</code> bahut peeche ka element ho sakta hai, to last value yaad rakhna kaafi nahi.</li>
+<li><strong>Three separate <code>if</code>s, not <code>else if</code>.</strong> This is the single most important detail in the solution. <code>6</code> can be built two ways (<code>3&times;2</code> and <code>2&times;3</code>); if both pointers do not move, <code>6</code> lands in the list twice.</li>
+<li><strong>The pointers index the list, not values.</strong> The list is being built as you go, and the pointers always trail its end, so they never read past it.</li>
+<li><strong>You have to keep the whole list.</strong> <code>ugly[i2]</code> can be far back, so remembering only the last value is not enough.</li>
 </ul>
 
-<h4>Generalise: Super Ugly Number (LeetCode 313)</h4>
+<h4>Generalising: Super Ugly Number (LeetCode 313)</h4>
 
-<p>Agar primes ek list me diye hon, to teen pointers ki jagah <code>primes.length</code> pointers chahiye &mdash; code ki shakal wahi rehti hai:</p>
+<p>If the primes come as a list, you need <code>primes.length</code> pointers instead of three. The shape of the code does not change:</p>
 
 <pre><code>// super-ugly.ts
 function nthSuperUgly(n: number, primes: number[]): number {
@@ -234,53 +234,53 @@ function nthSuperUgly(n: number, primes: number[]): number {
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>
-<tr><th></th><th>Har number test karo</th><th>Teen pointers</th><th>Min-heap</th></tr>
+<tr><th></th><th>Test every number</th><th>Three pointers</th><th>Min-heap</th></tr>
 <tr><td>Time</td><td><code>O(answer &times; log answer)</code></td><td><code>O(n)</code></td><td><code>O(n log n)</code></td></tr>
 <tr><td>Space</td><td><code>O(1)</code></td><td><code>O(n)</code></td><td><code>O(n)</code></td></tr>
-<tr><td><code>n = 1690</code></td><td>~6 &times; 10<sup>10</sup></td><td>~5,000 steps</td><td>~15,000 steps</td></tr>
+<tr><td><code>n = 1690</code></td><td>about 6 &times; 10<sup>10</sup></td><td>about 5,000 steps</td><td>about 15,000 steps</td></tr>
 </table></div>
 
 <ul>
-<li><strong>Time <code>O(n)</code></strong>: loop <code>n</code> baar chalta hai, aur har baar sirf teen multiplications, ek min aur teen comparisons &mdash; constant kaam.</li>
-<li><strong>Space <code>O(n)</code></strong>: poori ugly list rakhni padti hai, kyunki pointers kahin bhi peeche point kar sakte hain.</li>
+<li><strong>Time <code>O(n)</code></strong>: the loop runs <code>n</code> times, and each pass does three multiplications, one minimum and three comparisons &mdash; constant work.</li>
+<li><strong>Space <code>O(n)</code></strong>: the whole list has to be kept, because the pointers can point anywhere behind the end.</li>
 </ul>
 
-<p>Min-heap wala tareeka bhi chalta hai: har nikale hue number ko 2, 3, 5 se guna karke heap me daal do, aur duplicates ko <code>Set</code> se roko. Wo samajhne me aasaan hai par <code>log n</code> aur ek <code>Set</code> extra leta hai. Interview me teen pointers wala batana behtar hai.</p>
+<p>A min-heap also works: multiply each number you pop by 2, 3 and 5, push the results back, and block duplicates with a <code>Set</code>. It is easier to see but costs an extra <code>log n</code> and a <code>Set</code>. The three-pointer version is the better one to give in an interview.</p>
 
 <!-- section: edgeCases -->
 <div class="table-wrap"><table>
-<tr><th>Input</th><th>Hona chahiye</th><th>Kyun galat hota hai</th></tr>
-<tr><td><code>n = 1</code></td><td>1</td><td>Loop chalta hi nahi. Agar <code>ugly[0]</code> set karna bhool gaye to <code>undefined</code> aayega.</td></tr>
-<tr><td><code>n = 7</code></td><td>8</td><td>Yahan <code>7</code> skip hona chahiye. Agar <code>i2</code> galat move kar raha ho to <code>7</code> ya duplicate aa jaata hai.</td></tr>
-<tr><td><code>n = 11</code></td><td>15</td><td>Pehli jagah jahan do pointers lagatar ek saath badhte hain. <code>else if</code> wali galti yahan pakdi jaati hai.</td></tr>
-<tr><td><code>n = 1690</code></td><td>2123366400</td><td>32-bit <code>int</code> ki limit 2147483647 hai &mdash; jawab uske bilkul paas. Java/C++ me <code>long</code>.</td></tr>
-<tr><td>Chhoti list, bada pointer</td><td>Kabhi nahi hota</td><td>Pointers hamesha <code>i</code> se peeche rehte hain, to out of range nahi hota. Par <code>ugly</code> ko <code>n</code> se chhota allocate kiya ho to crash.</td></tr>
+<tr><th>Input</th><th>Should give</th><th>Why it goes wrong</th></tr>
+<tr><td><code>n = 1</code></td><td>1</td><td>The loop never runs. If you forgot to set <code>ugly[0]</code> you get <code>undefined</code>.</td></tr>
+<tr><td><code>n = 7</code></td><td>8</td><td><code>7</code> must be skipped. If <code>i2</code> moves wrongly you get <code>7</code> or a duplicate.</td></tr>
+<tr><td><code>n = 11</code></td><td>15</td><td>The first place two pointers move together repeatedly. The <code>else if</code> bug is caught here.</td></tr>
+<tr><td><code>n = 1690</code></td><td>2123366400</td><td>A 32-bit <code>int</code> tops out at 2147483647 &mdash; the answer is just under it. Use a <code>long</code>.</td></tr>
+<tr><td>A pointer past the list</td><td>Never happens</td><td>Pointers always trail <code>i</code>, so there is no out-of-range. But allocating <code>ugly</code> smaller than <code>n</code> will crash.</td></tr>
 </table></div>
 
-<p>Sabse common bug: <code>else if</code>. Wo chhote <code>n</code> pe sahi jawab deta hai aur <code>n &gt;= 5</code> pe chupchaap galat ho jaata hai &mdash; isliye hamesha <code>n = 11</code> pe test karo.</p>
+<p>The most common bug is <code>else if</code>. It gives the right answer for small <code>n</code> and goes quietly wrong from about <code>n = 5</code> &mdash; so always test with <code>n = 11</code>.</p>
 
 <!-- section: pattern -->
-<p><strong>Pattern ka naam:</strong> multi-pointer generation &mdash; ya &ldquo;merging sorted streams without a heap&rdquo;.</p>
+<p><strong>The pattern:</strong> multi-pointer generation &mdash; merging sorted streams without a heap.</p>
 
-<h4>Problem statement me signals</h4>
+<h4>Signals in the problem statement</h4>
 
 <ul>
-<li>&ldquo;<strong>n-wan</strong> aisa number jo &hellip;&rdquo; &mdash; aur wo numbers rare hon.</li>
-<li>Har valid answer kisi chhote valid answer se <strong>banta</strong> ho.</li>
-<li>Jawab <strong>sorted order</strong> me chahiye.</li>
-<li>Ek hi value <strong>kai rastey</strong> se ban sakti ho &mdash; to duplicate handling sochni padegi.</li>
+<li>&ldquo;The <strong>n-th</strong> number such that &hellip;&rdquo; &mdash; and those numbers are rare.</li>
+<li>Every valid answer is <strong>built</strong> from a smaller valid answer.</li>
+<li>The answer is wanted in <strong>sorted order</strong>.</li>
+<li>The same value can be reached by <strong>several routes</strong>, so duplicates need handling.</li>
 </ul>
 
-<p>Asli soch: tu teen sorted streams merge kar raha hai &mdash; <code>2&times;</code>ugly, <code>3&times;</code>ugly, <code>5&times;</code>ugly &mdash; aur teeno streams usi list se ban rahi hain jo tu bana raha hai. Ye merge heap se bhi ho sakta hai, par teen pointers cheap aur saaf hai.</p>
+<p>The real shape: you are merging three sorted streams &mdash; <code>2&times;</code>ugly, <code>3&times;</code>ugly and <code>5&times;</code>ugly &mdash; and all three come from the very list you are building. A heap can do that merge too, but three pointers are cheaper and clearer.</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Teen pointers</th><th>Min-heap</th></tr>
+<tr><th></th><th>Three pointers</th><th>Min-heap</th></tr>
 <tr><td>Time</td><td><code>O(n &times; k)</code></td><td><code>O(n k log(n k))</code></td></tr>
-<tr><td>Duplicates</td><td>Saare matching pointers badhao</td><td>Ek <code>Set</code> rakho</td></tr>
-<tr><td>Kab behtar</td><td><code>k</code> chhota ho (yahan 3)</td><td><code>k</code> bada ho, ya streams pehle se na pata hon</td></tr>
+<tr><td>Duplicates</td><td>Move every matching pointer</td><td>Keep a <code>Set</code></td></tr>
+<tr><td>Better when</td><td><code>k</code> is small (three here)</td><td><code>k</code> is large, or the streams are not known up front</td></tr>
 </table></div>
 
-<h4>Isi pattern ke aur problems</h4>
+<h4>Other problems with this pattern</h4>
 
 <ul>
 <li><strong>Super Ugly Number</strong> (LeetCode 313)</li>
@@ -293,46 +293,47 @@ function nthSuperUgly(n: number, primes: number[]): number {
 <h4>How to talk through it</h4>
 
 <ol>
-<li>Pehle brute force bolo aur uski cost numbers me: &ldquo;1690-wan ugly number 2.1 arab hai, to ginna possible hi nahi.&rdquo; Ye ek line interviewer ko convince kar deti hai.</li>
-<li>Phir key observation: &ldquo;har ugly number kisi chhote ugly number ka 2, 3 ya 5 guna hai.&rdquo;</li>
-<li>Teen pointers ko &ldquo;teen sorted streams merge kar raha hoon&rdquo; ke roop me bolo &mdash; isse interviewer ko dikhta hai ki tujhe general shape dikh raha hai.</li>
-<li>Code likhte waqt <code>else if</code> wali trap khud uthao, <code>6</code> ka example dekar.</li>
-<li>Last me heap wala alternative bolo, aur kyun teen pointers behtar hai.</li>
+<li>Give the brute force and its cost in numbers first: &ldquo;the 1690th ugly number is 2.1 billion, so counting is impossible.&rdquo; That one line convinces the interviewer.</li>
+<li>Then the key observation: &ldquo;every ugly number is a smaller ugly number times 2, 3 or 5.&rdquo;</li>
+<li>Describe the three pointers as &ldquo;merging three sorted streams&rdquo; &mdash; it shows you see the general shape.</li>
+<li>While writing the code, raise the <code>else if</code> trap yourself, using <code>6</code> as the example.</li>
+<li>Finish with the heap alternative and why three pointers beat it.</li>
 </ol>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;Primes list me diye ho to?&rdquo; &mdash; Super Ugly Number. Pointers ka array bana lo; shakal wahi rehti hai.</li>
-<li>&ldquo;Can you do it in less than <code>O(n)</code> space?&rdquo; &mdash; Nahi, kyunki pointers list me bahut peeche point kar sakte hain. Poori list chahiye.</li>
-<li>&ldquo;Bina teen pointers ke?&rdquo; &mdash; Min-heap + <code>Set</code>. Likhne me aasaan, <code>log</code> factor extra.</li>
-<li>&ldquo;What if you only have to tell whether <code>x</code> is ugly?&rdquo; &mdash; Wo Ugly Number I hai: 2, 3, 5 se nichodte jao, 1 bache to haan.</li>
-<li>&ldquo;Bahut saare queries aayein?&rdquo; &mdash; Ek baar 1690 tak ki list bana ke cache kar lo; phir har query <code>O(1)</code> hai.</li>
+<li>&ldquo;What if the primes are given as a list?&rdquo; &mdash; Super Ugly Number. Use an array of pointers; the shape stays the same.</li>
+<li>&ldquo;Can you do it in less than <code>O(n)</code> space?&rdquo; &mdash; No, because the pointers can point far back. The whole list is needed.</li>
+<li>&ldquo;Any way without three pointers?&rdquo; &mdash; A min-heap plus a <code>Set</code>. Easier to write, one <code>log</code> factor more expensive.</li>
+<li>&ldquo;What if you only have to say whether <code>x</code> is ugly?&rdquo; &mdash; That is Ugly Number I: divide out 2, 3 and 5 and check whether 1 is left.</li>
+<li>&ldquo;What about many queries?&rdquo; &mdash; Build the list to 1690 once and cache it; every query is then <code>O(1)</code>.</li>
 </ul>
 
 <h4>Mistakes people make</h4>
 
 <ul>
-<li><code>else if</code> likhna. Duplicate aa jaata hai aur jawab khisak jaata hai.</li>
-<li>Pointers ko values maan lena, index nahi.</li>
-<li><code>ugly[0] = 1</code> set karna bhool jaana.</li>
-<li>Poori list ki jagah sirf last value rakhna.</li>
-<li>Java/C++ me <code>int</code> use karna &mdash; <code>n = 1690</code> pe jawab limit ke paas hai.</li>
-<li>Chhote <code>n</code> pe test karke khush ho jaana. Bug <code>n = 11</code> ke aas-paas se shuru hota hai.</li>
+<li>Writing <code>else if</code>, which lets a duplicate in and shifts every later answer.</li>
+<li>Treating the pointers as values instead of indexes.</li>
+<li>Forgetting to set <code>ugly[0] = 1</code>.</li>
+<li>Keeping only the last value instead of the whole list.</li>
+<li>Using <code>int</code> in Java or C++, where the answer at <code>n = 1690</code> is near the limit.</li>
+<li>Testing only small <code>n</code> and declaring victory. The bug starts around <code>n = 11</code>.</li>
 </ul>
 
 <!-- section: revision -->
 <ul>
-<li>Ugly number wo hai jiske prime factors sirf 2, 3 aur 5 hon; <code>1</code> bhi ugly hai.</li>
-<li>Har number test karna bekaar hai &mdash; 1690-wan ugly number 2.1 arab hai, aur ugly numbers bahut rare hain.</li>
-<li>Key observation: har ugly number kisi chhote ugly number ka 2, 3 ya 5 guna hai.</li>
-<li>Teen pointers <code>i2</code>, <code>i3</code>, <code>i5</code> usi list me point karte hain jo ban rahi hai.</li>
-<li>Har step me teen candidates bano, sabse chhota utha lo, aur wahi agla ugly number hai.</li>
-<li><strong>Har</strong> wo pointer aage badhao jisne wo value banayi &mdash; teen alag <code>if</code>, <code>else if</code> nahi.</li>
-<li><code>else if</code> likhne se <code>6</code> jaise numbers do baar list me aa jaate hain aur poora answer khisak jaata hai.</li>
-<li>Poori list rakhni padti hai, kyunki pointers bahut peeche point kar sakte hain.</li>
-<li>Time <code>O(n)</code>, space <code>O(n)</code>. Brute force lagbhag 6 &times; 10<sup>10</sup> operations hai.</li>
-<li>Soch ka asli shape: teen sorted streams merge karna, bina heap ke.</li>
-<li>Min-heap + <code>Set</code> bhi chalta hai, par <code>log</code> factor extra leta hai.</li>
-<li>Primes list me diye ho to pointers ka array bana lo &mdash; Super Ugly Number wahi code hai.</li>
+<li>A number is ugly when its only prime factors are 2, 3 and 5; <code>1</code> counts as ugly too.</li>
+<li>Testing every number is hopeless &mdash; the 1690th ugly number is 2.1 billion, and ugly numbers are rare.</li>
+<li>The key observation: every ugly number is a smaller ugly number times 2, 3 or 5.</li>
+<li>Three pointers <code>i2</code>, <code>i3</code> and <code>i5</code> all index the very list being built.</li>
+<li>Each step builds three candidates, takes the smallest, and that is the next ugly number.</li>
+<li>Move <strong>every</strong> pointer that produced that value &mdash; three separate <code>if</code>s, never <code>else if</code>.</li>
+<li>Using <code>else if</code> lets numbers like <code>6</code> into the list twice and shifts every answer after it.</li>
+<li>The whole list must be kept, because a pointer can point far behind the end.</li>
+<li>Time <code>O(n)</code>, space <code>O(n)</code>. The brute force is around 6 &times; 10<sup>10</sup> operations.</li>
+<li>The real shape is merging three sorted streams without a heap.</li>
+<li>A min-heap with a <code>Set</code> also works, at the cost of an extra <code>log</code> factor.</li>
+<li>If the primes come as a list, use an array of pointers &mdash; Super Ugly Number is the same code.</li>
 </ul>
+

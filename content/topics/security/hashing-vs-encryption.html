@@ -1,6 +1,6 @@
 <!--
 title: Hashing vs Encryption
-summary: Dono data ko unreadable bana dete hain, par maksad ulta hai. Encryption wapas padhne ke liye hai; hashing wapas aane hi nahi deta — aur password ko ulte wale se bachana hi aadhe breaches ki jadd hai.
+summary: Both make data unreadable, but for opposite reasons. Encryption exists so you can read it again; hashing never lets it come back — and choosing the wrong one for passwords is behind half the breaches you read about.
 category: Cryptography
 order: 10
 related: authentication-authorisation, rate-limiter, group-anagrams
@@ -8,55 +8,55 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 -->
 
 <!-- section: what -->
-<p>Dono cheezein data ko aisa bana deti hain ki dekhne pe samajh na aaye. Yahin se confusion shuru hota hai. Par inka maksad bilkul ulta hai.</p>
+<p>Both turn data into something you cannot read. That is where the confusion starts. But they exist for opposite reasons.</p>
 
 <ul>
-<li><strong>Encryption</strong> do-tarfa hai. Tu data ko key ke saath band karta hai, aur usi (ya jodidaar) key se wapas khol sakta hai. Maksad: data ko <em>baad me padhna</em> hai, bas beech me koi aur na padhe.</li>
-<li><strong>Hashing</strong> ek-tarfa hai. Tu data ko ek fixed-size digest me badal deta hai, aur usse wapas data nikalna possible nahi. Maksad: <em>compare karna</em> hai, padhna nahi.</li>
+<li><strong>Encryption</strong> goes both ways. You lock data with a key and unlock it with the same key, or its partner. The point is to <em>read the data later</em>, just not to let anyone in between read it.</li>
+<li><strong>Hashing</strong> goes one way. You turn data into a fixed-size digest, and you cannot get the data back. The point is to <em>compare</em>, not to read.</li>
 </ul>
 
-<p>Teesri cheez jo isi jhund me aati hai: <strong>encoding</strong> (Base64, URL encoding). Wo security hai hi nahi &mdash; wo bas data ka format badalta hai, aur koi bhi usse ulta kar sakta hai. Ye teesri galti sabse khatarnak hai, kyunki Base64 dekhne me &ldquo;encrypted&rdquo; lagta hai.</p>
+<p>A third thing gets dragged into the same conversation: <strong>encoding</strong> (Base64, URL encoding). That is not security at all &mdash; it only changes the format, and anyone can undo it. This third mistake is the most dangerous, because Base64 <em>looks</em> encrypted.</p>
 
-<p>Galat chunav ka natija ek line me: password ko encrypt kar diya, to jis din attacker ko DB aur key dono mil gaye, usko har user ka plaintext password mil gaya.</p>
+<p>The cost of choosing wrong, in one line: encrypt a password, and the day an attacker gets both the database and the key, they have every user's password in plain text.</p>
 
-<p class="note">One-line version: agar tujhe original wapas chahiye, encryption; agar sirf &ldquo;kya ye wahi hai?&rdquo; poochhna hai, hashing.</p>
+<p class="note">One-line version: if you need the original back, encrypt it; if you only need to ask &ldquo;is this the same thing?&rdquo;, hash it.</p>
 
 <!-- section: impact -->
-<p>Galat chunav ka nuksan kya hai, concretely:</p>
+<p>What choosing wrong actually costs:</p>
 
 <ul>
-<li><strong>Password encrypted hain, hashed nahi.</strong> DB leak + key leak = har account ka plaintext password. Aur log passwords reuse karte hain, to attacker unke email aur bank tak pahunch jaata hai. Ye ek breach se das breach ban jaata hai.</li>
-<li><strong>Password plain MD5 ya SHA-256 se hashed hain.</strong> Ek aam GPU per second arbon SHA-256 nikal sakta hai. 8-character wala common password ghanton me toot jaata hai, rainbow table se minute me.</li>
-<li><strong>Salt nahi lagaya.</strong> Do users ka password same ho to unka hash bhi same hoga. Attacker ko turant dikh jaata hai ki kis-kis ne <code>123456</code> rakha hai, aur ek crack se sab khul jaate hain.</li>
-<li><strong>Credit card number hash kar diya.</strong> Ab tu usse payment ke liye use hi nahi kar sakta. Aur card numbers ki space itni chhoti hai ki unhe brute force kar ke hash se wapas nikala ja sakta hai.</li>
-<li><strong>Hash ko integrity ke liye use kiya, bina key ke.</strong> Attacker data badal kar naya hash bhi likh deta hai. Yahan HMAC chahiye tha, plain hash nahi.</li>
+<li><strong>Passwords encrypted instead of hashed.</strong> A database leak plus a key leak gives every account's plain-text password. People reuse passwords, so the attacker now reaches their email and their bank. One breach becomes ten.</li>
+<li><strong>Passwords hashed with plain MD5 or SHA-256.</strong> An ordinary GPU computes billions of SHA-256 hashes a second. A common eight-character password falls in hours, or in minutes with a rainbow table.</li>
+<li><strong>No salt.</strong> Two users with the same password get the same hash. The attacker can see at a glance who chose <code>123456</code>, and one crack opens all of them.</li>
+<li><strong>A credit card number hashed.</strong> Now you cannot use it for a payment at all. And the space of card numbers is small enough to brute-force back from the hash.</li>
+<li><strong>A hash used for integrity, with no key.</strong> The attacker changes the data and writes a new hash to match. This needed an HMAC, not a plain hash.</li>
 </ul>
 
-<p>Kaun affected hota hai: har wo user jiska data us table me hai &mdash; chahe wo aaj active ho ya teen saal pehle sign up kiya ho.</p>
+<p>Who is affected: every user whose data is in that table &mdash; whether they are active today or signed up three years ago.</p>
 
 <!-- section: realWorld -->
-<p>Ek purane zamane ka daftar socho.</p>
+<p>Picture an old-fashioned office.</p>
 
 <ul>
-<li><strong>Encryption = taale wali almari.</strong> Tu kaagaz usme rakhta hai aur taala laga deta hai. Chaabi wale ko kaagaz dobara padhna hai &mdash; isiliye to usne rakha tha. Chaabi kho gayi to kaagaz bekaar; chaabi chori ho gayi to almari bekaar. <strong>Poori security chaabi pe tiki hai.</strong></li>
-<li><strong>Hashing = dastakhat ka namoona.</strong> Bank tere signature ka namoona rakhta hai. Tu cheque pe sign karta hai, clerk dono milaata hai. Usse tera naam, tera ghar ya tera password nahi pata chalta &mdash; usse sirf ye pata chalta hai ki dono ek jaise hain ya nahi. <strong>Namoona chori ho jaaye to bhi usse tera haath nahi bana sakte.</strong></li>
-<li><strong>Salt = har customer ke namoone pe ek alag random stamp.</strong> Ab do customers ka signature bhale ek jaisa ho, file me unke namoone alag dikhte hain. Chor ko har customer pe alag se mehnat karni padegi.</li>
-<li><strong>Encoding = kaagaz ko ulta rakh dena.</strong> Padhne me thodi dikkat hai. Security zero.</li>
+<li><strong>Encryption is a locked cabinet.</strong> You put the paper in and lock it. The key holder has to read that paper again &mdash; that is why it was stored. Lose the key and the paper is useless; have the key stolen and the cabinet is useless. <strong>All the security rests on the key.</strong></li>
+<li><strong>Hashing is a signature specimen.</strong> The bank keeps a sample of your signature. You sign a cheque and the clerk compares the two. The sample does not tell them your name, your address or your password &mdash; only whether the two match. <strong>Even if the sample is stolen, nobody can rebuild your hand.</strong></li>
+<li><strong>A salt is a different random stamp on each customer's specimen.</strong> Now two customers with identical signatures have different-looking samples on file, and a thief has to work on each customer separately.</li>
+<li><strong>Encoding is turning the paper upside down.</strong> Slightly harder to read. No security at all.</li>
 </ul>
 
-<p>Mapping yaad rakho: almari &rarr; encryption (chaabi se wapas khulegi), namoona &rarr; hash (sirf milaane ke liye), stamp &rarr; salt (do ek jaise namoone alag dikhane ke liye).</p>
+<p>The mapping to remember: cabinet to encryption (the key opens it again), specimen to hash (only for comparing), stamp to salt (so two identical specimens look different).</p>
 
 <!-- section: attack -->
-<p>Ek attacker ko tera <code>users</code> table mil gaya. Ab wo kya karta hai, step by step &mdash; aur har step pe kya cheez usko rokti hai.</p>
+<p>An attacker has your <code>users</code> table. Here is what they do, step by step &mdash; and what stops them at each one.</p>
 
 <ol>
-<li><strong>Dump dekhta hai.</strong> Agar <code>password</code> column me seedha text hai, kaam khatam. Agar Base64 hai, ek command me khatam.</li>
-<li><strong>Encrypted lage to key dhoondhta hai.</strong> Key aksar usi repo me, usi env file me ya usi server pe hoti hai. Key mil gayi to sab plaintext.</li>
-<li><strong>Hash lage to format pehchanta hai.</strong> 32 hex characters = MD5. 64 = SHA-256. <code>$2b$</code> se shuru = bcrypt. Format se hi pata chal jaata hai ki mehnat kitni lagegi.</li>
-<li><strong>Rainbow table lagata hai.</strong> Common passwords ke pre-computed hashes ki ready list. Unsalted MD5/SHA ke against ye seconds ka kaam hai.</li>
-<li><strong>Salt mile to table bekaar.</strong> Ab har user pe alag se guess karna padega &mdash; pre-computed table kaam nahi aati.</li>
-<li><strong>Phir bhi brute force karta hai.</strong> Common password list uthata hai aur har user ke salt ke saath hash banata hai. Yahan <em>speed</em> hi sab kuch hai.</li>
-<li><strong>Yahin bcrypt usse rok deta hai.</strong> SHA-256 pe ek GPU arbon guesses/second kar leta hai. bcrypt (cost 12) jaan-boojh kar slow hai &mdash; lagbhag 4 guesses/second per core. Wahi attack ghanton se badal kar <strong>saal</strong> ban jaata hai.</li>
+<li><strong>Look at the dump.</strong> If the <code>password</code> column is plain text, they are done. If it is Base64, they are done in one command.</li>
+<li><strong>If it looks encrypted, hunt for the key.</strong> The key is usually in the same repo, the same env file or on the same server. Find it and everything is plain text.</li>
+<li><strong>If it is hashed, identify the format.</strong> 32 hex characters is MD5. 64 is SHA-256. Starting with <code>$2b$</code> is bcrypt. The format alone tells them how much work this will take.</li>
+<li><strong>Try a rainbow table.</strong> A ready-made list of pre-computed hashes for common passwords. Against unsalted MD5 or SHA this takes seconds.</li>
+<li><strong>A salt kills the table.</strong> Now they have to guess per user, and the pre-computed list is worthless.</li>
+<li><strong>So they brute-force anyway.</strong> They take a common-password list and hash each one with that user's salt. Here <em>speed</em> is everything.</li>
+<li><strong>This is where bcrypt stops them.</strong> A GPU does billions of SHA-256 guesses a second. bcrypt at cost 12 is deliberately slow &mdash; roughly four guesses a second per core. The same attack goes from hours to <strong>years</strong>.</li>
 </ol>
 
 <div class="diagram">
@@ -101,7 +101,7 @@ tags: concept/Hashing, concept/Cryptography, concept/Passwords, role/Interview, 
 </div>
 
 <!-- section: vulnerable -->
-<p>Ye code chalta hai, test pass karta hai, aur galat hai.</p>
+<p>This code runs, passes its tests, and is wrong.</p>
 
 <pre><code>// users.service.ts  —  MAT likho
 import * as crypto from 'crypto';
@@ -118,26 +118,26 @@ export class UsersService {
   }
 }</code></pre>
 
-<p>Teen cheezein galat hain is ek line me:</p>
+<p>Three things are wrong in that one line:</p>
 
 <ul>
-<li><strong>SHA-256 fast hai.</strong> Wo file integrity ke liye banaya gaya hai, passwords ke liye nahi. Ek GPU usse arbon baar per second chala sakta hai.</li>
-<li><strong>Salt nahi hai.</strong> Do users ka password <code>Summer2024!</code> ho to dono ka hash bilkul same hoga.</li>
-<li><strong>Rainbow table ready hai.</strong> <code>sha256("123456")</code> ka output duniya bhar ki tables me pehle se pada hai.</li>
+<li><strong>SHA-256 is fast.</strong> It was built for file integrity, not for passwords. A GPU can run it billions of times a second.</li>
+<li><strong>There is no salt.</strong> Two users with the password <code>Summer2024!</code> get exactly the same hash.</li>
+<li><strong>The rainbow table already exists.</strong> The SHA-256 of <code>123456</code> is in tables all over the internet.</li>
 </ul>
 
-<p>Ek example input: <code>password = "123456"</code>. Hash banta hai <code>8d969e…</code>, jo ek jaana-pehchana constant hai. Attacker ko kuch compute karna hi nahi padta &mdash; wo bas lookup karta hai.</p>
+<p>Try it with <code>password = "123456"</code>. The hash is <code>8d969e…</code>, a well-known constant. The attacker computes nothing &mdash; they just look it up.</p>
 
-<p>Aur ye wala usse bhi bura hai:</p>
+<p>And this one is worse still:</p>
 
 <pre><code>// DO NOT write this — it is not hashing at all
 const stored = Buffer.from(password).toString('base64');
 // "123456" -&gt; "MTIzNDU2"  — back to plaintext in one line</code></pre>
 
 <!-- section: defence -->
-<p>Ek <strong>slow, salted</strong> password hash use karo. Library khud salt banati hai aur usse hash ke in hi rakh leti hai.</p>
+<p>Use a <strong>slow, salted</strong> password hash. The library creates the salt and keeps it inside the hash for you.</p>
 
-<pre><code>// users.service.ts  —  theek tareeka
+<pre><code>// users.service.ts  —  the right way
 import * as bcrypt from 'bcrypt';
 
 const COST = 12;   // 2^12 rounds; raise it as hardware improves
@@ -145,21 +145,21 @@ const COST = 12;   // 2^12 rounds; raise it as hardware improves
 @Injectable()
 export class UsersService {
   async register(email: string, password: string) {
-    const hash = await bcrypt.hash(password, COST);  // salt in hi hai
+    const hash = await bcrypt.hash(password, COST);  // the salt is inside it
     return this.repo.save({ email, password: hash });
   }
 
   async verify(email: string, password: string): Promise&lt;boolean&gt; {
     const user = await this.repo.findOne({ where: { email } });
     if (!user) {
-      await bcrypt.hash(password, COST);   // timing barabar rakho
+      await bcrypt.hash(password, COST);   // keep the timing equal
       return false;
     }
     return bcrypt.compare(password, user.password);  // constant-time
   }
 }</code></pre>
 
-<p>Stored value aisi dikhti hai, aur usme sab kuch ek saath hai:</p>
+<p>The stored value looks like this, and everything is in it together:</p>
 
 <pre><code>$2b$12$Xy9kQ3n2mWvPqL8sT1uZ4eR7hJ6gF0dC5bA3nM2kP1oI9uY8tV6wS
  |   |  |                      |
@@ -167,12 +167,12 @@ export class UsersService {
  |   cost = 12
  algorithm = bcrypt</code></pre>
 
-<p>Teen cheezein yahan sahi ho rahi hain:</p>
+<p>Three things are now right:</p>
 
 <ul>
-<li><strong>Slow by design.</strong> <code>COST = 12</code> matlab 2<sup>12</sup> rounds. Ek check me ~250&nbsp;ms lagte hain &mdash; user ko pata hi nahi chalta, attacker ke liye deewar hai.</li>
-<li><strong>Salt apne aap.</strong> Har hash ka apna random salt hai, aur wo string me hi stored hai. Tujhe alag column rakhne ki zaroorat nahi.</li>
-<li><strong><code>bcrypt.compare</code>, <code>===</code> nahi.</strong> Wo constant time me compare karta hai, to attacker response time se akshar-dar-akshar guess nahi kar sakta.</li>
+<li><strong>Slow on purpose.</strong> <code>COST = 12</code> means 2<sup>12</sup> rounds. One check takes about 250&nbsp;ms &mdash; invisible to a user, a wall to an attacker.</li>
+<li><strong>The salt is automatic.</strong> Each hash gets its own random salt, stored in the same string. You do not need a separate column.</li>
+<li><strong><code>bcrypt.compare</code>, not <code>===</code>.</strong> It compares in constant time, so an attacker cannot guess character by character from the response time.</li>
 </ul>
 
 <div class="diagram">
@@ -203,7 +203,7 @@ export class UsersService {
 <text x="20" y="126" class="sub">login</text>
 <rect x="20" y="136" width="120" height="44" rx="7" class="box"/>
 <text x="80" y="154" text-anchor="middle" class="lbl">typed password</text>
-<text x="80" y="171" text-anchor="middle" class="sub">abhi aaya</text>
+<text x="80" y="171" text-anchor="middle" class="sub">just arrived</text>
 
 <rect x="170" y="136" width="110" height="44" rx="7" class="box hi"/>
 <text x="225" y="154" text-anchor="middle" class="lbl">wahi salt</text>
@@ -226,98 +226,99 @@ export class UsersService {
 </svg>
 </div>
 
-<p>bcrypt ke alawa <strong>Argon2id</strong> (aaj ki pehli pasand, memory bhi expensive karta hai) aur <strong>scrypt</strong> bhi theek hain. <strong>PBKDF2</strong> chalta hai jahan compliance maangti ho. Jo bhi chuno, cost parameter ko har do saal me dekho.</p>
+<p>Besides bcrypt, <strong>Argon2id</strong> (today's first choice, which also makes memory expensive) and <strong>scrypt</strong> are both fine. <strong>PBKDF2</strong> works where compliance asks for it. Whichever you pick, revisit the cost parameter every couple of years.</p>
 
 <!-- section: layers -->
 <ul>
-<li><strong>Rate limiting login pe.</strong> Ek IP ya account pe limited attempts. Ye online guessing rokta hai, chahe hash kitna bhi slow ho. Dekh <a href="rate-limiter.html">Rate Limiter</a>.</li>
-<li><strong>MFA.</strong> Password toot bhi jaaye to account nahi khulta. Ye sabse bada single improvement hai.</li>
-<li><strong>Pepper.</strong> Ek app-wide secret jo hash se pehle password me mila diya jaata hai, aur jo DB me nahi, KMS ya env me rehta hai. Sirf DB churane se attacker ko kuch nahi milta.</li>
-<li><strong>Known-breached password check.</strong> Sign-up pe password ko leaked lists ke against dekho. Zyadatar accounts purane leaked passwords se tootte hain, brute force se nahi.</li>
-<li><strong>Column-level encryption</strong> un fields pe jo <em>wapas padhni</em> hain &mdash; card number, bank account. Keys KMS me rakho, DB me nahi.</li>
-<li><strong>Login ke logs.</strong> Fail hui koshishein, naye device, nayi jagah. Attack ko chalte hue dekhna hi aadha defence hai.</li>
-<li><strong>Cost parameter badhate raho.</strong> Jo 2015 me theek tha wo aaj nahi hai. Next login pe user ka hash chupchaap upgrade kar do.</li>
+<li><strong>Rate limiting on login.</strong> A cap on attempts per IP or per account. This stops online guessing however slow your hash is. See <a href="rate-limiter.html">Rate Limiter</a>.</li>
+<li><strong>MFA.</strong> Even a cracked password does not open the account. This is the single biggest improvement available.</li>
+<li><strong>A pepper.</strong> An app-wide secret mixed into the password before hashing, kept in KMS or the environment rather than the database. Stealing the database alone then gives the attacker nothing.</li>
+<li><strong>Checking against breached password lists.</strong> Screen passwords at sign-up. Most accounts fall to an old leaked password, not to brute force.</li>
+<li><strong>Column-level encryption</strong> for fields you must <em>read back</em> &mdash; card numbers, bank accounts. Keep the keys in KMS, not in the database.</li>
+<li><strong>Login logs.</strong> Failed attempts, new devices, new locations. Seeing an attack in progress is half the defence.</li>
+<li><strong>Raise the cost parameter over time.</strong> What was right in 2015 is not right now. Upgrade a user's hash quietly on their next login.</li>
 </ul>
 
 <!-- section: detect -->
-<h4>Bug ko pehle pakadna</h4>
+<h4>Catching the bug first</h4>
 
 <ul>
-<li>Repo me grep karo: <code>createHash('md5')</code>, <code>createHash('sha1')</code>, <code>createHash('sha256')</code> &mdash; agar ye password ke paas hai, bug hai.</li>
-<li><code>toString('base64')</code> kisi credential ke saath &mdash; hamesha galat.</li>
-<li>Ek <code>salt</code> column jo code me kabhi use hi nahi hota.</li>
-<li>Migration file me password column ki length dekho: <code>VARCHAR(64)</code> matlab SHA-256; bcrypt ko 60 chars chahiye, Argon2 ko ~100.</li>
-<li>Ek test likho jo do users ko <em>same</em> password de aur assert kare ki hashes alag hain. Ye salt na hone ko turant pakad leta hai.</li>
-<li>Password reset flow dekho: agar email me purana password aa raha hai, to wo recoverable hai &mdash; matlab hashed nahi hai.</li>
+<li>Grep the repo for <code>createHash('md5')</code>, <code>createHash('sha1')</code>, <code>createHash('sha256')</code> &mdash; near anything password-shaped, that is a bug.</li>
+<li><code>toString('base64')</code> anywhere near a credential &mdash; always wrong.</li>
+<li>A <code>salt</code> column that the code never actually uses.</li>
+<li>Check the password column length in the migration: <code>VARCHAR(64)</code> means SHA-256. bcrypt needs 60 characters, Argon2 about 100.</li>
+<li>Write a test that registers two users with the <em>same</em> password and asserts the hashes differ. That catches a missing salt immediately.</li>
+<li>Look at the password reset flow: if the email contains the old password, it is recoverable &mdash; which means it was never hashed.</li>
 </ul>
 
-<h4>Attack ko chalte hue dekhna</h4>
+<h4>Spotting an attack in progress</h4>
 
 <ul>
-<li>Ek hi IP se, ya ek hi account pe, failed logins ka spike.</li>
-<li>Bahut saare alag accounts pe ek hi password (<em>credential stuffing</em>) &mdash; ye per-account rate limit se nikal jaata hai.</li>
-<li>Login latency girna &mdash; iska matlab ho sakta hai ki code kahin fast path le raha hai.</li>
-<li><code>users</code> table pe aise read queries jo application se nahi aa rahin.</li>
+<li>A spike in failed logins from one IP, or against one account.</li>
+<li>One password tried across many different accounts (<em>credential stuffing</em>), which slips past per-account rate limits.</li>
+<li>Login latency dropping &mdash; it can mean the code is taking a fast path somewhere.</li>
+<li>Read queries against the <code>users</code> table that are not coming from the application.</li>
 </ul>
 
 <!-- section: tradeoffs -->
 <ul>
-<li><strong>Speed vs safety.</strong> bcrypt cost 12 har login pe ~250&nbsp;ms CPU leta hai. 100 logins/second matlab 25 CPU-seconds per second &mdash; yaani kai cores sirf login ke liye. Ye asli capacity planning hai, theory nahi.</li>
-<li><strong>Cost badhana vs purane hashes.</strong> Cost badhane se purane hashes apne aap upgrade nahi hote. Unhe agle successful login pe re-hash karna padta hai, aur wo code likhna padta hai.</li>
-<li><strong>Pepper vs operational dard.</strong> Pepper security badhata hai, par ab ek aur secret rotate karna padta hai &mdash; aur galat rotate hone pe <em>har</em> user bahar.</li>
-<li><strong>Encryption vs kho jaana.</strong> Encrypted field tabhi padha ja sakta hai jab key alive ho. Key kho gayi to data gaya. Key management asli kaam hai, encryption nahi.</li>
-<li><strong>User friction.</strong> MFA sabse bada faayda deta hai aur sabse zyada support tickets bhi. SMS se behtar TOTP hai, par usme bhi recovery codes sambhalne padte hain.</li>
-<li><strong>Developer effort.</strong> bcrypt lagana ek line hai. Ise theek se karna &mdash; rate limit, timing, re-hash, logs &mdash; wo kaam hai.</li>
+<li><strong>Speed against safety.</strong> bcrypt at cost 12 uses about 250&nbsp;ms of CPU per login. At 100 logins a second that is 25 CPU-seconds per second &mdash; several cores doing nothing but logins. That is real capacity planning, not theory.</li>
+<li><strong>Raising the cost against old hashes.</strong> Raising it does not upgrade existing hashes. They have to be re-hashed on the user's next successful login, and that is code you have to write.</li>
+<li><strong>A pepper against operational pain.</strong> A pepper improves security, but now there is another secret to rotate &mdash; and rotating it wrongly locks out <em>every</em> user.</li>
+<li><strong>Encryption against losing data.</strong> An encrypted field is readable only while the key lives. Lose the key and the data is gone. Key management is the real work, not the encryption.</li>
+<li><strong>User friction.</strong> MFA gives the biggest gain and the most support tickets. TOTP beats SMS, but you still have to handle recovery codes.</li>
+<li><strong>Developer effort.</strong> Adding bcrypt is one line. Doing it properly &mdash; rate limits, timing, re-hashing, logging &mdash; is the actual job.</li>
 </ul>
 
 <!-- section: mistakes -->
 <ul>
-<li><strong>&ldquo;Password encrypt kar diya, secure hai.&rdquo;</strong> Encryption wapas khul jaata hai, aur key aksar usi server pe hoti hai. Passwords ko <em>kabhi</em> recoverable nahi hona chahiye. Hash karo.</li>
-<li><strong>&ldquo;SHA-256 modern aur strong hai.&rdquo;</strong> Strong hai &mdash; apne kaam ke liye. Wo fast hone ke liye bana hai, aur password hashing me speed hi dushman hai. bcrypt / Argon2id use karo.</li>
-<li><strong>&ldquo;Do baar hash kar diya, double security.&rdquo;</strong> <code>sha256(sha256(x))</code> attacker ka kaam sirf dugna karta hai, jabki bcrypt usse hazaaron guna karta hai. Aur apna crypto banana hamesha galti hai.</li>
-<li><strong>&ldquo;Salt ko secret rakhna chahiye.&rdquo;</strong> Salt secret nahi hai, wo hash ke saath hi stored hota hai. Uska kaam sirf pre-computed tables todna hai. Jo secret hota hai wo <em>pepper</em> hai.</li>
-<li><strong>&ldquo;Ek hi salt sab users ke liye use kar lete hain.&rdquo;</strong> Tab do same passwords ke hash phir same ho jaate hain, aur attacker ek hi table banakar sab pe chala deta hai. Per-user random salt.</li>
-<li><strong>&ldquo;Hash ko <code>===</code> se compare kar lete hain.&rdquo;</strong> Ye timing leak deta hai. Library ka <code>compare</code> use karo, jo constant time me chalta hai.</li>
-<li><strong>&ldquo;Base64 ko encryption maan lena.&rdquo;</strong> Base64 encoding hai, aur koi bhi usse ek command me ulta kar deta hai. Isme koi key hi nahi hoti.</li>
-<li><strong>&ldquo;User na mile to turant <code>false</code> lauta do.&rdquo;</strong> Response time se attacker bata leta hai ki wo email registered hai ya nahi. Ek dummy hash chala kar timing barabar rakho.</li>
+<li><strong>&ldquo;We encrypted the password, so it's safe.&rdquo;</strong> Encryption can be undone, and the key is usually on the same server. Passwords should <em>never</em> be recoverable. Hash them.</li>
+<li><strong>&ldquo;SHA-256 is modern and strong.&rdquo;</strong> It is strong &mdash; for its own job. It was built to be fast, and in password hashing speed is the enemy. Use bcrypt or Argon2id.</li>
+<li><strong>&ldquo;We hashed it twice, so it's twice as safe.&rdquo;</strong> <code>sha256(sha256(x))</code> doubles the attacker's work, where bcrypt multiplies it by thousands. And rolling your own crypto is always a mistake.</li>
+<li><strong>&ldquo;The salt should be secret.&rdquo;</strong> A salt is not secret; it is stored alongside the hash. Its only job is to break pre-computed tables. The secret one is the <em>pepper</em>.</li>
+<li><strong>&ldquo;We use one salt for all users.&rdquo;</strong> Then identical passwords hash identically again, and one table cracks all of them. Use a random salt per user.</li>
+<li><strong>&ldquo;We compare hashes with <code>===</code>.&rdquo;</strong> That leaks timing. Use the library's <code>compare</code>, which runs in constant time.</li>
+<li><strong>&ldquo;Base64 is encryption.&rdquo;</strong> Base64 is encoding, undone by anyone in one command. There is no key involved at all.</li>
+<li><strong>&ldquo;If the user isn't found, return <code>false</code> immediately.&rdquo;</strong> The response time then tells an attacker whether that email is registered. Run a dummy hash so the timing matches.</li>
 </ul>
 
 <!-- section: interview -->
 <h4>Common questions</h4>
 
-<p><strong>&ldquo;What is the difference between hashing and encryption?&rdquo;</strong> &mdash; &ldquo;Encryption do-tarfa hai: key ke saath data band hota hai aur usi key se wapas khulta hai, kyunki usko baad me padhna hota hai. Hashing ek-tarfa hai: data ek fixed-size digest banta hai jisse original wapas nahi aata. Isliye jo cheez dobara padhni hai usko encrypt karo &mdash; jaise ek stored card number &mdash; aur jo sirf match karni hai usko hash karo, jaise password.&rdquo;</p>
+<p><strong>&ldquo;What is the difference between hashing and encryption?&rdquo;</strong> &mdash; &ldquo;Encryption is two-way: data is locked with a key and comes back with the same key, because you need to read it later. Hashing is one-way: data becomes a fixed-size digest and the original never comes back. So encrypt what you have to read again, like a stored card number, and hash what you only have to match, like a password.&rdquo;</p>
 
-<p><strong>&ldquo;How would you store passwords?&rdquo;</strong> &mdash; &ldquo;bcrypt ya Argon2id ke saath, per-user random salt ke saath, cost parameter aisa ki ek verify ~250&nbsp;ms le. Salt hash string me hi aa jaata hai. Verify ke liye library ka constant-time compare use karunga, <code>===</code> nahi. Upar se login pe rate limiting aur MFA.&rdquo;</p>
+<p><strong>&ldquo;How would you store passwords?&rdquo;</strong> &mdash; &ldquo;With bcrypt or Argon2id, a random salt per user, and a cost parameter tuned so one verify takes about 250&nbsp;ms. The salt ends up inside the hash string. For verification I would use the library's constant-time compare, not <code>===</code>. On top of that, rate limiting on the login endpoint and MFA.&rdquo;</p>
 
-<p><strong>&ldquo;What is a salt, and why do you need one?&rdquo;</strong> &mdash; &ldquo;Per-user random value jo hash se pehle password me mila di jaati hai. Isse do same passwords ke hash alag ho jaate hain, aur pre-computed rainbow tables bekaar ho jaati hain. Salt secret nahi hota; wo hash ke saath stored rehta hai.&rdquo;</p>
+<p><strong>&ldquo;What is a salt and why do you need one?&rdquo;</strong> &mdash; &ldquo;A random per-user value mixed into the password before hashing. It makes two identical passwords hash differently and makes pre-computed rainbow tables useless. It is not secret; it is stored with the hash.&rdquo;</p>
 
 <h4>Follow-ups to expect</h4>
 
 <ul>
-<li>&ldquo;What is the difference between a salt and a pepper?&rdquo; &mdash; Salt per user, DB me, public. Pepper app-wide, secret, DB se bahar.</li>
-<li>&ldquo;How do you do a password reset when you can&rsquo;t get the password back?&rdquo; &mdash; Reset karte hain, recover nahi: ek short-lived single-use token email karo, user naya password set kare.</li>
-<li>&ldquo;What is the difference between symmetric and asymmetric encryption?&rdquo; &mdash; Ek hi key dono taraf, vs public/private pair. <a href="symmetric-vs-asymmetric-encryption.html">Alag topic hai.</a></li>
-<li>&ldquo;Do hash collisions matter here?&rdquo; &mdash; Passwords me practically nahi. Signatures aur certificates me bahut &mdash; isliye MD5 aur SHA-1 wahan se nikal diye gaye.</li>
-<li>&ldquo;What is an HMAC?&rdquo; &mdash; Ek keyed hash. Plain hash ke saath attacker data aur hash dono badal sakta hai; HMAC ke liye usko key chahiye.</li>
-<li>&ldquo;How would you choose the cost parameter?&rdquo; &mdash; Apne production hardware pe time karo, aur sabse bada cost chuno jo ~250&nbsp;ms me rahe.</li>
+<li>&ldquo;What is the difference between a salt and a pepper?&rdquo; &mdash; A salt is per user, in the database, public. A pepper is app-wide, secret, and kept outside the database.</li>
+<li>&ldquo;How do you do a password reset when you can't get the password back?&rdquo; &mdash; You reset rather than recover: email a short-lived single-use token and let the user set a new one.</li>
+<li>&ldquo;What is the difference between symmetric and asymmetric encryption?&rdquo; &mdash; One shared key versus a public and private pair. <a href="symmetric-vs-asymmetric-encryption.html">That is its own topic.</a></li>
+<li>&ldquo;Do hash collisions matter here?&rdquo; &mdash; For passwords, not in practice. For signatures and certificates, a great deal &mdash; which is why MD5 and SHA-1 were removed from them.</li>
+<li>&ldquo;What is an HMAC?&rdquo; &mdash; A keyed hash. With a plain hash an attacker can change both the data and the hash; with an HMAC they would need the key.</li>
+<li>&ldquo;How do you choose the cost parameter?&rdquo; &mdash; Time it on your production hardware and pick the highest cost that stays near 250&nbsp;ms.</li>
 </ul>
 
 <h4>Where it fits in a design</h4>
 
-<p>Kisi bhi design me jahan login hai, password hashing authentication service ke in baithti hai &mdash; ek <code>hash()</code> aur ek <code>verify()</code>, aur bas. Uske aas-paas teen cheezein lagti hain: login endpoint pe rate limiting, MFA, aur login events ka log. Jo fields wapas padhni hain wo column-level encryption me jaati hain, key KMS me. Interview me yahi line bolni hoti hai: <strong>&ldquo;credentials hashed, PII encrypted, keys KMS me, aur dono kabhi aapas me badle nahi jaate.&rdquo;</strong> Iske aage <a href="authentication-authorisation.html">Authentication aur Authorisation</a> wala topic banta hai.</p>
+<p>In any design with a login, password hashing sits inside the authentication service &mdash; one <code>hash()</code> and one <code>verify()</code>, and that is all. Three things go around it: rate limiting on the login endpoint, MFA, and logging of login events. Fields you must read back go into column-level encryption with keys in KMS. The line to say in an interview is: <strong>&ldquo;credentials hashed, PII encrypted, keys in KMS, and the two never swapped.&rdquo;</strong> From there it leads into <a href="authentication-authorisation.html">Authentication and Authorisation</a>.</p>
 
 <!-- section: revision -->
 <ul>
-<li>Encryption do-tarfa hai: key ke saath band, usi key se khulta hai. Hashing ek-tarfa hai: digest se original wapas nahi aata.</li>
-<li>Jo data wapas padhna hai usko encrypt karo; jo sirf match karna hai usko hash karo.</li>
-<li>Passwords hamesha hash hote hain, kabhi encrypt nahi &mdash; kyunki unhe wapas padhne ki zaroorat hi nahi hai.</li>
-<li>Base64 encoding hai, security nahi. Koi bhi usse ek command me ulta kar deta hai.</li>
-<li>MD5, SHA-1 aur SHA-256 passwords ke liye galat hain, kyunki wo fast hain &mdash; GPU arbon guesses per second karta hai.</li>
-<li>bcrypt, Argon2id ya scrypt use karo: ye jaan-boojh kar slow hain, aur unka cost parameter badhaya ja sakta hai.</li>
-<li>Salt ek per-user random value hai jo hash se pehle milti hai; wo do same passwords ke hash alag karti hai aur rainbow tables todti hai.</li>
-<li>Salt secret nahi hota &mdash; wo hash string ke in hi stored rehta hai. Pepper secret hota hai aur DB se bahar.</li>
-<li>Hash compare karne ke liye library ka constant-time <code>compare</code> use karo, <code>===</code> nahi.</li>
-<li>User na mile tab bhi ek dummy hash chalao, warna response time bata deta hai ki email registered hai.</li>
-<li>bcrypt cost 12 lagbhag 250&nbsp;ms leta hai &mdash; ye asli CPU cost hai aur capacity planning me aata hai.</li>
-<li>Hashing akele kaafi nahi: login pe rate limiting, MFA, aur breached-password check bhi chahiye.</li>
+<li>Encryption is two-way: locked with a key, opened with the same key. Hashing is one-way: the digest never gives the original back.</li>
+<li>Encrypt what you need to read again; hash what you only need to match.</li>
+<li>Passwords are always hashed, never encrypted, because you never need to read them back.</li>
+<li>Base64 is encoding, not security. Anyone can undo it in one command.</li>
+<li>MD5, SHA-1 and SHA-256 are wrong for passwords because they are fast &mdash; a GPU does billions of guesses a second.</li>
+<li>Use bcrypt, Argon2id or scrypt: they are deliberately slow and their cost can be raised over time.</li>
+<li>A salt is a random per-user value mixed in before hashing; it makes identical passwords hash differently and breaks rainbow tables.</li>
+<li>A salt is not secret &mdash; it is stored inside the hash string. A pepper is secret and lives outside the database.</li>
+<li>Compare hashes with the library's constant-time <code>compare</code>, never with <code>===</code>.</li>
+<li>Run a dummy hash when the user is not found, or the response time reveals which emails are registered.</li>
+<li>bcrypt at cost 12 takes about 250&nbsp;ms, which is a real CPU cost and belongs in capacity planning.</li>
+<li>Hashing alone is not enough: add rate limiting on login, MFA, and a breached-password check.</li>
 </ul>
+
