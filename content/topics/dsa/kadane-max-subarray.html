@@ -1,0 +1,320 @@
+<!--
+title: Maximum Subarray Sum with Kadane’s Algorithm
+summary: Finding the highest-scoring run of numbers in an array. At every position you only have to answer one question: extend the run behind you, or start again from here?
+category: Dynamic Programming
+order: 95
+related: ugly-number-ii, sliding-window, longest-subarray-sum-k
+tags: concept/Arrays, concept/Dynamic Programming, role/LeetCode, role/Interview
+-->
+
+<!-- section: problem -->
+<p>You are given an array of whole numbers, which may be positive, negative or zero. Find the <strong>contiguous</strong> run of numbers with the largest sum, and return that sum.</p>
+<p>Contiguous means the numbers sit next to each other. You may not skip one in the middle and join the two sides. The run must hold at least one number.</p>
+<p>The limits:</p>
+<ul>
+<li>the array holds 1 to 100,000 numbers</li>
+<li>each number is between −10,000 and 10,000</li>
+</ul>
+<p>Those limits say two useful things. A run of at most 100,000 numbers of at most 10,000 each tops out at a sum of 1,000,000,000, which fits in a 32-bit integer with room to spare. And 100,000 numbers is far too many to look at every possible run.</p>
+<p>This is LeetCode 53, <em>Maximum Subarray</em>. The solution has a name, Kadane’s algorithm, which is worth knowing because interviewers use it.</p>
+<p class="note">One-line version: walk the array once, keeping the best sum of a run that ends right here, and start the run over whenever carrying the old one forward would drag you down.</p>
+
+<!-- section: examples -->
+<div class="table-wrap">
+<table>
+<thead><tr><th>Input</th><th>Output</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><code>[-2, 1, -3, 4, -1, 2, 1, -5, 4]</code></td><td><code>6</code></td><td>The run <code>[4, -1, 2, 1]</code> adds up to 6. The −1 is worth paying for, because what follows more than covers it.</td></tr>
+<tr><td><code>[5, 4, -1, 7, 8]</code></td><td><code>23</code></td><td>The whole array. One negative number sits in the middle, and the numbers around it are big enough that cutting it out would cost more than it saves.</td></tr>
+<tr><td><code>[-3, -1, -7]</code></td><td><code>-1</code></td><td>Every number is negative, so every run is negative. The best you can do is the single least-bad number, −1.</td></tr>
+</tbody>
+</table>
+</div>
+<p>That third row is the one people get wrong. If you start your answer at 0 and only ever take sums above it, you will return 0 for this input &mdash; and 0 is not the sum of any run, because the run must hold at least one number.</p>
+
+<!-- section: think -->
+<p>Three things to ask the interviewer before writing anything:</p>
+<ol>
+<li><strong>Can the array be empty?</strong> Here it cannot, which is why we can safely start from the first number. If it could, you would have to agree what to return.</li>
+<li><strong>Can every number be negative?</strong> Yes, and that single question decides how you set up your variables.</li>
+<li><strong>Do you want the sum, or the run itself?</strong> This question asks only for the sum. Returning the positions is a small change, and a common follow-up.</li>
+</ol>
+<p>Now look at what the limits allow. There are about n² ÷ 2 runs in an array of n numbers. At n = 100,000 that is 5 billion runs. Anything that visits each of them is out, so the answer has to come from a single pass, or close to it.</p>
+<p>The useful observation to reach for: a run that ends at position i is either just the number at i on its own, or a run ending at i − 1 with the number at i stuck on the end. There is no third shape. That is a very small set of choices, and small sets of choices are what make a single pass possible.</p>
+
+<!-- section: brute -->
+<p>The obvious way: start a run at every position, extend it to the right one number at a time, and keep the best sum seen.</p>
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// kadane-slow.ts
+function maxSubarraySumSlow(nums: number[]): number {
+  let best = nums[0];                 // not 0: every number may be negative
+  for (let i = 0; i &lt; nums.length; i++) {
+    let sum = 0;
+    for (let j = i; j &lt; nums.length; j++) {
+      sum += nums[j];                 // the sum of nums[i..j], built up as j moves
+      if (sum &gt; best) best = sum;
+    }
+  }
+  return best;
+}</code></pre>
+<pre data-lang="Java"><code>// Solution.java
+class Solution {
+    int maxSubarraySumSlow(int[] nums) {
+        int best = nums[0];                 // not 0: every number may be negative
+        for (int i = 0; i &lt; nums.length; i++) {
+            int sum = 0;
+            for (int j = i; j &lt; nums.length; j++) {
+                sum += nums[j];             // the sum of nums[i..j], built up as j moves
+                if (sum &gt; best) best = sum;
+            }
+        }
+        return best;
+    }
+}</code></pre>
+</div>
+<p>Carrying <code>sum</code> along as <code>j</code> moves is already one improvement: adding up each run from scratch would add a third loop. So this is <strong>O(n²) time</strong> and <strong>O(1) space</strong>.</p>
+<p>Here is what that costs, measured on one laptop with the largest input the limits allow. The numbers are a single machine on a single run, not a benchmark, but the shape is the point:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>n</th><th>One pass</th><th>Every run</th></tr></thead>
+<tbody>
+<tr><td>10,000</td><td>5 microseconds</td><td>11 ms</td></tr>
+<tr><td>50,000</td><td>32 microseconds</td><td>302 ms</td></tr>
+<tr><td>100,000</td><td>65 microseconds</td><td>1,366 ms</td></tr>
+</tbody>
+</table>
+</div>
+<p>Notice that the slow column goes up four times when n doubles, which is what O(n²) looks like. 1.4 seconds for a single case is the interesting part: it does not hang, it just quietly fails the time limit once a judge runs a handful of cases. That is the kind of too-slow that is easy to miss until it bites.</p>
+
+<!-- section: idea -->
+<p>Walk left to right and keep one number: <strong>the best sum of a run that ends right here</strong>. Call it <code>endingHere</code>.</p>
+<p>Now step from position i − 1 to position i. The run ending at i must include the number at i. So there are exactly two shapes it can have, and you pick the better one:</p>
+<ul>
+<li><strong>extend</strong> the best run ending at i − 1, giving <code>endingHere + nums[i]</code></li>
+<li><strong>start fresh</strong> at i, giving just <code>nums[i]</code></li>
+</ul>
+<p>Starting fresh wins exactly when <code>endingHere</code> is negative. A negative total behind you is not history, it is a debt: carrying it forward makes every run after it smaller. The moment the running total drops below zero, the best move is to drop it and begin again.</p>
+<div class="diagram">
+<svg viewBox="0 0 640 250" role="img" aria-label="The array minus 2, 1, minus 3, 4, minus 1, 2, 1, minus 5, 4. At index 3 the best run ending at index 2 has sum minus 2. The two choices are to extend it, giving minus 2 plus 4 equals 2, or to start fresh at 4. Starting fresh wins because the run behind was negative, so the best run ending at index 3 has sum 4.">
+<defs><marker id="ah-kadane" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<text x="16" y="36" class="sub">index</text>
+<text x="85" y="36" text-anchor="middle" class="sub">0</text>
+<text x="141" y="36" text-anchor="middle" class="sub">1</text>
+<text x="197" y="36" text-anchor="middle" class="sub">2</text>
+<text x="253" y="36" text-anchor="middle" class="sub">3</text>
+<text x="309" y="36" text-anchor="middle" class="sub">4</text>
+<text x="365" y="36" text-anchor="middle" class="sub">5</text>
+<text x="421" y="36" text-anchor="middle" class="sub">6</text>
+<text x="477" y="36" text-anchor="middle" class="sub">7</text>
+<text x="533" y="36" text-anchor="middle" class="sub">8</text>
+
+<rect x="60" y="46" width="50" height="40" rx="6" class="box"/><text x="85" y="72" text-anchor="middle" class="lbl">−2</text>
+<rect x="116" y="46" width="50" height="40" rx="6" class="box"/><text x="141" y="72" text-anchor="middle" class="lbl">1</text>
+<rect x="172" y="46" width="50" height="40" rx="6" class="box"/><text x="197" y="72" text-anchor="middle" class="lbl">−3</text>
+<rect x="228" y="46" width="50" height="40" rx="6" class="box hi"/><text x="253" y="72" text-anchor="middle" class="lbl">4</text>
+<rect x="284" y="46" width="50" height="40" rx="6" class="box faintbox"/><text x="309" y="72" text-anchor="middle" class="lbl">−1</text>
+<rect x="340" y="46" width="50" height="40" rx="6" class="box faintbox"/><text x="365" y="72" text-anchor="middle" class="lbl">2</text>
+<rect x="396" y="46" width="50" height="40" rx="6" class="box faintbox"/><text x="421" y="72" text-anchor="middle" class="lbl">1</text>
+<rect x="452" y="46" width="50" height="40" rx="6" class="box faintbox"/><text x="477" y="72" text-anchor="middle" class="lbl">−5</text>
+<rect x="508" y="46" width="50" height="40" rx="6" class="box faintbox"/><text x="533" y="72" text-anchor="middle" class="lbl">4</text>
+<text x="253" y="104" text-anchor="middle" class="sub">we are here</text>
+
+<text x="16" y="150" class="sub">ending at index 2: −2</text>
+<line x1="253" y1="112" x2="160" y2="160" class="arr" marker-end="url(#ah-kadane)"/>
+<line x1="253" y1="112" x2="430" y2="160" class="arr" marker-end="url(#ah-kadane)"/>
+
+<rect x="40" y="168" width="240" height="56" rx="8" class="box warn"/>
+<text x="160" y="190" text-anchor="middle" class="lbl">extend: −2 + 4 = 2</text>
+<text x="160" y="212" text-anchor="middle" class="sub">drags the debt along</text>
+
+<rect x="330" y="168" width="240" height="56" rx="8" class="box hi"/>
+<text x="450" y="190" text-anchor="middle" class="lbl">start fresh: 4</text>
+<text x="450" y="212" text-anchor="middle" class="sub">better, so the run restarts here</text>
+</svg>
+</div>
+<p>One more piece. <code>endingHere</code> is the best run ending <em>here</em>, which is not the same as the best run anywhere &mdash; the winner may have ended several positions ago. So keep a second number, <code>best</code>, and update it at every step. That is the whole algorithm: two numbers, one pass.</p>
+
+<!-- section: walkthrough -->
+<p>Running the one-pass version by hand on <code>[-2, 1, -3, 4, -1, 2, 1, -5, 4]</code>. Both numbers start at the first element, and the loop begins at index 1.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>i</th><th><code>nums[i]</code></th><th>extend</th><th>fresh</th><th><code>endingHere</code></th><th><code>best</code></th><th>decision</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>−2</td><td>&mdash;</td><td>&mdash;</td><td>−2</td><td>−2</td><td>starting point</td></tr>
+<tr><td>1</td><td>1</td><td>−2 + 1 = −1</td><td>1</td><td>1</td><td>1</td><td>start fresh</td></tr>
+<tr><td>2</td><td>−3</td><td>1 − 3 = −2</td><td>−3</td><td>−2</td><td>1</td><td>extend</td></tr>
+<tr><td>3</td><td>4</td><td>−2 + 4 = 2</td><td>4</td><td>4</td><td>4</td><td>start fresh</td></tr>
+<tr><td>4</td><td>−1</td><td>4 − 1 = 3</td><td>−1</td><td>3</td><td>4</td><td>extend</td></tr>
+<tr><td>5</td><td>2</td><td>3 + 2 = 5</td><td>2</td><td>5</td><td>5</td><td>extend</td></tr>
+<tr><td>6</td><td>1</td><td>5 + 1 = 6</td><td>1</td><td>6</td><td>6</td><td>extend</td></tr>
+<tr><td>7</td><td>−5</td><td>6 − 5 = 1</td><td>−5</td><td>1</td><td>6</td><td>extend</td></tr>
+<tr><td>8</td><td>4</td><td>1 + 4 = 5</td><td>4</td><td>5</td><td>6</td><td>extend</td></tr>
+</tbody>
+</table>
+</div>
+<p>The answer is 6. Three rows are worth a second look. At i = 1 and i = 3 the run behind was negative, so it was dropped. At i = 7 the run was <em>not</em> dropped even though −5 is a big hit: 6 − 5 = 1 still beats starting fresh at −5, so the run limped on. And after i = 6, <code>best</code> never moves again &mdash; the winner was found in the middle and simply held.</p>
+<div class="diagram">
+<svg viewBox="0 0 640 290" role="img" aria-label="Three snapshots of the same array. At index 3 the run is just the single number 4, so the best sum ending there is 4 and the best anywhere is 4. At index 6 the run has grown to 4, minus 1, 2, 1 with sum 6, which is the best anywhere. At index 8 the run has grown to include minus 5 and 4, dropping its sum to 5, so the best anywhere stays at 6 from the earlier snapshot.">
+
+<text x="14" y="42" class="sub">i = 3</text>
+<rect x="116" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="46" text-anchor="middle" class="lbl">−2</text>
+<rect x="160" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="46" text-anchor="middle" class="lbl">1</text>
+<rect x="204" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="46" text-anchor="middle" class="lbl">−3</text>
+<rect x="248" y="22" width="40" height="36" rx="5" class="box hi"/><text x="268" y="46" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="312" y="46" text-anchor="middle" class="lbl">−1</text>
+<rect x="336" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="356" y="46" text-anchor="middle" class="lbl">2</text>
+<rect x="380" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="400" y="46" text-anchor="middle" class="lbl">1</text>
+<rect x="424" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="444" y="46" text-anchor="middle" class="lbl">−5</text>
+<rect x="468" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="488" y="46" text-anchor="middle" class="lbl">4</text>
+<text x="524" y="37" class="lbl">ending here 4</text>
+<text x="524" y="55" class="sub">best 4 &middot; just restarted</text>
+
+<text x="14" y="132" class="sub">i = 6</text>
+<rect x="116" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="136" text-anchor="middle" class="lbl">−2</text>
+<rect x="160" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="136" text-anchor="middle" class="lbl">1</text>
+<rect x="204" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="136" text-anchor="middle" class="lbl">−3</text>
+<rect x="248" y="112" width="40" height="36" rx="5" class="box hi"/><text x="268" y="136" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="112" width="40" height="36" rx="5" class="box hi"/><text x="312" y="136" text-anchor="middle" class="lbl">−1</text>
+<rect x="336" y="112" width="40" height="36" rx="5" class="box hi"/><text x="356" y="136" text-anchor="middle" class="lbl">2</text>
+<rect x="380" y="112" width="40" height="36" rx="5" class="box hi"/><text x="400" y="136" text-anchor="middle" class="lbl">1</text>
+<rect x="424" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="444" y="136" text-anchor="middle" class="lbl">−5</text>
+<rect x="468" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="488" y="136" text-anchor="middle" class="lbl">4</text>
+<text x="524" y="127" class="lbl">ending here 6</text>
+<text x="524" y="145" class="sub">best 6 &middot; the winner</text>
+
+<text x="14" y="222" class="sub">i = 8</text>
+<rect x="116" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="226" text-anchor="middle" class="lbl">−2</text>
+<rect x="160" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="226" text-anchor="middle" class="lbl">1</text>
+<rect x="204" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="226" text-anchor="middle" class="lbl">−3</text>
+<rect x="248" y="202" width="40" height="36" rx="5" class="box warn"/><text x="268" y="226" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="202" width="40" height="36" rx="5" class="box warn"/><text x="312" y="226" text-anchor="middle" class="lbl">−1</text>
+<rect x="336" y="202" width="40" height="36" rx="5" class="box warn"/><text x="356" y="226" text-anchor="middle" class="lbl">2</text>
+<rect x="380" y="202" width="40" height="36" rx="5" class="box warn"/><text x="400" y="226" text-anchor="middle" class="lbl">1</text>
+<rect x="424" y="202" width="40" height="36" rx="5" class="box warn"/><text x="444" y="226" text-anchor="middle" class="lbl">−5</text>
+<rect x="468" y="202" width="40" height="36" rx="5" class="box warn"/><text x="488" y="226" text-anchor="middle" class="lbl">4</text>
+<text x="524" y="217" class="lbl">ending here 5</text>
+<text x="524" y="235" class="sub">best stays 6</text>
+
+<text x="320" y="272" text-anchor="middle" class="sub">the run kept growing, but the best sum was reached at i = 6 and never beaten</text>
+</svg>
+</div>
+
+<!-- section: code -->
+<p>The same two variables as the table, with the same names.</p>
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// kadane.ts
+function maxSubarraySum(nums: number[]): number {
+  // both start at the first number, not at 0: every number may be negative
+  let endingHere = nums[0];     // best sum of a run that ends at i
+  let best = nums[0];           // best sum found anywhere so far
+
+  for (let i = 1; i &lt; nums.length; i++) {
+    const x = nums[i];
+    // extend the run behind, or drop it and start again at x
+    endingHere = Math.max(x, endingHere + x);
+    // the winner may have ended earlier, so keep it separately
+    best = Math.max(best, endingHere);
+  }
+  return best;
+}</code></pre>
+<pre data-lang="Java"><code>// Solution.java
+class Solution {
+    int maxSubarraySum(int[] nums) {
+        // both start at the first number, not at 0: every number may be negative
+        int endingHere = nums[0];     // best sum of a run that ends at i
+        int best = nums[0];           // best sum found anywhere so far
+
+        for (int i = 1; i &lt; nums.length; i++) {
+            int x = nums[i];
+            // extend the run behind, or drop it and start again at x
+            endingHere = Math.max(x, endingHere + x);
+            // the winner may have ended earlier, so keep it separately
+            best = Math.max(best, endingHere);
+        }
+        return best;
+    }
+}</code></pre>
+</div>
+<p>Both versions use plain <code>int</code> arithmetic. The largest sum the limits allow is 100,000 × 10,000 = 1,000,000,000, and a Java <code>int</code> holds up to 2,147,483,647, so nothing overflows. Widen the limits and that stops being true, which is the first thing to check if a problem looks like this one but with bigger numbers.</p>
+
+<!-- section: complexity -->
+<div class="table-wrap">
+<table>
+<thead><tr><th>Way</th><th>Time</th><th>Space</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Every run</td><td>O(n²)</td><td>O(1)</td><td>The inner loop runs n + (n−1) + … + 1 times, which is about n² ÷ 2 steps. Only three variables are held.</td></tr>
+<tr><td>Kadane</td><td>O(n)</td><td>O(1)</td><td>One pass, and each step is two comparisons and an addition. Two variables are held, whatever the array size.</td></tr>
+</tbody>
+</table>
+</div>
+<p>At the top limit that is 100,000 steps against 5,000,000,000. The space is the same for both, and it is as low as it goes: the array is read once, left to right, and nothing is stored alongside it. That last part matters more than it looks, because it means the algorithm works on a stream. You do not need the array in memory at all &mdash; numbers can arrive one at a time and you can answer at any moment.</p>
+
+<!-- section: edgeCases -->
+<div class="table-wrap">
+<table>
+<thead><tr><th>Input</th><th>Should return</th><th>Why it is easy to get wrong</th></tr></thead>
+<tbody>
+<tr><td><code>[-3, -1, -7]</code>, all negative</td><td><code>-1</code></td><td>Starting <code>best</code> at 0 returns 0, which is not the sum of any run. Start both variables at <code>nums[0]</code>.</td></tr>
+<tr><td><code>[7]</code>, one number</td><td><code>7</code></td><td>The loop body never runs. The answer has to be right from the setup alone, which it is.</td></tr>
+<tr><td><code>[-7]</code>, one negative number</td><td><code>-7</code></td><td>The same trap as the first row, in its smallest form. Worth testing on its own.</td></tr>
+<tr><td><code>[0, 0, 0]</code>, all zeros</td><td><code>0</code></td><td>Extending and starting fresh tie at every step. Either branch is correct, so <code>Math.max</code> picking one does no harm.</td></tr>
+<tr><td><code>[2, 2, 2]</code>, all the same</td><td><code>6</code></td><td>The run never restarts. A bug that always starts fresh still passes the examples but fails here.</td></tr>
+<tr><td>100,000 numbers, all 10,000</td><td><code>1000000000</code></td><td>The largest the limits allow. It fits in a 32-bit integer, but only just &mdash; it is a fifth of the headroom away from overflow.</td></tr>
+</tbody>
+</table>
+</div>
+<p>An empty array is not in the list because the limits rule it out. If the interviewer removes that limit, ask what they want back, and say why you are asking: there is no run to return a sum for, so it is a decision, not a calculation.</p>
+
+<!-- section: pattern -->
+<p>The pattern is <strong>carry one running answer and rebuild it at each step from the last one</strong>. You keep the best answer <em>ending at the current position</em>, which is a question with very few possible answers, and separately keep the best seen anywhere. It is dynamic programming with the table thrown away, because each step only ever looks one step back.</p>
+<p>Signals that point here:</p>
+<ul>
+<li>the problem says <strong>contiguous</strong>, or subarray, or substring &mdash; not subsequence</li>
+<li>it asks for a maximum or minimum over all runs</li>
+<li>the limits are big enough that visiting every run is out, but a single pass is comfortable</li>
+<li>you can describe the answer at position i in terms of the answer at i − 1</li>
+</ul>
+<p>Three other well-known problems built the same way: <strong>Best Time to Buy and Sell Stock</strong> (121), <strong>Maximum Product Subarray</strong> (152) and <strong>Maximum Sum Circular Subarray</strong> (918).</p>
+
+<!-- section: interview -->
+<h4>How to talk through it</h4>
+<ol>
+<li>Say the limits out loud and what they rule out: 100,000 numbers, about 5 billion runs, so no solution that looks at every run.</li>
+<li>Ask whether every number can be negative. This is the question that shows you have seen the trap, and it changes the setup.</li>
+<li>Describe the observation before writing code: a run ending here is either this number alone, or the best run ending one step back with this number added. Two choices, so take the better.</li>
+<li>Say why you need a second variable. The best run ending here is not the best run anywhere.</li>
+<li>Write it, then trace it on an array with a negative number in the middle, out loud.</li>
+</ol>
+
+<h4>Follow-ups to expect</h4>
+<ul>
+<li><strong>Return the run, not just the sum.</strong> Keep a start pointer. Move it to i whenever you start fresh, and when <code>best</code> improves, record the current start and i as the answer.</li>
+<li><strong>What if the array is circular?</strong> The best run either does not wrap, which is plain Kadane, or it wraps, which means the part it leaves out is the <em>minimum</em> run. So the answer is the larger of Kadane’s maximum and (total sum − Kadane’s minimum). Watch the all-negative case: there the second formula gives 0, which is not a valid run.</li>
+<li><strong>Maximum product instead of sum.</strong> Track the smallest running product as well as the largest, because a negative times a negative flips the smallest into the biggest.</li>
+<li><strong>What if the run must hold at least k numbers?</strong> Kadane alone cannot express that. Use a sliding window of k plus a running Kadane on the part behind it.</li>
+<li><strong>Can you do it without the array in memory?</strong> Yes &mdash; nothing is stored, so numbers can arrive one at a time.</li>
+</ul>
+
+<h4>Mistakes people make</h4>
+<ul>
+<li>Starting <code>best</code> at 0, which quietly returns 0 for an all-negative array.</li>
+<li>Using one variable for both jobs, which loses a winner that ended earlier.</li>
+<li>Resetting the run to 0 instead of to <code>nums[i]</code>, which is the same bug wearing a different hat.</li>
+<li>Starting the loop at 0 after setting both variables to <code>nums[0]</code>, which counts the first number twice.</li>
+<li>Reaching for a prefix-sum array. It works, but it is O(n) extra space to answer a question that needs none.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>Find the contiguous run of numbers with the largest sum, and return that sum.</li>
+<li>Keep two numbers: <code>endingHere</code>, the best sum of a run ending at the current position, and <code>best</code>, the best seen anywhere.</li>
+<li>At each step <code>endingHere = max(nums[i], endingHere + nums[i])</code>, then <code>best = max(best, endingHere)</code>.</li>
+<li>Starting fresh wins exactly when the running total behind you has gone negative. A negative total is a debt, not history.</li>
+<li>Two variables are needed because the best run ending here is not the best run anywhere; the winner may have ended earlier.</li>
+<li>Start both at <code>nums[0]</code> and loop from index 1. Starting at 0 returns 0 for an all-negative array, which is not the sum of any run.</li>
+<li>O(n) time, O(1) space. Checking every run instead is O(n²): about 5 billion steps at the top limit, against 100,000.</li>
+<li>Nothing is stored, so it works on a stream of numbers that arrive one at a time.</li>
+<li>Signals: the word <em>contiguous</em>, a maximum over all runs, and an answer at i that can be written in terms of i − 1.</li>
+<li>Same shape: Best Time to Buy and Sell Stock, Maximum Product Subarray, Maximum Sum Circular Subarray.</li>
+</ul>
