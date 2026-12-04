@@ -44,7 +44,8 @@ tags: concept/Prefix Sum, concept/Arrays, concept/Hash Map, role/LeetCode, role/
 
 <!-- section: brute -->
 <p>The obvious way is to try every start. From each start, walk right, add as you go, and check the sum after each step.</p>
-<pre><code>// longest-subarray-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// longest-subarray-slow.ts
 function longestSubarrayWithSumSlow(nums: number[], k: number): number {
   let best = 0;
   for (let i = 0; i &lt; nums.length; i++) {       // every start
@@ -56,6 +57,21 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// LongestSubarraySlow.java
+class Solution {
+    int longestSubarrayWithSumSlow(int[] nums, int k) {
+        int best = 0;
+        for (int i = 0; i &lt; nums.length; i++) {      // every start
+            int sum = 0;
+            for (int j = i; j &lt; nums.length; j++) {  // every end from there
+                sum += nums[j];
+                if (sum == k) best = Math.max(best, j - i + 1);
+            }
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 <p>Correct, works with negative numbers, and a good first answer to say out loud. It costs <strong>O(n²) time</strong> &mdash; the inner step runs n × (n + 1) ÷ 2 times, so 10 times more numbers means 100 times more work &mdash; and <strong>O(1) space</strong>.</p>
 <p>Why that's too slow here: at n = 1,000,000 the inner step runs about <strong>500 billion times</strong>. At a generous billion steps a second (a round number, not a measurement) that is 500 seconds, over <strong>8 minutes</strong>. Looking at each number once is 1,000,000 steps: 500,000 times less work.</p>
 
@@ -127,7 +143,8 @@ function longestSubarrayWithSumSlow(nums: number[], k: number): number {
 <p>The answer is <strong>4</strong>. Two rows matter. At <code>j = 1</code> the running sum is 0 again, and we leave the stored position alone &mdash; had we replaced it with 1, row 3 would have found length 3 − 1 = 2 and the answer would be wrong. At <code>j = 3</code> we need sum 0, and the only place it was stored is the starting entry at −1. That is how a stretch from the very first number is found.</p>
 
 <!-- section: code -->
-<pre><code>// longest-subarray.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// longest-subarray.ts
 function longestSubarrayWithSum(nums: number[], k: number): number {
   // running sum -&gt; first position where it appeared
   const firstSeen = new Map&lt;number, number&gt;();
@@ -150,6 +167,34 @@ function longestSubarrayWithSum(nums: number[], k: number): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// LongestSubarray.java
+import java.util.*;
+
+class Solution {
+    int longestSubarrayWithSum(int[] nums, int k) {
+        // running sum -&gt; first position where it appeared
+        Map&lt;Integer, Integer&gt; firstSeen = new HashMap&lt;&gt;();
+        firstSeen.put(0, -1);        // sum 0, before the array starts
+
+        int sum = 0;
+        int best = 0;
+
+        for (int j = 0; j &lt; nums.length; j++) {
+            sum += nums[j];
+
+            int need = sum - k;      // the earlier sum we are looking for
+            if (firstSeen.containsKey(need)) {
+                int i = firstSeen.get(need);
+                best = Math.max(best, j - i);
+            }
+
+            // keep only the first position: an earlier start is longer
+            if (!firstSeen.containsKey(sum)) firstSeen.put(sum, j);
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 <p>A few things to notice:</p>
 <ul>
 <li><strong>The length is <code>j - i</code>, not <code>j - i + 1</code>.</strong> The stretch starts one step <em>after</em> <code>i</code>. It runs from <code>i + 1</code> to <code>j</code>, which is <code>j − i</code> numbers.</li>

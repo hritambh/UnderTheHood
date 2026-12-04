@@ -53,7 +53,8 @@ tags: concept/Hash Map, concept/Arrays, concept/Hashing, role/LeetCode, role/Int
 <!-- section: brute -->
 <p>Compare each word against the first member of each group.</p>
 
-<pre><code>// group-anagrams-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// group-anagrams-slow.ts
 function groupAnagramsSlow(words: string[]): string[][] {
   const groups: string[][] = [];
   const used = new Array(words.length).fill(false);
@@ -76,6 +77,39 @@ function groupAnagramsSlow(words: string[]): string[][] {
   }
   return groups;
 }</code></pre>
+<pre data-lang="Java"><code>// GroupAnagramsSlow.java
+import java.util.*;
+
+class Solution {
+    boolean same(String a, String b) {
+        if (a.length() != b.length()) return false;
+        char[] x = a.toCharArray(), y = b.toCharArray();
+        Arrays.sort(x);
+        Arrays.sort(y);
+        return Arrays.equals(x, y);
+    }
+
+    List&lt;List&lt;String&gt;&gt; groupAnagramsSlow(String[] words) {
+        List&lt;List&lt;String&gt;&gt; groups = new ArrayList&lt;&gt;();
+        boolean[] used = new boolean[words.length];
+
+        for (int i = 0; i &lt; words.length; i++) {
+            if (used[i]) continue;
+            List&lt;String&gt; g = new ArrayList&lt;&gt;();
+            g.add(words[i]);
+            used[i] = true;
+            for (int j = i + 1; j &lt; words.length; j++) {
+                if (!used[j] &amp;&amp; same(words[i], words[j])) {  // every pair
+                    g.add(words[j]);
+                    used[j] = true;
+                }
+            }
+            groups.add(g);
+        }
+        return groups;
+    }
+}</code></pre>
+</div>
 
 <p>Look at the cost:</p>
 
@@ -192,7 +226,8 @@ function groupAnagramsSlow(words: string[]): string[][] {
 </div>
 
 <!-- section: code -->
-<pre><code>// group-anagrams.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// group-anagrams.ts
 function keyOf(word: string): string {
   const counts = new Array(26).fill(0);
   for (let i = 0; i &lt; word.length; i++) {
@@ -206,11 +241,37 @@ function groupAnagrams(words: string[]): string[][] {
 
   for (const w of words) {
     const k = keyOf(w);
-    if (!map.has(k)) map.set(k, []);      // naya bucket
+    if (!map.has(k)) map.set(k, []);      // a new bucket
     map.get(k)!.push(w);                  // drop it in that bucket
   }
   return [...map.values()];
 }</code></pre>
+<pre data-lang="Java"><code>// GroupAnagrams.java
+import java.util.*;
+
+class Solution {
+    String keyOf(String word) {
+        int[] counts = new int[26];
+        for (int i = 0; i &lt; word.length(); i++) {
+            counts[word.charAt(i) - 'a']++;   // 'a' is the first letter
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int c : counts) sb.append(c).append('#');
+        return sb.toString();                 // the separator matters
+    }
+
+    List&lt;List&lt;String&gt;&gt; groupAnagrams(String[] words) {
+        Map&lt;String, List&lt;String&gt;&gt; map = new HashMap&lt;&gt;();
+
+        for (String w : words) {
+            String k = keyOf(w);
+            // computeIfAbsent makes a new bucket only when there isn't one
+            map.computeIfAbsent(k, x -&gt; new ArrayList&lt;&gt;()).add(w);
+        }
+        return new ArrayList&lt;&gt;(map.values());
+    }
+}</code></pre>
+</div>
 
 <p>Three lines matter:</p>
 
@@ -222,7 +283,8 @@ function groupAnagrams(words: string[]): string[][] {
 
 <h4>The other key: the sorted word</h4>
 
-<pre><code>// group-anagrams-sort.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// group-anagrams-sort.ts
 function groupAnagramsSort(words: string[]): string[][] {
   const map = new Map&lt;string, string[]&gt;();
   for (const w of words) {
@@ -232,6 +294,22 @@ function groupAnagramsSort(words: string[]): string[][] {
   }
   return [...map.values()];
 }</code></pre>
+<pre data-lang="Java"><code>// GroupAnagramsSort.java
+import java.util.*;
+
+class Solution {
+    List&lt;List&lt;String&gt;&gt; groupAnagramsSort(String[] words) {
+        Map&lt;String, List&lt;String&gt;&gt; map = new HashMap&lt;&gt;();
+        for (String w : words) {
+            char[] c = w.toCharArray();
+            Arrays.sort(c);
+            String key = new String(c);       // "eat" -&gt; "aet"
+            map.computeIfAbsent(key, x -&gt; new ArrayList&lt;&gt;()).add(w);
+        }
+        return new ArrayList&lt;&gt;(map.values());
+    }
+}</code></pre>
+</div>
 
 <p>Shorter and easier to read. It also works with unicode, because it does not assume 26 letters. Write this one first in an interview, then say that the counts version drops the <code>log L</code> factor.</p>
 
@@ -239,9 +317,14 @@ function groupAnagramsSort(words: string[]): string[][] {
 
 <p>The base pattern for frequency counting is always these two lines:</p>
 
-<pre><code>// counting anything
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// counting anything
 const freq = new Map&lt;T, number&gt;();
 for (const x of items) freq.set(x, (freq.get(x) ?? 0) + 1);</code></pre>
+<pre data-lang="Java"><code>// counting anything
+Map&lt;T, Integer&gt; freq = new HashMap&lt;&gt;();
+for (T x : items) freq.merge(x, 1, Integer::sum);</code></pre>
+</div>
 
 <p>&ldquo;Top k frequent&rdquo;, &ldquo;first non-repeating character&rdquo; and &ldquo;are these two strings anagrams?&rdquo; are all built from it. <a href="two-sum.html">Two Sum</a> is the same idea, with the value as the key and the index as what you store.</p>
 

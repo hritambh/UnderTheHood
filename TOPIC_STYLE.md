@@ -225,6 +225,39 @@ if (a &amp;&amp; b) { ... }</code></pre>
 - Use NestJS / TypeScript for backend code and PostgreSQL for SQL, unless the format file or the topic says otherwise.
 - A copy button is added to every code block by the site.
 
+### 6a. The same code in two languages
+
+A `dsa` topic shows every solution in **TypeScript and Java**. The two go in one
+wrapper, each `<pre>` carrying a `data-lang`:
+
+```html
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// two-sum.ts
+function twoSum(nums: number[], target: number) { ... }</code></pre>
+<pre data-lang="Java"><code>// TwoSum.java
+class Solution {
+    int[] twoSum(int[] nums, int target) { ... }
+}</code></pre>
+</div>
+```
+
+The site turns that into tabs, with one copy button that copies whichever tab is
+showing. The language the reader picks is remembered for every code block on
+every page, so choosing Java once is enough. With JavaScript off, both blocks
+simply show one after the other, each labelled &mdash; so nothing is lost.
+
+Rules:
+
+- The first `<pre>` is the tab that opens by default. In `dsa` that is TypeScript.
+- Every `<pre>` inside the wrapper needs a `data-lang`, and no two may share one.
+  The build checks both, and checks that no `data-lang` block sits loose outside a wrapper.
+- Both versions must do the same thing and give the same answers. Run them.
+- Keep the same variable names across the two, so the walkthrough table matches either one.
+- Don't use this for a block that is a picture rather than code, like an ASCII tree.
+- Outside `dsa`, a single `<pre><code>` is still the normal case. Backend code stays
+  NestJS/TypeScript and SQL stays PostgreSQL, as above; a Java tab on a `CREATE INDEX`
+  would say nothing.
+
 ### Table
 
 Always wrap the table, so it can scroll sideways on a phone.
@@ -489,6 +522,7 @@ A language pass changes words. Nothing else.
 - [ ] At least two diagrams, and every comparison of options is a table, not prose.
 - [ ] The cutting pass (part 7) has been done, not just planned.
 - [ ] Code uses `&lt;`, `&gt;`, `&amp;`.
+- [ ] In `dsa`, every solution has both a TypeScript and a Java tab (part 6a), and both were run.
 - [ ] Tables are wrapped in `<div class="table-wrap">`.
 - [ ] Diagrams have no hard-coded colours and a unique marker id.
 - [ ] Revision is only a summary list, with nothing in it that the topic did not teach.

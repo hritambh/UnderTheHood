@@ -195,7 +195,7 @@ const FORMAL_WORDS = /\b(utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|ing)|fac
    are not also English words, so one of them in a topic means a sentence
    slipped back into Hinglish. The site was written that way for a while and
    has been moved back; see "Language: plain English" in TOPIC_STYLE.md. */
-const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|likho|likhna|banao|dekho|socho|chalo|lagao|rakho|daalo|samjho|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit)\b/gi;
+const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|likho|likhna|banao|dekho|socho|chalo|lagao|rakho|daalo|samjho|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit|naya|nayi|naye|hata|hatao|hataya|peeche|aage|phenk|phenka|bahar|baar|chaar|teen|nichod|pehla|pehli|ginta|chalta|chalti|badal|badla|pakad|puraana|purana)\b/gi;
 
 /* Read one topic file: a header comment with "key: value" lines,
    then sections split by <!-- section: key --> marker lines. */
@@ -358,7 +358,7 @@ export function build() {
     for (const html of Object.values(t.sections)) {
       countHindi(html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
         .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' '));
-      for (const blk of html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/gi)) {
+      for (const blk of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/gi)) {
         for (const line of blk[1].split('\n')) {
           const c = /(?:\/\/|--|#)\s*(.*)$/.exec(line);
           if (c) countHindi(c[1]);
@@ -403,6 +403,21 @@ export function build() {
       if (/<(img|iframe|object|embed)\b/i.test(h)) notes.push(`${at}: images and embeds are not allowed; draw diagrams as SVG`);
       if (/(fill|stroke|color)\s*[=:]\s*["']?\s*(#[0-9a-f]{3,8}\b|rgb|hsl)/i.test(h)) notes.push(`${at}: hard-coded colour found; use the diagram classes so dark mode works`);
       if ((h.match(/<table\b/gi) || []).length > (h.match(/class="table-wrap"/g) || []).length) notes.push(`${at}: wrap every <table> in <div class="table-wrap">`);
+      /* a tabbed code block: one <div class="code-tabs"> holding one <pre data-lang="..."> per language */
+      for (const grp of html.matchAll(/<div class="code-tabs">([\s\S]*?)<\/div>/gi)) {
+        const langs = [...grp[1].matchAll(/<pre\s[^>]*data-lang="([^"]*)"/gi)].map(m => m[1]);
+        const pres = (grp[1].match(/<pre\b/gi) || []).length;
+        if (pres < 2) notes.push(`${at}: a <div class="code-tabs"> needs at least two <pre> blocks, one per language`);
+        if (langs.length < pres) notes.push(`${at}: every <pre> inside <div class="code-tabs"> needs a data-lang, like data-lang="Java"`);
+        const seen = new Set();
+        for (const l of langs) {
+          if (seen.has(l)) notes.push(`${at}: data-lang="${l}" is used twice in one <div class="code-tabs">`);
+          seen.add(l);
+        }
+      }
+      /* a data-lang <pre> outside a group would render as a stray tab-less block */
+      const loose = html.replace(/<div class="code-tabs">[\s\S]*?<\/div>\s*<\/div>|<div class="code-tabs">[\s\S]*?<\/div>/gi, ' ');
+      if (/<pre\s[^>]*data-lang=/i.test(loose)) notes.push(`${at}: a <pre data-lang="..."> must sit inside a <div class="code-tabs">`);
       if ((h.match(/<svg\b/gi) || []).length > (h.match(/class="diagram"/g) || []).length) notes.push(`${at}: wrap every <svg> in <div class="diagram">`);
       if (/<svg\b(?![^>]*aria-label)/i.test(h)) notes.push(`${at}: the <svg> needs role="img" and an aria-label`);
       for (const m of h.matchAll(/<[a-z][^>]*\sid="([^"]+)"/gi)) (ids[m[1]] ||= []).push(key);

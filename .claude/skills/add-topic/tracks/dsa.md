@@ -9,7 +9,7 @@ Guide for the sections: `formats/dsa.md`.
   - **A technique** ("Sliding Window"): pick one problem that shows it clearly, and teach the technique through it.
   - **A problem**: solve that problem fully.
 - Write the problem in your own words, with the limits on the input. Don't copy problem text from a website or a book. You can name the well-known problem it is.
-- Language: TypeScript, unless the user asked for another.
+- Language: TypeScript **and** Java, in one tabbed block per solution. See `TOPIC_STYLE.md` part 6a for the markup and `formats/dsa.md` for the rule. Run both before you finish: the checks below mean both languages, not one.
 - Title: the technique's name, or a short name for the problem.
 
 ## Work in this order

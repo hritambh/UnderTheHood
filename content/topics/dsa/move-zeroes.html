@@ -51,12 +51,27 @@ tags: concept/Two Pointers, concept/Arrays, role/LeetCode, role/Interview, compa
 <!-- section: brute -->
 <p>The obvious way: pull out the non-zeroes, build a new list, then copy it back.</p>
 
-<pre><code>// move-zeroes-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// move-zeroes-slow.ts
 function moveZeroesSlow(nums: number[]): void {
-  const out = nums.filter(x =&gt; x !== 0);     // nayi array
+  const out = nums.filter(x =&gt; x !== 0);     // a new array
   while (out.length &lt; nums.length) out.push(0);
   for (let i = 0; i &lt; nums.length; i++) nums[i] = out[i];
 }</code></pre>
+<pre data-lang="Java"><code>// MoveZeroesSlow.java
+import java.util.*;
+
+class Solution {
+    void moveZeroesSlow(int[] nums) {
+        int[] out = Arrays.stream(nums)
+                          .filter(x -&gt; x != 0)
+                          .toArray();          // a new array
+        for (int i = 0; i &lt; nums.length; i++) {
+            nums[i] = i &lt; out.length ? out[i] : 0;   // pad with zeroes
+        }
+    }
+}</code></pre>
+</div>
 
 <ul>
 <li><strong>Time <code>O(n)</code></strong> &mdash; that part is fine.</li>
@@ -152,7 +167,8 @@ function moveZeroesSlow(nums: number[]): void {
 </div>
 
 <!-- section: code -->
-<pre><code>// move-zeroes.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// move-zeroes.ts
 function moveZeroes(nums: number[]): void {
   let write = 0;                       // the next slot to write to
 
@@ -160,11 +176,27 @@ function moveZeroes(nums: number[]): void {
     if (nums[read] !== 0) {            // is it worth keeping?
       const tmp = nums[write];         // this is always 0 (or read itself)
       nums[write] = nums[read];
-      nums[read] = tmp;                // zero ko peeche phenk diya
+      nums[read] = tmp;                // the zero goes to the back
       write++;
     }
   }
 }</code></pre>
+<pre data-lang="Java"><code>// MoveZeroes.java
+class Solution {
+    void moveZeroes(int[] nums) {
+        int write = 0;                    // the next slot to write to
+
+        for (int read = 0; read &lt; nums.length; read++) {
+            if (nums[read] != 0) {        // is it worth keeping?
+                int tmp = nums[write];    // always 0 (or read itself)
+                nums[write] = nums[read];
+                nums[read] = tmp;         // the zero goes to the back
+                write++;
+            }
+        }
+    }
+}</code></pre>
+</div>
 
 <p>Three lines are the whole idea:</p>
 
@@ -176,26 +208,48 @@ function moveZeroes(nums: number[]): void {
 
 <p>One thing interviewers pick up on: when <code>write === read</code> (no zero seen yet), the swap swaps an element with itself &mdash; a pointless write. To avoid that:</p>
 
-<pre><code>if (nums[read] !== 0) {
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>if (nums[read] !== 0) {
   if (write !== read) {            // skip the pointless swap
     nums[write] = nums[read];
     nums[read] = 0;
   }
   write++;
 }</code></pre>
+<pre data-lang="Java"><code>if (nums[read] != 0) {
+    if (write != read) {           // skip the pointless swap
+        nums[write] = nums[read];
+        nums[read] = 0;
+    }
+    write++;
+}</code></pre>
+</div>
 
 <h4>The same template, other problems</h4>
 
-<pre><code>// remove-element.ts  (LeetCode 27) — ek value hata do
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// remove-element.ts  (LeetCode 27) — drop one value
 function removeElement(nums: number[], val: number): number {
   let write = 0;
   for (let read = 0; read &lt; nums.length; read++) {
     if (nums[read] !== val) nums[write++] = nums[read];
   }
-  return write;                     // nayi length
+  return write;                     // the new length
 }</code></pre>
+<pre data-lang="Java"><code>// RemoveElement.java  (LeetCode 27) — drop one value
+class Solution {
+    int removeElement(int[] nums, int val) {
+        int write = 0;
+        for (int read = 0; read &lt; nums.length; read++) {
+            if (nums[read] != val) nums[write++] = nums[read];
+        }
+        return write;                  // the new length
+    }
+}</code></pre>
+</div>
 
-<pre><code>// remove-duplicates.ts  (LeetCode 26) — sorted array, duplicates hata do
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// remove-duplicates.ts  (LeetCode 26) — sorted array, drop duplicates
 function removeDuplicates(nums: number[]): number {
   if (nums.length === 0) return 0;
   let write = 1;                    // the first element always stays
@@ -204,6 +258,18 @@ function removeDuplicates(nums: number[]): number {
   }
   return write;
 }</code></pre>
+<pre data-lang="Java"><code>// RemoveDuplicates.java  (LeetCode 26) — sorted array, drop duplicates
+class Solution {
+    int removeDuplicates(int[] nums) {
+        if (nums.length == 0) return 0;
+        int write = 1;              // the first element always stays
+        for (int read = 1; read &lt; nums.length; read++) {
+            if (nums[read] != nums[write - 1]) nums[write++] = nums[read];
+        }
+        return write;
+    }
+}</code></pre>
+</div>
 
 <p>Only one line changed in all three &mdash; the <code>if</code> that asks &ldquo;do I keep this?&rdquo;. <strong>That is the real point of this pattern.</strong></p>
 

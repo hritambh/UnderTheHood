@@ -181,6 +181,23 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 .code-wrap:hover .copy-btn,.copy-btn:focus-visible{opacity:1}
 @media (hover:none){.copy-btn{opacity:1}}
 .copy-btn:hover{color:var(--ink);border-color:var(--muted)}
+/* a code block that ships the same solution in more than one language.
+   With no JavaScript every <pre> simply shows, one after the other, each
+   labelled; app.js turns them into tabs. */
+.code-tabs{position:relative;margin:0 0 1em}
+.code-tabs pre{margin:0}
+.code-tabs pre[hidden]{display:none}
+.code-tabs pre::before{content:attr(data-lang);display:block;font-family:var(--sans);font-size:.74rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.code-tabs .code-tabbar+pre::before,.code-tabs .code-tabbar~pre::before{display:none}
+.code-tabbar{display:flex;gap:4px;margin-bottom:8px}
+.code-tab{font-family:var(--sans);font-size:.8rem;padding:4px 12px;border-radius:7px;border:1px solid transparent;background:none;color:var(--muted);cursor:pointer;transition:background .15s,color .15s}
+.code-tab:hover{color:var(--ink)}
+.code-tab[aria-selected="true"]{background:var(--code-bg);border-color:var(--line);color:var(--ink);font-weight:600}
+.code-tab:focus-visible{outline:2px solid var(--muted);outline-offset:1px}
+.code-tabs>.copy-btn{position:absolute;top:0;right:0;opacity:0}
+.code-tabs:hover>.copy-btn,.code-tabs>.copy-btn:focus-visible{opacity:1}
+@media (hover:none){.code-tabs>.copy-btn{opacity:1}}
+@media print{.code-tabbar,.code-tabs>.copy-btn{display:none}.code-tabs pre[hidden]{display:block}.code-tabs .code-tabbar~pre::before{display:block}.code-tabs pre+pre{margin-top:10px}}
 .table-wrap{overflow-x:auto;margin:0 0 1em}
 .sec-body table{border-collapse:collapse;font-family:var(--sans);font-size:.92rem;min-width:520px;width:100%}
 .sec-body th,.sec-body td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}

@@ -13,6 +13,7 @@
   var LS_SIDEBAR = 'sd-hub-sidebar';
   var LS_SCROLL_ON = 'sd-hub-autoscroll';
   var LS_SCROLL_SPEED = 'sd-hub-autoscroll-speed';
+  var LS_CODE_LANG = 'sd-hub-code-lang';
   var LABEL = { not: 'Not started', progress: 'In progress', done: 'Completed' };
 
   function load(key, fallback) {
@@ -37,6 +38,100 @@
     } else fallback();
   }
   function all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  /* ---------- code blocks ----------
+     A topic can ship the same solution in more than one language. The file
+     holds them as plain <pre data-lang="..."> blocks inside one wrapper, so
+     with no JavaScript the reader simply gets both, one after the other.
+     Here they become tabs, and the language picked is remembered across every
+     code block on the site: choose Java once and you keep getting Java. */
+
+  function addCopy(host, source) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', function () {
+      copyText(typeof source === 'function' ? source() : source.textContent, function () {
+        btn.textContent = 'Copied';
+        setTimeout(function () { btn.textContent = 'Copy'; }, 1400);
+      });
+    });
+    if (!host.classList.contains('code-wrap') && !host.classList.contains('code-tabs')) {
+      var wrap = document.createElement('div');
+      wrap.className = 'code-wrap';
+      host.parentNode.insertBefore(wrap, host);
+      wrap.appendChild(host);
+      host = wrap;
+    }
+    host.appendChild(btn);
+    return btn;
+  }
+
+  function setupCodeTabs(root) {
+    var groups = all('.code-tabs', root);
+    if (!groups.length) return;
+
+    function show(group, lang) {
+      var pres = all('pre', group), hit = false;
+      pres.forEach(function (pre) {
+        if (pre.getAttribute('data-lang') === lang) hit = true;
+      });
+      if (!hit) lang = pres.length ? pres[0].getAttribute('data-lang') : null;
+      pres.forEach(function (pre) {
+        var on = pre.getAttribute('data-lang') === lang;
+        if (on) pre.removeAttribute('hidden'); else pre.setAttribute('hidden', '');
+      });
+      all('.code-tab', group).forEach(function (tab) {
+        var on = tab.getAttribute('data-lang') === lang;
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.tabIndex = on ? 0 : -1;
+      });
+    }
+
+    function showAll(lang) {
+      save(LS_CODE_LANG, lang);
+      groups.forEach(function (g) { show(g, lang); });
+    }
+
+    var want = load(LS_CODE_LANG, null);
+
+    groups.forEach(function (group) {
+      var pres = all('pre', group);
+      if (pres.length < 2) return;             // nothing to switch between
+
+      var bar = document.createElement('div');
+      bar.className = 'code-tabbar';
+      bar.setAttribute('role', 'tablist');
+      pres.forEach(function (pre) {
+        var lang = pre.getAttribute('data-lang') || 'Code';
+        var tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'code-tab';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('data-lang', lang);
+        tab.textContent = lang;
+        tab.addEventListener('click', function () { showAll(lang); });
+        tab.addEventListener('keydown', function (e) {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          var tabs = all('.code-tab', bar);
+          var i = tabs.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1);
+          var next = tabs[(i + tabs.length) % tabs.length];
+          if (next) { showAll(next.getAttribute('data-lang')); next.focus(); }
+          e.preventDefault();
+        });
+        bar.appendChild(tab);
+      });
+      group.insertBefore(bar, group.firstChild);
+
+      addCopy(group, function () {
+        var on = group.querySelector('pre:not([hidden])');
+        return on ? on.textContent : '';
+      });
+
+      show(group, want || pres[0].getAttribute('data-lang'));
+    });
+  }
 
   /* the search index keeps the original text; lower-case copies are made once, for matching */
   var indexReady = false;
@@ -554,7 +649,7 @@
       /* the blocks of one section, in reading order, without their nested parts */
       function blocksOf(box) {
         if (!box) return [];
-        var list = all('p, h4, ul, ol, pre, table, .diagram, div.note', box);
+        var list = all('p, h4, ul, ol, pre, table, .diagram, div.note, .code-tabs', box);
         return list.filter(function (el) {
           for (var i = 0; i < list.length; i++) {
             if (list[i] !== el && list[i].contains(el)) return false;
@@ -586,6 +681,7 @@
           cut(say('Diagram: ' + label)).forEach(function (s) { push(el, sec, s); });
           return;
         }
+        if (el.classList.contains('code-tabs')) { push(el, sec, 'Code block, on the screen.'); return; }
         if (tag === 'pre') { push(el.parentNode || el, sec, 'Code block, on the screen.'); return; }
         if (tag === 'table') { addTable(el, sec); return; }
         if (tag === 'ul' || tag === 'ol') {
@@ -1514,23 +1610,14 @@
     secs.forEach(function (d) { d.addEventListener('toggle', requestTick); });
     onScroll();
 
-    /* copy buttons on code blocks */
+    /* language tabs on a code block that ships more than one language */
+    setupCodeTabs(article);
+
+    /* copy buttons on code blocks. A tab group gets one button, and it copies
+       whichever tab is showing. */
     all('.sec-body pre', article).forEach(function (pre) {
-      var wrap = document.createElement('div');
-      wrap.className = 'code-wrap';
-      pre.parentNode.insertBefore(wrap, pre);
-      wrap.appendChild(pre);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'copy-btn';
-      btn.textContent = 'Copy';
-      btn.addEventListener('click', function () {
-        copyText(pre.textContent, function () {
-          btn.textContent = 'Copied';
-          setTimeout(function () { btn.textContent = 'Copy'; }, 1400);
-        });
-      });
-      wrap.appendChild(btn);
+      if (pre.closest && pre.closest('.code-tabs')) return;   // handled by the group
+      addCopy(pre, pre);
     });
 
     setupListen({
@@ -1715,7 +1802,8 @@
           return;
         }
         if (tag === 'PRE') {
-          out.push('\n```\n' + el.textContent.replace(/\n+$/, '') + '\n```\n');
+          var lang = (el.getAttribute('data-lang') || '').toLowerCase();
+          out.push('\n```' + lang + '\n' + el.textContent.replace(/\n+$/, '') + '\n```\n');
           return;
         }
         if (tag === 'TR') {

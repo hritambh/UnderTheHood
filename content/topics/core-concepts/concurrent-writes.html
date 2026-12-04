@@ -120,13 +120,13 @@ async book(seatId: string, userId: string) {
   }
 }</code></pre>
 
-<pre><code>-- 2. Pessimistic lock — row ko pakad lo
+<pre><code>-- 2. Pessimistic lock — hold the row
 BEGIN;
 SELECT * FROM seats WHERE id = 'A-12' FOR UPDATE;  -- others wait here
 UPDATE seats SET status = 'booked', user_id = 42 WHERE id = 'A-12';
 COMMIT;                                             -- the lock is released now</code></pre>
 
-<pre><code>-- 3. Optimistic lock — version badal gaya to fail
+<pre><code>-- 3. Optimistic lock — fail if the version moved
 UPDATE seats
    SET status = 'booked', user_id = 42, version = version + 1
  WHERE id = 'A-12' AND version = 7;   -- the version I read

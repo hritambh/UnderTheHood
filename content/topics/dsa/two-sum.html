@@ -42,7 +42,8 @@ tags: concept/Hash Map, concept/Arrays, role/LeetCode, role/Interview
 
 <!-- section: brute -->
 <p>The obvious way: take each number, and try it against every number after it.</p>
-<pre><code>// two-sum-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// two-sum-slow.ts
 function twoSumSlow(nums: number[], target: number): [number, number] | null {
   for (let i = 0; i &lt; nums.length; i++) {
     for (let j = i + 1; j &lt; nums.length; j++) {   // start at i + 1
@@ -51,6 +52,18 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
   }
   return null;
 }</code></pre>
+<pre data-lang="Java"><code>// TwoSumSlow.java
+class Solution {
+    int[] twoSumSlow(int[] nums, int target) {
+        for (int i = 0; i &lt; nums.length; i++) {
+            for (int j = i + 1; j &lt; nums.length; j++) {   // start at i + 1
+                if (nums[i] + nums[j] == target) return new int[]{i, j};
+            }
+        }
+        return null;
+    }
+}</code></pre>
+</div>
 <p>Starting the inner loop at <code>i + 1</code> is what stops a position pairing with itself, and it means no pair is tried twice. The cost is <strong>O(n²) time</strong> &mdash; the inner step runs n × (n − 1) ÷ 2 times &mdash; and <strong>O(1) space</strong>.</p>
 <p>At n = 100,000 that is about <strong>5 billion</strong> checks when the pair sits at the end. At a billion steps a second (a round number, not a measurement) that is several seconds for an answer you can get in 100,000 steps.</p>
 
@@ -125,7 +138,8 @@ function twoSumSlow(nums: number[], target: number): [number, number] | null {
 <p>Row 0 is the one to notice. The number is 3 and it needs a 3, but nothing is stored yet, so it doesn’t match itself. Had we stored first and looked after, it would have returned <code>[0, 0]</code>.</p>
 
 <!-- section: code -->
-<pre><code>// two-sum.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// two-sum.ts
 function twoSum(nums: number[], target: number): [number, number] | null {
   const seen = new Map&lt;number, number&gt;();   // value -&gt; position
 
@@ -139,6 +153,26 @@ function twoSum(nums: number[], target: number): [number, number] | null {
   }
   return null;                              // no pair
 }</code></pre>
+<pre data-lang="Java"><code>// TwoSum.java
+import java.util.*;
+
+class Solution {
+    int[] twoSum(int[] nums, int target) {
+        Map&lt;Integer, Integer&gt; seen = new HashMap&lt;&gt;();  // value -&gt; position
+
+        for (int j = 0; j &lt; nums.length; j++) {
+            int need = target - nums[j];               // the partner we want
+
+            // look first: the map holds earlier positions only
+            if (seen.containsKey(need))
+                return new int[]{seen.get(need), j};
+
+            seen.put(nums[j], j);                      // then add this one
+        }
+        return null;                                   // no pair
+    }
+}</code></pre>
+</div>
 <ul>
 <li><strong>The order of the two lines is the whole trick.</strong> Looking up before storing is what keeps a position from pairing with itself.</li>
 <li><strong>Repeats overwrite, and that is fine.</strong> Only one position per value is ever needed, and a later one works just as well.</li>

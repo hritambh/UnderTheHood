@@ -55,11 +55,12 @@ tags: concept/Dynamic Programming, concept/Two Pointers, role/LeetCode, role/Int
 <!-- section: brute -->
 <p>Count from 1 upwards and test each number.</p>
 
-<pre><code>// ugly-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// ugly-slow.ts
 function nthUglySlow(n: number): number {
   const isUgly = (v: number): boolean =&gt; {
     for (const p of [2, 3, 5]) {
-      while (v % p === 0) v /= p;      // us prime ko nichod do
+      while (v % p === 0) v /= p;      // squeeze that prime out
     }
     return v === 1;                     // anything left over means not ugly
   };
@@ -71,6 +72,25 @@ function nthUglySlow(n: number): number {
   }
   return x;
 }</code></pre>
+<pre data-lang="Java"><code>// UglySlow.java
+class Solution {
+    boolean isUgly(int v) {
+        for (int p : new int[]{2, 3, 5}) {
+            while (v % p == 0) v /= p;    // squeeze that prime out
+        }
+        return v == 1;             // anything left over means not ugly
+    }
+
+    int nthUglySlow(int n) {
+        int count = 0, x = 0;
+        while (count &lt; n) {
+            x++;
+            if (isUgly(x)) count++;
+        }
+        return x;
+    }
+}</code></pre>
+</div>
 
 <p>Correct, but look at the numbers:</p>
 
@@ -179,10 +199,11 @@ function nthUglySlow(n: number): number {
 </div>
 
 <!-- section: code -->
-<pre><code>// ugly-number-ii.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// ugly-number-ii.ts
 function nthUgly(n: number): number {
   const ugly = new Array&lt;number&gt;(n);
-  ugly[0] = 1;                          // pehla ugly number
+  ugly[0] = 1;                          // the first ugly number
 
   let i2 = 0, i3 = 0, i5 = 0;           // three pointers, all into this same list
 
@@ -200,6 +221,31 @@ function nthUgly(n: number): number {
   }
   return ugly[n - 1];
 }</code></pre>
+<pre data-lang="Java"><code>// UglyNumberII.java
+class Solution {
+    int nthUgly(int n) {
+        int[] ugly = new int[n];
+        ugly[0] = 1;                     // the first ugly number
+
+        int i2 = 0, i3 = 0, i5 = 0;      // three pointers into this same list
+
+        for (int i = 1; i &lt; n; i++) {
+            int n2 = ugly[i2] * 2;
+            int n3 = ugly[i3] * 3;
+            int n5 = ugly[i5] * 5;
+
+            // Math.min takes two, so nest it
+            int next = Math.min(n2, Math.min(n3, n5));
+            ugly[i] = next;
+
+            if (next == n2) i2++;        // if, NOT else if
+            if (next == n3) i3++;        // to stop duplicates
+            if (next == n5) i5++;        // all of them move
+        }
+        return ugly[n - 1];
+    }
+}</code></pre>
+</div>
 
 <p>Three things matter:</p>
 
@@ -213,7 +259,8 @@ function nthUgly(n: number): number {
 
 <p>If the primes come as a list, you need <code>primes.length</code> pointers instead of three. The shape of the code does not change:</p>
 
-<pre><code>// super-ugly.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// super-ugly.ts
 function nthSuperUgly(n: number, primes: number[]): number {
   const ugly = new Array&lt;number&gt;(n);
   ugly[0] = 1;
@@ -231,6 +278,27 @@ function nthSuperUgly(n: number, primes: number[]): number {
   }
   return ugly[n - 1];
 }</code></pre>
+<pre data-lang="Java"><code>// SuperUgly.java
+class Solution {
+    int nthSuperUgly(int n, int[] primes) {
+        int[] ugly = new int[n];
+        ugly[0] = 1;
+        int[] idx = new int[primes.length];   // one pointer per prime
+
+        for (int i = 1; i &lt; n; i++) {
+            long next = Long.MAX_VALUE;       // long: the product can overflow
+            for (int p = 0; p &lt; primes.length; p++) {
+                next = Math.min(next, (long) ugly[idx[p]] * primes[p]);
+            }
+            ugly[i] = (int) next;
+            for (int p = 0; p &lt; primes.length; p++) {
+                if ((long) ugly[idx[p]] * primes[p] == next) idx[p]++;
+            }
+        }
+        return ugly[n - 1];
+    }
+}</code></pre>
+</div>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>

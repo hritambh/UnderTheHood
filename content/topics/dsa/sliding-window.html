@@ -53,7 +53,8 @@ tags: concept/Sliding Window, concept/Arrays, concept/Hash Map, role/LeetCode, r
 <!-- section: brute -->
 <p>Start at every possible position and walk forward until a third type appears.</p>
 
-<pre><code>// fruits-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// fruits-slow.ts
 function totalFruitSlow(fruits: number[]): number {
   let best = 0;
   for (let i = 0; i &lt; fruits.length; i++) {
@@ -66,6 +67,24 @@ function totalFruitSlow(fruits: number[]): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// FruitsSlow.java
+import java.util.*;
+
+class Solution {
+    int totalFruitSlow(int[] fruits) {
+        int best = 0;
+        for (int i = 0; i &lt; fruits.length; i++) {
+            Set&lt;Integer&gt; types = new HashSet&lt;&gt;();
+            for (int j = i; j &lt; fruits.length; j++) {
+                types.add(fruits[j]);
+                if (types.size() &gt; 2) break;      // no further from here
+                best = Math.max(best, j - i + 1);
+            }
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 
 <p>Correct, but look at the cost:</p>
 
@@ -163,7 +182,8 @@ function totalFruitSlow(fruits: number[]): number {
 </div>
 
 <!-- section: code -->
-<pre><code>// fruits.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// fruits.ts
 function totalFruit(fruits: number[]): number {
   const count = new Map&lt;number, number&gt;();   // type -&gt; how many in the window
   let left = 0;
@@ -188,6 +208,37 @@ function totalFruit(fruits: number[]): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// Fruits.java
+import java.util.*;
+
+class Solution {
+    int totalFruit(int[] fruits) {
+        // type -&gt; how many in the window
+        Map&lt;Integer, Integer&gt; count = new HashMap&lt;&gt;();
+        int left = 0;
+        int best = 0;
+
+        for (int right = 0; right &lt; fruits.length; right++) {
+            // 1. grow
+            int inVal = fruits[right];
+            count.merge(inVal, 1, Integer::sum);
+
+            // 2. shrink — while the window is invalid
+            while (count.size() &gt; 2) {
+                int outVal = fruits[left];
+                int left1 = count.get(outVal) - 1;
+                if (left1 == 0) count.remove(outVal);  // that type left
+                else count.put(outVal, left1);
+                left++;
+            }
+
+            // 3. record — the window is valid now
+            best = Math.max(best, right - left + 1);
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 
 <p>Four lines are the whole template:</p>
 
@@ -200,7 +251,8 @@ function totalFruit(fruits: number[]): number {
 
 <h4>The same template, three more problems</h4>
 
-<pre><code>// max-consecutive-ones-iii.ts  (LeetCode 1004)
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// max-consecutive-ones-iii.ts  (LeetCode 1004)
 // you may flip at most k zeroes to 1; longest block of 1s?
 function longestOnes(nums: number[], k: number): number {
   let left = 0, zeros = 0, best = 0;
@@ -214,8 +266,26 @@ function longestOnes(nums: number[], k: number): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// LongestOnes.java  (LeetCode 1004)
+// you may flip at most k zeroes to 1; longest block of 1s?
+class Solution {
+    int longestOnes(int[] nums, int k) {
+        int left = 0, zeros = 0, best = 0;
+        for (int right = 0; right &lt; nums.length; right++) {
+            if (nums[right] == 0) zeros++;             // grow
+            while (zeros &gt; k) {                        // shrink
+                if (nums[left] == 0) zeros--;
+                left++;
+            }
+            best = Math.max(best, right - left + 1);   // record
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 
-<pre><code>// maximum-erasure-value.ts  (LeetCode 1695)
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// maximum-erasure-value.ts  (LeetCode 1695)
 // largest sum of a subarray whose elements are all unique
 function maximumUniqueSubarray(nums: number[]): number {
   const seen = new Set&lt;number&gt;();
@@ -232,10 +302,33 @@ function maximumUniqueSubarray(nums: number[]): number {
   }
   return best;
 }</code></pre>
+<pre data-lang="Java"><code>// MaximumUniqueSubarray.java  (LeetCode 1695)
+// largest sum of a subarray whose elements are all unique
+import java.util.*;
+
+class Solution {
+    int maximumUniqueSubarray(int[] nums) {
+        Set&lt;Integer&gt; seen = new HashSet&lt;&gt;();
+        int left = 0, sum = 0, best = 0;
+        for (int right = 0; right &lt; nums.length; right++) {
+            while (seen.contains(nums[right])) {       // shrink first
+                seen.remove(nums[left]);
+                sum -= nums[left];
+                left++;
+            }
+            seen.add(nums[right]);                     // then grow
+            sum += nums[right];
+            best = Math.max(best, sum);                // record
+        }
+        return best;
+    }
+}</code></pre>
+</div>
 
 <p>Notice the order here: shrink comes <em>first</em>. The condition is &ldquo;no duplicates&rdquo;, and letting a duplicate in before removing it would corrupt the running sum. A <code>Set</code> is fine here, because each value appears at most once in the window &mdash; that is this problem's invariant.</p>
 
-<pre><code>// grumpy-bookstore-owner.ts  (LeetCode 1052)
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// grumpy-bookstore-owner.ts  (LeetCode 1052)
 // the window is FIXED size — so one line instead of a shrink loop
 function maxSatisfied(customers: number[], grumpy: number[],
                       minutes: number): number {
@@ -248,12 +341,33 @@ function maxSatisfied(customers: number[], grumpy: number[],
   for (let right = 0; right &lt; customers.length; right++) {
     if (grumpy[right] === 1) gain += customers[right];           // in
     if (right &gt;= minutes &amp;&amp; grumpy[right - minutes] === 1) {
-      gain -= customers[right - minutes];                        // bahar
+      gain -= customers[right - minutes];                        // out
     }
     best = Math.max(best, gain);
   }
   return base + best;
 }</code></pre>
+<pre data-lang="Java"><code>// MaxSatisfied.java  (LeetCode 1052)
+// the window is FIXED size — so one line instead of a shrink loop
+class Solution {
+    int maxSatisfied(int[] customers, int[] grumpy, int minutes) {
+        int base = 0;                        // those already happy
+        for (int i = 0; i &lt; customers.length; i++) {
+            if (grumpy[i] == 0) base += customers[i];
+        }
+
+        int gain = 0, best = 0;              // what the technique buys
+        for (int right = 0; right &lt; customers.length; right++) {
+            if (grumpy[right] == 1) gain += customers[right];      // in
+            if (right &gt;= minutes &amp;&amp; grumpy[right - minutes] == 1) {
+                gain -= customers[right - minutes];                // out
+            }
+            best = Math.max(best, gain);
+        }
+        return base + best;
+    }
+}</code></pre>
+</div>
 
 <!-- section: complexity -->
 <div class="table-wrap"><table>

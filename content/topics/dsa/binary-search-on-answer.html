@@ -56,7 +56,8 @@ tags: concept/Binary Search, concept/Arrays, role/LeetCode, role/Interview, comp
 <!-- section: brute -->
 <p>The obvious way: start at <code>k = 1</code> and climb until it works.</p>
 
-<pre><code>// koko-slow.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// koko-slow.ts
 function minEatingSpeedSlow(piles: number[], h: number): number {
   const maxPile = Math.max(...piles);
   for (let k = 1; k &lt;= maxPile; k++) {        // try every speed
@@ -66,6 +67,21 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
   }
   return maxPile;
 }</code></pre>
+<pre data-lang="Java"><code>// KokoSlow.java
+import java.util.*;
+
+class Solution {
+    int minEatingSpeedSlow(int[] piles, int h) {
+        int maxPile = Arrays.stream(piles).max().getAsInt();
+        for (int k = 1; k &lt;= maxPile; k++) {     // try every speed
+            long hours = 0;
+            for (int p : piles) hours += (p + k - 1) / k;
+            if (hours &lt;= h) return k;            // the first one that works
+        }
+        return maxPile;
+    }
+}</code></pre>
+</div>
 
 <p>It gives the right answer, but look at the numbers:</p>
 
@@ -162,7 +178,8 @@ function minEatingSpeedSlow(piles: number[], h: number): number {
 <p>Look at step 4: <code>mid</code> was the answer itself, and we wrote <code>hi = mid</code>, not <code>hi = mid - 1</code>. That is what kept it inside the window, and it is the most important detail in this template.</p>
 
 <!-- section: code -->
-<pre><code>// koko.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// koko.ts
 function hoursNeeded(piles: number[], k: number): number {
   let hours = 0;
   for (const p of piles) hours += Math.ceil(p / k);   // half an hour still counts as one
@@ -184,6 +201,35 @@ function minEatingSpeed(piles: number[], h: number): number {
   }
   return lo;             // lo === hi, and that is the first true
 }</code></pre>
+<pre data-lang="Java"><code>// Koko.java
+import java.util.*;
+
+class Solution {
+    // Java divides ints downwards, so round up by hand:
+    // (p + k - 1) / k is the same as Math.ceil(p / k)
+    long hoursNeeded(int[] piles, int k) {
+        long hours = 0;
+        for (int p : piles) hours += (p + k - 1) / k;
+        return hours;
+    }
+
+    int minEatingSpeed(int[] piles, int h) {
+        int lo = 1;                              // smallest possible answer
+        int hi = Arrays.stream(piles).max().getAsInt();   // largest needed
+
+        while (lo &lt; hi) {                        // it is &lt;, not &lt;=
+            int mid = lo + (hi - lo) / 2;        // overflow-safe habit
+
+            if (hoursNeeded(piles, mid) &lt;= h) {
+                hi = mid;      // this works; it might be the answer itself
+            } else {
+                lo = mid + 1;  // too slow; everything below is too slow too
+            }
+        }
+        return lo;             // lo == hi, and that is the first true
+    }
+}</code></pre>
+</div>
 
 <p>Four lines are the whole template:</p>
 
@@ -198,7 +244,8 @@ function minEatingSpeed(piles: number[], h: number): number {
 
 <p>&ldquo;Process <code>jobs</code> in batches. A batch holds at most <code>k</code> jobs. Find the smallest <code>k</code> so the total number of batches stays within <code>maxBatches</code>.&rdquo; Only <code>canDo</code> changed:</p>
 
-<pre><code>// min-batch-size.ts
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// min-batch-size.ts
 function minBatchSize(jobs: number[], maxBatches: number): number {
   const batchesAt = (k: number) =&gt;
     jobs.reduce((n, j) =&gt; n + Math.ceil(j / k), 0);
@@ -211,6 +258,27 @@ function minBatchSize(jobs: number[], maxBatches: number): number {
   }
   return lo;
 }</code></pre>
+<pre data-lang="Java"><code>// MinBatchSize.java
+import java.util.*;
+
+class Solution {
+    long batchesAt(int[] jobs, int k) {
+        long n = 0;
+        for (int j : jobs) n += (j + k - 1) / k;
+        return n;
+    }
+
+    int minBatchSize(int[] jobs, int maxBatches) {
+        int lo = 1, hi = Arrays.stream(jobs).max().getAsInt();
+        while (lo &lt; hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (batchesAt(jobs, mid) &lt;= maxBatches) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+}</code></pre>
+</div>
 
 <p>Exactly the same shape. That is the real point of this pattern: <strong>you remember one template and write only the <code>canDo</code> each time.</strong></p>
 
@@ -257,7 +325,8 @@ function minBatchSize(jobs: number[], maxBatches: number): number {
 
 <h4>The template</h4>
 
-<pre><code>// for any "smallest x" problem
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// for any "smallest x" problem
 let lo = &lt;smallest possible&gt;, hi = &lt;largest possible&gt;;
 while (lo &lt; hi) {
   const mid = lo + Math.floor((hi - lo) / 2);
@@ -265,6 +334,15 @@ while (lo &lt; hi) {
   else lo = mid + 1;             // and round mid upwards
 }
 return lo;</code></pre>
+<pre data-lang="Java"><code>// for any "smallest x" problem
+int lo = &lt;smallest possible&gt;, hi = &lt;largest possible&gt;;
+while (lo &lt; hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (canDo(mid)) hi = mid;      // for "largest", use lo = mid here
+    else lo = mid + 1;             // and round mid upwards
+}
+return lo;</code></pre>
+</div>
 
 <p><strong>Careful:</strong> in the &ldquo;largest x&rdquo; version you must write <code>mid = lo + Math.ceil((hi - lo) / 2)</code>, or <code>lo = mid</code> turns into an infinite loop.</p>
 

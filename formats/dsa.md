@@ -20,7 +20,8 @@ Two kinds of topic, same format:
 ## Rules for this track
 
 - Write the problem in your own words. Don't copy problem text from a website or a book. You can say which well-known problem it is.
-- Code is in TypeScript unless the user asks for another language. It must be complete and runnable: a function with types, not fragments.
+- **Every solution is written twice: TypeScript and Java**, side by side in one tabbed block (`TOPIC_STYLE.md` part 6a). TypeScript is the tab that shows first. Both must be complete and runnable &mdash; a function with types, not fragments &mdash; and both must give the same answers on every row of the `examples` and `edgeCases` tables.
+- Write the Java as a Java developer would, not as TypeScript with the keywords swapped. Where the language forces a real difference, say so in a comment: integer division rounding (`(p + k - 1) / k` instead of `Math.ceil`), `long` where a product would overflow, a bounds check where JavaScript would have returned `undefined`.
 - Every solution must be correct. Trace it by hand on the examples before you finish, including the edge cases.
 - Always show the simple way first. The reader should see why the better way is needed.
 - State time and space cost for every solution shown, with the reason.
@@ -61,6 +62,7 @@ The same budget as every other track (`TOPIC_STYLE.md` part 7). A topic is for l
 - Two diagrams: one in `idea`, and one more in `walkthrough` showing the state at a few steps.
 - A step table in `walkthrough` that matches the code in `code`.
 - Time and space cost for both solutions in `complexity`.
+- A Java tab on every code block that holds a solution. A block that is a picture, not code, does not get one.
 - Enough room to work every problem the topic claims to cover. Clarity beats the word count. See "Length and visuals" above.
 
 ## Skeleton
