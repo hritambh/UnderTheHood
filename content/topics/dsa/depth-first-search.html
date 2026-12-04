@@ -1,0 +1,591 @@
+<!--
+title: Depth-First Search
+summary: Follow one path as far as it goes, then back up and try the next. That dive-and-return shape is what makes DFS good at whole-region questions — how many islands, is there a cycle, collect every path. Worked through Number of Islands, Course Schedule, Clone Graph and Path Sum II.
+category: Graphs
+order: 110
+related: breadth-first-search, b-tree, ugly-number-ii
+tags: concept/Graphs, concept/DFS, concept/Recursion, role/LeetCode, role/Interview
+-->
+
+<!-- section: problem -->
+<p><strong>Depth-first search</strong> commits. From where you stand, pick a direction and keep going until you cannot go further, then step back one and try the next direction. You are not looking for the nearest anything — you are covering a whole region, or chasing one path to its end.</p>
+<p>Recursion gives you this for free: the call stack <em>is</em> the path you are standing on, and returning from a call <em>is</em> stepping back.</p>
+<p>The problem we will use is <strong>Number of Islands</strong> (LeetCode 200):</p>
+<ul>
+<li>You get an <code>m × n</code> grid where each cell is <code>'1'</code> (land) or <code>'0'</code> (water).</li>
+<li>An island is land joined up and down or left and right. Not diagonally.</li>
+<li>Return how many islands there are. The edges of the grid count as water.</li>
+<li>Limits: <code>1 ≤ m, n ≤ 300</code>, so up to 90,000 cells.</li>
+</ul>
+<p class="note">One-line version: count one island, then walk it until it is all used up. The grid itself is where you record what you have visited.</p>
+
+<!-- section: examples -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Output</th><th>Why</th></tr>
+<tr><td><code>11110</code><br><code>11010</code><br><code>11000</code><br><code>00000</code></td><td><code>1</code></td><td>It looks like two blobs, but the land is all joined through the left side.</td></tr>
+<tr><td><code>11000</code><br><code>11000</code><br><code>00100</code><br><code>00011</code></td><td><code>3</code></td><td>Three separate blobs. The middle one is a single cell.</td></tr>
+<tr><td><code>101</code><br><code>010</code><br><code>101</code></td><td><code>5</code></td><td>A checkerboard. Diagonal touching does <strong>not</strong> join land, so every cell is its own island.</td></tr>
+</table></div>
+
+<!-- section: think -->
+<ul>
+<li><strong>This is not a shortest-path question.</strong> Nobody asks how far anything is. You just need to know which cells belong together, and that is what DFS does well.</li>
+<li><strong>Counting islands is counting starts.</strong> Wipe out an entire island the moment you find any cell of it. Then the number of islands is just the number of times you had to start.</li>
+<li><strong>Ask whether diagonals count.</strong> Here they do not. The third example only works out to 5 because of that, and it is the first thing to confirm with an interviewer.</li>
+<li><strong>Ask whether you may modify the input.</strong> If yes, the grid is your visited-marker and you need no extra memory. If no, you need a separate <code>seen</code> array — say this out loud, because interviewers are listening for it.</li>
+<li><strong>90,000 cells is the number that bites.</strong> Not for speed — for stack depth. More on that in the edge cases.</li>
+</ul>
+
+<!-- section: brute -->
+<p>Suppose you do not think of walking an island. The plain idea: give every land cell its own label. Then sweep the grid over and over, making neighbouring cells agree on the smaller label. Stop when a whole sweep changes nothing, and count the labels left.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// islands-slow.ts — label every cell, then merge until nothing moves
+function numIslandsSlow(grid: string[][]): number {
+  const m = grid.length, n = grid[0].length;
+  const label: number[][] = grid.map((row, r) =&gt;
+    row.map((v, c) =&gt; (v === '1' ? r * n + c : -1)));
+
+  let changed = true;
+  while (changed) {                 // sweep the whole grid again and again
+    changed = false;
+    for (let r = 0; r &lt; m; r++) {
+      for (let c = 0; c &lt; n; c++) {
+        if (label[r][c] &lt; 0) continue;
+        for (const [dr, dc] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nr = r + dr, nc = c + dc;
+          if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+          if (label[nr][nc] &lt; 0) continue;
+          const low = Math.min(label[r][c], label[nr][nc]);
+          if (label[r][c] !== low || label[nr][nc] !== low) {
+            label[r][c] = low;
+            label[nr][nc] = low;
+            changed = true;
+          }
+        }
+      }
+    }
+  }
+
+  const seen = new Set&lt;number&gt;();
+  for (let r = 0; r &lt; m; r++)
+    for (let c = 0; c &lt; n; c++)
+      if (label[r][c] &gt;= 0) seen.add(label[r][c]);
+  return seen.size;
+}</code></pre>
+<pre data-lang="Java"><code>// IslandsSlow.java — label every cell, then merge until nothing moves
+import java.util.*;
+
+class Solution {
+    static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    int numIslandsSlow(char[][] grid) {
+        int m = grid.length, n = grid[0].length;
+        int[][] label = new int[m][n];
+        for (int r = 0; r &lt; m; r++)
+            for (int c = 0; c &lt; n; c++)
+                label[r][c] = grid[r][c] == '1' ? r * n + c : -1;
+
+        boolean changed = true;
+        while (changed) {           // sweep the whole grid again and again
+            changed = false;
+            for (int r = 0; r &lt; m; r++) {
+                for (int c = 0; c &lt; n; c++) {
+                    if (label[r][c] &lt; 0) continue;
+                    for (int[] d : DIRS) {
+                        int nr = r + d[0], nc = c + d[1];
+                        if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+                        if (label[nr][nc] &lt; 0) continue;
+                        int low = Math.min(label[r][c], label[nr][nc]);
+                        if (label[r][c] != low || label[nr][nc] != low) {
+                            label[r][c] = low;
+                            label[nr][nc] = low;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        Set&lt;Integer&gt; seen = new HashSet&lt;&gt;();
+        for (int r = 0; r &lt; m; r++)
+            for (int c = 0; c &lt; n; c++)
+                if (label[r][c] &gt;= 0) seen.add(label[r][c]);
+        return seen.size();
+    }
+}</code></pre>
+</div>
+
+<p>It gives the right answer and it is badly slow. One sweep is 90,000 cells. A label only crawls one cell per sweep, so a long snaking island needs about as many sweeps as it has cells:</p>
+<ul>
+<li><strong>Worst case: 90,000 sweeps × 90,000 cells ≈ 8 billion steps.</strong> Minutes, for a question that should take milliseconds.</li>
+<li>Every sweep re-reads the entire grid, including the parts that settled long ago.</li>
+</ul>
+<p>DFS does the same job in <strong>one</strong> pass, because it walks an island by following it rather than by waiting for information to seep across the grid.</p>
+
+<!-- section: idea -->
+<p>When you land on a cell of land, don't ask “which island is this?”. <strong>Destroy the island instead.</strong> Walk out from that cell in all four directions, turning every piece of land you reach into water. When the walk finishes, that whole island is gone from the grid and can never be counted again.</p>
+<p>So sweep the grid once. Every time you meet a <code>'1'</code>, add one to the count and sink the island it belongs to. The count is the answer.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 250" role="img" aria-label="DFS on a grid: from the starting cell the walk dives down as far as it can go, then backs up one step and tries the next direction, and all visited land is turned to water behind it">
+<defs><marker id="ah-dfs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<text x="320" y="20" text-anchor="middle" class="sub">the numbers are the order cells are reached, not their distance from the start</text>
+<rect x="150" y="38" width="46" height="40" rx="5" class="box hi"/><text x="173" y="64" text-anchor="middle" class="lbl">1</text>
+<rect x="202" y="38" width="46" height="40" rx="5" class="box"/><text x="225" y="64" text-anchor="middle" class="lbl">4</text>
+<rect x="254" y="38" width="46" height="40" rx="5" class="box faintbox"/>
+<rect x="150" y="84" width="46" height="40" rx="5" class="box"/><text x="173" y="110" text-anchor="middle" class="lbl">2</text>
+<rect x="202" y="84" width="46" height="40" rx="5" class="box"/><text x="225" y="110" text-anchor="middle" class="lbl">3</text>
+<rect x="254" y="84" width="46" height="40" rx="5" class="box faintbox"/>
+<rect x="150" y="130" width="46" height="40" rx="5" class="box faintbox"/>
+<rect x="202" y="130" width="46" height="40" rx="5" class="box faintbox"/>
+<rect x="254" y="130" width="46" height="40" rx="5" class="box faintbox"/>
+<path d="M173 80 L173 82" class="arr"/>
+<line x1="173" y1="78" x2="173" y2="82" class="arr" marker-end="url(#ah-dfs)"/>
+<line x1="198" y1="104" x2="200" y2="104" class="arr" marker-end="url(#ah-dfs)"/>
+<line x1="225" y1="82" x2="225" y2="78" class="arr" marker-end="url(#ah-dfs)"/>
+<text x="380" y="58" class="sub">1. start here, sink it</text>
+<text x="380" y="78" class="sub">2. go down while there is land</text>
+<text x="380" y="98" class="sub">3. no further down — go right</text>
+<text x="380" y="118" class="sub">4. and up from there</text>
+<text x="380" y="138" class="sub">then every call returns: island gone</text>
+<text x="320" y="196" text-anchor="middle" class="sub">BFS would have numbered these 1, 2, 2, 3 — rings. DFS numbers them along a path.</text>
+<text x="320" y="216" text-anchor="middle" class="sub">Neither order matters here. What matters is that every cell of the island is reached exactly once,</text>
+<text x="320" y="232" text-anchor="middle" class="sub">and marked as water the moment it is, so nothing is counted twice and nothing loops forever.</text>
+</svg>
+</div>
+
+<p>Two details carry the whole solution:</p>
+<ul>
+<li><strong>Mark before you walk on.</strong> Set the cell to <code>'0'</code> <em>before</em> the four recursive calls. If you mark afterwards, a neighbour calls straight back into the cell you came from and the recursion never ends.</li>
+<li><strong>Let the recursion do the bounds checking.</strong> Rather than testing each neighbour before calling, call anyway and have the first two lines of the function reject anything off the grid or not land. It is shorter and there is one place for the rule to live.</li>
+</ul>
+
+<!-- section: walkthrough -->
+<p>Run it on the second example. The first <code>'1'</code> the sweep meets is (0,0), so the count becomes 1 and <code>sink(0,0)</code> starts. This is a real trace of those calls, indented by depth:</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 235" role="img" aria-label="The call stack during the island walk at three moments: it grows as the walk dives from cell zero zero down to one zero and one one, reaches its deepest at zero one, then unwinds back to empty as each call returns">
+<text x="105" y="20" text-anchor="middle" class="sub">at step 5</text>
+<rect x="30" y="112" width="150" height="26" rx="4" class="box hi"/><text x="105" y="130" text-anchor="middle" class="sub">sink(0,0)</text>
+<rect x="30" y="84" width="150" height="26" rx="4" class="box hi"/><text x="105" y="102" text-anchor="middle" class="sub">sink(1,0)</text>
+<rect x="30" y="56" width="150" height="26" rx="4" class="box hi"/><text x="105" y="74" text-anchor="middle" class="sub">sink(1,1)</text>
+<text x="105" y="160" text-anchor="middle" class="sub">three deep</text>
+
+<text x="320" y="20" text-anchor="middle" class="sub">at step 7 — deepest</text>
+<rect x="245" y="112" width="150" height="26" rx="4" class="box"/><text x="320" y="130" text-anchor="middle" class="sub">sink(0,0)</text>
+<rect x="245" y="84" width="150" height="26" rx="4" class="box"/><text x="320" y="102" text-anchor="middle" class="sub">sink(1,0)</text>
+<rect x="245" y="56" width="150" height="26" rx="4" class="box"/><text x="320" y="74" text-anchor="middle" class="sub">sink(1,1)</text>
+<rect x="245" y="28" width="150" height="26" rx="4" class="box hi"/><text x="320" y="46" text-anchor="middle" class="sub">sink(0,1)</text>
+<text x="320" y="160" text-anchor="middle" class="sub">four deep: the whole island</text>
+
+<text x="535" y="20" text-anchor="middle" class="sub">at step 17</text>
+<rect x="460" y="112" width="150" height="26" rx="4" class="box faintbox"/>
+<rect x="460" y="84" width="150" height="26" rx="4" class="box faintbox"/>
+<rect x="460" y="56" width="150" height="26" rx="4" class="box faintbox"/>
+<text x="535" y="130" text-anchor="middle" class="sub">empty</text>
+<text x="535" y="160" text-anchor="middle" class="sub">all returned, island sunk</text>
+
+<text x="320" y="196" text-anchor="middle" class="sub">The stack is the path. Its height is how far the walk has dived,</text>
+<text x="320" y="214" text-anchor="middle" class="sub">and on the largest allowed grid that height is the thing that breaks — see the edge cases.</text>
+</svg>
+</div>
+
+<div class="table-wrap"><table>
+<tr><th>Step</th><th>Call</th><th>What happens</th></tr>
+<tr><td>1</td><td><code>sink(0,0)</code></td><td>land — sink it, then try down, up, right, left</td></tr>
+<tr><td>2</td><td><code>sink(1,0)</code></td><td>land — sink it, dive again</td></tr>
+<tr><td>3</td><td><code>sink(2,0)</code></td><td>already <code>'0'</code> — return</td></tr>
+<tr><td>4</td><td><code>sink(0,0)</code></td><td>already <code>'0'</code> — return. This is the call that would loop forever without the early mark.</td></tr>
+<tr><td>5</td><td><code>sink(1,1)</code></td><td>land — sink it, dive again</td></tr>
+<tr><td>7</td><td><code>sink(0,1)</code></td><td>land — sink it. Deepest point: four calls on the stack.</td></tr>
+<tr><td>9</td><td><code>sink(-1,1)</code></td><td>off the grid — return</td></tr>
+<tr><td>10–17</td><td>the rest</td><td>every remaining neighbour is water or off the grid; the calls unwind</td></tr>
+</table></div>
+
+<p>After step 17 the grid reads <code>00000 / 00000 / 00100 / 00011</code>. The first island is gone, the sweep carries on, and it will find two more starts — giving 3.</p>
+
+<!-- section: code -->
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// number-of-islands.ts  (LeetCode 200)
+function numIslands(grid: string[][]): number {
+  const m = grid.length, n = grid[0].length;
+  let count = 0;
+
+  const sink = (r: number, c: number): void =&gt; {
+    if (r &lt; 0 || c &lt; 0 || r &gt;= m || c &gt;= n) return;   // off the grid
+    if (grid[r][c] !== '1') return;                   // water, or already sunk
+    grid[r][c] = '0';                                 // mark BEFORE walking on
+    sink(r + 1, c);
+    sink(r - 1, c);
+    sink(r, c + 1);
+    sink(r, c - 1);
+  };
+
+  for (let r = 0; r &lt; m; r++) {
+    for (let c = 0; c &lt; n; c++) {
+      if (grid[r][c] === '1') { count++; sink(r, c); }   // one new island
+    }
+  }
+  return count;
+}</code></pre>
+<pre data-lang="Java"><code>// NumberOfIslands.java  (LeetCode 200)
+class Solution {
+    private char[][] grid;
+    private int m, n;
+
+    int numIslands(char[][] grid) {
+        this.grid = grid;
+        this.m = grid.length;
+        this.n = grid[0].length;
+        int count = 0;
+
+        for (int r = 0; r &lt; m; r++) {
+            for (int c = 0; c &lt; n; c++) {
+                if (grid[r][c] == '1') { count++; sink(r, c); }   // new island
+            }
+        }
+        return count;
+    }
+
+    private void sink(int r, int c) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= m || c &gt;= n) return;   // off the grid
+        if (grid[r][c] != '1') return;               // water, or already sunk
+        grid[r][c] = '0';                            // mark BEFORE walking on
+        sink(r + 1, c);
+        sink(r - 1, c);
+        sink(r, c + 1);
+        sink(r, c - 1);
+    }
+}</code></pre>
+</div>
+
+<h4>Is there a cycle? Course Schedule (LeetCode 207)</h4>
+<p>You have courses and “A must come before B” rules. Can you finish them all? You can, exactly when the rules contain no cycle. Spotting one is a job DFS does cleanly: a cycle means meeting a node that is <em>still on the path you are standing on</em>.</p>
+<p>That needs three states, not two. “Seen” is not enough: a node you finished with earlier is fine, while a node still on the current path is a cycle.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// course-schedule.ts  (LeetCode 207)
+function canFinish(numCourses: number, prerequisites: number[][]): boolean {
+  const next: number[][] = Array.from({ length: numCourses }, () =&gt; []);
+  for (const [a, b] of prerequisites) next[b].push(a);   // b before a
+
+  // 0 = untouched, 1 = on the path we are walking now, 2 = done and clean
+  const state = new Array(numCourses).fill(0);
+
+  const hasCycle = (u: number): boolean =&gt; {
+    if (state[u] === 1) return true;     // met it again on this same path
+    if (state[u] === 2) return false;    // been here before, it was fine
+    state[u] = 1;
+    for (const v of next[u]) if (hasCycle(v)) return true;
+    state[u] = 2;                        // stepping back off the path
+    return false;
+  };
+
+  for (let u = 0; u &lt; numCourses; u++) if (hasCycle(u)) return false;
+  return true;
+}</code></pre>
+<pre data-lang="Java"><code>// CourseSchedule.java  (LeetCode 207)
+import java.util.*;
+
+class Solution {
+    private List&lt;List&lt;Integer&gt;&gt; next;
+    private int[] state;   // 0 untouched, 1 on this path, 2 done and clean
+
+    boolean canFinish(int numCourses, int[][] prerequisites) {
+        next = new ArrayList&lt;&gt;();
+        for (int i = 0; i &lt; numCourses; i++) next.add(new ArrayList&lt;&gt;());
+        for (int[] p : prerequisites) next.get(p[1]).add(p[0]);  // b before a
+
+        state = new int[numCourses];     // Java fills a new int[] with 0
+        for (int u = 0; u &lt; numCourses; u++) if (hasCycle(u)) return false;
+        return true;
+    }
+
+    private boolean hasCycle(int u) {
+        if (state[u] == 1) return true;      // met it again on this same path
+        if (state[u] == 2) return false;     // been here before, it was fine
+        state[u] = 1;
+        for (int v : next.get(u)) if (hasCycle(v)) return true;
+        state[u] = 2;                        // stepping back off the path
+        return false;
+    }
+}</code></pre>
+</div>
+
+<p>Setting <code>state[u] = 2</code> after the loop is the step people forget. Without it every node stays marked “on the path” forever, and the first diamond-shaped graph reports a cycle that is not there.</p>
+
+<h4>Carrying a map while you walk: Clone Graph (LeetCode 133)</h4>
+<p>Copy a graph that may contain cycles. The map from old node to new node does two jobs. It remembers what you already copied, and it is what stops you looping.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// clone-graph.ts  (LeetCode 133)
+interface GNode { val: number; neighbors: GNode[]; }
+
+function cloneGraph(node: GNode | null): GNode | null {
+  const made = new Map&lt;GNode, GNode&gt;();
+
+  const copy = (n: GNode): GNode =&gt; {
+    const already = made.get(n);
+    if (already) return already;    // seen it: hand back the same copy
+    const fresh: GNode = { val: n.val, neighbors: [] };
+    made.set(n, fresh);             // record it BEFORE the neighbours
+    for (const nb of n.neighbors) fresh.neighbors.push(copy(nb));
+    return fresh;
+  };
+
+  return node ? copy(node) : null;
+}</code></pre>
+<pre data-lang="Java"><code>// CloneGraph.java  (LeetCode 133)
+import java.util.*;
+
+class GNode {
+    int val;
+    List&lt;GNode&gt; neighbors = new ArrayList&lt;&gt;();
+    GNode(int val) { this.val = val; }
+}
+
+class Solution {
+    GNode cloneGraph(GNode node) {
+        return node == null ? null : copy(node, new HashMap&lt;&gt;());
+    }
+
+    private GNode copy(GNode n, Map&lt;GNode, GNode&gt; made) {
+        GNode already = made.get(n);
+        if (already != null) return already;  // seen it: hand back that copy
+        GNode fresh = new GNode(n.val);
+        made.put(n, fresh);                   // record BEFORE the neighbours
+        for (GNode nb : n.neighbors) fresh.neighbors.add(copy(nb, made));
+        return fresh;
+    }
+}</code></pre>
+</div>
+
+<p>Putting the new node in the map <em>before</em> copying its neighbours is what makes a cycle terminate. A neighbour that points back finds the half-built copy and uses it, which is correct — by the time everything returns, it is finished.</p>
+
+<h4>Undoing on the way back: Path Sum II (LeetCode 113)</h4>
+<p>Collect every root-to-leaf path that adds up to a target. The new idea is <strong>backtracking</strong>: push onto the path going down, pop coming back up. The list then always holds exactly the route you are standing on.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// path-sum-ii.ts  (LeetCode 113)
+interface TreeNode { val: number; left: TreeNode | null; right: TreeNode | null; }
+
+function pathSum(root: TreeNode | null, target: number): number[][] {
+  const out: number[][] = [];
+  const path: number[] = [];
+
+  const walk = (n: TreeNode | null, left: number): void =&gt; {
+    if (!n) return;
+    path.push(n.val);                   // going down
+    const rest = left - n.val;
+    if (!n.left &amp;&amp; !n.right &amp;&amp; rest === 0) out.push([...path]);   // copy it
+    walk(n.left, rest);
+    walk(n.right, rest);
+    path.pop();                         // coming back up: undo
+  };
+
+  walk(root, target);
+  return out;
+}</code></pre>
+<pre data-lang="Java"><code>// PathSumII.java  (LeetCode 113)
+import java.util.*;
+
+class TreeNode { int val; TreeNode left, right; TreeNode(int v) { val = v; } }
+
+class Solution {
+    List&lt;List&lt;Integer&gt;&gt; pathSum(TreeNode root, int target) {
+        List&lt;List&lt;Integer&gt;&gt; out = new ArrayList&lt;&gt;();
+        walk(root, target, new ArrayList&lt;&gt;(), out);
+        return out;
+    }
+
+    private void walk(TreeNode n, int left, List&lt;Integer&gt; path,
+                      List&lt;List&lt;Integer&gt;&gt; out) {
+        if (n == null) return;
+        path.add(n.val);                          // going down
+        int rest = left - n.val;
+        if (n.left == null &amp;&amp; n.right == null &amp;&amp; rest == 0) {
+            out.add(new ArrayList&lt;&gt;(path));       // copy: path keeps changing
+        }
+        walk(n.left, rest, path, out);
+        walk(n.right, rest, path, out);
+        path.remove(path.size() - 1);             // coming back up: undo
+    }
+}</code></pre>
+</div>
+
+<p><code>out.push([...path])</code> — and <code>new ArrayList&lt;&gt;(path)</code> in Java — makes a <strong>copy</strong>. Store <code>path</code> itself and you store a reference to a list that is about to be emptied, so every answer ends up identical and wrong.</p>
+
+<!-- section: complexity -->
+<div class="table-wrap"><table>
+<tr><th></th><th>Time</th><th>Space</th></tr>
+<tr><td>Label and merge</td><td>O((m·n)²)</td><td>O(m·n)</td></tr>
+<tr><td>DFS</td><td>O(m·n)</td><td>O(m·n)</td></tr>
+</table></div>
+<ul>
+<li><strong>DFS time O(m·n).</strong> Each cell is turned to water the first time it is reached, so it can never start another walk. Every cell is visited once, plus four cheap neighbour checks.</li>
+<li><strong>DFS space O(m·n)</strong> — the call stack, not a data structure. On a grid that is one long snake of land, the stack goes as deep as there are cells.</li>
+<li><strong>The brute force is O((m·n)²)</strong> because a label travels one cell per full sweep, so a snaking island needs about as many sweeps as it has cells. 8 billion steps at the limit, against 90,000 for DFS.</li>
+<li><strong>In general, DFS is O(V + E)</strong>, the same as BFS. They differ in the order they visit things and in what that order is good for — not in cost.</li>
+</ul>
+
+<!-- section: edgeCases -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Should return</th><th>Why it is easy to get wrong</th></tr>
+<tr><td><code>["1"]</code></td><td><code>1</code></td><td>One cell. The sweep must still count it and sink it.</td></tr>
+<tr><td><code>["000"]</code></td><td><code>0</code></td><td>No land. Return 0, not 1 — don't assume at least one island.</td></tr>
+<tr><td>checkerboard</td><td>every cell</td><td>Diagonals don't join. Using 8 directions instead of 4 silently gives 1.</td></tr>
+<tr><td>One long snake of land</td><td><code>1</code></td><td>Worst case for the brute force, and worst case for stack depth.</td></tr>
+<tr><td><strong>300 × 300, all land</strong></td><td><code>1</code></td><td><strong>The recursive version crashes.</strong> See below — this is the one that catches people out.</td></tr>
+</table></div>
+
+<h4>The largest allowed input breaks the recursive solution</h4>
+<p>A 300 × 300 grid of nothing but land is one island of 90,000 cells, so <code>sink</code> dives 90,000 calls deep. I ran it in both languages:</p>
+<div class="table-wrap"><table>
+<tr><th>Language</th><th>300 × 300, all land, recursive</th></tr>
+<tr><td>Node (TypeScript)</td><td><code>RangeError: Maximum call stack size exceeded</code></td></tr>
+<tr><td>Java (default stack)</td><td><code>StackOverflowError</code></td></tr>
+</table></div>
+<p>It passes on LeetCode because their test grids are not shaped like that. It is still the right thing to raise in an interview, and the fix is to keep your own stack instead of using the call stack:</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// islands-iterative.ts — the same walk, with our own stack
+function numIslandsIterative(grid: string[][]): number {
+  const m = grid.length, n = grid[0].length;
+  const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
+  let count = 0;
+
+  for (let r0 = 0; r0 &lt; m; r0++) {
+    for (let c0 = 0; c0 &lt; n; c0++) {
+      if (grid[r0][c0] !== '1') continue;
+      count++;
+      const stack: number[] = [r0 * n + c0];
+      grid[r0][c0] = '0';               // mark as you push, not as you pop
+
+      while (stack.length) {
+        const id = stack.pop()!;
+        const r = Math.floor(id / n), c = id % n;
+        for (const [dr, dc] of DIRS) {
+          const nr = r + dr, nc = c + dc;
+          if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+          if (grid[nr][nc] !== '1') continue;
+          grid[nr][nc] = '0';
+          stack.push(nr * n + nc);
+        }
+      }
+    }
+  }
+  return count;
+}</code></pre>
+<pre data-lang="Java"><code>// IslandsIterative.java — the same walk, with our own stack
+import java.util.*;
+
+class Solution {
+    static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    int numIslandsIterative(char[][] grid) {
+        int m = grid.length, n = grid[0].length, count = 0;
+
+        for (int r0 = 0; r0 &lt; m; r0++) {
+            for (int c0 = 0; c0 &lt; n; c0++) {
+                if (grid[r0][c0] != '1') continue;
+                count++;
+                // ArrayDeque as a stack: push and pop at the same end
+                Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+                stack.push(r0 * n + c0);
+                grid[r0][c0] = '0';       // mark as you push, not as you pop
+
+                while (!stack.isEmpty()) {
+                    int id = stack.pop();
+                    int r = id / n, c = id % n;
+                    for (int[] d : DIRS) {
+                        int nr = r + d[0], nc = c + d[1];
+                        if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+                        if (grid[nr][nc] != '1') continue;
+                        grid[nr][nc] = '0';
+                        stack.push(nr * n + nc);
+                    }
+                }
+            }
+        }
+        return count;
+    }
+}</code></pre>
+</div>
+
+<p>Both versions return 1 on the 300 × 300 all-land grid without complaint. The visiting order differs from the recursive one, which does not matter here: the question is how many islands, not in what order their cells were seen.</p>
+
+<!-- section: pattern -->
+<p>The pattern is <strong>DFS: go deep, mark as you arrive, undo on the way back if you are collecting a path</strong>. Reach for it when the question is about a whole region, a reachability fact, or every path — never when it is about the shortest anything.</p>
+
+<h4>Signals that point to it</h4>
+<ul>
+<li>“How many groups / regions / connected components”, “how big is the region”, “flood fill”.</li>
+<li>“Is there a cycle”, “can this ordering be done”, “can X reach Y”.</li>
+<li>“Find all paths / all combinations” — that is DFS with backtracking.</li>
+<li>Anything on a tree that needs the route from the root, since the call stack already holds it.</li>
+<li>If the word “shortest” appears and the steps cost the same, stop and use BFS instead.</li>
+</ul>
+
+<h4>BFS or DFS?</h4>
+<div class="table-wrap"><table>
+<tr><th></th><th>BFS</th><th>DFS</th></tr>
+<tr><td>Holds</td><td>a queue</td><td>a stack, usually the call stack</td></tr>
+<tr><td>Order</td><td>rings, nearest first</td><td>one path to its end, then back up</td></tr>
+<tr><td>Best at</td><td>shortest path, fewest moves, levels</td><td>whole regions, cycles, every path</td></tr>
+<tr><td>Memory</td><td>the widest ring</td><td>the deepest path</td></tr>
+<tr><td>Watch out for</td><td>a wide grid making the queue huge</td><td>a deep grid blowing the stack</td></tr>
+</table></div>
+
+<h4>Other well-known problems that use it</h4>
+<ul>
+<li><strong>Max Area of Island</strong> — the same walk, returning a size instead of counting starts.</li>
+<li><strong>Surrounded Regions</strong> — start from the border and mark what must survive.</li>
+<li><strong>Word Search</strong> — DFS plus backtracking, undoing each letter on the way back.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>How to talk through it</h4>
+<ol>
+<li>Ask the two questions first: do diagonals count, and may you modify the grid?</li>
+<li>Say the shape of the answer: “sweep once. Every time I find land, that is a new island, and I sink all of it so it is never counted again.”</li>
+<li>Say why marking comes first: “I set the cell to water before recursing, otherwise the neighbour calls straight back and it never ends.”</li>
+<li>Give the cost and say where the space goes: “O(m·n) time, and the space is the call stack, as deep as the longest island.”</li>
+<li>Raise the stack depth yourself, before they ask. It is the mark of someone who has actually run this.</li>
+</ol>
+
+<h4>Follow-ups to expect</h4>
+<ul>
+<li><strong>“You cannot modify the input.”</strong> Keep a separate <code>seen</code> boolean grid. Same cost, one extra array.</li>
+<li><strong>“The grid does not fit in memory.”</strong> Process it in stripes and join islands that touch a boundary. That is where union-find starts to beat DFS.</li>
+<li><strong>“Islands are added one at a time; report the count after each.”</strong> DFS from scratch each time is too slow. Union-find handles it in near-constant time per addition.</li>
+<li><strong>“Return the biggest island instead.”</strong> Make <code>sink</code> return 1 plus the sum of its four calls, and take the maximum.</li>
+<li><strong>“Why not BFS here?”</strong> You could, and it would be the same cost — a queue instead of a stack. DFS is just shorter to write when the order does not matter.</li>
+</ul>
+
+<h4>Mistakes people make</h4>
+<ul>
+<li>Marking the cell <strong>after</strong> the recursive calls instead of before. Instant infinite recursion.</li>
+<li>Using 8 directions on a problem that says 4, or the reverse. Confirm it, don't assume it.</li>
+<li>Only two states in cycle detection. “Seen” cannot tell “still on my path” from “finished and fine”, so correct graphs get reported as cyclic.</li>
+<li>Storing the live <code>path</code> list instead of a copy in backtracking, so every answer ends up the same.</li>
+<li>Forgetting to undo — the <code>pop()</code> — so the path keeps cells from branches you already left.</li>
+<li>Assuming recursion is always safe. The largest allowed input here overflows the stack in both languages.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>DFS follows one path as far as it goes, then backs up and tries the next.</li>
+<li>With recursion the call stack is the path you are standing on, and returning is stepping back.</li>
+<li>Counting islands is counting how many times you had to start a walk.</li>
+<li>Mark a cell as visited <em>before</em> recursing into its neighbours, or the recursion never ends.</li>
+<li>Let the first lines of the function reject off-grid and non-land cells, instead of checking before each call.</li>
+<li>DFS costs O(V + E), the same as BFS. The difference is the order, and what that order is good for.</li>
+<li>Its space is the depth of the walk, so a long thin region is the expensive case.</li>
+<li>On the largest allowed grid, 300 × 300 of land, the recursive version overflows the stack in both Node and Java; an explicit stack fixes it.</li>
+<li>Cycle detection needs three states: untouched, on the current path, and finished. Two is not enough.</li>
+<li>When copying a graph, record the new node in the map before copying its neighbours, so cycles end.</li>
+<li>Backtracking is push on the way down, pop on the way back — and store a copy of the path, never the path itself.</li>
+<li>Use DFS for regions, cycles and all-paths questions; use BFS the moment the question says shortest.</li>
+</ul>

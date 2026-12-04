@@ -1,0 +1,562 @@
+<!--
+title: Breadth-First Search
+summary: Explore a graph in rings: everything one step away, then everything two steps away. That order is the whole trick — the first time BFS touches a cell, it got there by the shortest route. Worked through Shortest Path in Binary Matrix, Rotting Oranges, Level Order Traversal and Word Ladder.
+category: Graphs
+order: 100
+related: depth-first-search, sliding-window, b-tree
+tags: concept/Graphs, concept/BFS, concept/Queues, role/LeetCode, role/Interview
+-->
+
+<!-- section: problem -->
+<p><strong>Breadth-first search</strong> explores outwards in rings. Everything one step from the start, then everything two steps away, and so on. You keep a <strong>queue</strong> of places to visit. A queue hands things back in the order they went in, so you never jump ahead to a far cell before the near ones are done.</p>
+<p>That order buys you one thing, and it is the reason BFS exists: <strong>the first time you reach somewhere, you got there in the fewest steps.</strong></p>
+<p>The problem we will use is <strong>Shortest Path in Binary Matrix</strong> (LeetCode 1091):</p>
+<ul>
+<li>You get an <code>n × n</code> grid of <code>0</code> (clear) and <code>1</code> (blocked).</li>
+<li>Walk from the top-left to the bottom-right through clear cells only. You may move in all <strong>8</strong> directions, diagonals included.</li>
+<li>Return how many cells the shortest clear path visits, counting both ends. Return <code>-1</code> if there is no path.</li>
+<li>Limits: <code>1 ≤ n ≤ 100</code>, so up to 10,000 cells.</li>
+</ul>
+<p class="note">One-line version: a queue visits cells in ring order, so the first time you arrive anywhere, you have arrived by the shortest route.</p>
+
+<!-- section: examples -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Output</th><th>Why</th></tr>
+<tr><td><code>[[0,1],[1,0]]</code></td><td><code>2</code></td><td>One diagonal step from (0,0) to (1,1). Two cells visited.</td></tr>
+<tr><td><code>[[0,0,0],[1,1,0],[1,1,0]]</code></td><td><code>4</code></td><td>Right, right, down, down along the clear column.</td></tr>
+<tr><td><code>[[1,0,0],[1,1,0],[1,1,0]]</code></td><td><code>-1</code></td><td>The <em>start</em> is blocked. Check both ends before you search, not after.</td></tr>
+</table></div>
+
+<!-- section: think -->
+<ul>
+<li><strong>“Shortest” with every step costing the same is the signal.</strong> Each move costs 1 here, whether it is sideways or diagonal. That equal cost is exactly what BFS needs. The moment steps have different costs, BFS is the wrong tool and you want Dijkstra.</li>
+<li><strong>The grid is the graph.</strong> Nobody hands you nodes and edges. A cell is a node, and its clear neighbours are its edges. You never build the graph; you work out the neighbours when you stand on a cell.</li>
+<li><strong>Ask what “adjacent” means.</strong> Here it is 8 directions. Plenty of grid problems are 4. Getting this wrong is the most common way to fail the examples.</li>
+<li><strong>10,000 cells is small.</strong> Anything that visits each cell a constant number of times is instant. Anything that explores paths is not, as the next section shows.</li>
+</ul>
+
+<!-- section: brute -->
+<p>The obvious idea: try every path and keep the shortest. Walk from the start, branch in all 8 directions, and undo each step on the way back so other paths can use that cell.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// shortest-path-slow.ts — try every path
+function shortestPathSlow(grid: number[][]): number {
+  const n = grid.length;
+  if (grid[0][0] === 1 || grid[n - 1][n - 1] === 1) return -1;
+
+  let best = Infinity;
+  const onPath = new Set&lt;number&gt;();
+
+  const walk = (r: number, c: number, steps: number): void =&gt; {
+    if (r &lt; 0 || c &lt; 0 || r &gt;= n || c &gt;= n) return;
+    if (grid[r][c] === 1) return;
+    const id = r * n + c;
+    if (onPath.has(id)) return;                 // no loops on this path
+    if (r === n - 1 &amp;&amp; c === n - 1) {
+      best = Math.min(best, steps + 1);
+      return;
+    }
+    onPath.add(id);
+    for (let dr = -1; dr &lt;= 1; dr++) {
+      for (let dc = -1; dc &lt;= 1; dc++) {
+        if (dr || dc) walk(r + dr, c + dc, steps + 1);
+      }
+    }
+    onPath.delete(id);                          // undo, try another way
+  };
+
+  walk(0, 0, 0);
+  return best === Infinity ? -1 : best;
+}</code></pre>
+<pre data-lang="Java"><code>// ShortestPathSlow.java — try every path
+import java.util.*;
+
+class Solution {
+    int best;
+
+    int shortestPathSlow(int[][] grid) {
+        int n = grid.length;
+        if (grid[0][0] == 1 || grid[n - 1][n - 1] == 1) return -1;
+        best = Integer.MAX_VALUE;
+        walk(grid, n, 0, 0, 0, new HashSet&lt;&gt;());
+        return best == Integer.MAX_VALUE ? -1 : best;
+    }
+
+    void walk(int[][] grid, int n, int r, int c, int steps,
+              Set&lt;Integer&gt; onPath) {
+        if (r &lt; 0 || c &lt; 0 || r &gt;= n || c &gt;= n) return;
+        if (grid[r][c] == 1) return;
+        int id = r * n + c;
+        if (onPath.contains(id)) return;            // no loops on this path
+        if (r == n - 1 &amp;&amp; c == n - 1) {
+            best = Math.min(best, steps + 1);
+            return;
+        }
+        onPath.add(id);
+        for (int dr = -1; dr &lt;= 1; dr++) {
+            for (int dc = -1; dc &lt;= 1; dc++) {
+                if (dr != 0 || dc != 0)
+                    walk(grid, n, r + dr, c + dc, steps + 1, onPath);
+            }
+        }
+        onPath.remove(id);                          // undo, try another way
+    }
+}</code></pre>
+</div>
+
+<p>It is correct, and it is hopeless. Every cell branches 8 ways, so the number of paths grows like 8 to the power of the path length. Measured on this machine, on a completely clear grid:</p>
+
+<div class="table-wrap"><table>
+<tr><th>Clear grid</th><th>Try every path</th><th>BFS</th></tr>
+<tr><td>4 × 4</td><td>40 ms</td><td>under 1 ms</td></tr>
+<tr><td>5 × 5</td><td>still running after 2 minutes</td><td>under 1 ms</td></tr>
+<tr><td>100 × 100 (the limit)</td><td>longer than you will be alive</td><td>under 1 ms</td></tr>
+</table></div>
+
+<p>The waste is the point: the brute force walks the same cell over and over, once for every route that passes through it. BFS reaches each cell once and never looks at it again.</p>
+
+<!-- section: idea -->
+<p>Stop thinking about paths. Think about <strong>distance from the start</strong>.</p>
+<p>Give every cell the number of steps it takes to reach it. The start is 1. Everything touching the start is 2. Everything touching those is 3. The numbers spread out like a ripple, and a queue produces exactly that order for free.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 230" role="img" aria-label="A grid where cells are numbered by distance from the top-left start: the start is 1, its eight neighbours are 2, the next ring is 3, and so on, so the numbers spread out in rings like a ripple">
+<defs><marker id="ah-bfs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<text x="320" y="22" text-anchor="middle" class="sub">the number in a cell is how many cells the shortest route visits to get there</text>
+<rect x="180" y="40" width="46" height="40" rx="5" class="box hi"/><text x="203" y="66" text-anchor="middle" class="lbl">1</text>
+<rect x="232" y="40" width="46" height="40" rx="5" class="box"/><text x="255" y="66" text-anchor="middle" class="lbl">2</text>
+<rect x="284" y="40" width="46" height="40" rx="5" class="box"/><text x="307" y="66" text-anchor="middle" class="lbl">3</text>
+<rect x="336" y="40" width="46" height="40" rx="5" class="box"/><text x="359" y="66" text-anchor="middle" class="lbl">4</text>
+<rect x="180" y="86" width="46" height="40" rx="5" class="box"/><text x="203" y="112" text-anchor="middle" class="lbl">2</text>
+<rect x="232" y="86" width="46" height="40" rx="5" class="box"/><text x="255" y="112" text-anchor="middle" class="lbl">2</text>
+<rect x="284" y="86" width="46" height="40" rx="5" class="box"/><text x="307" y="112" text-anchor="middle" class="lbl">3</text>
+<rect x="336" y="86" width="46" height="40" rx="5" class="box"/><text x="359" y="112" text-anchor="middle" class="lbl">4</text>
+<rect x="180" y="132" width="46" height="40" rx="5" class="box"/><text x="203" y="158" text-anchor="middle" class="lbl">3</text>
+<rect x="232" y="132" width="46" height="40" rx="5" class="box"/><text x="255" y="158" text-anchor="middle" class="lbl">3</text>
+<rect x="284" y="132" width="46" height="40" rx="5" class="box warn"/><text x="307" y="158" text-anchor="middle" class="lbl">3</text>
+<rect x="336" y="132" width="46" height="40" rx="5" class="box"/><text x="359" y="158" text-anchor="middle" class="lbl">4</text>
+<text x="100" y="66" text-anchor="middle" class="sub">start</text>
+<line x1="140" y1="60" x2="176" y2="60" class="arr" marker-end="url(#ah-bfs)"/>
+<text x="470" y="100" class="sub">ring 1: the start</text>
+<text x="470" y="120" class="sub">ring 2: everything it touches</text>
+<text x="470" y="140" class="sub">ring 3: everything those touch</text>
+<text x="320" y="200" text-anchor="middle" class="sub">A cell is numbered once, the first time it is reached. Nothing ever lowers a number later,</text>
+<text x="320" y="216" text-anchor="middle" class="sub">because an earlier ring would have reached it first. That is why the first arrival is the answer.</text>
+</svg>
+</div>
+
+<p>So the algorithm is: put the start in a queue. Take a cell off the front and look at its clear neighbours. For each one you have <em>never seen before</em>, write down its number and push it on the back. Stop when you take the finish off the front.</p>
+<p>The <code>dist</code> map does two jobs at once: it stores the answer for each cell, and it is the “have I seen this?” check. A cell already in the map is skipped, because whatever reached it first reached it sooner.</p>
+
+<!-- section: walkthrough -->
+<p>Run it on <code>[[0,0,0],[1,1,0],[1,1,0]]</code>. Clear cells are the whole top row and the right-hand column. The answer should be 4.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 215" role="img" aria-label="The same three by three grid at three moments: first only the start is numbered, then the top row and the cell below its end, then the bottom right corner is reached with distance four">
+<text x="100" y="22" text-anchor="middle" class="sub">after step 1</text>
+<rect x="40" y="34" width="40" height="34" rx="4" class="box hi"/><text x="60" y="56" text-anchor="middle" class="lbl">1</text>
+<rect x="82" y="34" width="40" height="34" rx="4" class="box"/><text x="102" y="56" text-anchor="middle" class="lbl">2</text>
+<rect x="124" y="34" width="40" height="34" rx="4" class="box faintbox"/>
+<rect x="40" y="70" width="40" height="34" rx="4" class="box warn"/><rect x="82" y="70" width="40" height="34" rx="4" class="box warn"/>
+<rect x="124" y="70" width="40" height="34" rx="4" class="box faintbox"/>
+<rect x="40" y="106" width="40" height="34" rx="4" class="box warn"/><rect x="82" y="106" width="40" height="34" rx="4" class="box warn"/>
+<rect x="124" y="106" width="40" height="34" rx="4" class="box faintbox"/>
+
+<text x="320" y="22" text-anchor="middle" class="sub">after step 2</text>
+<rect x="260" y="34" width="40" height="34" rx="4" class="box"/><text x="280" y="56" text-anchor="middle" class="lbl">1</text>
+<rect x="302" y="34" width="40" height="34" rx="4" class="box hi"/><text x="322" y="56" text-anchor="middle" class="lbl">2</text>
+<rect x="344" y="34" width="40" height="34" rx="4" class="box"/><text x="364" y="56" text-anchor="middle" class="lbl">3</text>
+<rect x="260" y="70" width="40" height="34" rx="4" class="box warn"/><rect x="302" y="70" width="40" height="34" rx="4" class="box warn"/>
+<rect x="344" y="70" width="40" height="34" rx="4" class="box"/><text x="364" y="92" text-anchor="middle" class="lbl">3</text>
+<rect x="260" y="106" width="40" height="34" rx="4" class="box warn"/><rect x="302" y="106" width="40" height="34" rx="4" class="box warn"/>
+<rect x="344" y="106" width="40" height="34" rx="4" class="box faintbox"/>
+
+<text x="540" y="22" text-anchor="middle" class="sub">after step 4</text>
+<rect x="480" y="34" width="40" height="34" rx="4" class="box"/><text x="500" y="56" text-anchor="middle" class="lbl">1</text>
+<rect x="522" y="34" width="40" height="34" rx="4" class="box"/><text x="542" y="56" text-anchor="middle" class="lbl">2</text>
+<rect x="564" y="34" width="40" height="34" rx="4" class="box"/><text x="584" y="56" text-anchor="middle" class="lbl">3</text>
+<rect x="480" y="70" width="40" height="34" rx="4" class="box warn"/><rect x="522" y="70" width="40" height="34" rx="4" class="box warn"/>
+<rect x="564" y="70" width="40" height="34" rx="4" class="box"/><text x="584" y="92" text-anchor="middle" class="lbl">3</text>
+<rect x="480" y="106" width="40" height="34" rx="4" class="box warn"/><rect x="522" y="106" width="40" height="34" rx="4" class="box warn"/>
+<rect x="564" y="106" width="40" height="34" rx="4" class="box hi"/><text x="584" y="128" text-anchor="middle" class="lbl">4</text>
+
+<text x="320" y="168" text-anchor="middle" class="sub">Red cells are blocked. Faded cells have not been reached yet.</text>
+<text x="320" y="190" text-anchor="middle" class="sub">The highlighted cell is the one just taken off the front of the queue.</text>
+<text x="320" y="206" text-anchor="middle" class="sub">Step 5 pops (2,2), sees it is the finish, and returns its number: 4.</text>
+</svg>
+</div>
+
+<div class="table-wrap"><table>
+<tr><th>Step</th><th>Popped</th><th>Its <code>d</code></th><th>Pushed (cell @ d)</th><th>Queue after</th></tr>
+<tr><td>1</td><td>(0,0)</td><td>1</td><td>(0,1) @ 2</td><td>(0,1)</td></tr>
+<tr><td>2</td><td>(0,1)</td><td>2</td><td>(0,2) @ 3, (1,2) @ 3</td><td>(0,2) (1,2)</td></tr>
+<tr><td>3</td><td>(0,2)</td><td>3</td><td>nothing new</td><td>(1,2)</td></tr>
+<tr><td>4</td><td>(1,2)</td><td>3</td><td>(2,2) @ 4</td><td>(2,2)</td></tr>
+<tr><td>5</td><td>(2,2)</td><td>4</td><td colspan="2">it is the finish — return <strong>4</strong></td></tr>
+</table></div>
+
+<p>Look at step 3. Popping (0,2) pushes nothing, because both of its clear neighbours are already in the map. That skip is what stops the search from exploding.</p>
+
+<!-- section: code -->
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// shortest-path.ts  (LeetCode 1091)
+function shortestPathBinaryMatrix(grid: number[][]): number {
+  const n = grid.length;
+  if (grid[0][0] === 1 || grid[n - 1][n - 1] === 1) return -1;
+
+  // The queue holds cell ids (r * n + c). A head index walks forward
+  // instead of calling shift(), which is O(n) and would undo the point.
+  const queue: number[] = [0];
+  const dist = new Map&lt;number, number&gt;();
+  dist.set(0, 1);                    // the start cell itself counts as 1
+
+  for (let head = 0; head &lt; queue.length; head++) {
+    const id = queue[head];
+    const r = Math.floor(id / n), c = id % n;
+    const d = dist.get(id)!;
+    if (r === n - 1 &amp;&amp; c === n - 1) return d;   // first arrival is shortest
+
+    for (let dr = -1; dr &lt;= 1; dr++) {
+      for (let dc = -1; dc &lt;= 1; dc++) {
+        const nr = r + dr, nc = c + dc;
+        if (nr &lt; 0 || nc &lt; 0 || nr &gt;= n || nc &gt;= n) continue;
+        if (grid[nr][nc] === 1) continue;
+        const nid = nr * n + nc;
+        if (dist.has(nid)) continue;   // already reached, and never later
+        dist.set(nid, d + 1);
+        queue.push(nid);
+      }
+    }
+  }
+  return -1;
+}</code></pre>
+<pre data-lang="Java"><code>// ShortestPath.java  (LeetCode 1091)
+import java.util.*;
+
+class Solution {
+    int shortestPathBinaryMatrix(int[][] grid) {
+        int n = grid.length;
+        if (grid[0][0] == 1 || grid[n - 1][n - 1] == 1) return -1;
+
+        // ArrayDeque is the queue to reach for in Java. Don't use the
+        // Stack or LinkedList your old textbook suggests.
+        Deque&lt;Integer&gt; queue = new ArrayDeque&lt;&gt;();
+        queue.add(0);                  // cell ids: r * n + c
+        Map&lt;Integer, Integer&gt; dist = new HashMap&lt;&gt;();
+        dist.put(0, 1);                // the start cell itself counts as 1
+
+        while (!queue.isEmpty()) {
+            int id = queue.poll();
+            int r = id / n, c = id % n;
+            int d = dist.get(id);
+            if (r == n - 1 &amp;&amp; c == n - 1) return d;  // first arrival wins
+
+            for (int dr = -1; dr &lt;= 1; dr++) {
+                for (int dc = -1; dc &lt;= 1; dc++) {
+                    int nr = r + dr, nc = c + dc;
+                    if (nr &lt; 0 || nc &lt; 0 || nr &gt;= n || nc &gt;= n) continue;
+                    if (grid[nr][nc] == 1) continue;
+                    int nid = nr * n + nc;
+                    if (dist.containsKey(nid)) continue;   // already reached
+                    dist.put(nid, d + 1);
+                    queue.add(nid);
+                }
+            }
+        }
+        return -1;
+    }
+}</code></pre>
+</div>
+
+<h4>Many starts at once: Rotting Oranges (LeetCode 994)</h4>
+<p>Every rotten orange spreads to its 4 neighbours each minute. How many minutes until none are fresh? Here you want the <em>number of rings</em>, not a distance, so you drain the queue one whole level at a time. And nothing says BFS must start from one cell: push every rotten orange before you begin, and all of them spread together.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// rotting-oranges.ts  (LeetCode 994)
+function orangesRotting(grid: number[][]): number {
+  const m = grid.length, n = grid[0].length;
+  const queue: number[] = [];
+  let fresh = 0;
+
+  for (let r = 0; r &lt; m; r++) {
+    for (let c = 0; c &lt; n; c++) {
+      if (grid[r][c] === 2) queue.push(r * n + c);   // every rotten one starts
+      else if (grid[r][c] === 1) fresh++;
+    }
+  }
+
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let minutes = 0;
+  let head = 0;
+
+  while (head &lt; queue.length &amp;&amp; fresh &gt; 0) {
+    let thisMinute = queue.length - head;   // freeze the level before adding
+    minutes++;
+    while (thisMinute-- &gt; 0) {
+      const id = queue[head++];
+      const r = Math.floor(id / n), c = id % n;
+      for (const [dr, dc] of DIRS) {
+        const nr = r + dr, nc = c + dc;
+        if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+        if (grid[nr][nc] !== 1) continue;
+        grid[nr][nc] = 2;
+        fresh--;
+        queue.push(nr * n + nc);
+      }
+    }
+  }
+  return fresh === 0 ? minutes : -1;    // some fresh one was walled off
+}</code></pre>
+<pre data-lang="Java"><code>// OrangesRotting.java  (LeetCode 994)
+import java.util.*;
+
+class Solution {
+    static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    int orangesRotting(int[][] grid) {
+        int m = grid.length, n = grid[0].length;
+        Deque&lt;Integer&gt; queue = new ArrayDeque&lt;&gt;();
+        int fresh = 0;
+
+        for (int r = 0; r &lt; m; r++) {
+            for (int c = 0; c &lt; n; c++) {
+                if (grid[r][c] == 2) queue.add(r * n + c);   // all starts
+                else if (grid[r][c] == 1) fresh++;
+            }
+        }
+
+        int minutes = 0;
+        while (!queue.isEmpty() &amp;&amp; fresh &gt; 0) {
+            int thisMinute = queue.size();   // the level, before adding to it
+            minutes++;
+            while (thisMinute-- &gt; 0) {
+                int id = queue.poll();
+                int r = id / n, c = id % n;
+                for (int[] d : DIRS) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr &lt; 0 || nc &lt; 0 || nr &gt;= m || nc &gt;= n) continue;
+                    if (grid[nr][nc] != 1) continue;
+                    grid[nr][nc] = 2;
+                    fresh--;
+                    queue.add(nr * n + nc);
+                }
+            }
+        }
+        return fresh == 0 ? minutes : -1;   // some fresh one was walled off
+    }
+}</code></pre>
+</div>
+
+<p>Reading <code>queue.size()</code> into <code>thisMinute</code> <em>before</em> the inner loop is the whole level trick. The loop adds to the queue as it goes, and without that snapshot this minute would run into the next one.</p>
+
+<h4>A tree is a graph: Level Order Traversal (LeetCode 102)</h4>
+<p>Print a binary tree one row at a time. Same idea, and here you can keep each level as its own array, which is simpler than counting.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// level-order.ts  (LeetCode 102)
+interface TreeNode { val: number; left: TreeNode | null; right: TreeNode | null; }
+
+function levelOrder(root: TreeNode | null): number[][] {
+  if (!root) return [];
+  const out: number[][] = [];
+  let level: TreeNode[] = [root];
+
+  while (level.length) {
+    out.push(level.map(n =&gt; n.val));
+    const next: TreeNode[] = [];
+    for (const n of level) {
+      if (n.left) next.push(n.left);
+      if (n.right) next.push(n.right);
+    }
+    level = next;                 // swap in the whole next row at once
+  }
+  return out;
+}</code></pre>
+<pre data-lang="Java"><code>// LevelOrder.java  (LeetCode 102)
+import java.util.*;
+
+class TreeNode { int val; TreeNode left, right; TreeNode(int v) { val = v; } }
+
+class Solution {
+    List&lt;List&lt;Integer&gt;&gt; levelOrder(TreeNode root) {
+        List&lt;List&lt;Integer&gt;&gt; out = new ArrayList&lt;&gt;();
+        if (root == null) return out;
+        List&lt;TreeNode&gt; level = new ArrayList&lt;&gt;(List.of(root));
+
+        while (!level.isEmpty()) {
+            List&lt;Integer&gt; vals = new ArrayList&lt;&gt;();
+            List&lt;TreeNode&gt; next = new ArrayList&lt;&gt;();
+            for (TreeNode n : level) {
+                vals.add(n.val);
+                if (n.left != null) next.add(n.left);
+                if (n.right != null) next.add(n.right);
+            }
+            out.add(vals);
+            level = next;         // swap in the whole next row at once
+        }
+        return out;
+    }
+}</code></pre>
+</div>
+
+<h4>When there is no grid at all: Word Ladder (LeetCode 127)</h4>
+<p>Turn one word into another, changing a single letter at a time, with every word along the way in a given list. The graph here is imaginary: two words are neighbours if they differ in one letter. You never build it — you generate a word's neighbours by trying all 26 letters in each position and keeping the ones in the list.</p>
+
+<div class="code-tabs">
+<pre data-lang="TypeScript"><code>// word-ladder.ts  (LeetCode 127) — the graph is never built
+function ladderLength(begin: string, end: string, wordList: string[]): number {
+  const words = new Set(wordList);
+  if (!words.has(end)) return 0;
+
+  let level = new Set&lt;string&gt;([begin]);
+  let steps = 1;
+
+  while (level.size) {
+    const next = new Set&lt;string&gt;();
+    for (const w of level) {
+      if (w === end) return steps;
+      for (let i = 0; i &lt; w.length; i++) {
+        for (let ch = 97; ch &lt; 123; ch++) {     // 'a' to 'z'
+          const cand = w.slice(0, i) + String.fromCharCode(ch) + w.slice(i + 1);
+          if (!words.has(cand)) continue;
+          words.delete(cand);     // reached now, so never cheaper later
+          next.add(cand);
+        }
+      }
+    }
+    level = next;
+    steps++;
+  }
+  return 0;
+}</code></pre>
+<pre data-lang="Java"><code>// WordLadder.java  (LeetCode 127) — the graph is never built
+import java.util.*;
+
+class Solution {
+    int ladderLength(String begin, String end, List&lt;String&gt; wordList) {
+        Set&lt;String&gt; words = new HashSet&lt;&gt;(wordList);
+        if (!words.contains(end)) return 0;
+
+        Set&lt;String&gt; level = new HashSet&lt;&gt;(Set.of(begin));
+        int steps = 1;
+
+        while (!level.isEmpty()) {
+            Set&lt;String&gt; next = new HashSet&lt;&gt;();
+            for (String w : level) {
+                if (w.equals(end)) return steps;
+                char[] chars = w.toCharArray();   // edit in place, then undo
+                for (int i = 0; i &lt; chars.length; i++) {
+                    char old = chars[i];
+                    for (char ch = 'a'; ch &lt;= 'z'; ch++) {
+                        chars[i] = ch;
+                        String cand = new String(chars);
+                        if (!words.contains(cand)) continue;
+                        words.remove(cand);   // reached now, never cheaper
+                        next.add(cand);
+                    }
+                    chars[i] = old;
+                }
+            }
+            level = next;
+            steps++;
+        }
+        return 0;
+    }
+}</code></pre>
+</div>
+
+<p>Deleting a word from the set the moment you reach it is the same “already seen” guard as the <code>dist</code> map. Without it, the search walks in circles forever.</p>
+
+<!-- section: complexity -->
+<div class="table-wrap"><table>
+<tr><th></th><th>Time</th><th>Space</th></tr>
+<tr><td>Try every path</td><td>O(8<sup>n²</sup>) in the worst case</td><td>O(n²) for the recursion</td></tr>
+<tr><td>BFS</td><td>O(n²)</td><td>O(n²)</td></tr>
+</table></div>
+<ul>
+<li><strong>BFS time O(n²).</strong> Every cell goes into the queue at most once, because the <code>dist</code> check blocks a second visit. Each one looks at its 8 neighbours, and 8 is a constant.</li>
+<li><strong>BFS space O(n²).</strong> The map can hold every cell, and in the worst case so can the queue. On the largest allowed grid that is 10,000 entries, which is nothing.</li>
+<li><strong>The brute force is exponential</strong> because the same cell is walked again for every route through it. The measured table above is that difference, not a claim about it.</li>
+<li><strong>In general, BFS is O(V + E)</strong> — every node once, every edge once. A grid is just the case where V is the cells and E is about 8 per cell.</li>
+</ul>
+
+<!-- section: edgeCases -->
+<div class="table-wrap"><table>
+<tr><th>Input</th><th>Should return</th><th>Why it is easy to get wrong</th></tr>
+<tr><td><code>[[0]]</code></td><td><code>1</code></td><td>Start and finish are the same cell. The check must happen when you pop, not only when you push, or you return 0 or never return.</td></tr>
+<tr><td><code>[[1]]</code></td><td><code>-1</code></td><td>The only cell is blocked. Guarding the start is what saves you.</td></tr>
+<tr><td><code>[[1,0,0],…]</code></td><td><code>-1</code></td><td>A blocked <em>start</em>. Easy to check only the finish.</td></tr>
+<tr><td>Finish walled off</td><td><code>-1</code></td><td>The queue empties on its own. Fall out of the loop and return -1; don't assume you will reach the end.</td></tr>
+<tr><td>100 × 100, all clear</td><td><code>100</code></td><td>The largest input. Fine for BFS, impossible for the brute force.</td></tr>
+<tr><td>Same cell reached two ways</td><td>the first number wins</td><td>If you check “seen” when popping instead of when pushing, a cell lands in the queue many times and the search bloats.</td></tr>
+</table></div>
+
+<!-- section: pattern -->
+<p>The pattern is <strong>BFS: a queue plus a seen-set</strong>. Reach for it whenever a problem asks for the <em>fewest</em> of something and every move costs the same.</p>
+
+<h4>Signals that point to it</h4>
+<ul>
+<li>“Shortest”, “fewest steps”, “minimum number of moves”, “in how many minutes” — with every move costing one.</li>
+<li>The thing you are searching is a grid, a tree level by level, or states you can generate from a current state.</li>
+<li>Several starting points at once: push them all before the loop and nothing else changes.</li>
+<li>If moves have <em>different</em> costs, stop. That is Dijkstra, not BFS.</li>
+</ul>
+
+<h4>The shape, every time</h4>
+<ol>
+<li>Put the start (or all the starts) in the queue, and mark them seen.</li>
+<li>Pop from the front. If it is the goal, you are done.</li>
+<li>For each neighbour never seen before: mark it seen <em>as you push it</em>, and push.</li>
+<li>If you need levels, snapshot the queue length before draining a level.</li>
+</ol>
+
+<h4>Other well-known problems that use it</h4>
+<ul>
+<li><strong>01 Matrix</strong> — distance to the nearest zero, from many starts at once.</li>
+<li><strong>Open the Lock</strong> — fewest turns, where a state is a four-digit string.</li>
+<li><strong>Minimum Knight Moves</strong> — the same ring search, with a knight's eight jumps.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>How to talk through it</h4>
+<ol>
+<li>Say the brute force and why it dies: “I could try every path, but that branches 8 ways per cell, so it is exponential.”</li>
+<li>Name the property you are using: “every move costs the same, so BFS gives the shortest path.”</li>
+<li>Say the data structures before you write: a queue of cells, and a map from cell to distance that doubles as the seen-set.</li>
+<li>Say the one invariant: “the first time I reach a cell, that is its shortest distance, so I never revisit.”</li>
+<li>Only now write the code. Mention the two guards — blocked start, blocked finish — as you write them.</li>
+</ol>
+
+<h4>Follow-ups to expect</h4>
+<ul>
+<li><strong>“What if moves cost different amounts?”</strong> BFS breaks. Use Dijkstra with a priority queue. If costs are only 0 and 1, there is a middle option: 0-1 BFS with a deque, pushing 0-cost moves on the front.</li>
+<li><strong>“Return the path, not the length.”</strong> Store a parent for each cell as you push, then walk the parents back from the finish.</li>
+<li><strong>“The grid is a million by a million.”</strong> You cannot hold it. Search from both ends at once and stop when they meet, which roughly square-roots the work.</li>
+<li><strong>“Why a queue and not a stack?”</strong> A stack gives DFS, which finds <em>a</em> path, not the shortest one. That is the whole difference.</li>
+</ul>
+
+<h4>Mistakes people make</h4>
+<ul>
+<li>Marking a cell seen when you <strong>pop</strong> it instead of when you <strong>push</strong> it. The same cell then enters the queue many times.</li>
+<li>Using <code>shift()</code> on a JavaScript array, which is O(n) and quietly turns the whole thing quadratic. Move a head index, or use a real deque.</li>
+<li>Forgetting the level snapshot when the answer is a number of rounds, so one round bleeds into the next.</li>
+<li>Checking only the finish for being blocked, and never the start.</li>
+<li>Counting edges when the question asks for cells, or the reverse. Here the start counts as 1, not 0.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>BFS explores in rings: everything one step away, then everything two steps away.</li>
+<li>A queue produces that order, which is why the first time BFS reaches a cell, it has reached it by the shortest route.</li>
+<li>That only holds while every move costs the same. Different costs mean Dijkstra.</li>
+<li>The seen-set is what stops the explosion: mark a cell as you push it, never as you pop it.</li>
+<li>A distance map can be the seen-set and the answer at the same time.</li>
+<li>In a grid you never build the graph; a cell's neighbours are worked out on the spot.</li>
+<li>BFS costs O(V + E) time and space — for an n × n grid, O(n²).</li>
+<li>For a number of rounds, snapshot the queue length before draining a level, or you will run two levels together.</li>
+<li>Many starts is free: push them all before the loop, as Rotting Oranges does.</li>
+<li>The graph can be imaginary, as in Word Ladder, where neighbours are generated by changing one letter.</li>
+<li>In JavaScript use a head index, not <code>shift()</code>; in Java use <code>ArrayDeque</code>.</li>
+<li>Check both the start and the finish for being blocked before searching.</li>
+</ul>

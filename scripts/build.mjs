@@ -35,6 +35,16 @@ const esc = s => String(s ?? '')
 
 const noSvg = html => String(html).replace(/<svg[\s\S]*?<\/svg>/gi, ' ');
 
+/* A tabbed code block ships the same solution in two languages, but a reader
+   only ever sees one tab. Counting both would inflate the reading time by a
+   whole extra copy of the code, so keep the first <pre> of each group. */
+const oneLang = html => String(html).replace(
+  /<div class="code-tabs">([\s\S]*?)<\/div>/gi,
+  (whole, inner) => {
+    const first = inner.match(/<pre[\s\S]*?<\/pre>/i);
+    return first ? first[0] : ' ';
+  });
+
 const plain = html => String(html)
   .replace(/<\/?(strong|em|code|b|i|span|sup|sub)\b[^>]*>/gi, '')
   .replace(/<[^>]+>/g, ' ')
@@ -377,7 +387,7 @@ export function build() {
 
     /* length and visuals: keep topics readable in one sitting (TOPIC_STYLE.md part 7) */
     const all = Object.values(t.sections).join(' ');
-    const topicWords = plain(noSvg(all)).split(/\s+/).filter(Boolean).length;
+    const topicWords = plain(oneLang(noSvg(all))).split(/\s+/).filter(Boolean).length;
     const budget = budgetFor(file.split('/')[0]);
     if (topicWords > budget.max) {
       notes.push(`${file}: ${topicWords} words, about a ${Math.round(topicWords / 200)} minute read. The target is ${budget.target}, which is a suggestion, not a limit. Nothing to fix if the subject earns it`);
@@ -465,7 +475,7 @@ export function build() {
 
   for (const t of topics) {
     t.secs = t.track.sections.filter(([k]) => t.sections[k]).map(([k, label]) => ({ key: k, label, html: t.sections[k] }));
-    const words = t.secs.reduce((n, s) => n + plain(noSvg(s.html)).split(' ').length, 0);
+    const words = t.secs.reduce((n, s) => n + plain(oneLang(noSvg(s.html))).split(' ').length, 0);
     t.minutes = Math.max(1, Math.round(words / 200));
   }
 
