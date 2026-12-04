@@ -15,7 +15,7 @@
    the browser then refuses to run it. The <script> tag's type="module" is
    what makes it a module, not the extension. */
 import { checkPaste, slugify } from './validate.js';
-import { promptFull, chatBrief } from './prompt.js';
+import { promptFull, promptChoose, chatBrief, chatBriefChoose } from './prompt.js';
 
 var D = window.ADD_DATA || {};
 var LS_KEY = 'sd-hub-publish-key';
@@ -35,12 +35,25 @@ var trackById = {};
    writes the same text to site/prompts/<track>.txt and the two must not
    drift. Here we only decide which track and subject go into it. */
 
+/* The dropdown's first option. TOPIC_STYLE.md says the track is decided by
+   eleven questions, not by asking, so this is the default: ChatGPT answers
+   them and writes its choice into the header as a "track:" line. */
+var AUTO = '';
+
 function subject() {
   return $('subject').value.trim() || '(say what the topic is about here)';
 }
 
+function chosenTrack() {
+  return $('track').value;
+}
+
 function promptFor() {
-  return promptFull(D, $('track').value, subject(), { example: $('withExample').checked });
+  if (chosenTrack() === AUTO) {
+    return 'You are writing ONE topic page for UnderTheHood.\n\nSUBJECT: ' + subject() +
+      '\n\n' + promptChoose(D) + '\n\nNow write the file for: ' + subject();
+  }
+  return promptFull(D, chosenTrack(), subject(), { example: $('withExample').checked });
 }
 
 /* ChatGPT gives out somewhere past 48,000 encoded characters in ?q=, and the
@@ -49,11 +62,14 @@ function promptFor() {
 var CHAT = 'https://chatgpt.com/?temporary-chat=true&q=';
 
 function rulesUrl() {
-  return new URL('prompts/' + $('track').value + '.txt', location.href).href;
+  return new URL('prompts/' + (chosenTrack() || 'choose') + '.txt', location.href).href;
 }
 
 function chatHref() {
-  return CHAT + encodeURIComponent(chatBrief(D, $('track').value, subject(), rulesUrl()));
+  var brief = chosenTrack() === AUTO
+    ? chatBriefChoose(subject(), rulesUrl())
+    : chatBrief(D, chosenTrack(), subject(), rulesUrl());
+  return CHAT + encodeURIComponent(brief);
 }
 
 /* The link keeps a real href so a phone can hand it to the ChatGPT app, the
@@ -73,14 +89,45 @@ function updateChatLink() {
 
 var lastCheck = null;
 
+/* ChatGPT writes its choice of track into the header as a "track:" line.
+   Read it back out, so the file is checked against the twelve sections of
+   the track it was actually written for. */
+function trackFromPaste(raw) {
+  var head = String(raw).match(/^\s*<!--([\s\S]*?)-->/);
+  if (!head) return null;
+  var m = head[1].match(/^[ \t]*track:[ \t]*([a-z0-9-]+)[ \t]*$/mi);
+  return m ? (trackById[m[1].toLowerCase()] || null) : null;
+}
+
+/* ...and take it out again before committing, because the folder the file
+   goes in already says which track it is, and no other topic carries one. */
+function stripTrackLine(raw) {
+  var head = String(raw).match(/^\s*<!--([\s\S]*?)-->/);
+  if (!head) return raw;
+  var cleaned = head[0].replace(/^[ \t]*track:[ \t]*[a-z0-9-]*[ \t]*\r?\n/mi, '');
+  return cleaned + String(raw).slice(head[0].length);
+}
+
 function check() {
-  var tr = trackById[$('track').value];
   var raw = $('paste').value;
   var box = $('results');
+  var picked = chosenTrack();
+  var fromFile = raw.trim() ? trackFromPaste(raw) : null;
+  /* what the author chose wins; otherwise what ChatGPT said it wrote */
+  var tr = trackById[picked] || fromFile;
 
   if (!raw.trim()) {
     lastCheck = null;
     box.innerHTML = '<p class="add-idle">Paste the file above and the checks run here, the same ones the build runs.</p>';
+    setReady(false);
+    return;
+  }
+
+  if (!tr) {
+    lastCheck = null;
+    box.innerHTML = '<p class="add-hint">This file has no <code>track:</code> line in its header, ' +
+      'so there is no way to tell which twelve sections to check it against. ' +
+      'Pick the track above, or add a <code>track:</code> line to the header.</p>';
     setReady(false);
     return;
   }
@@ -92,7 +139,7 @@ function check() {
   }
 
   var id = $('fileName').value.trim();
-  var r = checkPaste(raw, {
+  var r = checkPaste(stripTrackLine(raw), {
     id: id,
     track: tr,
     knownIds: D.ids,
@@ -100,7 +147,7 @@ function check() {
     tags: D.tags,
     orders: tr.orders,
   });
-  lastCheck = { r: r, id: id, track: tr, raw: raw };
+  lastCheck = { r: r, id: id, track: tr, raw: stripTrackLine(raw) };
 
   var html = '';
   html += '<div class="add-stats">' +
@@ -123,8 +170,14 @@ function check() {
       ' — style only, these do not block</h3><ul class="add-list warn">' +
       r.notes.map(li).join('') + '</ul>';
   }
+  if (!trackById[picked] && fromFile) {
+    html = '<p class="add-hint">ChatGPT put this in <strong>' + esc(tr.title) +
+      '</strong>. It will be committed to <code>content/topics/' + esc(tr.id) +
+      '/</code>. Pick a track above to overrule it.</p>' + html;
+  }
+
   /* the sections look like another track's */
-  var guess = otherTrack(raw, tr);
+  var guess = otherTrack(stripTrackLine(raw), tr);
   if (guess) html += '<p class="add-hint">These section names look like the <strong>' + esc(guess.title) +
     '</strong> track, not ' + esc(tr.title) + '. Change the track above if that is where it belongs.</p>';
 
@@ -259,16 +312,26 @@ function say(html, cls) {
 
 function fillTracks() {
   var sel = $('track');
-  sel.innerHTML = D.tracks.map(function (tr) {
-    return '<option value="' + tr.id + '">' + esc(tr.title) + '</option>';
-  }).join('');
+  sel.innerHTML = '<option value="">Let ChatGPT work it out</option>' +
+    D.tracks.map(function (tr) {
+      return '<option value="' + tr.id + '">' + esc(tr.title) + '</option>';
+    }).join('');
   var saved = load(LS_TRACK);
-  if (saved && trackById[saved]) sel.value = saved;
+  if (saved !== null && (saved === AUTO || trackById[saved])) sel.value = saved;
   showTrack();
 }
 
 function showTrack() {
-  var tr = trackById[$('track').value];
+  var tr = trackById[chosenTrack()];
+  if (!tr) {
+    $('trackNote').innerHTML = 'ChatGPT answers the eleven questions in ' +
+      '<span class="add-dim">TOPIC_STYLE.md</span> and writes its choice into the header. ' +
+      'It gets all eleven formats to read, so this prompt is about twice the size. ' +
+      'Pick a track yourself if you already know where the topic belongs.';
+    $('exampleNote').textContent = 'The all-tracks rules file always carries one worked example.';
+    $('withExample').disabled = true;
+    return;
+  }
   $('trackNote').innerHTML = esc(tr.description) + ' <span class="add-dim">' + tr.sections.length +
     ' sections: ' + esc(tr.sections.map(function (s) { return s[0]; }).join(', ')) + '</span>';
   $('exampleNote').textContent = tr.example

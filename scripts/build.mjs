@@ -15,7 +15,7 @@ import {
   TAG_GROUPS, slugify, parseTag, noSvg, oneLang, plain,
   MIN_DIAGRAMS, budgetFor, parseTopic as readTopicText, checkTopic,
 } from '../src/validate.mjs';
-import { promptBody } from '../src/prompt.mjs';
+import { promptBody, promptChoose } from '../src/prompt.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -352,6 +352,9 @@ export function build() {
     fs.writeFileSync(path.join(SITE, 'prompts', tr.id + '.txt'),
       head + promptBody(addData, tr.id, { example: true }) + '\n');
   }
+  /* and one file for when nobody has picked a track, holding all eleven
+     formats so ChatGPT can pick it the way TOPIC_STYLE.md says to */
+  fs.writeFileSync(path.join(SITE, 'prompts', 'choose.txt'), promptChoose(addData) + '\n');
   const updated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const footer = `<p class="sync">Your progress is saved in this browser only. Last updated on ${esc(updated)}.</p>`;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

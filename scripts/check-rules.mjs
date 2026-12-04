@@ -72,6 +72,8 @@ const soft = [
   ['a formal word', inWhy('<p>We utilize it.</p>'), /formal words/],
   ['Hindi left in the prose', inWhy('<p>Yeh cache hai.</p>'), /Hindi found/],
   ['a repeated id', inWhy('<p id="dup">a</p><p id="dup">b</p>'), /is used 2 times/],
+  ['too many tags', good.replace(/^tags:.*$/m, 'tags: tech/Redis, tech/Kafka, tech/Java, concept/Caching, concept/Scaling, concept/Queues, role/Interview, company/Vymo'), /8 tags\. Keep it to 7/],
+  ['too few tags', good.replace(/^tags:.*$/m, 'tags: tech/Redis, concept/Caching'), /only 2 tags/],
   ['a code-tabs group with one block', inWhy('<div class="code-tabs"><pre data-lang="Java"><code>x</code></pre></div>'), /needs at least two <pre>/],
   ['a data-lang block outside a group', inWhy('<pre data-lang="Java"><code>x</code></pre>'), /must sit inside a <div class="code-tabs">/],
 ];

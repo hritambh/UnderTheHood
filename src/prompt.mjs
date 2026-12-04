@@ -72,6 +72,10 @@ export function promptBody(D, trackId, opts) {
   out.push('');
   out.push('Tags: three to seven, comma separated, each written group/Label. The groups are: ' +
     Object.keys(TAG_GROUPS).join(', ') + '. A tag with no group lands under General.');
+  out.push('Three to seven is checked, not a suggestion. Ten things may apply; pick the few the');
+  out.push('topic is ABOUT, not everything it mentions in passing. A tag answers "show me');
+  out.push('everything on this site that touches X", so a tag that is true but incidental makes');
+  out.push('that answer worse for every other topic carrying it.');
   out.push('Reuse a tag from the list below before inventing a new one.');
   out.push('');
   out.push('related: is a comma separated list of file names of topics that already exist.');
@@ -161,4 +165,131 @@ export function chatBrief(D, trackId, subject, rulesUrl) {
     'If you cannot open that page, say so and stop. Do not guess the format: a topic',
     'written without those rules is rejected by the site and wastes both our time.',
   ].join('\n');
+}
+
+
+/* When the author has not picked a track, ChatGPT picks it. The rules file it
+   is sent to then carries all eleven formats instead of one, and the answer
+   has to say which track it chose, because the add page needs that to know
+   which twelve sections to check the file against. */
+export function chatBriefChoose(subject, rulesUrl) {
+  return [
+    'You are writing ONE topic page for a static learning site called UnderTheHood.',
+    '',
+    'SUBJECT: ' + subject,
+    '',
+    'First open this page and read all of it. It holds the eleven tracks and how to',
+    'choose between them, the format of each one, the rules every topic follows, and',
+    'the tags and file names already in use:',
+    '',
+    rulesUrl,
+    '',
+    'Work out which track this subject belongs in, using the numbered questions in the',
+    '"Picking the track" part. Then write the file using THAT track\u2019s twelve sections,',
+    'and put the track id in the header as a "track:" line, like "track: dsa".',
+    '',
+    'Reply with the file and NOTHING else: no greeting, no explanation, no markdown code',
+    'fences around it. Your whole answer gets pasted straight into a .html file.',
+    '',
+    'If you cannot open that page, say so and stop. Do not guess the format: a topic',
+    'written without those rules is rejected by the site and wastes both our time.',
+  ].join('\n');
+}
+
+/* The all-tracks rules file. One topic is used as a worked example; which
+   track it came from is said plainly, so its twelve sections are not copied
+   for a subject that belongs somewhere else. */
+export function promptChoose(D) {
+  const out = [];
+  out.push('How to write one topic for UnderTheHood, and how to work out which track it goes in.');
+  out.push('');
+  out.push('The subject was given to you in the chat. Everything else you need is below.');
+  out.push('Read the "Picking the track" part first, choose the track, then use THAT track\u2019s');
+  out.push('twelve sections. Put your choice in the header as a "track:" line.');
+  out.push('');
+  out.push('===================================================================');
+  out.push('');
+  out.push('## What to reply with');
+  out.push('');
+  out.push('Reply with the file and NOTHING else. No greeting, no explanation, no markdown');
+  out.push('code fences around it. Your whole answer is pasted straight into a .html file.');
+  out.push('');
+  out.push('The file starts with a comment holding the header fields. The "track:" line is');
+  out.push('the track id you chose, exactly as spelt in the list below:');
+  out.push('');
+  out.push('<!--');
+  out.push('title: ');
+  out.push('summary: ');
+  out.push('track: ');
+  out.push('category: ');
+  out.push('order: ');
+  out.push('related: ');
+  out.push('tags: ');
+  out.push('-->');
+  out.push('');
+  out.push('Then each section is introduced by its own marker line, like');
+  out.push('<!-- section: what -->, using the twelve your chosen track defines.');
+  out.push('');
+  out.push('## Rules a machine checks, so get these exactly right');
+  out.push('');
+  HARD_RULES.forEach((r, i) => out.push((i + 1) + '. ' + r));
+  out.push('');
+  out.push('Tags: three to seven, comma separated, each written group/Label. The groups are: ' +
+    Object.keys(TAG_GROUPS).join(', ') + '. A tag with no group lands under General.');
+  out.push('Three to seven is checked, not a suggestion. Ten things may apply; pick the few the');
+  out.push('topic is ABOUT, not everything it mentions in passing.');
+  out.push('');
+  out.push('===================================================================');
+  out.push('THE ELEVEN TRACKS, AND THE TWELVE SECTIONS OF EACH');
+  out.push('===================================================================');
+  out.push('');
+  D.tracks.forEach(tr => {
+    out.push('track: ' + tr.id + '   (' + tr.title + ')');
+    out.push('  ' + tr.description);
+    out.push('  sections, in this order: ' + tr.sections.map(x => x[0]).join(', '));
+    out.push('  free order numbers: ' + freeOrders(tr).join(', '));
+    out.push('');
+  });
+  out.push('===================================================================');
+  out.push('THE RULES EVERY TOPIC FOLLOWS  (TOPIC_STYLE.md)');
+  out.push('===================================================================');
+  out.push('');
+  out.push(D.style);
+  out.push('');
+  D.tracks.forEach(tr => {
+    if (!tr.format) return;
+    out.push('===================================================================');
+    out.push('FORMAT OF THE "' + tr.id + '" TRACK  (formats/' + tr.id + '.md)');
+    out.push('===================================================================');
+    out.push('');
+    out.push(tr.format);
+    out.push('');
+  });
+  out.push('===================================================================');
+  out.push('TAGS ALREADY IN USE \u2014 reuse before inventing');
+  out.push('===================================================================');
+  out.push('');
+  Object.keys(D.tagsByGroup).forEach(g => {
+    out.push((g || 'general') + '/ \u2014 ' + D.tagsByGroup[g].join(', '));
+  });
+  out.push('');
+  out.push('===================================================================');
+  out.push('FILE NAMES ALREADY TAKEN \u2014 pick a different one');
+  out.push('===================================================================');
+  out.push('');
+  out.push(D.ids.join(', '));
+  out.push('');
+  const sample = D.tracks.filter(t => t.example)[0];
+  if (sample) {
+    out.push('===================================================================');
+    out.push('A REAL TOPIC, FROM THE "' + sample.id + '" TRACK (' + sample.example.id + ')');
+    out.push('Copy its shape and tone. Its twelve sections are that track\u2019s, so use your');
+    out.push('own track\u2019s twelve, not these, unless you chose the same track.');
+    out.push('===================================================================');
+    out.push('');
+    out.push(sample.example.text);
+    out.push('');
+  }
+  out.push('===================================================================');
+  return out.join('\n');
 }

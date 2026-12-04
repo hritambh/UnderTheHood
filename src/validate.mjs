@@ -60,6 +60,10 @@ export const plain = html => String(html)
 export const MAX_SECTION_WORDS = 400;  // prose only; code and diagram text don't count
 export const MIN_DIAGRAMS = 2;
 
+/* tags per topic (TOPIC_STYLE.md part 4a) */
+export const MIN_TAGS = 3;
+export const MAX_TAGS = 7;
+
 /* Aim for about 2,500 words: a 12 to 13 minute read. The number is a
    suggestion and nothing more. It never fails a build and never has to be
    satisfied: a subject that needs more room takes it, and writing is never
@@ -174,7 +178,13 @@ export function checkTopic(t, ctx) {
   for (const r of t.prerequisites) if (!knownIds.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
   if (!t.summary) notes.push(`${file}: header has no "summary:" line`);
   if (!t.category) notes.push(`${file}: header has no "category:" line`);
+  /* Three to seven (TOPIC_STYLE.md part 4a): fewer and the topic is hard to
+     find, more and every tag stops meaning anything. Worth checking rather
+     than trusting, now that a topic can arrive from a model instead of being
+     written by hand. */
   if (!t.tags.length) notes.push(`${file}: header has no "tags:" line, so this topic cannot be found on the tags page`);
+  else if (t.tags.length < MIN_TAGS) notes.push(`${file}: only ${t.tags.length} ${t.tags.length === 1 ? 'tag' : 'tags'}. A topic needs ${MIN_TAGS} to ${MAX_TAGS}, or it is hard to find (TOPIC_STYLE.md part 4a)`);
+  else if (t.tags.length > MAX_TAGS) notes.push(`${file}: ${t.tags.length} tags. Keep it to ${MAX_TAGS}: tag what the topic is about, not everything it mentions, or every tag stops meaning anything (TOPIC_STYLE.md part 4a). Drop ${t.tags.length - MAX_TAGS}: ${t.tags.map(x => x.label).join(', ')}`);
 
   /* style checks from TOPIC_STYLE.md (code blocks are skipped) */
   const ids = {};

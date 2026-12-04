@@ -142,7 +142,13 @@ export default async function handler(req, res) {
 
   const id = String(body.id || '').trim();
   const trackId = String(body.track || '').trim();
-  const content = String(body.content || '');
+  /* ChatGPT may be the one that chose the track, and says so with a "track:"
+     line in the header. The add page takes that line out before sending, but
+     a caller that is not the add page might not, and the folder the file
+     lands in already says which track it is. */
+  const content = String(body.content || '').replace(
+    /^(\s*<!--[\s\S]*?-->)/,
+    m => m.replace(/^[ \t]*track:[ \t]*[a-z0-9-]*[ \t]*\r?\n/mi, ''));
 
   if (Buffer.byteLength(content, 'utf8') > MAX_BYTES) return send(res, 413, { error: 'That file is too big.' });
 
