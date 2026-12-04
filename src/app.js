@@ -985,6 +985,88 @@
      reader hover a box to see only what it connects to, or walk the flow one
      connection at a time. A diagram too small to be confusing is left alone,
      and with no JavaScript it is exactly the picture it always was. */
+  /* ---------- Stepped diagrams ----------
+     An algorithm is a process, and one still picture of it is a poor
+     substitute. A diagram marked data-steps holds a <g class="step"> per
+     moment; this shows one at a time with a player, so the reader watches the
+     thing happen instead of reading a caption about it.
+
+     With no JavaScript the CSS shows only the first step, and the <svg>'s
+     aria-label still describes the whole sequence, so nothing is lost that
+     was not already a picture. */
+  function setupSteps(root) {
+    all('.diagram[data-steps]', root || document).forEach(function (wrap) {
+      if (wrap.hasAttribute('data-steps-on')) return;
+      var steps = all('.step', wrap);
+      if (steps.length < 2) return;
+      wrap.setAttribute('data-steps-on', '');
+
+      var at = 0, timer = null;
+      var labels = steps.map(function (g) { return g.getAttribute('data-label') || ''; });
+
+      var bar = document.createElement('div');
+      bar.className = 'dia-bar';
+      var play = document.createElement('button');
+      var prev = document.createElement('button');
+      var where = document.createElement('span');
+      var next = document.createElement('button');
+      var note = document.createElement('span');
+      play.type = prev.type = next.type = 'button';
+      prev.className = next.className = 'dia-btn';
+      play.className = 'dia-btn dia-play';
+      where.className = 'dia-where';
+      note.className = 'dia-tip dia-step-note';
+      prev.textContent = '\u2039'; next.textContent = '\u203a';
+      prev.setAttribute('aria-label', 'Previous step');
+      next.setAttribute('aria-label', 'Next step');
+      bar.appendChild(play); bar.appendChild(prev); bar.appendChild(where);
+      bar.appendChild(next); bar.appendChild(note);
+      wrap.appendChild(bar);
+
+      function paint() {
+        /* "inline", not "": clearing the inline style hands the element back
+           to the CSS rule that hides every frame after the first, and the
+           diagram goes blank from step two onward. */
+        steps.forEach(function (g, i) { g.style.display = i === at ? 'inline' : 'none'; });
+        where.textContent = 'Step ' + (at + 1) + ' of ' + steps.length;
+        note.textContent = labels[at];
+        play.textContent = timer ? '\u275a\u275a' : '\u25b6';
+        play.setAttribute('aria-label', timer ? 'Pause' : 'Play the steps');
+      }
+      function go(d) {
+        at = (at + d + steps.length) % steps.length;
+        paint();
+      }
+      function stop() { if (timer) { clearInterval(timer); timer = null; } paint(); }
+      function start() {
+        if (timer) return stop();
+        /* from the top if it is sitting on the last step */
+        if (at === steps.length - 1) at = -1;
+        timer = setInterval(function () {
+          if (at === steps.length - 1) { stop(); return; }
+          go(1);
+        }, 1100);
+        go(1);
+      }
+
+      play.addEventListener('click', start);
+      prev.addEventListener('click', function () { stop(); go(-1); });
+      next.addEventListener('click', function () { stop(); go(1); });
+      /* arrow keys once the player has focus, and never while a field is typed in */
+      wrap.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') { stop(); go(-1); e.preventDefault(); }
+        else if (e.key === 'ArrowRight') { stop(); go(1); e.preventDefault(); }
+      });
+      /* stop when it scrolls out of sight, so a page of players is not all running */
+      if (window.IntersectionObserver) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (en) { if (!en.isIntersecting && timer) stop(); });
+        }, { threshold: 0 }).observe(wrap);
+      }
+      paint();
+    });
+  }
+
   function setupDiagrams(root) {
     var TOUCH = 34;        // how close an arrow end has to be to count as touching a box
     var INBOX = 8;         // a label this close to a box belongs to it
@@ -1025,6 +1107,8 @@
 
     all('.diagram', root || document).forEach(function (wrap) {
       if (wrap.hasAttribute('data-dia')) return;
+      /* a stepped diagram tells its own story; it gets setupSteps instead */
+      if (wrap.hasAttribute('data-steps')) return;
       var svg = wrap.querySelector('svg');
       if (!svg) return;
 
@@ -1886,6 +1970,7 @@
   })();
 
   setupDiagrams(document);
+  setupSteps(document);
 
   paint();
 })();

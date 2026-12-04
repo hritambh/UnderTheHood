@@ -306,6 +306,16 @@ Classes to use:
 | `arr warnline` | `<line>`, `<path>` | Warning-coloured line |
 | `ahead` | the `<path>` inside a `<marker>` | Arrow head |
 | `ahead-warn` | the `<path>` inside a `<marker>` | Warning-coloured arrow head |
+| `box good` / `box bad` | `<rect>`, `<circle>` | Green or amber box: the right way against the wrong one |
+| `lbl good` / `lbl bad` | `<text>` | The same, for a label on its own |
+| `barbg` + `bar` | `<rect>` | A proportional bar and the track behind it. Two bars say "5 billion against 100,000" better than the sentence does |
+| `bar bad` | `<rect>` | The expensive side of that comparison |
+| `lane` | `<rect>` behind a group | A soft band marking a layer, a region or a lane |
+| `lane plain` | `<rect>` | The same in grey, when the band is not the point |
+| `ghost` | `<rect>`, `<path>` | A dashed outline: what used to be here, or what is about to be |
+| `gone` | any element | Faded out: passed over, dropped, no longer in play |
+| `leader` | `<line>`, `<path>` | A thin dotted line from a note to the thing it is about |
+| `pill` | `<rect>` | A small tinted tag inside the picture, good for a running value |
 
 Diagram rules:
 
@@ -314,6 +324,32 @@ Diagram rules:
 - Give each marker a unique id, like `ah-<topic id>`. Two diagrams with the same marker id on one page will clash.
 - Always add `role="img"` and an `aria-label` that says what the diagram shows.
 - One idea per diagram. If it needs a legend to be understood, split it.
+- A diagram's colours follow the track it is in, so the same markup is blue in `dsa` and teal in `system-design` without being told.
+
+### A diagram that steps
+
+An algorithm is a process, and one still picture of it is a poor substitute. When a topic is explaining something that *happens* &mdash; a pointer walking an array, a queue draining, a frontier spreading &mdash; draw one frame per moment and let the reader step through them:
+
+```html
+<div class="diagram" data-steps>
+<svg viewBox="0 0 640 168" role="img" aria-label="...the whole sequence, in words...">
+<g class="step" data-label="i = 0 &middot; start here"> ...one moment... </g>
+<g class="step" data-label="i = 1 &middot; start fresh"> ...the next... </g>
+<g class="step" data-label="i = 2 &middot; extend"> ...and so on... </g>
+</svg>
+</div>
+```
+
+The page builds a player: play, step back, step forward, and the frame's `data-label` shown beside it. It stops on its own at the last frame and when it scrolls out of sight.
+
+Rules for a stepped diagram:
+
+- Every frame is a `<g class="step">`, a direct child of the `<svg>`, each with a short `data-label`.
+- **Keep every frame the same size and in the same place.** The reader is comparing them, so nothing should jump between frames except the thing that changed.
+- Four to ten frames. Fewer is not worth a player; more and nobody reaches the end.
+- The `aria-label` describes the **whole sequence**, not the first frame, because with JavaScript off only the first frame shows.
+- Write the frames from the algorithm, not from memory. Running the real code and printing its state at each step is how `kadane-max-subarray` was drawn, and it is why the picture cannot disagree with the code beside it.
+- A stepped diagram does not get the hover-and-dim treatment; it is already telling its own story.
 
 Shapes that work, and when to reach for each:
 

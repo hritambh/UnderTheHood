@@ -210,16 +210,16 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 .diagram{overflow-x:auto;margin:0 0 1em;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
 .diagram svg{display:block;max-width:100%;height:auto;margin:0 auto;min-width:560px}
 .diagram svg .box{fill:var(--bg);stroke:var(--ink);stroke-width:1.4}
-.diagram svg .box.hi{fill:var(--accent-soft);stroke:var(--accent)}
+.diagram svg .box.hi{fill:color-mix(in oklab, var(--t,var(--accent)) 20%, var(--bg));stroke:var(--t,var(--accent))}
 .diagram svg .box.warn{fill:var(--prog-soft);stroke:var(--prog)}
 .diagram svg .box.faintbox{stroke:var(--line);stroke-dasharray:4 4}
 .diagram svg .lbl{fill:var(--ink);font:600 13px var(--sans)}
 .diagram svg .sub{fill:var(--muted);font:12px var(--sans)}
-.diagram svg .arr{stroke:var(--accent);stroke-width:1.6;fill:none}
+.diagram svg .arr{stroke:var(--t,var(--accent));stroke-width:1.6;fill:none}
 .diagram svg .arr.dim{stroke:var(--muted)}
 .diagram svg .arr.faint{stroke:var(--line)}
 .diagram svg .arr.warnline{stroke:var(--prog)}
-.diagram svg .ahead{fill:var(--accent)}
+.diagram svg .ahead{fill:var(--t,var(--accent))}
 .diagram svg .ahead-warn{fill:var(--prog)}
 .note{font-family:var(--sans);font-size:.93rem;border-radius:10px;padding:11px 15px;margin:0 0 1em;
   background:color-mix(in oklab, var(--t,var(--accent)) 13%, var(--bg));
@@ -378,14 +378,14 @@ a.track-tile:hover{background:
 /* One hue per track, about 33 degrees apart, so no two are easy to confuse.
    Dark mode lifts the same hue towards white rather than keeping a second
    palette in step. */
-[data-track="core-concepts"]{--tb:#4D5FEF}
+[data-track="core-concepts"]{--tb:#5F7088}
 [data-track="system-design"]{--tb:#0E9B8C}
 [data-track="internals"]{--tb:#CE7A1F}
 [data-track="languages"]{--tb:#8B4BE4}
 [data-track="incidents"]{--tb:#DC465A}
 [data-track="patterns"]{--tb:#2BA266}
-[data-track="databases"]{--tb:#1C7ED1}
-[data-track="dsa"]{--tb:#D03F96}
+[data-track="databases"]{--tb:#1A8CD8}
+[data-track="dsa"]{--tb:#2B55C9}
 [data-track="security"]{--tb:#AE8A15}
 [data-track="decisions"]{--tb:#589D22}
 [data-track="experience"]{--tb:#B845BE}
@@ -590,3 +590,42 @@ tr.speaking td{background:var(--accent-soft)}
 .sidebar h4{position:relative;padding-left:14px}
 .sidebar h4::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--t,var(--muted))}
 .sidebar a[aria-current="page"]{border-left-color:var(--t,var(--accent))}
+
+/* ---------- Stepped diagrams, and a wider drawing vocabulary ----------
+   Boxes, arrows and labels can only draw a thing standing still. These are
+   the pieces a topic needs to draw a thing happening: one frame per moment,
+   proportion, right-and-wrong, and what used to be there. */
+
+/* Only the first frame shows until the player takes over, so the frames never
+   flash on top of each other, and a reader with no JavaScript still gets a
+   picture rather than a pile of them. */
+.diagram[data-steps] .step ~ .step{display:none}
+.diagram[data-steps]{position:relative}
+.dia-play{font-size:.78rem;min-width:30px}
+.dia-step-note{color:var(--ink);font-weight:500}
+@media (max-width:620px){.dia-step-note{display:none}}
+
+/* proportion: two bars say "5 billion against 100,000" better than the words do */
+.diagram svg .barbg{fill:var(--line)}
+.diagram svg .bar{fill:var(--t,var(--accent))}
+.diagram svg .bar.bad{fill:var(--prog)}
+
+/* right and wrong, without spelling it out */
+.diagram svg .box.good{fill:var(--done-soft);stroke:var(--done)}
+.diagram svg .box.bad{fill:var(--prog-soft);stroke:var(--prog)}
+.diagram svg .lbl.good{fill:var(--done)}
+.diagram svg .lbl.bad{fill:var(--prog)}
+
+/* what was there a moment ago, or what is being left behind */
+.diagram svg .ghost{fill:none;stroke:var(--muted);stroke-dasharray:3 4;opacity:.55}
+.diagram svg .gone{opacity:.32}
+
+/* a band behind a group of boxes, for layers, lanes and regions */
+.diagram svg .lane{fill:color-mix(in oklab, var(--t,var(--accent)) 7%, transparent);stroke:none}
+.diagram svg .lane.plain{fill:color-mix(in oklab, var(--muted) 10%, transparent)}
+
+/* a thin line from a note to the thing it is about */
+.diagram svg .leader{stroke:var(--muted);stroke-width:1;fill:none;stroke-dasharray:2 3}
+
+/* a small rounded tag inside a picture */
+.diagram svg .pill{fill:color-mix(in oklab, var(--t,var(--accent)) 16%, var(--bg));stroke:none}

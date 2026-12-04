@@ -154,49 +154,261 @@ class Solution {
 </table>
 </div>
 <p>The answer is 6. Three rows are worth a second look. At i = 1 and i = 3 the run behind was negative, so it was dropped. At i = 7 the run was <em>not</em> dropped even though −5 is a big hit: 6 − 5 = 1 still beats starting fresh at −5, so the run limped on. And after i = 6, <code>best</code> never moves again &mdash; the winner was found in the middle and simply held.</p>
-<div class="diagram">
-<svg viewBox="0 0 640 290" role="img" aria-label="Three snapshots of the same array. At index 3 the run is just the single number 4, so the best sum ending there is 4 and the best anywhere is 4. At index 6 the run has grown to 4, minus 1, 2, 1 with sum 6, which is the best anywhere. At index 8 the run has grown to include minus 5 and 4, dropping its sum to 5, so the best anywhere stays at 6 from the earlier snapshot.">
-
-<text x="14" y="42" class="sub">i = 3</text>
-<rect x="116" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="46" text-anchor="middle" class="lbl">−2</text>
-<rect x="160" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="46" text-anchor="middle" class="lbl">1</text>
-<rect x="204" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="46" text-anchor="middle" class="lbl">−3</text>
-<rect x="248" y="22" width="40" height="36" rx="5" class="box hi"/><text x="268" y="46" text-anchor="middle" class="lbl">4</text>
-<rect x="292" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="312" y="46" text-anchor="middle" class="lbl">−1</text>
-<rect x="336" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="356" y="46" text-anchor="middle" class="lbl">2</text>
-<rect x="380" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="400" y="46" text-anchor="middle" class="lbl">1</text>
-<rect x="424" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="444" y="46" text-anchor="middle" class="lbl">−5</text>
-<rect x="468" y="22" width="40" height="36" rx="5" class="box faintbox"/><text x="488" y="46" text-anchor="middle" class="lbl">4</text>
-<text x="524" y="37" class="lbl">ending here 4</text>
-<text x="524" y="55" class="sub">best 4 &middot; just restarted</text>
-
-<text x="14" y="132" class="sub">i = 6</text>
-<rect x="116" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="136" text-anchor="middle" class="lbl">−2</text>
-<rect x="160" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="136" text-anchor="middle" class="lbl">1</text>
-<rect x="204" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="136" text-anchor="middle" class="lbl">−3</text>
-<rect x="248" y="112" width="40" height="36" rx="5" class="box hi"/><text x="268" y="136" text-anchor="middle" class="lbl">4</text>
-<rect x="292" y="112" width="40" height="36" rx="5" class="box hi"/><text x="312" y="136" text-anchor="middle" class="lbl">−1</text>
-<rect x="336" y="112" width="40" height="36" rx="5" class="box hi"/><text x="356" y="136" text-anchor="middle" class="lbl">2</text>
-<rect x="380" y="112" width="40" height="36" rx="5" class="box hi"/><text x="400" y="136" text-anchor="middle" class="lbl">1</text>
-<rect x="424" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="444" y="136" text-anchor="middle" class="lbl">−5</text>
-<rect x="468" y="112" width="40" height="36" rx="5" class="box faintbox"/><text x="488" y="136" text-anchor="middle" class="lbl">4</text>
-<text x="524" y="127" class="lbl">ending here 6</text>
-<text x="524" y="145" class="sub">best 6 &middot; the winner</text>
-
-<text x="14" y="222" class="sub">i = 8</text>
-<rect x="116" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="136" y="226" text-anchor="middle" class="lbl">−2</text>
-<rect x="160" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="180" y="226" text-anchor="middle" class="lbl">1</text>
-<rect x="204" y="202" width="40" height="36" rx="5" class="box faintbox"/><text x="224" y="226" text-anchor="middle" class="lbl">−3</text>
-<rect x="248" y="202" width="40" height="36" rx="5" class="box warn"/><text x="268" y="226" text-anchor="middle" class="lbl">4</text>
-<rect x="292" y="202" width="40" height="36" rx="5" class="box warn"/><text x="312" y="226" text-anchor="middle" class="lbl">−1</text>
-<rect x="336" y="202" width="40" height="36" rx="5" class="box warn"/><text x="356" y="226" text-anchor="middle" class="lbl">2</text>
-<rect x="380" y="202" width="40" height="36" rx="5" class="box warn"/><text x="400" y="226" text-anchor="middle" class="lbl">1</text>
-<rect x="424" y="202" width="40" height="36" rx="5" class="box warn"/><text x="444" y="226" text-anchor="middle" class="lbl">−5</text>
-<rect x="468" y="202" width="40" height="36" rx="5" class="box warn"/><text x="488" y="226" text-anchor="middle" class="lbl">4</text>
-<text x="524" y="217" class="lbl">ending here 5</text>
-<text x="524" y="235" class="sub">best stays 6</text>
-
-<text x="320" y="272" text-anchor="middle" class="sub">the run kept growing, but the best sum was reached at i = 6 and never beaten</text>
+<div class="diagram" data-steps>
+<svg viewBox="0 0 640 168" role="img" aria-label="Nine steps over the array minus 2, 1, minus 3, 4, minus 1, 2, 1, minus 5, 4. At each position the run ending there is highlighted, with its sum and the best sum seen anywhere. The run restarts at index 1 and again at index 3, then grows to 4, minus 1, 2, 1 with sum 6 at index 6, which is the answer. It keeps growing after that but never beats 6.">
+<defs><marker id="ah-kadane-steps" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<g class="step" data-label="i = 0 &middot; start here">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M118 82 L118 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="118" y="98" text-anchor="middle" class="sub">start here</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">−2</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">−2</text>
+</g>
+<g class="step" data-label="i = 1 &middot; start fresh">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M167 82 L167 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="167" y="98" text-anchor="middle" class="sub">start fresh</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">1</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">1</text>
+</g>
+<g class="step" data-label="i = 2 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M216 82 L216 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="216" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">−2</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">1</text>
+</g>
+<g class="step" data-label="i = 3 &middot; start fresh">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M265 82 L265 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="265" y="98" text-anchor="middle" class="sub">start fresh</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">4</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">4</text>
+</g>
+<g class="step" data-label="i = 4 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M314 82 L314 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="314" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">3</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">4</text>
+</g>
+<g class="step" data-label="i = 5 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M363 82 L363 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="363" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">5</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">5</text>
+</g>
+<g class="step" data-label="i = 6 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M412 82 L412 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="412" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">6</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">6</text>
+</g>
+<g class="step" data-label="i = 7 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box faintbox"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M461 82 L461 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="461" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">1</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">6</text>
+</g>
+<g class="step" data-label="i = 8 &middot; extend">
+<rect x="96" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="118" y="53" text-anchor="middle" class="lbl">−2</text>
+<rect x="145" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="167" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="194" y="26" width="44" height="42" rx="6" class="box gone"/>
+<text x="216" y="53" text-anchor="middle" class="lbl">−3</text>
+<rect x="243" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="265" y="53" text-anchor="middle" class="lbl">4</text>
+<rect x="292" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="314" y="53" text-anchor="middle" class="lbl">−1</text>
+<rect x="341" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="363" y="53" text-anchor="middle" class="lbl">2</text>
+<rect x="390" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="412" y="53" text-anchor="middle" class="lbl">1</text>
+<rect x="439" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="461" y="53" text-anchor="middle" class="lbl">−5</text>
+<rect x="488" y="26" width="44" height="42" rx="6" class="box hi"/>
+<text x="510" y="53" text-anchor="middle" class="lbl">4</text>
+<path d="M510 82 L510 72" class="arr" marker-end="url(#ah-kadane-steps)"/>
+<text x="510" y="98" text-anchor="middle" class="sub">extend</text>
+<rect x="96" y="116" width="200" height="38" rx="8" class="pill"/>
+<text x="110" y="132" class="sub">best run ending here</text>
+<text x="110" y="148" class="lbl">5</text>
+<rect x="340" y="116" width="197" height="38" rx="8" class="pill"/>
+<text x="354" y="132" class="sub">best anywhere</text>
+<text x="354" y="148" class="lbl">6</text>
+</g>
 </svg>
 </div>
 
