@@ -14,6 +14,9 @@
   var LS_SCROLL_ON = 'sd-hub-autoscroll';
   var LS_SCROLL_SPEED = 'sd-hub-autoscroll-speed';
   var LS_CODE_LANG = 'sd-hub-code-lang';
+  /* anything that has to be rebuilt when the reader switches language */
+  var codeLangHooks = [];
+  function onCodeLang(fn) { codeLangHooks.push(fn); }
   var LABEL = { not: 'Not started', progress: 'In progress', done: 'Completed' };
 
   function load(key, fallback) {
@@ -92,6 +95,8 @@
     function showAll(lang) {
       save(LS_CODE_LANG, lang);
       groups.forEach(function (g) { show(g, lang); });
+      /* the ChatGPT hand-off sends the visible tab, so it has to be redone */
+      codeLangHooks.forEach(function (fn) { try { fn(lang); } catch (e) {} });
     }
 
     var want = load(LS_CODE_LANG, null);
@@ -1864,6 +1869,9 @@
     build();
     // folded sections are in the DOM either way, but rebuild if the page grew
     window.addEventListener('pageshow', build);
+    // and again whenever a code block switches language, so the link always
+    // carries the code the reader is actually looking at
+    onCodeLang(build);
 
     ask.addEventListener('click', function () {
       // a quiet fallback: if anything goes wrong over there, the text is already copied
