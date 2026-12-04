@@ -1783,6 +1783,11 @@
 
     var ASK = 'Explain the above properly and clearly.';
     var LIMIT = 45000;            // encoded characters, under ChatGPT's ceiling
+    /* A temporary chat: ChatGPT does not keep it in history or train on it.
+       The flag goes before q= so it survives even if a very long q is ever
+       cut by something in between. The phone app reads the same link, so it
+       opens a temporary chat too. */
+    var CHAT = 'https://chatgpt.com/?temporary-chat=true&q=';
     var SKIP = /^(SCRIPT|STYLE|SELECT|BUTTON)$/;
 
     /* Walk the readable part of the page and write it out as plain text.
@@ -1849,15 +1854,16 @@
     function build() {
       full = pageText();
       var payload = full + '\n\n' + ASK;
-      var url = 'https://chatgpt.com/?q=' + encodeURIComponent(payload);
+      var url = CHAT + encodeURIComponent(payload);
       if (url.length > LIMIT) {
         // never happens on today's topics, but degrade rather than fail:
         // send what fits and let ChatGPT fetch the rest, since the page is public
-        var room = LIMIT - encodeURIComponent('\n\n[Cut short. Full page: ' + location.href + ']\n\n' + ASK).length - 40;
+        var tail = '\n\n[Cut short. Full page: ' + location.href + ']\n\n' + ASK;
+        var room = LIMIT - CHAT.length - encodeURIComponent(tail).length - 16;
         var cut = full;
         while (encodeURIComponent(cut).length > room) cut = cut.slice(0, Math.floor(cut.length * 0.9));
-        payload = cut + '\n\n[Cut short. Full page: ' + location.href + ']\n\n' + ASK;
-        url = 'https://chatgpt.com/?q=' + encodeURIComponent(payload);
+        payload = cut + tail;
+        url = CHAT + encodeURIComponent(payload);
       }
       ask.href = url;
     }
