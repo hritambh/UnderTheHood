@@ -17,7 +17,7 @@
 import { checkPaste, slugify, TAG_GROUPS } from './validate.js';
 
 var D = window.ADD_DATA || {};
-var LS_TOKEN = 'sd-hub-gh-token';
+var LS_KEY = 'sd-hub-publish-key';
 var LS_TRACK = 'sd-hub-add-track';
 
 var $ = function (id) { return document.getElementById(id); };
@@ -254,72 +254,47 @@ function setReady(ok) {
 
 /* ---------- step 3: publish ---------- */
 
-function b64(str) {
-  var bytes = new TextEncoder().encode(str);
-  var s = '';
-  for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
-  return btoa(s);
-}
-
-function api(path, token, opt) {
-  var o = opt || {};
-  return fetch('https://api.github.com/repos/' + D.repo + '/contents/' + path + (o.query || ''), {
-    method: o.method || 'GET',
-    headers: {
-      'Authorization': 'Bearer ' + token,
-      'Accept': 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-    body: o.body ? JSON.stringify(o.body) : undefined,
-  });
-}
-
+/* The GitHub token is not here and never was in the browser: it is a Vercel
+   environment variable that only /api/publish can read. What goes over the
+   wire from here is the publish key, which works on this one endpoint, grants
+   nothing on GitHub, and can be changed without touching the token. */
 async function publish() {
   if (!lastCheck) return;
-  var token = $('token').value.trim();
-  if (!token) { say('Paste a GitHub token first.', 'bad'); $('token').focus(); return; }
+  var key = $('token').value.trim();
+  if (!key) { say('Enter the publish key first.', 'bad'); $('token').focus(); return; }
 
-  var path = 'content/topics/' + lastCheck.track.id + '/' + lastCheck.id + '.html';
   var btn = $('publish');
   btn.disabled = true;
-  say('Checking GitHub…', '');
+  say('Sending it to the site\u2019s own publisher\u2026', '');
 
   try {
-    /* a file that is already there needs its sha, or GitHub refuses the write */
-    var sha = null;
-    var head = await api(path, token, { query: '?ref=' + encodeURIComponent(D.branch) });
-    if (head.status === 200) sha = (await head.json()).sha;
-    else if (head.status === 401) { say('GitHub says that token is not valid. Check it and try again.', 'bad'); btn.disabled = false; return; }
-    else if (head.status !== 404) {
-      var e1 = await head.json().catch(function () { return {}; });
-      say('GitHub said ' + head.status + ': ' + (e1.message || 'could not read the repo') +
-        '. The token needs Contents: Read and write on ' + D.repo + '.', 'bad');
-      btn.disabled = false; return;
-    }
-
-    say(sha ? 'Updating the file…' : 'Committing the new file…', '');
-    var put = await api(path, token, {
-      method: 'PUT',
-      body: {
-        message: (sha ? 'Update ' : 'Add ') + lastCheck.r.topic.title,
-        content: b64(lastCheck.raw.replace(/\r\n/g, '\n').replace(/\s*$/, '\n')),
-        branch: D.branch,
-        sha: sha || undefined,
-      },
+    var r = await fetch('api/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Publish-Key': key },
+      body: JSON.stringify({
+        track: lastCheck.track.id,
+        id: lastCheck.id,
+        content: lastCheck.raw,
+      }),
     });
-    var body = await put.json().catch(function () { return {}; });
-    if (!put.ok) {
-      say('GitHub refused the commit (' + put.status + '): ' + (body.message || 'no reason given') +
-        '. The token needs Contents: Read and write on ' + D.repo + '.', 'bad');
+    var body = await r.json().catch(function () { return {}; });
+
+    if (r.status === 401) { say('That publish key is wrong.', 'bad'); btn.disabled = false; return; }
+    if (r.status === 503) { say(esc(body.error || 'Publishing is not set up on this deployment.'), 'bad'); btn.disabled = false; return; }
+    if (!r.ok) {
+      var extra = (body.problems && body.problems.length)
+        ? '<ul class="add-list bad">' + body.problems.map(li).join('') + '</ul>'
+        : '';
+      say(esc(body.error || ('The publisher said ' + r.status + '.')) + extra, 'bad');
       btn.disabled = false; return;
     }
 
-    var url = (body.commit && body.commit.html_url) || '';
-    say('Committed to ' + D.branch + '. Vercel is building now — this usually takes a minute.' +
-      (url ? ' <a href="' + url + '" rel="noopener" target="_blank">See the commit</a>' : ''), 'good');
+    say((body.updated ? 'Updated' : 'Committed') + ' ' + esc(body.path) + ' on ' + esc(body.branch) +
+      '. Vercel is building now \u2014 this usually takes a minute.' +
+      (body.commit ? ' <a href="' + esc(body.commit) + '" rel="noopener" target="_blank">See the commit</a>' : ''), 'good');
     watchForLive(lastCheck.id);
   } catch (err) {
-    say('Could not reach GitHub: ' + (err && err.message ? err.message : err), 'bad');
+    say('Could not reach the publisher: ' + esc(err && err.message ? err.message : err), 'bad');
     btn.disabled = false;
   }
 }
@@ -334,13 +309,13 @@ function watchForLive(id) {
       .then(function (r) {
         if (r.ok) {
           say('It is live: <a href="topics/' + id + '.html">open the topic</a>. ' +
-            'It is on the home page and its track’s revise page too.', 'good');
+            'It is on the home page and its track\u2019s revise page too.', 'good');
           $('publish').disabled = false;
           return;
         }
         if (tries < 30) setTimeout(tick, 6000);
         else say('Committed, but the page is still not up after three minutes. ' +
-          'Check the Vercel build — a file that breaks the format fails the build and the old site stays up.', 'warn');
+          'Check the Vercel build \u2014 a file that breaks the format fails the build and the old site stays up.', 'warn');
       })
       .catch(function () { if (tries < 30) setTimeout(tick, 6000); });
   };
@@ -431,20 +406,20 @@ function init() {
     t = setTimeout(check, 250);
   });
 
-  var saved = load(LS_TOKEN);
+  var saved = load(LS_KEY);
   if (saved) { $('token').value = saved; $('remember').checked = true; }
   $('token').addEventListener('change', function () {
-    if ($('remember').checked && this.value.trim()) save(LS_TOKEN, this.value.trim());
+    if ($('remember').checked && this.value.trim()) save(LS_KEY, this.value.trim());
   });
   $('remember').addEventListener('change', function () {
-    if (this.checked && $('token').value.trim()) save(LS_TOKEN, $('token').value.trim());
-    else drop(LS_TOKEN);
+    if (this.checked && $('token').value.trim()) save(LS_KEY, $('token').value.trim());
+    else drop(LS_KEY);
   });
   $('forget').addEventListener('click', function () {
-    drop(LS_TOKEN);
+    drop(LS_KEY);
     $('token').value = '';
     $('remember').checked = false;
-    say('Token forgotten on this device.', '');
+    say('Publish key forgotten on this device.', '');
   });
   $('publish').addEventListener('click', publish);
 

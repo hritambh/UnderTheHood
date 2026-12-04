@@ -503,7 +503,7 @@ ${tagList.length ? `
   <header class="home-head">
     <p class="eyebrow">For the author, not the reader</p>
     <h1>Add a topic from anywhere</h1>
-    <p>Copy the prompt, give it to ChatGPT with your subject, paste the answer back here. This page runs the same checks the build runs, then commits the file to GitHub. The push is the deploy, so the topic is live about a minute later.</p>
+    <p>Copy the prompt, give it to ChatGPT with your subject, paste the answer back here. This page runs the same checks the build runs, then hands the file to this site&rsquo;s own publisher, which commits it to GitHub with a token you never have to hold. The push is the deploy, so the topic is live about a minute later.</p>
   </header>
 
   <section class="add-step">
@@ -548,18 +548,18 @@ ${tagList.length ? `
   <section class="add-step">
     <h2><span class="add-num">3</span> Publish</h2>
     <label class="add-field wide">
-      <span>GitHub token</span>
-      <input id="token" type="password" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+      <span>Publish key</span>
+      <input id="token" type="password" placeholder="the PUBLISH_KEY from the Vercel project" autocomplete="off" spellcheck="false">
     </label>
-    <p class="add-note">A <a href="https://github.com/settings/personal-access-tokens/new" rel="noopener" target="_blank">fine-grained token</a> for <code>${esc(hub.repo || 'this repo')}</code> alone, with <strong>Contents: Read and write</strong> and nothing else. It is sent to GitHub and nowhere else, and this page has no server to send it to. Anyone holding it can change this site, so give it an expiry date.</p>
+    <p class="add-note">This is <strong>not</strong> a GitHub token. The GitHub token is an environment variable on the server (<code>GITHUB_TOKEN</code>) that only <code>/api/publish</code> can read, so it never reaches a browser. This key is <code>PUBLISH_KEY</code> from the same place: it opens that one endpoint, grants nothing on GitHub, and you can change it without touching the token.</p>
     <label class="add-check"><input type="checkbox" id="remember"> Keep it in this browser</label>
     <div class="add-actions">
       <button class="add-btn primary" id="publish" type="button" disabled>Commit and deploy</button>
-      <button class="add-btn quiet" id="forget" type="button">Forget the token</button>
+      <button class="add-btn quiet" id="forget" type="button">Forget the key</button>
       <span class="add-dim" id="whyNot"></span>
     </div>
     <div class="add-result" id="publishResult"></div>
-    <p class="add-note">A file that breaks the format fails the Vercel build, and the site that is already up stays up. So the worst a bad paste can do is nothing.</p>
+    <p class="add-note">The server checks the file again before it commits anything, with the same rules this page just ran, so nothing here depends on the checks above being honest. And a file that breaks the format fails the Vercel build, leaving the site that is already up exactly as it was.</p>
   </section>
   ${footer}
 </main>

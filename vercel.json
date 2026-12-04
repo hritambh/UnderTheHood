@@ -3,5 +3,10 @@
   "framework": null,
   "installCommand": "",
   "buildCommand": "node scripts/build.mjs",
-  "outputDirectory": "site"
+  "outputDirectory": "site",
+  "functions": {
+    "api/publish.js": {
+      "includeFiles": "content/**"
+    }
+  }
 }
