@@ -9,6 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+/* The topic rules live in src/validate.mjs, so the build and the "Add a
+   topic" page in the browser check a file exactly the same way. */
+import {
+  TAG_GROUPS, slugify, parseTag, noSvg, oneLang, plain,
+  MIN_DIAGRAMS, budgetFor, parseTopic as readTopicText, checkTopic,
+} from '../src/validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -33,51 +39,12 @@ const DEFAULT_SECTIONS = [
 const esc = s => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const noSvg = html => String(html).replace(/<svg[\s\S]*?<\/svg>/gi, ' ');
-
-/* A tabbed code block ships the same solution in two languages, but a reader
-   only ever sees one tab. Counting both would inflate the reading time by a
-   whole extra copy of the code, so keep the first <pre> of each group. */
-const oneLang = html => String(html).replace(
-  /<div class="code-tabs">([\s\S]*?)<\/div>/gi,
-  (whole, inner) => {
-    const first = inner.match(/<pre[\s\S]*?<\/pre>/i);
-    return first ? first[0] : ' ';
-  });
-
-const plain = html => String(html)
-  .replace(/<\/?(strong|em|code|b|i|span|sup|sub)\b[^>]*>/gi, '')
-  .replace(/<[^>]+>/g, ' ')
-  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-  .replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
-  .replace(/\s+/g, ' ').trim();
-
 /* ---- Tags ----
    A tag is a free label that cuts across tracks: a company, a tool, a theme.
    Written in a topic header as "tags: company/Netflix, tech/Kafka, Caching".
    The part before the "/" is the group it shows under on the tags page; with
    no group a tag lands under General. The slug comes from the label alone, so
    "company/Netflix" and a plain "Netflix" are the same tag. */
-const TAG_GROUPS = {
-  company: 'Companies',
-  tech: 'Tech and tools',
-  concept: 'Concepts',
-  role: 'Roles and interviews',
-  scale: 'Scale and numbers',
-};
-const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-
-function parseTag(raw) {
-  const text = String(raw).trim();
-  if (!text) return null;
-  const i = text.indexOf('/');
-  const group = i > 0 ? slugify(text.slice(0, i)) : '';
-  const label = (i >= 0 ? text.slice(i + 1) : text).trim().replace(/\s+/g, ' ');
-  const id = slugify(label);
-  if (!label || !id) return null;
-  return { group, label, slug: id };
-}
-
 /* General last, the known groups in the order above, anything else between */
 const GROUP_ORDER = Object.keys(TAG_GROUPS);
 const groupRank = g => (g === '' ? 99 : (GROUP_ORDER.indexOf(g) + 1 || 90));
@@ -103,14 +70,14 @@ const ASK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="t
 
 const BOOK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" d="M12 6.500C10.300 5.200 7.800 4.500 4.500 4.500v13c3.300 0 5.800.700 7.500 2 1.700-1.300 4.200-2 7.500-2v-13c-3.300 0-5.800.700-7.500 2zM12 6.500v13"/></svg>';
 
-function page({ root, title, description, bodyAttrs, body, scripts, v }) {
+function page({ root, title, description, bodyAttrs, body, scripts, v, head }) {
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
+<meta name="description" content="${esc(description)}">${head ? '\n' + head : ''}
 <script>(function(){document.documentElement.className+=" js";if(/^#t-/.test(location.hash))document.documentElement.setAttribute("data-home","list");try{var t=localStorage.getItem("sd-hub-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);var v=localStorage.getItem("sd-hub-view");if(v==="list")document.documentElement.setAttribute("data-view","list");if(localStorage.getItem("sd-hub-sidebar")==="0")document.documentElement.setAttribute("data-side","off");if(localStorage.getItem("sd-hub-autoscroll")==="1")document.documentElement.setAttribute("data-autoscroll","");if(localStorage.getItem("sd-hub-reading")==="1"){document.documentElement.setAttribute("data-reading","");var i=parseInt(localStorage.getItem("sd-hub-reading-intensity"),10);if(i>=10&&i<=100)document.documentElement.style.setProperty("--read-intensity",i/100)}}catch(e){}})()</script>
 <link rel="icon" href="${ICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -173,98 +140,13 @@ ${o.listen ? `<div class="playbar" id="playBar" role="group" aria-label="Listen 
 /* Words a developer would not say out loud to a teammate. TOPIC_STYLE.md part 8 lists the plain swaps. */
 /* Length and visual budget. TOPIC_STYLE.md part 7.
    A topic is for learning, so it stays short and leans on diagrams. */
-const MAX_SECTION_WORDS = 400;  // prose only; code and diagram text don't count
-const MIN_DIAGRAMS = 2;
-
-/* Aim for about 2,500 words: a 12 to 13 minute read. The number is a
-   suggestion and nothing more. It never fails a build and never has to be
-   satisfied: a subject that needs more room takes it, and writing is never
-   trimmed to land under a count. The note below is information, not an
-   instruction, and only fires far enough past the target to be worth a glance.
-   system-design's deepDives holds 2-4 sub-dives, so it gets more room again. */
-const BUDGET = {
-  'system-design': { target: 'about 2,500', max: 3600, sections: { deepDives: 650 } },
-  /* These two tracks answer a cluster of interview questions in one topic
-     ("Future vs CompletableFuture" is four questions; "Binary Search on
-     Answer" is six problems). Squeezing that into 2,500 words makes it
-     unclear, which defeats the point, so they get more room. */
-  'languages': { target: 'about 3,500', max: 5200, sections: {} },
-  'dsa': { target: 'about 3,000', max: 5000, sections: { walkthrough: 600, code: 700 } },
-  /* security's interview section carries three sub-parts (questions,
-     follow-ups, where it fits), so it needs more than one section's room. */
-  'security': { target: 'about 2,800', max: 4000, sections: { interview: 560 } },
-  /* core-concepts' interview section also carries three sub-parts. */
-  'core-concepts': { target: 'about 2,500', max: 3600, sections: { interview: 560 } },
-};
-const DEFAULT_BUDGET = { target: 'about 2,500', max: 3600, sections: {} };
-const budgetFor = track => BUDGET[track] || DEFAULT_BUDGET;
-
-const FORMAL_WORDS = /\b(utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|ing)|facilitat\w+|subsequently|consequently|furthermore|moreover|thus|hence|therefore|whereas|aforementioned|in order to|prior to|with respect to|numerous|commenc\w+|thereby|wherein|plethora|myriad|paradigm|seamless(?:ly)?|delv(?:e|es|ed|ing)|pivotal|paramount|compris\w+|ascertain\w*|elucidat\w+|necessitat\w+|pertaining|albeit|whilst|nonetheless|nevertheless|approximately|sufficient(?:ly)?|obtain(?:s|ed|ing)?|mitigat\w+|additionally|regarding|endeavou?r\w*)\b/gi;
-
-/* Topics are written in English. These are Hindi words in Roman script that
-   are not also English words, so one of them in a topic means a sentence
-   slipped back into Hinglish. The site was written that way for a while and
-   has been moved back; see "Language: plain English" in TOPIC_STYLE.md. */
-const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|likho|likhna|banao|dekho|socho|chalo|lagao|rakho|daalo|samjho|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit|naya|nayi|naye|hata|hatao|hataya|peeche|aage|phenk|phenka|bahar|baar|chaar|teen|nichod|pehla|pehli|ginta|chalta|chalti|badal|badla|pakad|puraana|purana)\b/gi;
-
-/* Read one topic file: a header comment with "key: value" lines,
-   then sections split by <!-- section: key --> marker lines. */
+/* Read one topic file off disk and hand it to the shared reader. */
 function parseTopic(file, sectionKeys, problems) {
   const id = path.basename(file, '.html');
-  const bad = msg => problems.push(`${path.basename(path.dirname(file))}/${path.basename(file)}: ${msg}`);
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) bad('file name must use only small letters, digits and dashes');
-
-  const raw = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
-  const head = raw.match(/^\s*<!--([\s\S]*?)-->/);
-  if (!head) { bad('must start with a <!-- ... --> header holding title, summary, category, order, related'); return null; }
-
-  const meta = {};
-  for (const line of head[1].split('\n')) {
-    const i = line.indexOf(':');
-    if (i > 0) meta[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
-  }
-  if (!meta.title) bad('header needs a "title:" line');
-  if (meta.order && !Number.isFinite(Number(meta.order))) bad('"order:" must be a number');
-
-  /* tags: free labels, comma separated, each one optionally "group/Label" */
-  const tags = [];
-  const seenTags = new Set();
-  for (const raw of (meta.tags || '').split(',')) {
-    if (!raw.trim()) continue;
-    const tag = parseTag(raw);
-    if (!tag) { bad(`tag "${raw.trim()}" has no letters or digits in it`); continue; }
-    if (tag.group && !TAG_GROUPS[tag.group]) {
-      bad(`tag "${raw.trim()}" uses an unknown group "${tag.group}". Groups: ${Object.keys(TAG_GROUPS).join(', ')}`);
-      continue;
-    }
-    if (tag.label.length > 40) { bad(`tag "${tag.label}" is too long; keep a tag under 40 letters`); continue; }
-    if (seenTags.has(tag.slug)) { bad(`tag "${tag.label}" is listed twice`); continue; }
-    seenTags.add(tag.slug);
-    tags.push(tag);
-  }
-
-  const parts = raw.slice(head[0].length).split(/^[ \t]*<!--\s*section:\s*([A-Za-z0-9_-]+)\s*-->[ \t]*$/m);
-  if (parts[0].trim()) bad('found content before the first "<!-- section: ... -->" line');
-  const sections = {};
-  for (let i = 1; i < parts.length; i += 2) {
-    const key = parts[i], html = parts[i + 1].trim();
-    if (!sectionKeys.includes(key)) { bad(`unknown section "${key}". Use one of: ${sectionKeys.join(', ')}`); continue; }
-    if (key in sections) { bad(`section "${key}" appears twice`); continue; }
-    if (/<script\b/i.test(html)) { bad(`section "${key}" has a <script> tag, which is not allowed`); continue; }
-    if (html) sections[key] = html;
-  }
-  if (!Object.keys(sections).length) bad('has no sections');
-
-  return {
-    id,
-    title: meta.title || id,
-    summary: meta.summary || '',
-    category: meta.category || '',
-    order: meta.order ? Number(meta.order) : 999,
-    prerequisites: (meta.related || '').split(',').map(s => s.trim()).filter(Boolean),
-    tags,
-    sections,
-  };
+  const at = `${path.basename(path.dirname(file))}/${path.basename(file)}`;
+  const read = readTopicText(id, fs.readFileSync(file, 'utf8'), sectionKeys);
+  for (const m of read.problems) problems.push(`${at}: ${m}`);
+  return read.topic;
 }
 
 export function build() {
@@ -334,114 +216,14 @@ export function build() {
     }
   }
 
+  /* every rule a machine can check, from src/validate.mjs */
+  const knownIds = new Set(topics.map(t => t.id));
   for (const t of topics) {
-    const file = `${t.track.id}/${t.id}.html`;
-    const missing = t.track.sections.map(s => s[0]).filter(k => !t.sections[k]);
-    if (missing.length) notes.push(`${file}: missing sections: ${missing.join(', ')}`);
-    for (const r of t.prerequisites) if (!byId.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
-    if (!t.summary) notes.push(`${file}: header has no "summary:" line`);
-    if (!t.category) notes.push(`${file}: header has no "category:" line`);
-    if (!t.tags.length) notes.push(`${file}: header has no "tags:" line, so this topic cannot be found on the tags page`);
-
-    /* style checks from TOPIC_STYLE.md (code blocks are skipped) */
-    const ids = {};
-    const formal = {};
-    for (const html of Object.values(t.sections)) {
-      const prose = html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-        .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' ');
-      for (const m of prose.matchAll(FORMAL_WORDS)) formal[m[0].toLowerCase()] = (formal[m[0].toLowerCase()] || 0) + 1;
-    }
-    if (Object.keys(formal).length) {
-      notes.push(`${file}: formal words found, use plain ones (see "Writing style" in TOPIC_STYLE.md): ${Object.entries(formal).map(([w, n]) => `${w} ×${n}`).join(', ')}`);
-    }
-
-    /* Hindi left over from when the site was written in Hinglish. The header
-       summary and the comments inside code blocks are read too, so they are
-       checked with the prose. */
-    const hindi = {};
-    const countHindi = text => {
-      for (const m of String(text).matchAll(HINDI_WORDS)) {
-        hindi[m[0].toLowerCase()] = (hindi[m[0].toLowerCase()] || 0) + 1;
-      }
-    };
-    countHindi(t.summary);
-    for (const html of Object.values(t.sections)) {
-      countHindi(html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
-        .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' '));
-      for (const blk of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/gi)) {
-        for (const line of blk[1].split('\n')) {
-          const c = /(?:\/\/|--|#)\s*(.*)$/.exec(line);
-          if (c) countHindi(c[1]);
-        }
-      }
-      /* diagram captions and labels are prose too */
-      for (const svg of html.matchAll(/<svg[\s\S]*?<\/svg>/gi)) {
-        for (const txt of svg[0].matchAll(/<text[^>]*>([\s\S]*?)<\/text>/gi)) countHindi(txt[1]);
-        for (const al of svg[0].matchAll(/aria-label="([^"]*)"/gi)) countHindi(al[1]);
-      }
-    }
-    if (Object.keys(hindi).length) {
-      const top = Object.entries(hindi).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      notes.push(`${file}: Hindi found; topics are written in English (see "Language: plain English" in TOPIC_STYLE.md): ${top.map(([w, n]) => `${w} ×${n}`).join(', ')}`);
-    }
-
-    /* length and visuals: keep topics readable in one sitting (TOPIC_STYLE.md part 7) */
-    const all = Object.values(t.sections).join(' ');
-    const topicWords = plain(oneLang(noSvg(all))).split(/\s+/).filter(Boolean).length;
-    const budget = budgetFor(file.split('/')[0]);
-    if (topicWords > budget.max) {
-      notes.push(`${file}: ${topicWords} words, about a ${Math.round(topicWords / 200)} minute read. The target is ${budget.target}, which is a suggestion, not a limit. Nothing to fix if the subject earns it`);
-    }
-    const long = [];
-    const diagrams = (all.match(/class="diagram"/g) || []).length;
-    if (diagrams < MIN_DIAGRAMS) {
-      notes.push(`${file}: ${diagrams === 0 ? 'no diagrams' : 'only 1 diagram'}. A topic needs at least ${MIN_DIAGRAMS}; turn the longest explanation into one (TOPIC_STYLE.md part 7)`);
-    }
-
-    for (const [key, html] of Object.entries(t.sections)) {
-      const at = `${file}, section "${key}"`;
-      const secWords = plain(noSvg(html).replace(/<pre[\s\S]*?<\/pre>/gi, ' '))
-        .split(/\s+/).filter(Boolean).length;
-      const secMax = budget.sections[key] || MAX_SECTION_WORDS;
-      if (secWords > secMax) long.push(`${key} ${secWords}`);
-      if ((html.match(/<p>/g) || []).length >= 4 && !/<(ul|ol|table|pre|svg|h4)\b/i.test(html)) {
-        notes.push(`${at}: four or more paragraphs with no list, table, diagram or code. Break it up or draw it (TOPIC_STYLE.md part 7)`);
-      }
-      const h = html.replace(/<pre[\s\S]*?<\/pre>/gi, '');
-      if (/<h[1-3]\b/i.test(h)) notes.push(`${at}: use <h4> for sub-headings, not h1, h2 or h3`);
-      if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(h)) notes.push(`${at}: inline event handlers (onclick and similar) are not allowed`);
-      if (/<(img|iframe|object|embed)\b/i.test(h)) notes.push(`${at}: images and embeds are not allowed; draw diagrams as SVG`);
-      if (/(fill|stroke|color)\s*[=:]\s*["']?\s*(#[0-9a-f]{3,8}\b|rgb|hsl)/i.test(h)) notes.push(`${at}: hard-coded colour found; use the diagram classes so dark mode works`);
-      if ((h.match(/<table\b/gi) || []).length > (h.match(/class="table-wrap"/g) || []).length) notes.push(`${at}: wrap every <table> in <div class="table-wrap">`);
-      /* a tabbed code block: one <div class="code-tabs"> holding one <pre data-lang="..."> per language */
-      for (const grp of html.matchAll(/<div class="code-tabs">([\s\S]*?)<\/div>/gi)) {
-        const langs = [...grp[1].matchAll(/<pre\s[^>]*data-lang="([^"]*)"/gi)].map(m => m[1]);
-        const pres = (grp[1].match(/<pre\b/gi) || []).length;
-        if (pres < 2) notes.push(`${at}: a <div class="code-tabs"> needs at least two <pre> blocks, one per language`);
-        if (langs.length < pres) notes.push(`${at}: every <pre> inside <div class="code-tabs"> needs a data-lang, like data-lang="Java"`);
-        const seen = new Set();
-        for (const l of langs) {
-          if (seen.has(l)) notes.push(`${at}: data-lang="${l}" is used twice in one <div class="code-tabs">`);
-          seen.add(l);
-        }
-      }
-      /* a data-lang <pre> outside a group would render as a stray tab-less block */
-      const loose = html.replace(/<div class="code-tabs">[\s\S]*?<\/div>\s*<\/div>|<div class="code-tabs">[\s\S]*?<\/div>/gi, ' ');
-      if (/<pre\s[^>]*data-lang=/i.test(loose)) notes.push(`${at}: a <pre data-lang="..."> must sit inside a <div class="code-tabs">`);
-      if ((h.match(/<svg\b/gi) || []).length > (h.match(/class="diagram"/g) || []).length) notes.push(`${at}: wrap every <svg> in <div class="diagram">`);
-      if (/<svg\b(?![^>]*aria-label)/i.test(h)) notes.push(`${at}: the <svg> needs role="img" and an aria-label`);
-      for (const m of h.matchAll(/<[a-z][^>]*\sid="([^"]+)"/gi)) (ids[m[1]] ||= []).push(key);
-    }
-    if (long.length) {
-      notes.push(`${file}: long sections (${long.join(', ')}). Sections usually sit near 150 words. A suggestion, not a limit`);
-    }
-    for (const [id, where] of Object.entries(ids)) {
-      if (where.length > 1) notes.push(`${file}: id "${id}" is used ${where.length} times (sections: ${[...new Set(where)].join(', ')}); ids must be unique in a topic`);
-    }
-    if (t.sections.revision && /<(h4|details|ol|table)\b/i.test(t.sections.revision)) {
-      notes.push(`${file}: revision must be only one summary list (see "The revision section" in TOPIC_STYLE.md)`);
-    }
+    const found = checkTopic(t, { file: `${t.track.id}/${t.id}.html`, knownIds });
+    problems.push(...found.problems);
+    notes.push(...found.notes);
   }
+
   for (const tr of tracks) {
     const byOrder = {};
     for (const t of tr.topics) (byOrder[t.order] ||= []).push(t.id);
@@ -502,7 +284,47 @@ export function build() {
   fs.writeFileSync(path.join(SITE, 'assets', 'styles.css'), css);
   fs.writeFileSync(path.join(SITE, 'assets', 'app.js'), js);
   fs.writeFileSync(path.join(SITE, 'assets', 'search-index.js'), indexJs);
-  const v = crypto.createHash('sha1').update(css + js + indexJs).digest('hex').slice(0, 8);
+
+  /* ---- the "Add a topic" page's own assets ----
+     The page builds a ChatGPT prompt out of the real rule files and checks
+     the reply with the very module this build uses, so neither can drift
+     from what the build actually accepts. */
+  const styleDoc = fs.readFileSync(path.join(ROOT, 'TOPIC_STYLE.md'), 'utf8');
+  const addData = {
+    repo: hub.repo || '',
+    branch: hub.branch || 'main',
+    style: styleDoc,
+    ids: topics.map(t => t.id).sort(),
+    idTrack: Object.fromEntries(topics.map(t => [t.id, t.track.id])),
+    tags: tagList.map(x => ({ slug: x.slug, label: x.label, group: x.group })),
+    tagsByGroup: Object.fromEntries(tagGroups.map(g => [g.id, g.tags.map(x => x.label)])),
+    tracks: tracks.map(tr => {
+      const doc = path.join(ROOT, 'formats', tr.id + '.md');
+      /* the shortest topic in the track: a worked example costs the fewest
+         characters in a prompt someone has to paste by hand */
+      const sample = tr.topics
+        .map(t => ({ id: t.id, file: path.join(topicsDir, tr.id, t.id + '.html') }))
+        .map(x => ({ ...x, text: fs.readFileSync(x.file, 'utf8') }))
+        .sort((a, b) => a.text.length - b.text.length)[0];
+      return {
+        id: tr.id,
+        title: tr.title,
+        description: tr.description || '',
+        sections: tr.sections,
+        format: fs.existsSync(doc) ? fs.readFileSync(doc, 'utf8') : '',
+        orders: tr.topics.map(t => ({ id: t.id, order: t.order })).sort((a, b) => a.order - b.order),
+        example: sample ? { id: sample.id, text: sample.text } : null,
+      };
+    }),
+  };
+  const addJs = fs.readFileSync(path.join(SRC, 'add.js'), 'utf8');
+  const validateJs = fs.readFileSync(path.join(SRC, 'validate.mjs'), 'utf8');
+  const v = crypto.createHash('sha1').update(css + js + indexJs + addJs + validateJs).digest('hex').slice(0, 8);
+  fs.writeFileSync(path.join(SITE, 'assets', 'add-data.js'), 'window.ADD_DATA = ' + JSON.stringify(addData) + ';\n');
+  /* add.js imports validate.js itself, so the version has to go on that
+     import too or a reader could keep an old copy of the checks */
+  fs.writeFileSync(path.join(SITE, 'assets', 'add.js'), addJs.replace("'./validate.js'", `'./validate.js?v=${v}'`));
+  fs.writeFileSync(path.join(SITE, 'assets', 'validate.js'), validateJs);
   const updated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const footer = `<p class="sync">Your progress is saved in this browser only. Last updated on ${esc(updated)}.</p>`;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -669,6 +491,87 @@ ${tagList.length ? `
     root: '', title: `Browse by tag · ${hubTitle}`,
     description: 'Every topic on the hub, grouped by the companies, tools and themes it touches.',
     bodyAttrs: 'data-page="tags"', body: tagsBody, scripts: ['search-index.js', 'app.js'], v,
+  }));
+
+  /* ---- "Add a topic" page ----
+         A way to add a topic without this repo on your machine: copy a prompt
+         that carries the real rules, paste ChatGPT's reply back, and commit it
+         straight to GitHub. The push is the deploy, as always. The page is not
+         in the top bar on purpose: a reader has no use for it. */
+  const addBody = `${topbar('', hubTitle)}
+<main class="wrap add-page">
+  <header class="home-head">
+    <p class="eyebrow">For the author, not the reader</p>
+    <h1>Add a topic from anywhere</h1>
+    <p>Copy the prompt, give it to ChatGPT with your subject, paste the answer back here. This page runs the same checks the build runs, then commits the file to GitHub. The push is the deploy, so the topic is live about a minute later.</p>
+  </header>
+
+  <section class="add-step">
+    <h2><span class="add-num">1</span> Copy the prompt</h2>
+    <div class="add-row">
+      <label class="add-field">
+        <span>Track</span>
+        <select id="track"></select>
+      </label>
+      <label class="add-field wide">
+        <span>What is the topic about?</span>
+        <input id="subject" type="text" placeholder="rate limiting, with the token bucket algorithm" autocomplete="off">
+      </label>
+    </div>
+    <p class="add-note" id="trackNote"></p>
+    <label class="add-check"><input type="checkbox" id="withExample" checked> Send a real topic from this track as an example</label>
+    <p class="add-note" id="exampleNote"></p>
+    <div class="add-actions">
+      <button class="add-btn primary" id="copyPrompt" type="button">Copy the prompt</button>
+      <a class="add-btn" href="https://chatgpt.com/" rel="noopener" target="_blank">Open ChatGPT</a>
+      <button class="add-btn quiet" id="showPrompt" type="button" aria-expanded="false">Show the prompt</button>
+      <span class="add-dim" id="promptSize"></span>
+    </div>
+    <pre class="add-peek" id="promptPeek" hidden></pre>
+    <p class="add-note">The prompt carries <code>TOPIC_STYLE.md</code>, this track&rsquo;s format file, every tag already in use and every file name already taken. It is rebuilt on every deploy, so it cannot fall behind the rules.</p>
+  </section>
+
+  <section class="add-step">
+    <h2><span class="add-num">2</span> Paste the answer</h2>
+    <label class="add-field wide">
+      <span>The whole file ChatGPT gave you</span>
+      <textarea id="paste" rows="12" spellcheck="false" placeholder="&lt;!--&#10;title: ...&#10;--&gt;&#10;&#10;&lt;!-- section: what --&gt;&#10;..."></textarea>
+    </label>
+    <label class="add-field">
+      <span>File name</span>
+      <input id="fileName" type="text" placeholder="rate-limiting" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="add-note">Small letters, digits and dashes. It becomes the address: <code>/topics/&lt;file name&gt;.html</code>. Filled in from the title if you leave it empty.</p>
+    <div class="add-results" id="results"></div>
+  </section>
+
+  <section class="add-step">
+    <h2><span class="add-num">3</span> Publish</h2>
+    <label class="add-field wide">
+      <span>GitHub token</span>
+      <input id="token" type="password" placeholder="github_pat_..." autocomplete="off" spellcheck="false">
+    </label>
+    <p class="add-note">A <a href="https://github.com/settings/personal-access-tokens/new" rel="noopener" target="_blank">fine-grained token</a> for <code>${esc(hub.repo || 'this repo')}</code> alone, with <strong>Contents: Read and write</strong> and nothing else. It is sent to GitHub and nowhere else, and this page has no server to send it to. Anyone holding it can change this site, so give it an expiry date.</p>
+    <label class="add-check"><input type="checkbox" id="remember"> Keep it in this browser</label>
+    <div class="add-actions">
+      <button class="add-btn primary" id="publish" type="button" disabled>Commit and deploy</button>
+      <button class="add-btn quiet" id="forget" type="button">Forget the token</button>
+      <span class="add-dim" id="whyNot"></span>
+    </div>
+    <div class="add-result" id="publishResult"></div>
+    <p class="add-note">A file that breaks the format fails the Vercel build, and the site that is already up stays up. So the worst a bad paste can do is nothing.</p>
+  </section>
+  ${footer}
+</main>
+<script src="assets/add-data.js?v=${v}"></script>
+<script type="module" src="assets/add.js?v=${v}"></script>`;
+
+  fs.writeFileSync(path.join(SITE, 'add.html'), page({
+    root: '', title: `Add a topic · ${hubTitle}`,
+    description: 'Write a topic with ChatGPT and publish it straight to the site.',
+    bodyAttrs: 'data-page="add"', body: addBody, scripts: [], v,
+    /* a tool, not something anyone should land on from a search */
+    head: '<meta name="robots" content="noindex, nofollow">',
   }));
 
   /* ---- revise pages: one per track, every topic boiled down to its

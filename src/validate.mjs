@@ -1,0 +1,323 @@
+/* The topic rules, in one place.
+
+   Both the build and the "Add a topic" page in the browser run these, so a
+   paste that passes in the browser is a paste the build will accept. Nothing
+   in here touches the file system or the DOM, on purpose: scripts/build.mjs
+   imports it directly, and the build also copies it to site/assets/ so the
+   add page can import it as a module.
+
+   The rules themselves live in TOPIC_STYLE.md and formats/<track>.md. This
+   file only checks the ones a machine can check. */
+
+/* ---- tags ----
+   A tag is a free label that cuts across tracks: a company, a tool, a theme.
+   Written in a topic header as "tags: company/Netflix, tech/Kafka, Caching".
+   The part before the "/" is the group it shows under on the tags page; with
+   no group a tag lands under General. The slug comes from the label alone, so
+   "company/Netflix" and a plain "Netflix" are the same tag. */
+export const TAG_GROUPS = {
+  company: 'Companies',
+  tech: 'Tech and tools',
+  concept: 'Concepts',
+  role: 'Roles and interviews',
+  scale: 'Scale and numbers',
+};
+
+export const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+export function parseTag(raw) {
+  const text = String(raw).trim();
+  if (!text) return null;
+  const i = text.indexOf('/');
+  const group = i > 0 ? slugify(text.slice(0, i)) : '';
+  const label = (i >= 0 ? text.slice(i + 1) : text).trim().replace(/\s+/g, ' ');
+  const id = slugify(label);
+  if (!label || !id) return null;
+  return { group, label, slug: id };
+}
+
+/* ---- turning HTML back into words ---- */
+export const noSvg = html => String(html).replace(/<svg[\s\S]*?<\/svg>/gi, ' ');
+
+/* A tabbed code block ships the same solution in two languages, but a reader
+   only ever sees one tab. Counting both would inflate the reading time by a
+   whole extra copy of the code, so keep the first <pre> of each group. */
+export const oneLang = html => String(html).replace(
+  /<div class="code-tabs">([\s\S]*?)<\/div>/gi,
+  (whole, inner) => {
+    const first = inner.match(/<pre[\s\S]*?<\/pre>/i);
+    return first ? first[0] : ' ';
+  });
+
+export const plain = html => String(html)
+  .replace(/<\/?(strong|em|code|b|i|span|sup|sub)\b[^>]*>/gi, '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'").replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+  .replace(/\s+/g, ' ').trim();
+
+/* ---- length and visual budget (TOPIC_STYLE.md part 7) ---- */
+export const MAX_SECTION_WORDS = 400;  // prose only; code and diagram text don't count
+export const MIN_DIAGRAMS = 2;
+
+/* Aim for about 2,500 words: a 12 to 13 minute read. The number is a
+   suggestion and nothing more. It never fails a build and never has to be
+   satisfied: a subject that needs more room takes it, and writing is never
+   trimmed to land under a count. The note below is information, not an
+   instruction, and only fires far enough past the target to be worth a glance.
+   system-design's deepDives holds 2-4 sub-dives, so it gets more room again. */
+export const BUDGET = {
+  'system-design': { target: 'about 2,500', max: 3600, sections: { deepDives: 650 } },
+  /* These two tracks answer a cluster of interview questions in one topic
+     ("Future vs CompletableFuture" is four questions; "Binary Search on
+     Answer" is six problems). Squeezing that into 2,500 words makes it
+     unclear, which defeats the point, so they get more room. */
+  'languages': { target: 'about 3,500', max: 5200, sections: {} },
+  'dsa': { target: 'about 3,000', max: 5000, sections: { walkthrough: 600, code: 700 } },
+  /* security's interview section carries three sub-parts (questions,
+     follow-ups, where it fits), so it needs more than one section's room. */
+  'security': { target: 'about 2,800', max: 4000, sections: { interview: 560 } },
+  /* core-concepts' interview section also carries three sub-parts. */
+  'core-concepts': { target: 'about 2,500', max: 3600, sections: { interview: 560 } },
+};
+export const DEFAULT_BUDGET = { target: 'about 2,500', max: 3600, sections: {} };
+export const budgetFor = track => BUDGET[track] || DEFAULT_BUDGET;
+
+/* ---- word lists ---- */
+export const FORMAL_WORDS = /\b(utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|ing)|facilitat\w+|subsequently|consequently|furthermore|moreover|thus|hence|therefore|whereas|aforementioned|in order to|prior to|with respect to|numerous|commenc\w+|thereby|wherein|plethora|myriad|paradigm|seamless(?:ly)?|delv(?:e|es|ed|ing)|pivotal|paramount|compris\w+|ascertain\w*|elucidat\w+|necessitat\w+|pertaining|albeit|whilst|nonetheless|nevertheless|approximately|sufficient(?:ly)?|obtain(?:s|ed|ing)?|mitigat\w+|additionally|regarding|endeavou?r\w*)\b/gi;
+
+/* Topics are written in English. These are Hindi words in Roman script that
+   are not also English words, so one of them in a topic means a sentence
+   slipped back into Hinglish. The site was written that way for a while and
+   has been moved back; see "Language: plain English" in TOPIC_STYLE.md. */
+export const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|likho|likhna|banao|dekho|socho|chalo|lagao|rakho|daalo|samjho|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit|naya|nayi|naye|hata|hatao|hataya|peeche|aage|phenk|phenka|bahar|baar|chaar|teen|nichod|pehla|pehli|ginta|chalta|chalti|badal|badla|pakad|puraana|purana)\b/gi;
+
+/* ---- read one topic file ----
+   A header comment with "key: value" lines, then sections split by
+   <!-- section: key --> marker lines. Returns the topic and the problems
+   found while reading it; a problem means the build would stop. */
+export function parseTopic(id, raw, sectionKeys) {
+  const problems = [];
+  const bad = msg => problems.push(msg);
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) bad('file name must use only small letters, digits and dashes');
+
+  const text = String(raw).replace(/\r\n/g, '\n');
+  const head = text.match(/^\s*<!--([\s\S]*?)-->/);
+  if (!head) {
+    bad('must start with a <!-- ... --> header holding title, summary, category, order, related');
+    return { topic: null, problems };
+  }
+
+  const meta = {};
+  for (const line of head[1].split('\n')) {
+    const i = line.indexOf(':');
+    if (i > 0) meta[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
+  }
+  if (!meta.title) bad('header needs a "title:" line');
+  if (meta.order && !Number.isFinite(Number(meta.order))) bad('"order:" must be a number');
+
+  const tags = [];
+  const seenTags = new Set();
+  for (const one of (meta.tags || '').split(',')) {
+    if (!one.trim()) continue;
+    const tag = parseTag(one);
+    if (!tag) { bad(`tag "${one.trim()}" has no letters or digits in it`); continue; }
+    if (tag.group && !TAG_GROUPS[tag.group]) {
+      bad(`tag "${one.trim()}" uses an unknown group "${tag.group}". Groups: ${Object.keys(TAG_GROUPS).join(', ')}`);
+      continue;
+    }
+    if (tag.label.length > 40) { bad(`tag "${tag.label}" is too long; keep a tag under 40 letters`); continue; }
+    if (seenTags.has(tag.slug)) { bad(`tag "${tag.label}" is listed twice`); continue; }
+    seenTags.add(tag.slug);
+    tags.push(tag);
+  }
+
+  const parts = text.slice(head[0].length).split(/^[ \t]*<!--\s*section:\s*([A-Za-z0-9_-]+)\s*-->[ \t]*$/m);
+  if (parts[0].trim()) bad('found content before the first "<!-- section: ... -->" line');
+  const sections = {};
+  for (let i = 1; i < parts.length; i += 2) {
+    const key = parts[i], html = parts[i + 1].trim();
+    if (!sectionKeys.includes(key)) { bad(`unknown section "${key}". Use one of: ${sectionKeys.join(', ')}`); continue; }
+    if (key in sections) { bad(`section "${key}" appears twice`); continue; }
+    if (/<script\b/i.test(html)) { bad(`section "${key}" has a <script> tag, which is not allowed`); continue; }
+    if (html) sections[key] = html;
+  }
+  if (!Object.keys(sections).length) bad('has no sections');
+
+  return {
+    topic: {
+      id,
+      title: meta.title || id,
+      summary: meta.summary || '',
+      category: meta.category || '',
+      order: meta.order ? Number(meta.order) : 999,
+      prerequisites: (meta.related || '').split(',').map(s => s.trim()).filter(Boolean),
+      tags,
+      sections,
+    },
+    problems,
+  };
+}
+
+/* ---- the checks one topic has to pass ----
+   t      a topic from parseTopic, with t.track.id and t.track.sections set
+   ctx    { file, knownIds }  knownIds is every topic id on the site, so a
+          "related:" line can be checked without reading the other files.
+   Returns the hard problems (the build stops) and the soft notes (it warns). */
+export function checkTopic(t, ctx) {
+  const problems = [], notes = [];
+  const file = ctx.file;
+  const knownIds = ctx.knownIds || new Set();
+
+  const missing = t.track.sections.map(s => s[0]).filter(k => !t.sections[k]);
+  if (missing.length) notes.push(`${file}: missing sections: ${missing.join(', ')}`);
+  for (const r of t.prerequisites) if (!knownIds.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
+  if (!t.summary) notes.push(`${file}: header has no "summary:" line`);
+  if (!t.category) notes.push(`${file}: header has no "category:" line`);
+  if (!t.tags.length) notes.push(`${file}: header has no "tags:" line, so this topic cannot be found on the tags page`);
+
+  /* style checks from TOPIC_STYLE.md (code blocks are skipped) */
+  const ids = {};
+  const formal = {};
+  for (const html of Object.values(t.sections)) {
+    const prose = html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+      .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' ');
+    for (const m of prose.matchAll(FORMAL_WORDS)) formal[m[0].toLowerCase()] = (formal[m[0].toLowerCase()] || 0) + 1;
+  }
+  if (Object.keys(formal).length) {
+    notes.push(`${file}: formal words found, use plain ones (see "Writing style" in TOPIC_STYLE.md): ${Object.entries(formal).map(([w, n]) => `${w} ×${n}`).join(', ')}`);
+  }
+
+  /* Hindi left over from when the site was written in Hinglish. The header
+     summary and the comments inside code blocks are read too, so they are
+     checked with the prose. */
+  const hindi = {};
+  const countHindi = text => {
+    for (const m of String(text).matchAll(HINDI_WORDS)) {
+      hindi[m[0].toLowerCase()] = (hindi[m[0].toLowerCase()] || 0) + 1;
+    }
+  };
+  countHindi(t.summary);
+  for (const html of Object.values(t.sections)) {
+    countHindi(html.replace(/<pre[\s\S]*?<\/pre>/gi, ' ').replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+      .replace(/<code>[\s\S]*?<\/code>/gi, ' ').replace(/<[^>]+>/g, ' '));
+    for (const blk of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code><\/pre>/gi)) {
+      for (const line of blk[1].split('\n')) {
+        const c = /(?:\/\/|--|#)\s*(.*)$/.exec(line);
+        if (c) countHindi(c[1]);
+      }
+    }
+    /* diagram captions and labels are prose too */
+    for (const svg of html.matchAll(/<svg[\s\S]*?<\/svg>/gi)) {
+      for (const txt of svg[0].matchAll(/<text[^>]*>([\s\S]*?)<\/text>/gi)) countHindi(txt[1]);
+      for (const al of svg[0].matchAll(/aria-label="([^"]*)"/gi)) countHindi(al[1]);
+    }
+  }
+  if (Object.keys(hindi).length) {
+    const top = Object.entries(hindi).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    notes.push(`${file}: Hindi found; topics are written in English (see "Language: plain English" in TOPIC_STYLE.md): ${top.map(([w, n]) => `${w} ×${n}`).join(', ')}`);
+  }
+
+  /* length and visuals: keep topics readable in one sitting (TOPIC_STYLE.md part 7) */
+  const all = Object.values(t.sections).join(' ');
+  const topicWords = plain(oneLang(noSvg(all))).split(/\s+/).filter(Boolean).length;
+  const budget = budgetFor(t.track.id);
+  if (topicWords > budget.max) {
+    notes.push(`${file}: ${topicWords} words, about a ${Math.round(topicWords / 200)} minute read. The target is ${budget.target}, which is a suggestion, not a limit. Nothing to fix if the subject earns it`);
+  }
+  const long = [];
+  const diagrams = (all.match(/class="diagram"/g) || []).length;
+  if (diagrams < MIN_DIAGRAMS) {
+    notes.push(`${file}: ${diagrams === 0 ? 'no diagrams' : 'only 1 diagram'}. A topic needs at least ${MIN_DIAGRAMS}; turn the longest explanation into one (TOPIC_STYLE.md part 7)`);
+  }
+
+  for (const [key, html] of Object.entries(t.sections)) {
+    const at = `${file}, section "${key}"`;
+    const secWords = plain(noSvg(html).replace(/<pre[\s\S]*?<\/pre>/gi, ' '))
+      .split(/\s+/).filter(Boolean).length;
+    const secMax = budget.sections[key] || MAX_SECTION_WORDS;
+    if (secWords > secMax) long.push(`${key} ${secWords}`);
+    if ((html.match(/<p>/g) || []).length >= 4 && !/<(ul|ol|table|pre|svg|h4)\b/i.test(html)) {
+      notes.push(`${at}: four or more paragraphs with no list, table, diagram or code. Break it up or draw it (TOPIC_STYLE.md part 7)`);
+    }
+    const h = html.replace(/<pre[\s\S]*?<\/pre>/gi, '');
+    if (/<h[1-3]\b/i.test(h)) notes.push(`${at}: use <h4> for sub-headings, not h1, h2 or h3`);
+    if (/<[a-z][^>]*\son[a-z]+\s*=/i.test(h)) notes.push(`${at}: inline event handlers (onclick and similar) are not allowed`);
+    if (/<(img|iframe|object|embed)\b/i.test(h)) notes.push(`${at}: images and embeds are not allowed; draw diagrams as SVG`);
+    if (/(fill|stroke|color)\s*[=:]\s*["']?\s*(#[0-9a-f]{3,8}\b|rgb|hsl)/i.test(h)) notes.push(`${at}: hard-coded colour found; use the diagram classes so dark mode works`);
+    if ((h.match(/<table\b/gi) || []).length > (h.match(/class="table-wrap"/g) || []).length) notes.push(`${at}: wrap every <table> in <div class="table-wrap">`);
+    /* a tabbed code block: one <div class="code-tabs"> holding one <pre data-lang="..."> per language */
+    for (const grp of html.matchAll(/<div class="code-tabs">([\s\S]*?)<\/div>/gi)) {
+      const langs = [...grp[1].matchAll(/<pre\s[^>]*data-lang="([^"]*)"/gi)].map(m => m[1]);
+      const pres = (grp[1].match(/<pre\b/gi) || []).length;
+      if (pres < 2) notes.push(`${at}: a <div class="code-tabs"> needs at least two <pre> blocks, one per language`);
+      if (langs.length < pres) notes.push(`${at}: every <pre> inside <div class="code-tabs"> needs a data-lang, like data-lang="Java"`);
+      const seen = new Set();
+      for (const l of langs) {
+        if (seen.has(l)) notes.push(`${at}: data-lang="${l}" is used twice in one <div class="code-tabs">`);
+        seen.add(l);
+      }
+    }
+    /* a data-lang <pre> outside a group would render as a stray tab-less block */
+    const loose = html.replace(/<div class="code-tabs">[\s\S]*?<\/div>\s*<\/div>|<div class="code-tabs">[\s\S]*?<\/div>/gi, ' ');
+    if (/<pre\s[^>]*data-lang=/i.test(loose)) notes.push(`${at}: a <pre data-lang="..."> must sit inside a <div class="code-tabs">`);
+    if ((h.match(/<svg\b/gi) || []).length > (h.match(/class="diagram"/g) || []).length) notes.push(`${at}: wrap every <svg> in <div class="diagram">`);
+    if (/<svg\b(?![^>]*aria-label)/i.test(h)) notes.push(`${at}: the <svg> needs role="img" and an aria-label`);
+    for (const m of h.matchAll(/<[a-z][^>]*\sid="([^"]+)"/gi)) (ids[m[1]] ||= []).push(key);
+  }
+  if (long.length) {
+    notes.push(`${file}: long sections (${long.join(', ')}). Sections usually sit near 150 words. A suggestion, not a limit`);
+  }
+  for (const [id, where] of Object.entries(ids)) {
+    if (where.length > 1) notes.push(`${file}: id "${id}" is used ${where.length} times (sections: ${[...new Set(where)].join(', ')}); ids must be unique in a topic`);
+  }
+  if (t.sections.revision && /<(h4|details|ol|table)\b/i.test(t.sections.revision)) {
+    notes.push(`${file}: revision must be only one summary list (see "The revision section" in TOPIC_STYLE.md)`);
+  }
+
+  return { problems, notes };
+}
+
+/* ---- everything at once, for the add page ----
+   Reads the pasted file, then runs the same checks the build runs. The extra
+   checks here are the ones the build gets for free by reading every file:
+   an id that is already taken, an order another topic in the track uses, and
+   a tag spelt differently somewhere else. */
+export function checkPaste(raw, ctx) {
+  const sectionKeys = ctx.track.sections.map(s => s[0]);
+  const id = String(ctx.id || '').trim();
+  const out = { problems: [], notes: [], topic: null, words: 0, minutes: 0, diagrams: 0 };
+
+  if (!id) { out.problems.push('give the topic a file name, for example rate-limiting'); return out; }
+
+  const read = parseTopic(id, raw, sectionKeys);
+  out.problems.push(...read.problems.map(p => `${id}.html: ${p}`));
+  if (!read.topic) return out;
+
+  const t = read.topic;
+  t.track = ctx.track;
+  out.topic = t;
+
+  const where = ctx.idTrack && ctx.idTrack[id];
+  if (where) out.problems.push(`${id}.html already exists in ${where}/. A topic file name must be unique across all tracks`);
+
+  const run = checkTopic(t, { file: `${ctx.track.id}/${id}.html`, knownIds: new Set(ctx.knownIds || []) });
+  out.problems.push(...run.problems);
+  out.notes.push(...run.notes);
+
+  const clash = (ctx.orders || []).find(o => Number(o.order) === Number(t.order));
+  if (clash) out.notes.push(`order ${t.order} is already used by ${clash.id} in this track; give each topic its own number`);
+
+  for (const tag of t.tags) {
+    const known = (ctx.tags || []).find(x => x.slug === tag.slug);
+    if (!known) continue;
+    if (known.label !== tag.label) out.notes.push(`tag "${tag.label}" is spelt "${known.label}" elsewhere on the site; use one spelling`);
+    else if (known.group !== tag.group) out.notes.push(`tag "${tag.label}" is in group "${known.group || 'general'}" elsewhere; use one group`);
+  }
+
+  const all = Object.values(t.sections).join(' ');
+  out.words = plain(oneLang(noSvg(all))).split(/\s+/).filter(Boolean).length;
+  out.minutes = Math.max(1, Math.round(out.words / 200));
+  out.diagrams = (all.match(/class="diagram"/g) || []).length;
+  return out;
+}

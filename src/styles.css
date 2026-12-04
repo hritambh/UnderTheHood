@@ -476,3 +476,55 @@ tr.speaking td{background:var(--accent-soft)}
 /* ---------- Discuss in ChatGPT ---------- */
 .ask-btn{display:grid;place-items:center;text-decoration:none}
 .ask-btn:hover{color:var(--accent)}
+
+/* ---------- Add a topic (/add.html) ----------
+   The author's page, not the reader's: write with ChatGPT, check, commit. */
+.add-page{max-width:860px}
+.add-step{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:0 0 18px}
+.add-step h2{font-family:var(--serif);font-size:1.25rem;font-weight:600;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.add-num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:99px;background:var(--accent);color:var(--surface);font-family:var(--sans);font-size:.95rem;font-weight:600;flex:none}
+.add-row{display:flex;gap:14px;flex-wrap:wrap}
+.add-field{display:flex;flex-direction:column;gap:5px;margin:0 0 12px;flex:0 1 220px}
+.add-field.wide{flex:1 1 320px}
+.add-field>span{font-size:.86rem;color:var(--muted);font-weight:500}
+.add-field input,.add-field select,.add-field textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.add-field textarea{font-family:var(--mono);font-size:.85rem;line-height:1.5;resize:vertical;min-height:150px}
+.add-field input:focus,.add-field select:focus,.add-field textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.add-note{font-size:.88rem;color:var(--muted);margin:0 0 12px}
+.add-note code{font-family:var(--mono);font-size:.9em;background:var(--code-bg);border-radius:4px;padding:1px 5px}
+.add-check{display:flex;align-items:center;gap:8px;font-size:.92rem;margin:0 0 6px;cursor:pointer}
+.add-check input{width:16px;height:16px;accent-color:var(--accent)}
+.add-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0 6px}
+.add-btn{padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-weight:500;text-decoration:none;display:inline-block}
+.add-btn:hover{border-color:var(--muted)}
+.add-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.add-btn.primary:hover{filter:brightness(1.08)}
+.add-btn.primary:disabled{background:var(--line);border-color:var(--line);color:var(--not);cursor:not-allowed;filter:none}
+.add-btn.quiet{background:transparent;border-color:transparent;color:var(--accent);padding-left:4px;padding-right:4px}
+.add-dim{font-size:.86rem;color:var(--muted)}
+.add-peek{max-height:340px;overflow:auto;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px;font-family:var(--mono);font-size:.78rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:0 0 14px}
+
+.add-results{margin-top:6px}
+.add-idle{font-size:.9rem;color:var(--muted);margin:0}
+.add-stats{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.add-pill{font-size:.82rem;padding:4px 11px;border-radius:99px;background:var(--code-bg);color:var(--muted);font-variant-numeric:tabular-nums}
+.add-pill.warn{background:var(--prog-soft);color:var(--prog)}
+.add-results h3{font-size:.95rem;font-weight:600;margin:0 0 8px;font-family:var(--sans)}
+.add-good{color:var(--done)}
+.add-bad{color:#B3261E}
+:root[data-theme="dark"] .add-bad{color:#FF9A91}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .add-bad{color:#FF9A91}}
+.add-warn{color:var(--prog)}
+.add-list{margin:0 0 16px;padding-left:20px;font-size:.9rem;line-height:1.55}
+.add-list li{margin-bottom:5px}
+.add-list.bad li{color:var(--ink)}
+.add-list.warn li{color:var(--muted)}
+.add-hint{font-size:.9rem;background:var(--prog-soft);color:var(--ink);border-radius:8px;padding:10px 14px;margin:0 0 12px}
+.add-result{font-size:.92rem;margin:10px 0 14px;padding:0}
+.add-result.good{background:var(--done-soft);border-radius:8px;padding:11px 14px}
+.add-result.bad{background:var(--prog-soft);border-radius:8px;padding:11px 14px}
+.add-result.warn{background:var(--prog-soft);border-radius:8px;padding:11px 14px}
+@media (max-width:620px){
+  .add-step{padding:16px 15px}
+  .add-field{flex:1 1 100%}
+}
