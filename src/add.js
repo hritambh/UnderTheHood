@@ -14,7 +14,8 @@
 /* Served as .js, not .mjs: some static servers send .mjs as a download and
    the browser then refuses to run it. The <script> tag's type="module" is
    what makes it a module, not the extension. */
-import { checkPaste, slugify, TAG_GROUPS } from './validate.js';
+import { checkPaste, slugify } from './validate.js';
+import { promptFull, chatBrief } from './prompt.js';
 
 var D = window.ADD_DATA || {};
 var LS_KEY = 'sd-hub-publish-key';
@@ -30,116 +31,42 @@ var trackById = {};
 
 /* ---------- step 1: the prompt ---------- */
 
-/* Everything the model has to get right that a machine can check. These are
-   the exact things validate.mjs looks for, said as instructions. */
-var HARD_RULES = [
-  'Escape &lt; &gt; and &amp; inside every code block, or the page breaks.',
-  'Wrap every <table> in <div class="table-wrap">...</div>.',
-  'Wrap every <svg> in <div class="diagram">...</div>, and give the <svg> role="img" and an aria-label that says what it shows.',
-  'Draw at least two diagrams as inline SVG. No <img>, no <iframe>, no embeds.',
-  'Never hard-code a colour (no fill="#123456", no stroke:rgb(...)). Use the diagram classes so dark mode works.',
-  'Sub-headings are <h4>. Never <h1>, <h2> or <h3>.',
-  'No <script> tags and no inline onclick or other on... attributes.',
-  'Every id="..." inside the topic must be unique, including SVG arrow-marker ids. Name them after the topic, like ah-rate-limiting.',
-  'The revision section is one <ul> and nothing else: no headings, no tables, no ordered lists.',
-  'The first section ends with a one-line summary in <p class="note">One-line version: ...</p>.',
-];
+/* The prompt itself is built in src/prompt.mjs, because scripts/build.mjs
+   writes the same text to site/prompts/<track>.txt and the two must not
+   drift. Here we only decide which track and subject go into it. */
 
-function promptFor() {
-  var tr = trackById[$('track').value];
-  var subject = $('subject').value.trim() || '(say what the topic is about here)';
-  var withExample = $('withExample').checked;
-  var out = [];
-
-  out.push('You are writing ONE topic page for a static learning site called UnderTheHood.');
-  out.push('');
-  out.push('SUBJECT: ' + subject);
-  out.push('TRACK: ' + tr.title + '  (the file goes in content/topics/' + tr.id + '/)');
-  out.push('');
-  out.push('## What to reply with');
-  out.push('');
-  out.push('Reply with the file and NOTHING else. No greeting, no explanation, no markdown');
-  out.push('code fences around it. Your whole answer is pasted straight into a .html file.');
-  out.push('');
-  out.push('The file is HTML fragments, not a whole web page. It starts with a comment holding');
-  out.push('the header fields, then each section is introduced by its own marker line:');
-  out.push('');
-  out.push('<!--');
-  out.push('title: ');
-  out.push('summary: ');
-  out.push('category: ');
-  out.push('order: ');
-  out.push('related: ');
-  out.push('tags: ');
-  out.push('-->');
-  out.push('');
-  tr.sections.forEach(function (s) {
-    out.push('<!-- section: ' + s[0] + ' -->');
-    out.push('');
-  });
-  out.push('All ' + tr.sections.length + ' sections must be there, in that order, each with real content under it.');
-  out.push('');
-  out.push('## Rules a machine checks, so get these exactly right');
-  out.push('');
-  HARD_RULES.forEach(function (r, i) { out.push((i + 1) + '. ' + r); });
-  out.push('');
-  out.push('Tags: three to seven, comma separated, each written group/Label. The groups are: ' +
-    Object.keys(TAG_GROUPS).join(', ') + '. A tag with no group lands under General.');
-  out.push('Reuse a tag from the list below before inventing a new one.');
-  out.push('');
-  out.push('related: is a comma separated list of file names of topics that already exist.');
-  out.push('Only use ids from the "already taken" list below, or leave it empty.');
-  out.push('');
-  out.push('order: a number that no other topic in this track uses. Free numbers in this track: ' +
-    freeOrders(tr).join(', ') + '.');
-  out.push('');
-  out.push('===================================================================');
-  out.push('THE RULES EVERY TOPIC FOLLOWS  (TOPIC_STYLE.md)');
-  out.push('===================================================================');
-  out.push('');
-  out.push(D.style);
-  out.push('');
-  out.push('===================================================================');
-  out.push('THIS TRACK’S FORMAT  (formats/' + tr.id + '.md)');
-  out.push('===================================================================');
-  out.push('');
-  out.push(tr.format);
-  out.push('');
-  out.push('===================================================================');
-  out.push('TAGS ALREADY IN USE — reuse before inventing');
-  out.push('===================================================================');
-  out.push('');
-  Object.keys(D.tagsByGroup).forEach(function (g) {
-    out.push((g || 'general') + '/ — ' + D.tagsByGroup[g].join(', '));
-  });
-  out.push('');
-  out.push('===================================================================');
-  out.push('FILE NAMES ALREADY TAKEN — pick a different one');
-  out.push('===================================================================');
-  out.push('');
-  out.push(D.ids.join(', '));
-  out.push('');
-  if (withExample && tr.example) {
-    out.push('===================================================================');
-    out.push('A REAL TOPIC FROM THIS TRACK (' + tr.example.id + ') — copy its shape, not its subject');
-    out.push('===================================================================');
-    out.push('');
-    out.push(tr.example.text);
-    out.push('');
-  }
-  out.push('===================================================================');
-  out.push('');
-  out.push('Now write the file for: ' + subject);
-  return out.join('\n');
+function subject() {
+  return $('subject').value.trim() || '(say what the topic is about here)';
 }
 
-/* order numbers this track has not used yet, as a short hint */
-function freeOrders(tr) {
-  var used = {};
-  (tr.orders || []).forEach(function (o) { used[o.order] = 1; });
-  var free = [];
-  for (var n = 10; n <= 400 && free.length < 6; n += 10) if (!used[n]) free.push(n);
-  return free.length ? free : ['any number not in use'];
+function promptFor() {
+  return promptFull(D, $('track').value, subject(), { example: $('withExample').checked });
+}
+
+/* ChatGPT gives out somewhere past 48,000 encoded characters in ?q=, and the
+   real prompt is 60,000 before encoding, so it cannot travel in the URL. The
+   link sends a short brief plus the address of the rules instead. */
+var CHAT = 'https://chatgpt.com/?temporary-chat=true&q=';
+
+function rulesUrl() {
+  return new URL('prompts/' + $('track').value + '.txt', location.href).href;
+}
+
+function chatHref() {
+  return CHAT + encodeURIComponent(chatBrief(D, $('track').value, subject(), rulesUrl()));
+}
+
+/* The link keeps a real href so a phone can hand it to the ChatGPT app, the
+   same way the Discuss button on a topic page does. On desktop it opens in a
+   new tab, so the subject you typed is still here when you come back with
+   ChatGPT's answer; on a phone it gets no target, or the OS keeps it in the
+   browser instead of passing it to the app. */
+var onPhone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+
+function updateChatLink() {
+  var a = $('openChat');
+  a.href = chatHref();
+  if (!onPhone) a.target = '_blank';
 }
 
 /* ---------- step 2: the checks ---------- */
@@ -345,7 +272,7 @@ function showTrack() {
   $('trackNote').innerHTML = esc(tr.description) + ' <span class="add-dim">' + tr.sections.length +
     ' sections: ' + esc(tr.sections.map(function (s) { return s[0]; }).join(', ')) + '</span>';
   $('exampleNote').textContent = tr.example
-    ? 'Adds ' + tr.example.id + ' to the prompt as a worked example. It makes the shape much more reliable, and makes the prompt longer.'
+    ? 'Adds ' + tr.example.id + ' to the copied prompt as a worked example. It makes the shape much more reliable, and makes the prompt longer. The ChatGPT link always sends the example, since a link costs nothing to make longer.'
     : 'This track has no topics yet, so there is no example to send.';
   $('withExample').disabled = !tr.example;
   if (!tr.example) $('withExample').checked = false;
@@ -379,11 +306,25 @@ function fallbackCopy(text, done) {
 function init() {
   if (!D.tracks) return;
   fillTracks();
+  updateChatLink();
 
   $('track').addEventListener('change', function () {
     save(LS_TRACK, $('track').value);
     showTrack();
+    updateChatLink();
     if ($('paste').value.trim()) check();
+  });
+  /* the subject goes in the link, so rebuild it as it is typed */
+  $('subject').addEventListener('input', updateChatLink);
+
+  /* Opening ChatGPT also copies the whole prompt, quietly. If ChatGPT cannot
+     reach the rules page it is told to stop, and then the full prompt is
+     already on the clipboard to paste instead. */
+  $('openChat').addEventListener('click', function () {
+    var text = promptFor();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function () {});
+    }
   });
   $('copyPrompt').addEventListener('click', copyPrompt);
   $('showPrompt').addEventListener('click', function () {

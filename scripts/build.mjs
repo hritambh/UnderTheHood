@@ -15,6 +15,7 @@ import {
   TAG_GROUPS, slugify, parseTag, noSvg, oneLang, plain,
   MIN_DIAGRAMS, budgetFor, parseTopic as readTopicText, checkTopic,
 } from '../src/validate.mjs';
+import { promptBody } from '../src/prompt.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
@@ -319,12 +320,38 @@ export function build() {
   };
   const addJs = fs.readFileSync(path.join(SRC, 'add.js'), 'utf8');
   const validateJs = fs.readFileSync(path.join(SRC, 'validate.mjs'), 'utf8');
-  const v = crypto.createHash('sha1').update(css + js + indexJs + addJs + validateJs).digest('hex').slice(0, 8);
+  const promptJs = fs.readFileSync(path.join(SRC, 'prompt.mjs'), 'utf8');
+  const v = crypto.createHash('sha1').update(css + js + indexJs + addJs + validateJs + promptJs).digest('hex').slice(0, 8);
   fs.writeFileSync(path.join(SITE, 'assets', 'add-data.js'), 'window.ADD_DATA = ' + JSON.stringify(addData) + ';\n');
   /* add.js imports validate.js itself, so the version has to go on that
      import too or a reader could keep an old copy of the checks */
-  fs.writeFileSync(path.join(SITE, 'assets', 'add.js'), addJs.replace("'./validate.js'", `'./validate.js?v=${v}'`));
+  fs.writeFileSync(path.join(SITE, 'assets', 'add.js'), addJs
+    .replace("'./validate.js'", `'./validate.js?v=${v}'`)
+    .replace("'./prompt.js'", `'./prompt.js?v=${v}'`));
   fs.writeFileSync(path.join(SITE, 'assets', 'validate.js'), validateJs);
+  /* prompt.mjs imports validate.mjs; served as .js, it must import the .js */
+  fs.writeFileSync(path.join(SITE, 'assets', 'prompt.js'),
+    promptJs.replace("'./validate.mjs'", `'./validate.js?v=${v}'`));
+
+  /* The rules, as a plain file per track. The "Open ChatGPT" link cannot
+     carry the prompt itself -- it is about 60,000 characters and ChatGPT's
+     ?q= gives out past roughly 48,000 encoded -- so the link sends a short
+     brief and this address. Built from the same module the browser uses. */
+  fs.rmSync(path.join(SITE, 'prompts'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(SITE, 'prompts'), { recursive: true });
+  for (const tr of addData.tracks) {
+    const head = [
+      `How to write one topic for the ${tr.title} track of UnderTheHood.`,
+      '',
+      'The subject was given to you in the chat. Everything else you need is below.',
+      'Follow it exactly and reply with the file only.',
+      '',
+      '===================================================================',
+      '',
+    ].join('\n');
+    fs.writeFileSync(path.join(SITE, 'prompts', tr.id + '.txt'),
+      head + promptBody(addData, tr.id, { example: true }) + '\n');
+  }
   const updated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const footer = `<p class="sync">Your progress is saved in this browser only. Last updated on ${esc(updated)}.</p>`;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -523,12 +550,13 @@ ${tagList.length ? `
     <p class="add-note" id="exampleNote"></p>
     <div class="add-actions">
       <button class="add-btn primary" id="copyPrompt" type="button">Copy the prompt</button>
-      <a class="add-btn" href="https://chatgpt.com/" rel="noopener" target="_blank">Open ChatGPT</a>
+      <a class="add-btn" id="openChat" href="https://chatgpt.com/?temporary-chat=true" rel="noopener">Open ChatGPT with it</a>
       <button class="add-btn quiet" id="showPrompt" type="button" aria-expanded="false">Show the prompt</button>
       <span class="add-dim" id="promptSize"></span>
     </div>
     <pre class="add-peek" id="promptPeek" hidden></pre>
     <p class="add-note">The prompt carries <code>TOPIC_STYLE.md</code>, this track&rsquo;s format file, every tag already in use and every file name already taken. It is rebuilt on every deploy, so it cannot fall behind the rules.</p>
+    <p class="add-note"><strong>Open ChatGPT with it</strong> starts a temporary chat with your subject already written, and sends ChatGPT to <code>/prompts/&lt;track&gt;.txt</code> for the rules &mdash; all 60,000 characters of them do not fit in a link, and ChatGPT stops accepting one past about 48,000. If it cannot open that page it is told to say so rather than guess, and the full prompt is on your clipboard by then anyway. <strong>Copy the prompt</strong> needs no fetching at all, so it is the one to fall back on.</p>
   </section>
 
   <section class="add-step">
