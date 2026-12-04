@@ -64,6 +64,19 @@ export const MIN_DIAGRAMS = 2;
 export const MIN_TAGS = 3;
 export const MAX_TAGS = 7;
 
+/* Header field sizes (TOPIC_STYLE.md part 4). The guide calls title, summary
+   and category required and gives each a size, but only title's presence was
+   ever checked. These are the sizes the 56 hand-written topics actually sit
+   in, with headroom: titles run 4-50 characters, summaries 136-289, and
+   categories one to three words. A summary is not decoration -- it is the
+   card on the home page, the line under the page heading, the page's meta
+   description and a field in the search index -- so an empty or rambling one
+   shows up in four places. */
+export const MAX_TITLE_CHARS = 60;
+export const MIN_SUMMARY_CHARS = 60;
+export const MAX_SUMMARY_CHARS = 350;
+export const MAX_CATEGORY_WORDS = 3;
+
 /* Aim for about 2,500 words: a 12 to 13 minute read. The number is a
    suggestion and nothing more. It never fails a build and never has to be
    satisfied: a subject that needs more room takes it, and writing is never
@@ -176,8 +189,22 @@ export function checkTopic(t, ctx) {
   const missing = t.track.sections.map(s => s[0]).filter(k => !t.sections[k]);
   if (missing.length) notes.push(`${file}: missing sections: ${missing.join(', ')}`);
   for (const r of t.prerequisites) if (!knownIds.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
-  if (!t.summary) notes.push(`${file}: header has no "summary:" line`);
+  if (t.title && t.title.length > MAX_TITLE_CHARS) {
+    notes.push(`${file}: the title is ${t.title.length} characters. Keep it under ${MAX_TITLE_CHARS} or it crowds the card (TOPIC_STYLE.md part 4)`);
+  }
+
+  if (!t.summary) {
+    notes.push(`${file}: header has no "summary:" line. It is the card on the home page, the line under the heading, the page description and a search field, so four places go blank without it`);
+  } else if (t.summary.length < MIN_SUMMARY_CHARS) {
+    notes.push(`${file}: the summary is only ${t.summary.length} characters. One or two sentences saying what the thing is (TOPIC_STYLE.md part 4)`);
+  } else if (t.summary.length > MAX_SUMMARY_CHARS) {
+    notes.push(`${file}: the summary is ${t.summary.length} characters. One or two sentences; past about ${MAX_SUMMARY_CHARS} it stops fitting the card (TOPIC_STYLE.md part 4)`);
+  }
+
   if (!t.category) notes.push(`${file}: header has no "category:" line`);
+  else if (t.category.split(/\s+/).filter(Boolean).length > MAX_CATEGORY_WORDS) {
+    notes.push(`${file}: the category is ${t.category.split(/\s+/).filter(Boolean).length} words. One to three, like "Performance" or "Messaging" (TOPIC_STYLE.md part 4)`);
+  }
   /* Three to seven (TOPIC_STYLE.md part 4a): fewer and the topic is hard to
      find, more and every tag stops meaning anything. Worth checking rather
      than trusting, now that a topic can arrive from a model instead of being

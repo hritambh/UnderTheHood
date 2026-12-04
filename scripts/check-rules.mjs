@@ -74,6 +74,11 @@ const soft = [
   ['a repeated id', inWhy('<p id="dup">a</p><p id="dup">b</p>'), /is used 2 times/],
   ['too many tags', good.replace(/^tags:.*$/m, 'tags: tech/Redis, tech/Kafka, tech/Java, concept/Caching, concept/Scaling, concept/Queues, role/Interview, company/Vymo'), /8 tags\. Keep it to 7/],
   ['too few tags', good.replace(/^tags:.*$/m, 'tags: tech/Redis, concept/Caching'), /only 2 tags/],
+  ['no summary', good.replace(/^summary:.*$/m, 'summary:'), /no "summary:" line/],
+  ['a one-word summary', good.replace(/^summary:.*$/m, 'summary: Caching.'), /summary is only \d+ characters/],
+  ['a rambling summary', good.replace(/^summary:.*$/m, 'summary: ' + 'words and more words '.repeat(30)), /summary is \d+ characters/],
+  ['an over-long title', good.replace(/^title:.*$/m, 'title: ' + 'A Very Long Title Indeed '.repeat(4)), /title is \d+ characters/],
+  ['a sentence as a category', good.replace(/^category:.*$/m, 'category: Things About Caching And Other Matters'), /category is \d+ words/],
   ['a code-tabs group with one block', inWhy('<div class="code-tabs"><pre data-lang="Java"><code>x</code></pre></div>'), /needs at least two <pre>/],
   ['a data-lang block outside a group', inWhy('<pre data-lang="Java"><code>x</code></pre>'), /must sit inside a <div class="code-tabs">/],
 ];
