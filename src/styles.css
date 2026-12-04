@@ -1,8 +1,8 @@
 :root{
-  --bg:#EDF0EB; --surface:#F8FAF7; --ink:#1C2826; --muted:#56655F; --line:#D2D9D3;
-  --accent:#2949C6; --accent-soft:#E1E6F9;
+  --bg:#EBEEE9; --surface:#FFFFFF; --ink:#141D1C; --muted:#53625D; --line:#DCE2DC;
+  --accent:#2440BE; --accent-soft:#E3E8FB;
   --prog:#9A6214; --prog-soft:#F5E8D2; --done:#2A7148; --done-soft:#DAEDE1; --not:#7A8783;
-  --code-bg:#E3E8E2; --shadow:0 10px 30px -18px rgba(28,40,38,.45);
+  --code-bg:#E3E8E2; --shadow:0 18px 40px -24px rgba(20,29,28,.40), 0 2px 6px -3px rgba(20,29,28,.12);
   --serif:"Literata", Georgia, "Times New Roman", serif;
   --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -12,17 +12,17 @@
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#131918; --surface:#1B2321; --ink:#E3EAE6; --muted:#9BA9A4; --line:#2D3835;
-    --accent:#93A6FF; --accent-soft:#232B4A;
+    --bg:#0F1413; --surface:#19211F; --ink:#E8EFEA; --muted:#9DABA6; --line:#2B3633;
+    --accent:#9DAEFF; --accent-soft:#222A49;
     --prog:#E2AA50; --prog-soft:#382D1B; --done:#72C595; --done-soft:#1C3226; --not:#8A9893;
-    --code-bg:#222C2A; --shadow:0 10px 30px -18px rgba(0,0,0,.8); color-scheme: dark;
+    --code-bg:#222C2A; --shadow:0 18px 40px -22px rgba(0,0,0,.75), 0 2px 6px -3px rgba(0,0,0,.4); color-scheme: dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#131918; --surface:#1B2321; --ink:#E3EAE6; --muted:#9BA9A4; --line:#2D3835;
-  --accent:#93A6FF; --accent-soft:#232B4A;
+  --bg:#0F1413; --surface:#19211F; --ink:#E8EFEA; --muted:#9DABA6; --line:#2B3633;
+  --accent:#9DAEFF; --accent-soft:#222A49;
   --prog:#E2AA50; --prog-soft:#382D1B; --done:#72C595; --done-soft:#1C3226; --not:#8A9893;
-  --code-bg:#222C2A; --shadow:0 10px 30px -18px rgba(0,0,0,.8); color-scheme: dark;
+  --code-bg:#222C2A; --shadow:0 18px 40px -22px rgba(0,0,0,.75), 0 2px 6px -3px rgba(0,0,0,.4); color-scheme: dark;
 }
 @view-transition{navigation:auto}
 *,*::before,*::after{box-sizing:inherit}
@@ -58,11 +58,12 @@ kbd{font-family:var(--mono);font-size:.82em;background:var(--code-bg);border:1px
 
 /* ---------- Home ---------- */
 .eyebrow{color:var(--muted);font-size:.88rem;margin:0}
-.home-head{max-width:68ch;margin:14px 0 28px}
-.home-head h1{font-family:var(--serif);font-weight:700;font-size:clamp(2rem,6vw,3.1rem);line-height:1.08;letter-spacing:-.015em;margin:8px 0 14px;text-wrap:balance}
-.home-head p{color:var(--muted);margin:0 0 10px;font-size:1.02rem}
-.continue{display:inline-flex;align-items:center;gap:8px;margin:6px 0 4px;padding:9px 14px;border-radius:99px;background:var(--accent);color:var(--bg);text-decoration:none;font-weight:500;font-size:.95rem}
-.continue:hover{filter:brightness(1.1)}
+.home-head{max-width:68ch;margin:22px 0 30px}
+.home-head h1{font-family:var(--serif);font-weight:700;font-size:clamp(2.1rem,6.4vw,3.4rem);line-height:1.04;letter-spacing:-.022em;margin:10px 0 16px;text-wrap:balance}
+.home-head p{color:var(--muted);margin:0 0 10px;font-size:1.06rem;line-height:1.62;max-width:60ch}
+.home-head .eyebrow{text-transform:uppercase;letter-spacing:.09em;font-size:.72rem;font-weight:600;color:var(--muted)}
+.continue{display:inline-flex;align-items:center;gap:9px;margin:14px 0 4px;padding:11px 18px;border-radius:99px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500;font-size:.95rem;transition:transform .18s cubic-bezier(.2,.7,.3,1),box-shadow .18s ease}
+.continue:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
 .how{margin:18px 0 0;padding:14px 16px;border-left:3px solid var(--accent);background:var(--surface);border-radius:0 8px 8px 0}
 .how summary{font-weight:600;cursor:pointer}
 .how ul{margin:10px 0 2px;padding-left:20px;color:var(--ink)}
@@ -83,11 +84,15 @@ kbd{font-family:var(--mono);font-size:.82em;background:var(--code-bg);border:1px
 .chip:hover{border-color:var(--muted)}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 
-.topic-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.topic-card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:8px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-.topic-card:hover,.topic-card:focus-within{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow)}
+.topic-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.topic-card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:8px;overflow:hidden;transition:transform .2s cubic-bezier(.2,.7,.3,1),border-color .2s ease,box-shadow .2s ease}
+/* a short coloured stub on the top edge, so a card still says which track it
+   is from once tags and search mix the tracks together */
+.topic-card::before{content:"";position:absolute;inset:0 auto auto 0;width:52px;height:3px;background:var(--t,var(--accent));opacity:.9;transition:width .2s cubic-bezier(.2,.7,.3,1)}
+.topic-card:hover,.topic-card:focus-within{transform:translateY(-4px);border-color:color-mix(in oklab, var(--t,var(--accent)) 50%, var(--line));box-shadow:var(--shadow)}
+.topic-card:hover::before,.topic-card:focus-within::before{width:100%}
 .card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.cat{font-size:.82rem;color:var(--accent);font-weight:500}
+.cat{font-size:.8rem;color:var(--t,var(--accent));font-weight:600;letter-spacing:.01em}
 .card-num{font-family:var(--serif);font-size:.95rem;color:var(--not);font-variant-numeric:tabular-nums}
 .topic-card h3{font-family:var(--serif);font-size:1.22rem;font-weight:600;margin:0;line-height:1.25}
 .topic-card h3 a{color:inherit;text-decoration:none}
@@ -157,8 +162,8 @@ details.sec{border-top:1px solid var(--line);scroll-margin-top:calc(var(--topbar
 details.sec:last-of-type{border-bottom:1px solid var(--line)}
 details.sec > summary{list-style:none;cursor:pointer;padding:16px 4px;display:flex;align-items:baseline;gap:12px}
 details.sec > summary::-webkit-details-marker{display:none}
-details.sec > summary:hover .sec-title{color:var(--accent)}
-.sec-num{font-family:var(--serif);color:var(--muted);font-size:1rem;min-width:1.6em}
+details.sec > summary:hover .sec-title{color:var(--t,var(--accent))}
+.sec-num{font-family:var(--serif);color:var(--t,var(--muted));opacity:.75;font-size:1rem;min-width:1.6em;font-variant-numeric:tabular-nums}
 .sec-title{font-family:var(--serif);font-size:1.28rem;font-weight:600;flex:1;transition:color .15s}
 .sec-toggle{color:var(--muted);transition:transform .15s}
 details.sec[open] .sec-toggle{transform:rotate(90deg)}
@@ -216,7 +221,9 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 .diagram svg .arr.warnline{stroke:var(--prog)}
 .diagram svg .ahead{fill:var(--accent)}
 .diagram svg .ahead-warn{fill:var(--prog)}
-.note{font-family:var(--sans);font-size:.93rem;background:var(--accent-soft);border-radius:8px;padding:10px 14px;margin:0 0 1em}
+.note{font-family:var(--sans);font-size:.93rem;border-radius:10px;padding:11px 15px;margin:0 0 1em;
+  background:color-mix(in oklab, var(--t,var(--accent)) 13%, var(--bg));
+  border-left:3px solid color-mix(in oklab, var(--t,var(--accent)) 70%, transparent)}
 .sec-body details.answer{font-family:var(--sans);font-size:.95rem;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 1em}
 .sec-body details.answer summary{cursor:pointer;font-weight:600;color:var(--accent)}
 .sec-body details.answer[open] summary{margin-bottom:8px}
@@ -331,18 +338,65 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 }
 
 /* ---------- Home: track tiles first, topics only after a track is picked ---------- */
-.track-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:28px}
-.track-tile{display:flex;flex-direction:column;gap:6px;min-height:150px;padding:18px 18px 16px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink);text-decoration:none;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
-a.track-tile:hover,a.track-tile:focus-visible{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow)}
+/* Each track carries its own colour. Eleven grey boxes are a wall; eleven
+   coloured ones are a map, and after a week you reach for "the teal one"
+   without reading. One hue per track is set below as --tb, and every tile
+   derives its tint, number, bar and hover edge from it, so the whole thing
+   costs one custom property and no markup. */
+.track-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:30px}
+.track-tile{
+  position:relative;display:flex;flex-direction:column;gap:7px;min-height:168px;
+  padding:18px 20px 17px;border:1px solid var(--line);border-radius:16px;
+  color:var(--ink);text-decoration:none;overflow:hidden;
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--t) 9%, transparent), transparent 62%),
+    var(--surface);
+  transition:transform .2s cubic-bezier(.2,.7,.3,1),border-color .2s ease,box-shadow .2s ease;
+}
+/* a hairline of the track's colour along the top edge */
+.track-tile::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--t);opacity:.85}
+a.track-tile:hover,a.track-tile:focus-visible{
+  transform:translateY(-4px);
+  border-color:color-mix(in oklab, var(--t) 55%, var(--line));
+  box-shadow:var(--shadow);
+}
+a.track-tile:hover{background:
+  linear-gradient(160deg, color-mix(in oklab, var(--t) 15%, transparent), transparent 62%),
+  var(--surface)}
 .tile-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.tile-count{font-size:.82rem;color:var(--muted)}
-.tile-title{font-family:var(--serif);font-size:1.3rem;font-weight:600;line-height:1.25}
-.tile-desc{flex:1;color:var(--muted);font-size:.95rem}
-.tile-progress{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:.82rem;color:var(--muted);white-space:nowrap}
-.tile-bar{flex:1;height:6px;background:var(--line);border-radius:99px;overflow:hidden}
-.tile-bar span{display:block;height:100%;width:0;background:var(--done);transition:width .35s ease}
-.track-tile.is-empty{background:transparent;border-style:dashed}
-.track-tile.is-empty .tile-title{color:var(--muted)}
+.track-num{font-family:var(--serif);font-size:1.45rem;font-weight:700;line-height:1;color:var(--t);font-variant-numeric:tabular-nums}
+.tile-count{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.tile-title{font-family:var(--serif);font-size:1.32rem;font-weight:600;line-height:1.22;margin-top:2px}
+.tile-desc{flex:1;color:var(--muted);font-size:.93rem;line-height:1.5}
+.tile-progress{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.78rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tile-bar{flex:1;height:7px;background:color-mix(in oklab, var(--t) 14%, var(--line));border-radius:99px;overflow:hidden}
+.tile-bar span{display:block;height:100%;width:0;border-radius:99px;background:var(--t);transition:width .4s cubic-bezier(.2,.7,.3,1)}
+.track-tile.is-empty{background:transparent;border-style:dashed;min-height:150px}
+.track-tile.is-empty::before{opacity:.3}
+.track-tile.is-empty .tile-title,.track-tile.is-empty .track-num{color:var(--muted)}
+
+/* One hue per track, about 33 degrees apart, so no two are easy to confuse.
+   Dark mode lifts the same hue towards white rather than keeping a second
+   palette in step. */
+[data-track="core-concepts"]{--tb:#4D5FEF}
+[data-track="system-design"]{--tb:#0E9B8C}
+[data-track="internals"]{--tb:#CE7A1F}
+[data-track="languages"]{--tb:#8B4BE4}
+[data-track="incidents"]{--tb:#DC465A}
+[data-track="patterns"]{--tb:#2BA266}
+[data-track="databases"]{--tb:#1C7ED1}
+[data-track="dsa"]{--tb:#D03F96}
+[data-track="security"]{--tb:#AE8A15}
+[data-track="decisions"]{--tb:#589D22}
+[data-track="experience"]{--tb:#B845BE}
+/* --tb is the hue itself; --t is the hue as this theme wants it. They have to
+   be two properties: a custom property that reads itself is a cycle, which CSS
+   throws away, and every tile silently falls back to the same accent. */
+[data-track]{--t:var(--tb,var(--accent))}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) [data-track]{--t:color-mix(in oklab, var(--tb,var(--accent)) 66%, #fff)}
+}
+:root[data-theme="dark"] [data-track]{--t:color-mix(in oklab, var(--tb,var(--accent)) 66%, #fff)}
 .track-nav{margin-top:26px}
 .track-nav a.all{background:transparent;color:var(--accent);font-weight:500}
 .track-nav a[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
@@ -528,3 +582,11 @@ tr.speaking td{background:var(--accent-soft)}
   .add-step{padding:16px 15px}
   .add-field{flex:1 1 100%}
 }
+
+/* ---------- The track's colour, carried through the reading pages ----------
+   A topic page and a revise page both know their track (data-track on <body>),
+   so the few places that point back at it can say which one without a word. */
+[data-page="topic"] .back,[data-page="revise"] .back{color:var(--t,var(--accent))}
+.sidebar h4{position:relative;padding-left:14px}
+.sidebar h4::before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--t,var(--muted))}
+.sidebar a[aria-current="page"]{border-left-color:var(--t,var(--accent))}

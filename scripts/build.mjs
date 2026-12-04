@@ -367,7 +367,7 @@ export function build() {
     : '';
 
   const card = (t, i, opt) => `
-    <article class="topic-card" data-id="${esc(t.id)}" data-tags="${esc(t.tags.map(x => x.slug).join(' '))}" data-text="${esc((t.title + ' ' + t.summary + ' ' + t.category + ' ' + t.track.title + ' ' + tagText(t)).toLowerCase())}">
+    <article class="topic-card" data-track="${esc(t.track.id)}" data-id="${esc(t.id)}" data-tags="${esc(t.tags.map(x => x.slug).join(' '))}" data-text="${esc((t.title + ' ' + t.summary + ' ' + t.category + ' ' + t.track.title + ' ' + tagText(t)).toLowerCase())}">
       <div class="card-main">
       <div class="card-top"><span class="cat">${esc(t.category)}</span>${(opt && opt.track)
         ? `<span class="card-num card-track">${esc(t.track.title)}</span>`
@@ -719,7 +719,7 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
     const related = (t.prerequisites || []).map(id => byId.get(id)).filter(Boolean);
 
     const sideTopics = tracks.filter(tr => tr.topics.length).map(tr => `
-    <h4>${esc(tr.title)}</h4>
+    <h4 data-track="${esc(tr.id)}">${esc(tr.title)}</h4>
     <ul class="side-topics">${tr.topics.map(x =>
       `<li><a href="${esc(x.id)}.html"${x.id === t.id ? ' aria-current="page"' : ''}><span class="dot" data-dot="${esc(x.id)}" aria-hidden="true"></span>${esc(x.title)}</a></li>`).join('')}</ul>`).join('');
     const sideSecs = t.secs.map(s => `<li><a href="#s-${esc(s.key)}">${esc(s.label)}</a></li>`).join('');
@@ -767,7 +767,7 @@ ${sections}
 
     fs.writeFileSync(path.join(SITE, 'topics', t.id + '.html'), page({
       root: '../', title: `${t.title} · ${hubTitle}`, description: t.summary || t.title,
-      bodyAttrs: `data-page="topic" data-topic="${esc(t.id)}" data-title="${esc(t.title)}"`,
+      bodyAttrs: `data-page="topic" data-topic="${esc(t.id)}" data-title="${esc(t.title)}" data-track="${esc(t.track.id)}"`,
       body, scripts: ['app.js'], v,
     }));
   }
