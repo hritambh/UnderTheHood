@@ -1717,6 +1717,103 @@
         d.open = true;
       }
     });
+
+    /* =================== EDIT THIS TOPIC ===================
+       For the author, not the reader. The page you are reading IS the topic
+       file, so the quickest way to add the thing you just noticed was missing
+       is to add it here and commit.
+
+       The editor is fetched only when someone asks for it, so a reader never
+       downloads it. The pencil shows up on its own once this browser has a
+       publish key stored; without one you get in by pressing E or by putting
+       ?edit on the address, the same way /add.html is reached by typing it. */
+    (function () {
+      var editBtn = $('editBtn');
+      if (!editBtn) return;
+      var hasKey = false;
+      try { hasKey = !!localStorage.getItem('sd-hub-publish-key'); } catch (e) {}
+      var asked = /(?:^|[?&])edit(?:=|&|$)/.test(location.search);
+      if (hasKey || asked) editBtn.hidden = false;
+
+      var mod = null, busy = false;
+
+      /* editing with the page reading itself aloud, or creeping down the
+         screen under you, is nobody's idea of a good time */
+      function quiet() {
+        var sb = $('scrollBtn');
+        if (sb && sb.getAttribute('aria-pressed') === 'true') sb.click();
+        var lb = $('listenBtn');
+        if (lb && lb.getAttribute('aria-pressed') === 'true') lb.click();
+      }
+
+      /* the editor replaces a section's HTML as you type, so the diagrams,
+         language tabs and copy buttons in it have to be built again */
+      function render(root) {
+        setupCodeTabs(root);
+        all('pre', root).forEach(function (pre) {
+          if (pre.closest && pre.closest('.code-tabs')) return;
+          addCopy(pre, pre);
+        });
+        setupDiagrams(root);
+        setupSteps(root);
+      }
+
+      function paintBtn(on) {
+        editBtn.hidden = false;
+        editBtn.setAttribute('aria-pressed', String(!!on));
+        editBtn.title = (on ? 'Stop editing' : 'Edit this topic') + ' (E)';
+        editBtn.setAttribute('aria-label', on ? 'Stop editing this topic' : 'Edit this topic');
+      }
+
+      function fail(err) {
+        var msg = (err && err.message) ? err.message : String(err);
+        var box = document.createElement('p');
+        box.className = 'ed-load-error';
+        box.textContent = 'Could not open the editor: ' + msg;
+        article.insertBefore(box, article.firstChild);
+        setTimeout(function () { box.remove(); }, 9000);
+      }
+
+      function toggle() {
+        if (busy) return;
+        if (mod && mod.isOpen()) { mod.close(); return; }
+        busy = true;
+        editBtn.disabled = true;
+        var root = document.body.getAttribute('data-root') || '';
+        var v = document.body.getAttribute('data-v') || '';
+        import(root + 'assets/edit.js' + (v ? '?v=' + v : ''))
+          .then(function (m) {
+            mod = m;
+            return m.open({
+              id: id,
+              trackId: document.body.getAttribute('data-track') || '',
+              trackTitle: (article.querySelector('.back') || {}).textContent
+                ? article.querySelector('.back').textContent.replace(/^\u2039\s*/, '') : '',
+              minutes: (/(\d+) min read/.exec((article.querySelector('.eyebrow') || {}).textContent || '') || [, '1'])[1],
+              root: root,
+              article: article,
+              render: render,
+              quiet: quiet,
+              onClose: function () { paintBtn(false); }
+            });
+          })
+          .then(function () { paintBtn(true); })
+          .catch(fail)
+          .then(function () { busy = false; editBtn.disabled = false; });
+      }
+
+      editBtn.addEventListener('click', toggle);
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'e' && e.key !== 'E') return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (mod && mod.isOpen()) return;   // leave edit mode with the button, not a stray keypress
+        e.preventDefault();
+        toggle();
+      });
+      if (asked) toggle();
+    })();
   }
 
 

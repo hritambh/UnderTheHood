@@ -18,6 +18,10 @@
      x-publish-key: <PUBLISH_KEY>
      { "track": "core-concepts", "id": "rate-limiting", "content": "<!--\ntitle: ..." }
 
+   An optional "base" says what the caller thinks is in the repo right now.
+   The in-page editor sends it; if the branch has moved on since the page
+   loaded, this answers 409 instead of overwriting the newer file.
+
    The content is checked here with the same src/validate.mjs the build uses,
    against the real content/ in this deployment. The browser's checks are a
    convenience; these are the ones that decide. */
@@ -150,6 +154,10 @@ export default async function handler(req, res) {
     /^(\s*<!--[\s\S]*?-->)/,
     m => m.replace(/^[ \t]*track:[ \t]*[a-z0-9-]*[ \t]*\r?\n/mi, ''));
 
+  /* what the caller believed was already in the repo, if it said; see the
+     409 below */
+  const base = typeof body.base === 'string' ? body.base : null;
+
   if (Buffer.byteLength(content, 'utf8') > MAX_BYTES) return send(res, 413, { error: 'That file is too big.' });
 
   let s;
@@ -194,6 +202,23 @@ export default async function handler(req, res) {
       return send(res, 502, {
         error: `GitHub said ${head.status}: ${head.json.message || 'could not read the repo'}. Check GITHUB_TOKEN: it needs Contents Read and write on ${s.repo}.`,
       });
+    }
+
+    /* The editor on a topic page sends the text it started from. If the file
+       on the branch is no longer that text, something else has changed it
+       since the page loaded -- another browser, a push from a laptop -- and
+       committing would quietly throw that away. A sha is not enough on its
+       own here: the editor would happily pass the sha it was given, so the
+       check has to be on the content the author actually read. */
+    if (base !== null && sha) {
+      const tidy = t => String(t).replace(/\r\n/g, '\n').replace(/\s*$/, '\n');
+      let live = '';
+      try { live = Buffer.from(head.json.content || '', 'base64').toString('utf8'); } catch (e) { live = ''; }
+      if (live && tidy(live) !== tidy(base)) {
+        return send(res, 409, {
+          error: 'This topic has changed on ' + s.branch + ' since you opened it, so committing now would wipe out that change.',
+        });
+      }
     }
 
     const put = await github(s, filePath, {

@@ -69,6 +69,8 @@ const PREVSEC_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidde
 const NEXTSEC_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 5.200 15.200 12 6 18.800z" fill="currentColor"/><rect x="16.400" y="5" width="2.600" height="14" rx="1.100" fill="currentColor"/></svg>';
 const ASK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M20.5 12.5c0 3.9-3.8 7-8.5 7-1 0-2-.1-2.9-.4L4 20.5l1.5-3.6A6.6 6.6 0 0 1 3.5 12.5c0-3.9 3.8-7 8.5-7s8.5 3.1 8.5 7z"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M9.7 10.3a2.3 2.3 0 1 1 2.8 2.3v1.1"/><circle cx="12.5" cy="16" r=".9" fill="currentColor"/></svg>';
 
+const EDIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M4.5 19.5l.8-3.600L15.800 5.400a1.900 1.900 0 0 1 2.700 0l1.100 1.100a1.900 1.900 0 0 1 0 2.700L9.100 19.700z"/><path fill="none" stroke="currentColor" stroke-width="1.600" d="M14.300 7l2.700 2.700"/></svg>';
+
 const BOOK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" d="M12 6.500C10.300 5.200 7.800 4.500 4.500 4.500v13c3.300 0 5.800.700 7.500 2 1.700-1.300 4.200-2 7.500-2v-13c-3.300 0-5.800.700-7.500 2zM12 6.500v13"/></svg>';
 
 function page({ root, title, description, bodyAttrs, body, scripts, v, head }) {
@@ -115,6 +117,7 @@ function topbar(root, hubTitle, opt) {
       </div>
     </div>
     ${o.listen ? `<button class="theme-btn" id="listenBtn" type="button" aria-label="Listen to this topic" title="Listen to this topic (L)" aria-pressed="false">${LISTEN_ICON}</button>` : ''}
+    ${o.edit ? `<button class="theme-btn" id="editBtn" type="button" aria-label="Edit this topic" title="Edit this topic (E)" aria-pressed="false" hidden>${EDIT_ICON}</button>` : ''}
     ${o.ask ? `<a class="theme-btn ask-btn" id="askBtn" href="https://chatgpt.com/?temporary-chat=true" rel="noopener" aria-label="Discuss this topic in ChatGPT" title="Discuss this topic in ChatGPT">${ASK_ICON}</a>` : ''}
     <button class="theme-btn" id="scrollBtn" type="button" aria-label="Auto scroll" title="Auto scroll" aria-pressed="false">${SCROLL_ICON}</button>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme">${THEME_ICON}</button>
@@ -145,8 +148,10 @@ ${o.listen ? `<div class="playbar" id="playBar" role="group" aria-label="Listen 
 function parseTopic(file, sectionKeys, problems) {
   const id = path.basename(file, '.html');
   const at = `${path.basename(path.dirname(file))}/${path.basename(file)}`;
-  const read = readTopicText(id, fs.readFileSync(file, 'utf8'), sectionKeys);
+  const raw = fs.readFileSync(file, 'utf8');
+  const read = readTopicText(id, raw, sectionKeys);
   for (const m of read.problems) problems.push(`${at}: ${m}`);
+  if (read.topic) read.topic.raw = raw;
   return read.topic;
 }
 
@@ -318,10 +323,28 @@ export function build() {
       };
     }),
   };
+  /* ---- the in-page editor's own data ----
+     The same shape as addData but without the format files and the worked
+     examples, because this one is fetched from a topic page the moment
+     someone asks to edit, not from a page built around it. */
+  const editData = {
+    ids: addData.ids,
+    idTrack: addData.idTrack,
+    tags: addData.tags,
+    trackById: Object.fromEntries(tracks.map(tr => [tr.id, {
+      id: tr.id,
+      title: tr.title,
+      sections: tr.sections,
+      orders: tr.topics.map(t => ({ id: t.id, order: t.order })).sort((a, b) => a.order - b.order),
+    }])),
+  };
+
   const addJs = fs.readFileSync(path.join(SRC, 'add.js'), 'utf8');
+  const editJs = fs.readFileSync(path.join(SRC, 'edit.js'), 'utf8');
   const validateJs = fs.readFileSync(path.join(SRC, 'validate.mjs'), 'utf8');
   const promptJs = fs.readFileSync(path.join(SRC, 'prompt.mjs'), 'utf8');
-  const v = crypto.createHash('sha1').update(css + js + indexJs + addJs + validateJs + promptJs).digest('hex').slice(0, 8);
+  const editDataJs = 'export default ' + JSON.stringify(editData) + ';\n';
+  const v = crypto.createHash('sha1').update(css + js + indexJs + addJs + editJs + editDataJs + validateJs + promptJs).digest('hex').slice(0, 8);
   fs.writeFileSync(path.join(SITE, 'assets', 'add-data.js'), 'window.ADD_DATA = ' + JSON.stringify(addData) + ';\n');
   /* add.js imports validate.js itself, so the version has to go on that
      import too or a reader could keep an old copy of the checks */
@@ -329,6 +352,11 @@ export function build() {
     .replace("'./validate.js'", `'./validate.js?v=${v}'`)
     .replace("'./prompt.js'", `'./prompt.js?v=${v}'`));
   fs.writeFileSync(path.join(SITE, 'assets', 'validate.js'), validateJs);
+  /* the editor, loaded only when someone asks to edit a topic */
+  fs.writeFileSync(path.join(SITE, 'assets', 'edit.js'), editJs
+    .replace("'./validate.js'", `'./validate.js?v=${v}'`)
+    .replace("'./edit-data.js'", `'./edit-data.js?v=${v}'`));
+  fs.writeFileSync(path.join(SITE, 'assets', 'edit-data.js'), editDataJs);
   /* prompt.mjs imports validate.mjs; served as .js, it must import the .js */
   fs.writeFileSync(path.join(SITE, 'assets', 'prompt.js'),
     promptJs.replace("'./validate.mjs'", `'./validate.js?v=${v}'`));
@@ -355,6 +383,19 @@ export function build() {
   /* and one file for when nobody has picked a track, holding all eleven
      formats so ChatGPT can pick it the way TOPIC_STYLE.md says to */
   fs.writeFileSync(path.join(SITE, 'prompts', 'choose.txt'), promptChoose(addData) + '\n');
+
+  /* ---- the topic files themselves, as plain text ----
+     The editor on a topic page edits the file the page was built from, so it
+     has to be able to read it. Served as .txt so a browser shows it rather
+     than rendering it. The repository is public, so this gives away nothing
+     that is not already on GitHub -- it only saves a round trip to another
+     site, and guarantees the editor starts from exactly the source that built
+     the page you are reading. */
+  fs.rmSync(path.join(SITE, 'source'), { recursive: true, force: true });
+  fs.mkdirSync(path.join(SITE, 'source'), { recursive: true });
+  for (const t of topics) {
+    fs.writeFileSync(path.join(SITE, 'source', t.id + '.txt'), t.raw.replace(/\r\n/g, '\n'));
+  }
   const updated = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const footer = `<p class="sync">Your progress is saved in this browser only. Last updated on ${esc(updated)}.</p>`;
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -731,7 +772,7 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
     </details>`).join('');
 
     const body = `<div class="readbar" aria-hidden="true"><span id="readbar"></span></div>
-${topbar('../', hubTitle, { side: true, listen: true, ask: true })}
+${topbar('../', hubTitle, { side: true, listen: true, ask: true, edit: true })}
 <div class="wrap topic-layout">
   <nav class="sidebar" id="sidebar" aria-label="Topics and sections">${sideTopics}
     <h4>On this page</h4>

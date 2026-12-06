@@ -109,24 +109,137 @@ export const FORMAL_WORDS = /\b(utili[sz]e[sd]?|utili[sz]ing|leverag(?:e|es|ed|i
    has been moved back; see "Language: plain English" in TOPIC_STYLE.md. */
 export const HINDI_WORDS = /\b(hai|hain|hota|hoti|hote|hona|karta|karti|karte|karna|karne|karo|karoge|kiya|kiye|jaata|jaati|jaate|rehta|rehti|rehte|nahi|nahin|kyunki|kyun|kaise|kaisa|matlab|isliye|saath|liye|wala|wali|wale|thoda|thodi|zyada|bahut|chahiye|sakta|sakti|sakte|lekin|phir|abhi|yahan|wahan|tera|tere|teri|tujhe|apna|apni|apne|dono|agar|warna|taaki|hoga|hogi|honge|milta|milti|dekho|socho|jaise|waise|pehle|andar|bina|wapas|khud|sirf|aur|magar|toh|koi|kuch|har|yeh|woh|cheez|baat|jagah|wajah|tareeka|hissa|farak|sawaal|jawab|khaali|bekaar|waqt|aasaan|mushkil|galat|sahi|chhota|bada|jaldi|bas|likho|likhna|banao|dekho|socho|chalo|lagao|rakho|daalo|samjho|mehnga|sasta|dheema|tez|bhaari|zinda|bharosa|gayab|ginti|sakht|ijazat|surakshit|naya|nayi|naye|hata|hatao|hataya|peeche|aage|phenk|phenka|bahar|baar|chaar|teen|nichod|pehla|pehli|ginta|chalta|chalti|badal|badla|pakad|puraana|purana)\b/gi;
 
-/* ---- read one topic file ----
+/* ---- cut one topic file into its parts ----
    A header comment with "key: value" lines, then sections split by
-   <!-- section: key --> marker lines. Returns the topic and the problems
-   found while reading it; a problem means the build would stop. */
+   <!-- section: key --> marker lines. Nothing here judges the file: it only
+   says where the pieces start and stop, so parseTopic below and the in-page
+   editor read the same file the same way. Returns null if there is no header.
+
+   parts is a list, not a map, so a key used twice survives this step and
+   parseTopic can still complain about it. */
+export function splitTopic(raw) {
+  const text = String(raw).replace(/\r\n/g, '\n');
+  const head = text.match(/^\s*<!--([\s\S]*?)-->/);
+  if (!head) return null;
+  const body = text.slice(head[0].length);
+  /* The marker line itself is kept, and each section's html keeps the blank
+     lines it came with. head + stray + every mark + every html is the file
+     again, character for character, so publishing a topic whose text nobody
+     touched is a commit with nothing in it -- and an edit to one section
+     shows up in the diff as that section alone. */
+  const re = /^[ \t]*<!--\s*section:\s*([A-Za-z0-9_-]+)\s*-->[ \t]*$/gm;
+  const marks = [];
+  let m;
+  while ((m = re.exec(body))) marks.push({ key: m[1], at: m.index, end: re.lastIndex, mark: m[0] });
+  const parts = marks.map((x, i) => ({
+    key: x.key,
+    mark: x.mark,
+    html: body.slice(x.end, i + 1 < marks.length ? marks[i + 1].at : body.length),
+  }));
+  return {
+    head: head[0],
+    headInner: head[1],
+    stray: marks.length ? body.slice(0, marks[0].at) : body,
+    parts,
+  };
+}
+
+/* splitTopic in reverse. Give it back what splitTopic gave you and you get
+   the same file; change one part's html and only that part moves. */
+export function joinTopic(cut) {
+  return cut.head + cut.stray + cut.parts.map(p => p.mark + p.html).join('');
+}
+
+/* ---- the top-level blocks of one section ----
+   A section is a run of blocks: a <p>, a <ul>, a <div class="diagram">, a
+   <pre>. This walks the tags and returns where each outermost one starts and
+   stops, so the in-page editor can put a note between two of them instead of
+   only at the end. The Nth block here is the Nth element child the browser
+   renders, which is what makes "add a note right here" land where it looks
+   like it will.
+
+   Quoted attribute values are stepped over whole, so a ">" inside one does
+   not end a tag early. Inside <pre> the topic rules already require &lt; and
+   &gt;, and an <svg> closes its own tags, so depth counting carries through
+   both. */
+const VOID_TAGS = /^(area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
+
+export function topBlocks(html) {
+  const text = String(html);
+  const re = /<!--[\s\S]*?-->|<\/([a-zA-Z][\w-]*)\s*>|<([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^>"'])*)(\/?)>/g;
+  const out = [];
+  const stack = [];
+  let start = -1, m;
+  const close = at => { out.push({ start, end: at }); start = -1; };
+
+  while ((m = re.exec(text))) {
+    if (start < 0) start = m.index;
+
+    if (m[0].slice(0, 4) === '<!--') {
+      if (!stack.length) close(re.lastIndex);
+      continue;
+    }
+
+    if (m[1]) {
+      /* An end tag pops back to the matching start tag and throws away
+         whatever was left open inside it. That is what a browser does, and it
+         is what makes an <svg> full of <rect ...> written without a closing
+         slash finish where </svg> says it does, instead of swallowing the
+         rest of the section. An end tag that matches nothing is ignored. */
+      const name = m[1].toLowerCase();
+      let at = -1;
+      for (let i = stack.length - 1; i >= 0; i--) if (stack[i] === name) { at = i; break; }
+      if (at < 0) continue;
+      stack.length = at;
+      if (!stack.length) close(re.lastIndex);
+      continue;
+    }
+
+    const name = m[2].toLowerCase();
+    if (m[4] === '/' || VOID_TAGS.test(name)) {
+      if (!stack.length) close(re.lastIndex);
+      continue;
+    }
+    /* <p> cannot hold another <p>: a second one ends the first */
+    if (name === 'p' && stack[stack.length - 1] === 'p') {
+      stack.pop();
+      if (!stack.length) { out.push({ start, end: m.index }); start = m.index; }
+    }
+    stack.push(name);
+  }
+  /* a tag nobody closed: keep what is left as one last block rather than
+     losing it */
+  if (start >= 0) out.push({ start, end: text.length });
+  return out;
+}
+
+/* The header's "key: value" lines, in the order they were written, with any
+   line that is not one kept as it stands. Editing a value and writing the
+   lines back out leaves the rest of the header exactly as it was. */
+export function headerLines(headInner) {
+  return String(headInner).split('\n').map(line => {
+    const i = line.indexOf(':');
+    if (i <= 0 || !/^[ \t]*[A-Za-z][A-Za-z0-9_-]*[ \t]*$/.test(line.slice(0, i))) return { raw: line };
+    return { key: line.slice(0, i).trim().toLowerCase(), value: line.slice(i + 1).trim(), raw: line };
+  });
+}
+
+/* ---- read one topic file ----
+   Returns the topic and the problems found while reading it; a problem means
+   the build would stop. */
 export function parseTopic(id, raw, sectionKeys) {
   const problems = [];
   const bad = msg => problems.push(msg);
   if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) bad('file name must use only small letters, digits and dashes');
 
-  const text = String(raw).replace(/\r\n/g, '\n');
-  const head = text.match(/^\s*<!--([\s\S]*?)-->/);
-  if (!head) {
+  const cut = splitTopic(raw);
+  if (!cut) {
     bad('must start with a <!-- ... --> header holding title, summary, category, order, related');
     return { topic: null, problems };
   }
 
   const meta = {};
-  for (const line of head[1].split('\n')) {
+  for (const line of cut.headInner.split('\n')) {
     const i = line.indexOf(':');
     if (i > 0) meta[line.slice(0, i).trim().toLowerCase()] = line.slice(i + 1).trim();
   }
@@ -149,11 +262,10 @@ export function parseTopic(id, raw, sectionKeys) {
     tags.push(tag);
   }
 
-  const parts = text.slice(head[0].length).split(/^[ \t]*<!--\s*section:\s*([A-Za-z0-9_-]+)\s*-->[ \t]*$/m);
-  if (parts[0].trim()) bad('found content before the first "<!-- section: ... -->" line');
+  if (cut.stray.trim()) bad('found content before the first "<!-- section: ... -->" line');
   const sections = {};
-  for (let i = 1; i < parts.length; i += 2) {
-    const key = parts[i], html = parts[i + 1].trim();
+  for (const part of cut.parts) {
+    const key = part.key, html = part.html.trim();
     if (!sectionKeys.includes(key)) { bad(`unknown section "${key}". Use one of: ${sectionKeys.join(', ')}`); continue; }
     if (key in sections) { bad(`section "${key}" appears twice`); continue; }
     if (/<script\b/i.test(html)) { bad(`section "${key}" has a <script> tag, which is not allowed`); continue; }

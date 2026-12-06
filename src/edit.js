@@ -1,0 +1,776 @@
+/* Edit the topic you are reading, from the page itself.
+
+   The reading page is already the topic: every section on screen is one
+   section of content/topics/<track>/<id>.html. So instead of a second place
+   to go and a copy to keep in step, edit mode turns the page you are on into
+   the editor. Add a note between two paragraphs, rewrite a section's HTML and
+   watch the section below it change, fix the title or the tags -- then review
+   and commit, through the same /api/publish the add page uses.
+
+   Nothing here holds a GitHub token. The browser sends the publish key, the
+   function holds the token, and the function re-runs the checks against its
+   own content/ before it commits anything.
+
+   Loaded on demand: app.js imports it only when someone asks to edit, so a
+   reader never fetches a byte of it.
+
+   ./edit-data.js is written by scripts/build.mjs, not kept in src/ -- it is
+   the ids, tags and section lists of the site as it was built, which is the
+   only way the same checks the build runs can run in here. */
+
+import { checkPaste, splitTopic, joinTopic, headerLines, topBlocks, slugify } from './validate.js';
+import DATA from './edit-data.js';
+
+var LS_KEY = 'sd-hub-publish-key';
+var DRAFT = 'sd-hub-edit-';
+
+var S = null;                  /* the whole edit session, or null when closed */
+
+/* ---------- small helpers ---------- */
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function el(tag, cls, html) {
+  var n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+}
+function all(sel, root) {
+  return Array.prototype.slice.call((root || document).querySelectorAll(sel));
+}
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function fetchStored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function forget(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+/* The build says which file it means because it is reading fifty of them.
+   Here there is one topic on the screen, so that prefix is noise. */
+function tidy(s) {
+  return String(s).replace(/^(?:[a-z0-9-]+\/)?[a-z0-9-]+\.html(?:,\s*|:\s*)/i, '');
+}
+
+/* ---------- the working copy ---------- */
+
+/* A header line keeps the text it arrived as until somebody changes it, so a
+   header nobody touched is written back character for character. */
+function headText() {
+  return '<!--' + S.lines.map(function (l) {
+    if (!l.changed) return l.raw;
+    return l.key + ':' + (l.value ? ' ' + l.value : '');
+  }).join('\n') + '-->';
+}
+
+function fileText() {
+  S.cut.head = headText();
+  return joinTopic(S.cut);
+}
+
+function partOf(key) {
+  for (var i = 0; i < S.cut.parts.length; i++) if (S.cut.parts[i].key === key) return S.cut.parts[i];
+  return null;
+}
+
+function metaLine(key) {
+  for (var i = 0; i < S.lines.length; i++) if (S.lines[i].key === key) return S.lines[i];
+  return null;
+}
+function metaValue(key) {
+  var l = metaLine(key);
+  return l ? l.value : '';
+}
+function setMeta(key, value) {
+  var l = metaLine(key);
+  if (!l) {
+    /* a header that never had this line: add it after the last one that has
+       a key, so it does not land outside the comment */
+    l = { key: key, value: '', raw: key + ':' };
+    var at = 0;
+    for (var i = 0; i < S.lines.length; i++) if (S.lines[i].key) at = i + 1;
+    S.lines.splice(at, 0, l);
+  }
+  if (l.value === value) return false;
+  l.value = value;
+  l.changed = true;
+  return true;
+}
+
+function changedSections() {
+  var was = {};
+  S.baseCut.parts.forEach(function (p) { was[p.key] = p.html; });
+  return S.cut.parts.filter(function (p) { return was[p.key] !== p.html; }).map(function (p) { return p.key; });
+}
+/* Which header fields differ from what is published. Worked out by comparing
+   the values, not by trusting the "somebody typed here" flag: a draft picked
+   up after a reload has no flags, and that is exactly when the bar has to say
+   the title changed. */
+function headerFields() {
+  var was = {}, now = {}, keys = {};
+  S.baseLines.forEach(function (l) { if (l.key) { was[l.key] = l.value; keys[l.key] = 1; } });
+  S.lines.forEach(function (l) { if (l.key) { now[l.key] = l.value; keys[l.key] = 1; } });
+  return Object.keys(keys).filter(function (k) { return (was[k] || '') !== (now[k] || ''); });
+}
+function dirty() { return fileText() !== S.base; }
+
+function noteHtml(text) {
+  return String(text).trim().split(/\n{2,}/).map(function (para) {
+    return '<p class="note">' + esc(para.trim()).replace(/\n/g, '<br>') + '</p>';
+  }).join('\n');
+}
+
+/* ---------- drafts ----------
+   A tab that is closed mid-sentence should not lose the sentence. The working
+   copy is kept in this browser under the topic's own name and picked up next
+   time edit mode opens. */
+var saveTimer = null;
+function saveDraft() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () {
+    var text = fileText();
+    if (text === S.base) forget(DRAFT + S.o.id);
+    else store(DRAFT + S.o.id, JSON.stringify({ at: Date.now(), text: text }));
+    paintBar();
+  }, 400);
+}
+
+function readDraft(id, base) {
+  var raw = fetchStored(DRAFT + id);
+  if (!raw) return null;
+  try {
+    var d = JSON.parse(raw);
+    if (!d || typeof d.text !== 'string' || d.text === base) return null;
+    return d;
+  } catch (e) { return null; }
+}
+
+function ago(ms) {
+  var s = Math.round((Date.now() - ms) / 1000);
+  if (s < 90) return 'a moment ago';
+  if (s < 5400) return Math.round(s / 60) + ' minutes ago';
+  if (s < 86400) return Math.round(s / 3600) + ' hours ago';
+  return Math.round(s / 86400) + ' days ago';
+}
+
+/* ---------- rendering one section ---------- */
+
+function secEl(key) { return document.getElementById('s-' + key); }
+
+function renderSection(key) {
+  var d = secEl(key);
+  if (!d) return;
+  var body = d.querySelector('.sec-body');
+  if (!body) return;
+  body.innerHTML = partOf(key).html;
+  S.o.render(body);
+  decorate(key, body);
+  markChanged(key);
+}
+
+function markChanged(key) {
+  var d = secEl(key);
+  if (!d) return;
+  var was = null;
+  S.baseCut.parts.forEach(function (p) { if (p.key === key) was = p.html; });
+  if (was !== partOf(key).html) d.setAttribute('data-ed-changed', '');
+  else d.removeAttribute('data-ed-changed');
+}
+
+/* The "+ note here" strips, one between every pair of blocks, and the row of
+   buttons under the section. The Nth strip matches the Nth block of the
+   section's source, which is what makes a note land where it looks like it
+   will. */
+function decorate(key, body) {
+  var kids = Array.prototype.slice.call(body.children);
+
+  function strip(at) {
+    var row = el('div', 'ed-ins');
+    var b = el('button', 'ed-ins-btn', '+ note here');
+    b.type = 'button';
+    b.addEventListener('click', function () { noteForm(key, at, row); });
+    row.appendChild(b);
+    return row;
+  }
+
+  body.insertBefore(strip(-1), kids[0] || null);
+  kids.forEach(function (child, i) {
+    body.insertBefore(strip(i), child.nextSibling);
+  });
+
+  var acts = el('div', 'ed-acts');
+  var src = el('button', 'ed-btn', 'Edit the HTML');
+  src.type = 'button';
+  src.addEventListener('click', function () { srcForm(key); });
+  var note = el('button', 'ed-btn', 'Add a note at the end');
+  note.type = 'button';
+  note.addEventListener('click', function () {
+    var strips = all('.ed-ins', body);
+    var last = strips[strips.length - 1];
+    if (last) { last.scrollIntoView({ block: 'center', behavior: 'smooth' }); last.querySelector('button').click(); }
+  });
+  var undo = el('button', 'ed-btn ed-undo', 'Undo my changes here');
+  undo.type = 'button';
+  undo.addEventListener('click', function () {
+    S.baseCut.parts.forEach(function (p) { if (p.key === key) partOf(key).html = p.html; });
+    var box = secEl(key).querySelector('.ed-src');
+    if (box) box.remove();
+    renderSection(key);
+    saveDraft();
+  });
+  acts.appendChild(src);
+  acts.appendChild(note);
+  acts.appendChild(undo);
+  body.appendChild(acts);
+}
+
+/* ---------- adding a note ---------- */
+
+function closeForms() {
+  all('.ed-ins.open').forEach(function (row) {
+    var key = row.getAttribute('data-key'), at = row.getAttribute('data-at');
+    row.classList.remove('open');
+    row.innerHTML = '';
+    var b = el('button', 'ed-ins-btn', '+ note here');
+    b.type = 'button';
+    b.addEventListener('click', function () { noteForm(key, Number(at), row); });
+    row.appendChild(b);
+  });
+}
+
+function noteForm(key, at, row) {
+  closeForms();
+  row.classList.add('open');
+  row.setAttribute('data-key', key);
+  row.setAttribute('data-at', String(at));
+  row.innerHTML = '';
+
+  var f = el('form', 'ed-note');
+  f.innerHTML =
+    '<textarea rows="3" spellcheck="true" placeholder="What is missing here?"></textarea>' +
+    '<div class="ed-note-row">' +
+      '<button type="submit" class="ed-btn ed-go">Add the note</button>' +
+      '<button type="button" class="ed-btn ed-cancel">Cancel</button>' +
+      '<span class="ed-dim">Plain text. A blank line starts a second note box.</span>' +
+    '</div>';
+  row.appendChild(f);
+
+  var ta = f.querySelector('textarea');
+  ta.focus();
+  f.querySelector('.ed-cancel').addEventListener('click', closeForms);
+  ta.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.stopPropagation(); closeForms(); }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true })); }
+  });
+
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = ta.value.trim();
+    if (!text) { ta.focus(); return; }
+    var part = partOf(key);
+    var blocks = topBlocks(part.html);
+    var note = noteHtml(text);
+    if (at < 0 || !blocks.length) {
+      var top = blocks.length ? blocks[0].start : part.html.length;
+      part.html = part.html.slice(0, top) + note + '\n\n' + part.html.slice(top);
+    } else {
+      var end = blocks[Math.min(at, blocks.length - 1)].end;
+      part.html = part.html.slice(0, end) + '\n' + note + part.html.slice(end);
+    }
+    renderSection(key);
+    saveDraft();
+  });
+}
+
+/* ---------- editing a section's HTML ---------- */
+
+function srcForm(key) {
+  var d = secEl(key);
+  if (!d) return;
+  var open = d.querySelector('.ed-src');
+  if (open) { open.remove(); return; }
+  d.open = true;
+
+  var part = partOf(key);
+  var orig = part.html;
+  var lead = /^[ \t]*\n/.exec(orig);
+  var tail = /\n[ \t\n]*$/.exec(orig);
+
+  var box = el('div', 'ed-src');
+  box.innerHTML =
+    '<div class="ed-src-head">' +
+      '<strong>The HTML of this section</strong>' +
+      '<span class="ed-dim ed-src-msg"></span>' +
+      '<button type="button" class="ed-btn ed-src-revert">Back to published</button>' +
+      '<button type="button" class="ed-btn ed-src-close">Close</button>' +
+    '</div>' +
+    '<textarea spellcheck="false"></textarea>' +
+    '<p class="ed-dim ed-src-foot">The section below changes as you type. Nothing is committed until you review it.</p>';
+
+  var ta = box.querySelector('textarea');
+  ta.value = orig.replace(/^\s*\n/, '').replace(/\s+$/, '');
+  var started = ta.value;
+
+  function grow() {
+    ta.style.height = 'auto';
+    /* never past 45% of the screen: the section it is drawing sits right
+       below, and watching that change as you type is the whole point */
+    ta.style.height = Math.min(Math.max(ta.scrollHeight + 2, 160), Math.round(window.innerHeight * 0.45)) + 'px';
+  }
+
+  var t = null;
+  ta.addEventListener('input', function () {
+    clearTimeout(t);
+    grow();
+    t = setTimeout(function () {
+      /* untouched means untouched: put the original text back rather than a
+         re-spaced copy of it, so the commit shows only what really moved */
+      part.html = ta.value === started ? orig
+        : (lead ? lead[0] : '\n') + ta.value.replace(/\s+$/, '') + (tail ? tail[0] : '\n');
+      box.querySelector('.ed-src-msg').textContent = ta.value === started ? '' : 'changed';
+      var keep = box.parentNode;
+      renderSection(key);
+      /* renderSection rebuilds the section body; the editor box sits above it
+         and is untouched, so the caret stays where it was */
+      if (!keep.contains(box)) keep.insertBefore(box, keep.querySelector('.sec-body'));
+      saveDraft();
+    }, 260);
+  });
+
+  box.querySelector('.ed-src-close').addEventListener('click', function () { box.remove(); });
+  box.querySelector('.ed-src-revert').addEventListener('click', function () {
+    ta.value = orig.replace(/^\s*\n/, '').replace(/\s+$/, '');
+    part.html = orig;
+    box.querySelector('.ed-src-msg').textContent = '';
+    grow();
+    var keep = box.parentNode;
+    renderSection(key);
+    if (!keep.contains(box)) keep.insertBefore(box, keep.querySelector('.sec-body'));
+    saveDraft();
+  });
+
+  d.insertBefore(box, d.querySelector('.sec-body'));
+  grow();
+  ta.focus();
+}
+
+/* ---------- the title, summary, tags and the rest ---------- */
+
+/* The page is the preview, so the heading, the line under it, the eyebrow and
+   the tag chips are drawn from the header rather than left as the build wrote
+   them. Called when a field is typed into, and again when the working copy is
+   thrown away -- which is where leaving it out showed, as the old title sat
+   there after everything else had gone back. */
+function paintHeader() {
+  var art = S.o.article;
+  var h1 = art.querySelector('h1');
+  if (h1) h1.textContent = metaValue('title');
+  var intro = art.querySelector('.topic-intro');
+  if (intro) intro.textContent = metaValue('summary');
+  var eyebrow = art.querySelector('.eyebrow');
+  if (eyebrow) {
+    var cat = metaValue('category');
+    eyebrow.textContent = S.o.trackTitle + (cat ? ' · ' + cat : '') + ' · ' + S.o.minutes + ' min read';
+  }
+  var tagBox = art.querySelector('.topic-tags');
+  if (tagBox) {
+    tagBox.innerHTML = metaValue('tags').split(',').map(function (one) {
+      var label = one.indexOf('/') >= 0 ? one.slice(one.indexOf('/') + 1) : one;
+      label = label.trim();
+      return label
+        ? '<a class="tag" href="' + esc(S.o.root) + 'tags.html#t-' + esc(slugify(label)) + '">' + esc(label) + '</a>'
+        : '';
+    }).join('');
+  }
+}
+
+function detailsForm() {
+  var art = S.o.article;
+  var open = art.querySelector('.ed-head');
+  if (open) { open.remove(); return; }
+
+  var box = el('div', 'ed-head');
+  var known = (DATA.tags || []).map(function (t) {
+    return '<option value="' + esc(t.group ? t.group + '/' + t.label : t.label) + '">';
+  }).join('');
+  var ids = (DATA.ids || []).map(function (i) { return '<option value="' + esc(i) + '">'; }).join('');
+
+  box.innerHTML =
+    '<div class="ed-src-head"><strong>Title, summary and tags</strong>' +
+      '<span class="ed-dim">The header of the file. It feeds the card, the search index and this page.</span>' +
+      '<button type="button" class="ed-btn ed-head-close">Close</button></div>' +
+    '<div class="ed-grid">' +
+      '<label class="ed-f"><span>Title</span><input id="edTitle" type="text" maxlength="90"></label>' +
+      '<label class="ed-f"><span>Category</span><input id="edCat" type="text"></label>' +
+      '<label class="ed-f"><span>Order in the track</span><input id="edOrder" type="number" min="1" step="1"></label>' +
+      '<label class="ed-f ed-wide"><span>Summary <small class="ed-dim" id="edSumN"></small></span><textarea id="edSum" rows="3"></textarea></label>' +
+      '<label class="ed-f ed-wide"><span>Tags <small class="ed-dim">three to seven, comma separated, written group/Label</small></span>' +
+        '<input id="edTags" type="text" list="edTagList"><datalist id="edTagList">' + known + '</datalist></label>' +
+      '<label class="ed-f ed-wide"><span>Related topics <small class="ed-dim">file names, comma separated</small></span>' +
+        '<input id="edRel" type="text" list="edIdList"><datalist id="edIdList">' + ids + '</datalist></label>' +
+    '</div>';
+
+  var intro = art.querySelector('.topic-intro');
+  art.insertBefore(box, intro ? intro.nextSibling : art.firstChild);
+
+  var f = {
+    title: box.querySelector('#edTitle'), cat: box.querySelector('#edCat'),
+    order: box.querySelector('#edOrder'), sum: box.querySelector('#edSum'),
+    tags: box.querySelector('#edTags'), rel: box.querySelector('#edRel'),
+  };
+  f.title.value = metaValue('title');
+  f.cat.value = metaValue('category');
+  f.order.value = metaValue('order');
+  f.sum.value = metaValue('summary');
+  f.tags.value = metaValue('tags');
+  f.rel.value = metaValue('related');
+
+  function countSummary() {
+    var n = f.sum.value.trim().length;
+    box.querySelector('#edSumN').textContent = n + ' characters' + (n && (n < 60 || n > 350) ? ' — aim for 60 to 350' : '');
+  }
+  countSummary();
+
+  function apply() {
+    setMeta('title', f.title.value.trim());
+    setMeta('category', f.cat.value.trim());
+    setMeta('order', f.order.value.trim());
+    setMeta('summary', f.sum.value.trim().replace(/\s*\n\s*/g, ' '));
+    setMeta('tags', f.tags.value.trim());
+    setMeta('related', f.rel.value.trim());
+    paintHeader();
+    countSummary();
+    saveDraft();
+  }
+
+  Object.keys(f).forEach(function (k) {
+    var t = null;
+    f[k].addEventListener('input', function () { clearTimeout(t); t = setTimeout(apply, 220); });
+  });
+  box.querySelector('.ed-head-close').addEventListener('click', function () { box.remove(); });
+  f.title.focus();
+}
+
+/* ---------- the bar along the bottom ---------- */
+
+function paintBar() {
+  if (!S || !S.bar) return;
+  var secs = changedSections(), head = headerFields();
+  var bits = [];
+  if (head.length) bits.push(head.length === 1 ? 'the ' + head[0] : head.length + ' header fields');
+  if (secs.length) bits.push(secs.length === 1 ? '1 section' : secs.length + ' sections');
+  S.bar.querySelector('.ed-what').textContent = bits.length ? 'changed: ' + bits.join(' and ') : 'nothing changed yet';
+  S.bar.setAttribute('data-dirty', dirty() ? 'yes' : 'no');
+}
+
+function makeBar() {
+  var bar = el('div', 'editbar');
+  bar.id = 'editBar';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Editing this topic');
+  bar.innerHTML =
+    '<span class="ed-mark" aria-hidden="true"></span>' +
+    '<strong class="ed-title">Editing</strong>' +
+    '<span class="ed-what ed-dim"></span>' +
+    '<span class="ed-restored" hidden></span>' +
+    '<button type="button" class="ed-btn ed-details">Title &amp; tags</button>' +
+    '<button type="button" class="ed-btn ed-go ed-review">Review &amp; publish</button>' +
+    '<button type="button" class="ed-btn ed-leave">Done</button>';
+  document.body.appendChild(bar);
+
+  bar.querySelector('.ed-details').addEventListener('click', detailsForm);
+  bar.querySelector('.ed-review').addEventListener('click', review);
+  bar.querySelector('.ed-leave').addEventListener('click', function () { close(); });
+  return bar;
+}
+
+/* ---------- review and publish ---------- */
+
+function sheet(title) {
+  var back = el('div', 'ed-sheet');
+  back.innerHTML =
+    '<div class="ed-sheet-in" role="dialog" aria-modal="true" aria-label="' + esc(title) + '">' +
+      '<div class="ed-sheet-head"><h2>' + esc(title) + '</h2>' +
+      '<button type="button" class="ed-btn ed-sheet-x" aria-label="Close">Close</button></div>' +
+      '<div class="ed-sheet-body"></div>' +
+    '</div>';
+  function shut() {
+    back.remove();
+    document.removeEventListener('keydown', onKey, true);
+    S.sheet = null;
+  }
+  function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); shut(); } }
+  back.querySelector('.ed-sheet-x').addEventListener('click', shut);
+  back.addEventListener('click', function (e) { if (e.target === back) shut(); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(back);
+  S.sheet = back;
+  return back.querySelector('.ed-sheet-body');
+}
+
+function pill(s, cls) { return '<span class="add-pill ' + (cls || '') + '">' + esc(s) + '</span>'; }
+function li(s) { return '<li>' + esc(tidy(s)) + '</li>'; }
+
+function review() {
+  if (S.sheet) S.sheet.remove();
+  closeForms();
+  var body = sheet('Review and publish');
+
+  var text = fileText();
+  var tr = DATA.trackById[S.o.trackId];
+  if (!tr) {
+    body.innerHTML = '<p class="ed-bad">This page says it is in the "' + esc(S.o.trackId) +
+      '" track, and this build has no such track. Rebuild the site and try again.</p>';
+    return;
+  }
+
+  /* the same checks the build runs, from the same module, minus this topic's
+     own name and order -- rewriting a topic is not a clash with itself */
+  var idTrack = {};
+  Object.keys(DATA.idTrack || {}).forEach(function (k) { if (k !== S.o.id) idTrack[k] = DATA.idTrack[k]; });
+  var r = checkPaste(text, {
+    id: S.o.id,
+    track: tr,
+    knownIds: DATA.ids,
+    idTrack: idTrack,
+    tags: DATA.tags,
+    orders: (tr.orders || []).filter(function (o) { return o.id !== S.o.id; }),
+  });
+
+  var secs = changedSections(), head = headerFields();
+  var what = '';
+  if (!dirty()) {
+    what = '<p class="ed-idle">Nothing has changed. Close this, make an edit, and come back.</p>';
+  } else {
+    what = '<ul class="ed-what-list">' +
+      (head.length ? '<li><strong>Header</strong> — ' + esc(head.join(', ')) + '</li>' : '') +
+      secs.map(function (k) {
+        var d = secEl(k);
+        var label = d ? d.querySelector('.sec-title').textContent : k;
+        return '<li><strong>' + esc(label) + '</strong> <span class="ed-dim">' + esc(k) + '</span></li>';
+      }).join('') + '</ul>';
+  }
+
+  var checks = '<div class="add-stats">' +
+    pill(r.words + ' words') + pill('about ' + r.minutes + ' min') +
+    pill(r.diagrams + (r.diagrams === 1 ? ' diagram' : ' diagrams'), r.diagrams < 2 ? 'warn' : '') +
+    pill(Object.keys(r.topic ? r.topic.sections : {}).length + ' of ' + tr.sections.length + ' sections',
+      r.topic && Object.keys(r.topic.sections).length < tr.sections.length ? 'warn' : '') +
+    '</div>';
+  if (r.problems.length) {
+    checks += '<h3 class="add-bad">' + r.problems.length + (r.problems.length === 1 ? ' problem' : ' problems') +
+      ' — the build would stop on these</h3><ul class="add-list bad">' + r.problems.map(li).join('') + '</ul>';
+  } else {
+    checks += '<h3 class="add-good">No problems. This file would build.</h3>';
+  }
+  if (r.notes.length) {
+    checks += '<h3 class="add-warn">' + r.notes.length + (r.notes.length === 1 ? ' note' : ' notes') +
+      ' — style only, these do not block</h3><ul class="add-list warn">' + r.notes.map(li).join('') + '</ul>';
+  }
+
+  body.innerHTML =
+    '<h3 class="ed-h">What you changed</h3>' + what +
+    '<h3 class="ed-h">The checks</h3>' + checks +
+    '<details class="ed-file"><summary>See the whole file as it would be committed</summary><pre></pre></details>' +
+    '<h3 class="ed-h">Commit it</h3>' +
+    '<p class="ed-dim">This commits <code>content/topics/' + esc(S.o.trackId) + '/' + esc(S.o.id) +
+      '.html</code> to <code>main</code>. Vercel deploys the push, so the live site changes.</p>' +
+    '<div class="ed-key">' +
+      '<label class="ed-f"><span>Publish key</span><input id="edKey" type="password" autocomplete="off" spellcheck="false"></label>' +
+      '<label class="ed-check"><input type="checkbox" id="edRemember"> Remember it in this browser</label>' +
+    '</div>' +
+    '<div class="ed-pub-row"><button type="button" class="ed-btn ed-go ed-publish">Commit to GitHub</button>' +
+      '<span class="ed-dim ed-whynot"></span></div>' +
+    '<div class="ed-result" id="edResult"></div>';
+
+  body.querySelector('.ed-file pre').textContent = text;
+
+  var keyIn = body.querySelector('#edKey');
+  var remember = body.querySelector('#edRemember');
+  var saved = fetchStored(LS_KEY);
+  if (saved) { keyIn.value = saved; remember.checked = true; }
+  remember.addEventListener('change', function () {
+    if (remember.checked && keyIn.value.trim()) store(LS_KEY, keyIn.value.trim());
+    else forget(LS_KEY);
+  });
+  keyIn.addEventListener('change', function () {
+    if (remember.checked && keyIn.value.trim()) store(LS_KEY, keyIn.value.trim());
+  });
+
+  var btn = body.querySelector('.ed-publish');
+  var why = body.querySelector('.ed-whynot');
+  var ok = dirty() && !r.problems.length;
+  btn.disabled = !ok;
+  why.textContent = !dirty() ? 'Nothing to commit.' : (r.problems.length ? 'Fix the problems above first.' : '');
+  btn.addEventListener('click', function () { publish(text, btn, body.querySelector('#edResult'), keyIn); });
+}
+
+function say(box, html, cls) {
+  box.className = 'ed-result ' + (cls || '');
+  box.innerHTML = html;
+}
+
+async function publish(text, btn, box, keyIn) {
+  var key = keyIn.value.trim();
+  if (!key) { say(box, 'Enter the publish key first.', 'bad'); keyIn.focus(); return; }
+  btn.disabled = true;
+  say(box, 'Sending it to the site’s own publisher…', '');
+
+  try {
+    var r = await fetch(S.o.root + 'api/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Publish-Key': key },
+      body: JSON.stringify({ track: S.o.trackId, id: S.o.id, content: text, base: S.base }),
+    });
+    var b = await r.json().catch(function () { return {}; });
+
+    if (r.status === 401) { say(box, 'That publish key is wrong.', 'bad'); btn.disabled = false; return; }
+    if (r.status === 409) {
+      say(box, esc(b.error || 'This topic has changed since the page loaded.') +
+        '<p>Reload the page to start from what is in the repository now. ' +
+        'Your draft is kept in this browser, so copy anything you want to keep out of ' +
+        '<em>See the whole file</em> above first.</p>', 'bad');
+      btn.disabled = false;
+      return;
+    }
+    if (!r.ok) {
+      var extra = (b.problems && b.problems.length)
+        ? '<ul class="add-list bad">' + b.problems.map(li).join('') + '</ul>' : '';
+      say(box, esc(b.error || ('The publisher said ' + r.status + '.')) + extra, 'bad');
+      btn.disabled = false;
+      return;
+    }
+
+    /* committed: the draft has served its purpose */
+    forget(DRAFT + S.o.id);
+    S.base = text;
+    S.baseCut = splitTopic(S.base);
+    S.baseLines = headerLines(S.baseCut.headInner);
+    S.lines.forEach(function (l) { l.changed = false; l.raw = l.key ? l.key + ':' + (l.value ? ' ' + l.value : '') : l.raw; });
+    S.cut.parts.forEach(function (p) { markChanged(p.key); });
+    paintBar();
+
+    say(box, 'Committed ' + esc(b.path) + ' on ' + esc(b.branch) +
+      '. Vercel is building — this usually takes a minute.' +
+      (b.commit ? ' <a href="' + esc(b.commit) + '" rel="noopener" target="_blank">See the commit</a>' : '') +
+      ((b.notes && b.notes.length) ? '<ul class="add-list warn">' + b.notes.map(li).join('') + '</ul>' : ''), 'good');
+    watch(box, btn);
+  } catch (err) {
+    say(box, 'Could not reach the publisher: ' + esc(err && err.message ? err.message : err), 'bad');
+    btn.disabled = false;
+  }
+}
+
+/* The page is on the site it just published to, so it can simply ask for
+   itself until the new deploy answers. */
+function watch(box, btn) {
+  var want = S.base;
+  var tries = 0;
+  var tick = function () {
+    tries++;
+    fetch(S.o.root + 'source/' + S.o.id + '.txt', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (live) {
+        if (live !== null && live.replace(/\s+$/, '') === want.replace(/\s+$/, '')) {
+          say(box, 'It is live. <button type="button" class="ed-btn ed-go" id="edReload">Reload the page</button> ' +
+            'to read the new version.', 'good');
+          var rl = document.getElementById('edReload');
+          if (rl) rl.addEventListener('click', function () { S.leaving = true; location.reload(); });
+          return;
+        }
+        if (tries < 30) setTimeout(tick, 6000);
+        else say(box, 'Committed, but the new page is still not up after three minutes. ' +
+          'Check the Vercel build — a file that breaks the format fails the build and the site that is up stays up.', 'warn');
+      })
+      .catch(function () { if (tries < 30) setTimeout(tick, 6000); });
+  };
+  setTimeout(tick, 8000);
+}
+
+/* ---------- opening and closing ---------- */
+
+function beforeUnload(e) {
+  if (!S || S.leaving || !dirty()) return;
+  e.preventDefault();
+  e.returnValue = '';
+  return '';
+}
+
+export function isOpen() { return !!S; }
+
+export function close() {
+  if (!S) return;
+  var keys = S.cut.parts.map(function (p) { return p.key; });
+  var o = S.o;
+  if (S.sheet) S.sheet.remove();
+  all('.ed-head, .ed-src', o.article).forEach(function (n) { n.remove(); });
+  if (S.bar) S.bar.remove();
+  window.removeEventListener('beforeunload', beforeUnload);
+  document.documentElement.removeAttribute('data-editing');
+
+  /* leave the page showing the working copy, chrome gone */
+  keys.forEach(function (key) {
+    var d = secEl(key);
+    if (!d) return;
+    var body = d.querySelector('.sec-body');
+    if (!body) return;
+    body.innerHTML = partOf(key).html;
+    o.render(body);
+    d.removeAttribute('data-ed-changed');
+  });
+  S = null;
+  if (o.onClose) o.onClose();
+}
+
+export async function open(opts) {
+  if (S) { review(); return; }
+  if (opts.quiet) opts.quiet();
+
+  var res = await fetch(opts.root + 'source/' + opts.id + '.txt', { cache: 'no-store' });
+  if (!res.ok) throw new Error('Could not read the source of this topic (' + res.status + ').');
+  var base = (await res.text()).replace(/\r\n/g, '\n');
+  if (!splitTopic(base)) throw new Error('The source of this topic has no header, so it cannot be edited here.');
+
+  var draft = readDraft(opts.id, base);
+  var text = draft ? draft.text : base;
+  var cut = splitTopic(text);
+  if (!cut) { draft = null; text = base; cut = splitTopic(base); }
+
+  S = {
+    o: opts,
+    base: base,
+    baseCut: splitTopic(base),
+    cut: cut,
+    lines: headerLines(cut.headInner),
+    baseLines: headerLines(splitTopic(base).headInner),
+    sheet: null,
+    leaving: false,
+  };
+
+  document.documentElement.setAttribute('data-editing', '');
+  S.bar = makeBar();
+  window.addEventListener('beforeunload', beforeUnload);
+
+  S.cut.parts.forEach(function (p) { renderSection(p.key); });
+
+  if (draft) {
+    paintHeader();
+    var note = S.bar.querySelector('.ed-restored');
+    note.hidden = false;
+    note.innerHTML = 'picked up where you left off (' + esc(ago(draft.at)) + ') ' +
+      '<button type="button" class="ed-link">start again</button>';
+    note.querySelector('button').addEventListener('click', function () {
+      forget(DRAFT + S.o.id);
+      S.cut = splitTopic(S.base);
+      S.lines = headerLines(S.cut.headInner);
+      S.baseLines = headerLines(S.cut.headInner);
+      var box = S.o.article.querySelector('.ed-head');
+      if (box) box.remove();
+      all('.ed-src', S.o.article).forEach(function (n) { n.remove(); });
+      S.cut.parts.forEach(function (p) { renderSection(p.key); });
+      paintHeader();
+      note.hidden = true;
+      paintBar();
+    });
+  }
+  paintBar();
+}

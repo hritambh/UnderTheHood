@@ -629,3 +629,95 @@ tr.speaking td{background:var(--accent-soft)}
 
 /* a small rounded tag inside a picture */
 .diagram svg .pill{fill:color-mix(in oklab, var(--t,var(--accent)) 16%, var(--bg));stroke:none}
+
+/* ---------- Editing a topic from the page you are reading ----------
+   Everything here only exists while <html data-editing> is set, which happens
+   when the author opens the editor. A reader never downloads the script that
+   sets it, so these rules simply never match. */
+
+.ed-load-error{font-family:var(--sans);font-size:.9rem;background:var(--prog-soft);color:var(--ink);border-radius:8px;padding:10px 14px;margin:0 0 14px}
+
+/* the bar along the bottom, the same shape as the auto-scroll one */
+.editbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:fixed;z-index:1200;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px);padding:8px 14px;border-radius:99px;font-family:var(--sans);font-size:.92rem;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
+.ed-mark{flex:none;width:9px;height:9px;border-radius:50%;background:var(--not)}
+.editbar[data-dirty="yes"] .ed-mark{background:var(--prog)}
+.ed-title{font-weight:600}
+.ed-dim{color:var(--muted);font-size:.86rem}
+.ed-restored{color:var(--muted);font-size:.86rem;padding-left:12px;border-left:1px solid var(--line)}
+.ed-link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font:inherit;cursor:pointer}
+
+.ed-btn{padding:6px 13px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.88rem;cursor:pointer}
+.ed-btn:hover{border-color:var(--muted)}
+.ed-btn.ed-go{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:500}
+.ed-btn.ed-go:hover{filter:brightness(1.08)}
+.ed-btn:disabled{background:var(--line);border-color:var(--line);color:var(--not);cursor:not-allowed;filter:none}
+
+/* a section that no longer matches what is published */
+:root[data-editing] details.sec[data-ed-changed]{position:relative}
+:root[data-editing] details.sec[data-ed-changed]>summary .sec-num{color:var(--prog)}
+:root[data-editing] details.sec[data-ed-changed]>summary::after{content:"edited";margin-left:10px;font-family:var(--sans);font-size:.72rem;letter-spacing:.04em;text-transform:uppercase;color:var(--prog)}
+
+/* the thin strip between two blocks: invisible until you go near it */
+.ed-ins{display:block;height:10px;margin:-5px 0;position:relative;text-align:center}
+.ed-ins-btn{opacity:0;transition:opacity .12s;padding:1px 10px;border-radius:99px;border:1px dashed var(--line);background:var(--bg);color:var(--muted);font-family:var(--sans);font-size:.74rem;line-height:1.5;cursor:pointer;position:relative;top:-2px}
+.ed-ins:hover .ed-ins-btn,.ed-ins-btn:focus-visible{opacity:1;border-color:var(--t,var(--accent));color:var(--t,var(--accent))}
+.ed-ins.open{height:auto;margin:14px 0}
+
+.ed-note{display:block;background:var(--surface);border:1px solid var(--t,var(--accent));border-radius:10px;padding:12px}
+.ed-note textarea{display:block;width:100%;resize:vertical;font-family:var(--sans);font-size:.92rem;line-height:1.5;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ed-note-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px}
+
+/* the row of buttons under every section */
+.ed-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
+.ed-undo{margin-left:auto}
+
+/* the HTML of one section, above the section it draws */
+.ed-src{margin:0 0 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.ed-src-head,.ed-head .ed-src-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;font-family:var(--sans);font-size:.92rem}
+.ed-src-head .ed-src-revert,.ed-src-head .ed-src-close,.ed-src-head .ed-head-close{margin-left:auto}
+.ed-src-head .ed-src-revert+.ed-src-close{margin-left:0}
+.ed-src-msg{color:var(--prog)}
+.ed-src textarea{display:block;width:100%;min-height:160px;resize:vertical;font-family:var(--mono);font-size:.8rem;line-height:1.55;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--code-bg);color:var(--ink);white-space:pre-wrap;word-break:break-word}
+.ed-src-foot{margin:8px 0 0}
+
+/* the header: title, summary, category, order, tags, related */
+.ed-head{margin:14px 0 18px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.ed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.ed-f{display:flex;flex-direction:column;gap:5px;font-family:var(--sans);font-size:.86rem;color:var(--muted)}
+.ed-f.ed-wide{grid-column:1/-1}
+.ed-f input,.ed-f textarea{font-family:var(--sans);font-size:.94rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 11px;width:100%;resize:vertical}
+.ed-check{display:flex;align-items:center;gap:8px;font-family:var(--sans);font-size:.86rem;color:var(--muted)}
+
+/* review and publish */
+.ed-sheet{position:fixed;inset:0;z-index:1300;background:color-mix(in srgb, var(--ink) 42%, transparent);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow:auto;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.ed-sheet-in{width:min(720px,100%);background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:20px 22px 24px;font-family:var(--sans)}
+.ed-sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.ed-sheet-head h2{font-family:var(--sans);font-size:1.15rem;margin:0;flex:1}
+.ed-sheet-body h3.ed-h{font-size:.82rem;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:20px 0 9px}
+.ed-what-list{margin:0;padding-left:20px;font-size:.92rem}
+.ed-what-list li{margin-bottom:4px}
+.ed-idle{font-size:.92rem;color:var(--muted);margin:0}
+.ed-file{margin:14px 0 0;font-size:.88rem}
+.ed-file summary{cursor:pointer;color:var(--accent)}
+.ed-file pre{max-height:340px;overflow:auto;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:13px;font-family:var(--mono);font-size:.74rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;margin:10px 0 0}
+.ed-key{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:10px 0 14px}
+.ed-key .ed-f{flex:1 1 240px}
+.ed-pub-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ed-result{font-size:.92rem;margin:12px 0 0}
+.ed-result.good{background:var(--done-soft);border-radius:8px;padding:11px 14px}
+.ed-result.bad,.ed-result.warn{background:var(--prog-soft);border-radius:8px;padding:11px 14px}
+.ed-bad{color:#B3261E}
+:root[data-theme="dark"] .ed-bad{color:#FF9A91}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ed-bad{color:#FF9A91}}
+
+/* on a phone the bar is a strip across the foot, not a pill */
+@media (max-width:700px){
+  .editbar{left:0;right:0;transform:none;bottom:0;max-width:none;border-radius:14px 14px 0 0;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+  .ed-restored{border-left:0;padding-left:0;flex:1 1 100%}
+  .ed-sheet{padding:0}
+  .ed-sheet-in{border-radius:0;min-height:100%}
+}
+:root[data-editing] .finish,:root[data-editing] .pager{opacity:.45}
+/* room under the last line for the bar that floats over it */
+:root[data-editing] body{padding-bottom:70px}
+@media print{.editbar,.ed-ins,.ed-acts,.ed-src,.ed-head,.ed-sheet{display:none !important}}
