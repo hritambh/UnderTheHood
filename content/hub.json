@@ -3,6 +3,7 @@
   "intro": "A personal textbook for system design, written in simple English. Each topic explains the idea, the problem it solves, how it works inside, the trade-offs, and how it shows up in interviews.",
   "repo": "hritambh/UnderTheHood",
   "branch": "main",
+  "preview": "",
   "tracks": [
     {
       "id": "core-concepts",

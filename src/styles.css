@@ -703,6 +703,16 @@ tr.speaking td{background:var(--accent-soft)}
 .ed-key{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:10px 0 14px}
 .ed-key .ed-f{flex:1 1 240px}
 .ed-pub-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+/* the draft branch: its note on the bar, and its panel in the review sheet */
+.ed-draftnote{color:var(--muted);font-size:.86rem;padding-left:12px;border-left:1px solid var(--line)}
+.ed-draftbox{margin:16px 0 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--code-bg)}
+.ed-draftbox h4{margin:0 0 6px;font-size:.95rem}
+.ed-draftbox p{margin:0 0 12px;font-size:.88rem}
+.ed-warn-line{color:var(--muted)}
+.ed-warn-line strong{color:inherit}
+.ed-btn.ed-danger{border-color:#B3261E;color:#B3261E}
+:root[data-theme="dark"] .ed-btn.ed-danger{border-color:#FF9A91;color:#FF9A91}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ed-btn.ed-danger{border-color:#FF9A91;color:#FF9A91}}
 .ed-result{font-size:.92rem;margin:12px 0 0}
 .ed-result.good{background:var(--done-soft);border-radius:8px;padding:11px 14px}
 .ed-result.bad,.ed-result.warn{background:var(--prog-soft);border-radius:8px;padding:11px 14px}
@@ -713,7 +723,7 @@ tr.speaking td{background:var(--accent-soft)}
 /* on a phone the bar is a strip across the foot, not a pill */
 @media (max-width:700px){
   .editbar{left:0;right:0;transform:none;bottom:0;max-width:none;border-radius:14px 14px 0 0;justify-content:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
-  .ed-restored{border-left:0;padding-left:0;flex:1 1 100%}
+  .ed-restored,.ed-draftnote{border-left:0;padding-left:0;flex:1 1 100%}
   .ed-sheet{padding:0}
   .ed-sheet-in{border-radius:0;min-height:100%}
 }

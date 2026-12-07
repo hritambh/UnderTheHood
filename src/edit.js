@@ -460,6 +460,7 @@ function paintBar() {
   if (secs.length) bits.push(secs.length === 1 ? '1 section' : secs.length + ' sections');
   S.bar.querySelector('.ed-what').textContent = bits.length ? 'changed: ' + bits.join(' and ') : 'nothing changed yet';
   S.bar.setAttribute('data-dirty', dirty() ? 'yes' : 'no');
+  paintDraftNote();
 }
 
 function makeBar() {
@@ -472,6 +473,7 @@ function makeBar() {
     '<strong class="ed-title">Editing</strong>' +
     '<span class="ed-what ed-dim"></span>' +
     '<span class="ed-restored" hidden></span>' +
+    '<span class="ed-draftnote" hidden></span>' +
     '<button type="button" class="ed-btn ed-details">Title &amp; tags</button>' +
     '<button type="button" class="ed-btn ed-go ed-review">Review &amp; publish</button>' +
     '<button type="button" class="ed-btn ed-leave">Done</button>';
@@ -572,14 +574,19 @@ function review() {
     '<h3 class="ed-h">The checks</h3>' + checks +
     '<details class="ed-file"><summary>See the whole file as it would be committed</summary><pre></pre></details>' +
     '<h3 class="ed-h">Commit it</h3>' +
-    '<p class="ed-dim">This commits <code>content/topics/' + esc(S.o.trackId) + '/' + esc(S.o.id) +
-      '.html</code> to <code>main</code>. Vercel deploys the push, so the live site changes.</p>' +
+    '<p class="ed-dim">Either way this commits <code>content/topics/' + esc(S.o.trackId) + '/' + esc(S.o.id) +
+      '.html</code>. <strong>Save as draft</strong> puts it on <code>' + esc(draftBranchName()) +
+      '</code>, where Vercel builds a preview and the live site does not move. ' +
+      '<strong>Publish to main</strong> changes the live site.</p>' +
     '<div class="ed-key">' +
       '<label class="ed-f"><span>Publish key</span><input id="edKey" type="password" autocomplete="off" spellcheck="false"></label>' +
       '<label class="ed-check"><input type="checkbox" id="edRemember"> Remember it in this browser</label>' +
     '</div>' +
-    '<div class="ed-pub-row"><button type="button" class="ed-btn ed-go ed-publish">Commit to GitHub</button>' +
+    '<div class="ed-pub-row">' +
+      '<button type="button" class="ed-btn ed-save-draft">Save as draft</button>' +
+      '<button type="button" class="ed-btn ed-go ed-publish">Publish to main</button>' +
       '<span class="ed-dim ed-whynot"></span></div>' +
+    '<div class="ed-draftbox" hidden></div>' +
     '<div class="ed-result" id="edResult"></div>';
 
   body.querySelector('.ed-file pre').textContent = text;
@@ -597,11 +604,76 @@ function review() {
   });
 
   var btn = body.querySelector('.ed-publish');
+  var save = body.querySelector('.ed-save-draft');
   var why = body.querySelector('.ed-whynot');
-  var ok = dirty() && !r.problems.length;
-  btn.disabled = !ok;
-  why.textContent = !dirty() ? 'Nothing to commit.' : (r.problems.length ? 'Fix the problems above first.' : '');
-  btn.addEventListener('click', function () { publish(text, btn, body.querySelector('#edResult'), keyIn); });
+  var out = body.querySelector('#edResult');
+
+  /* Each button is measured against the thing it would write over, and those
+     are two different files: the live one, and the draft branch's -- which is
+     a copy of the live one until the first draft is saved. Measuring the
+     draft button against the live file would leave it lit with nothing new
+     to put on the branch. */
+  var draftTarget = S.draftBase !== null ? S.draftBase : S.base;
+  var newForLive = dirty();
+  var newForDraft = text !== draftTarget;
+  btn.disabled = !(newForLive && !r.problems.length);
+  save.disabled = !(newForDraft && !r.problems.length);
+  if (save.disabled && !r.problems.length && S.draftBase !== null) {
+    save.title = 'The draft branch already has exactly this.';
+  }
+  why.textContent = r.problems.length
+    ? 'Fix the problems above first.'
+    : (!newForLive && !newForDraft ? 'Nothing to commit.' : '');
+
+  btn.addEventListener('click', function () { publish(text, btn, out, keyIn, 'main'); });
+  save.addEventListener('click', function () { publish(text, save, out, keyIn, 'draft'); });
+  paintDraftBox(body, text, keyIn, out);
+}
+
+function draftBranchName() { return S.draftBranch || ('draft/' + S.o.id); }
+
+/* Rebuild the review sheet and hand back its new result box. */
+function redrawSheet() {
+  review();
+  return document.getElementById('edResult');
+}
+
+/* The panel in the review sheet for a draft that is already on its branch:
+   what is there, where to read it, and the two things you can do with it. */
+function paintDraftBox(body, text, keyIn, out) {
+  var box = body.querySelector('.ed-draftbox');
+  if (!box) return;
+  if (S.draftBase === null) { box.hidden = true; box.innerHTML = ''; return; }
+
+  var behind = text !== S.draftBase;
+  box.hidden = false;
+  box.innerHTML =
+    '<h4 class="ed-h">There is a draft on <code>' + esc(draftBranchName()) + '</code></h4>' +
+    (draftLinks() ? '<p class="ed-dim">' + draftLinks() + '</p>' : '') +
+    (behind
+      ? '<p class="ed-warn-line">This page is not the same as that draft. ' +
+        '<strong>Publishing the draft commits what is on the branch</strong>, not what you are looking at. ' +
+        '<button type="button" class="ed-link ed-loaddraft2">Load the draft into this page</button> first if you want them to match.</p>'
+      : '<p class="ed-dim">This page and that draft are the same.</p>') +
+    '<div class="ed-pub-row">' +
+      '<button type="button" class="ed-btn ed-go ed-promote">Publish the draft to main</button>' +
+      '<button type="button" class="ed-btn ed-discard">Throw the draft away</button>' +
+    '</div>';
+
+  var load = box.querySelector('.ed-loaddraft2');
+  if (load) load.addEventListener('click', loadDraftBranch);
+  var pro = box.querySelector('.ed-promote');
+  pro.addEventListener('click', function () { publish(text, pro, out, keyIn, 'promote'); });
+  var del = box.querySelector('.ed-discard');
+  del.addEventListener('click', function () {
+    if (del.dataset.sure !== 'yes') {
+      del.dataset.sure = 'yes';
+      del.textContent = 'Really throw it away?';
+      del.classList.add('ed-danger');
+      return;
+    }
+    publish(text, del, out, keyIn, 'discard');
+  });
 }
 
 function say(box, html, cls) {
@@ -609,27 +681,76 @@ function say(box, html, cls) {
   box.innerHTML = html;
 }
 
-async function publish(text, btn, box, keyIn) {
+/* Everything the working copy needs to forget once `next` is what the live
+   file holds. */
+function rebaseline(next) {
+  S.base = next;
+  S.baseCut = splitTopic(S.base);
+  S.baseLines = headerLines(S.baseCut.headInner);
+  S.lines.forEach(function (l) { l.changed = false; l.raw = l.key ? l.key + ':' + (l.value ? ' ' + l.value : '') : l.raw; });
+  S.cut.parts.forEach(function (p) { markChanged(p.key); });
+}
+
+/* One door for all four things you can do from the review sheet: commit to
+   the live branch, commit to the draft branch, put the draft on the live
+   branch, throw the draft away. The endpoint decides what each one means --
+   in particular a promote reads its own bytes off the branch, so `text` here
+   is only ever used for a commit this page is actually making. */
+async function publish(text, btn, box, keyIn, how) {
   var key = keyIn.value.trim();
   if (!key) { say(box, 'Enter the publish key first.', 'bad'); keyIn.focus(); return; }
+  var isDraft = how === 'draft', isPromote = how === 'promote', isDiscard = how === 'discard';
+  var was = btn.textContent;
   btn.disabled = true;
-  say(box, 'Sending it to the site’s own publisher…', '');
+  say(box,
+    isDiscard ? 'Throwing the draft away…'
+      : isPromote ? 'Putting the draft on main…'
+        : isDraft ? 'Saving it to the draft branch…'
+          : 'Sending it to the site’s own publisher…', '');
+
+  var payload = { track: S.o.trackId, id: S.o.id };
+  if (isDiscard) { payload.draft = true; payload.discard = true; }
+  else if (isPromote) { payload.promote = true; }
+  else if (isDraft) {
+    payload.draft = true;
+    payload.content = text;
+    /* measured against the branch, not the live file */
+    payload.base = S.draftBase !== null ? S.draftBase : S.base;
+  } else {
+    payload.content = text;
+    payload.base = S.base;
+  }
 
   try {
     var r = await fetch(S.o.root + 'api/publish', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Publish-Key': key },
-      body: JSON.stringify({ track: S.o.trackId, id: S.o.id, content: text, base: S.base }),
+      body: JSON.stringify(payload),
     });
     var b = await r.json().catch(function () { return {}; });
 
-    if (r.status === 401) { say(box, 'That publish key is wrong.', 'bad'); btn.disabled = false; return; }
+    if (r.status === 401) { say(box, 'That publish key is wrong.', 'bad'); btn.disabled = false; btn.textContent = was; return; }
     if (r.status === 409) {
       say(box, esc(b.error || 'This topic has changed since the page loaded.') +
-        '<p>Reload the page to start from what is in the repository now. ' +
-        'Your draft is kept in this browser, so copy anything you want to keep out of ' +
-        '<em>See the whole file</em> above first.</p>', 'bad');
+        (b.draft
+          ? '<p>Close this and use <em>load it here</em> on the editing bar to carry on from that draft, ' +
+            'or throw it away below. Nothing has been committed.</p>'
+          : '<p>Reload the page to start from what is in the repository now. ' +
+            'Your draft is kept in this browser, so copy anything you want to keep out of ' +
+            '<em>See the whole file</em> above first.</p>'), 'bad');
       btn.disabled = false;
+      btn.textContent = was;
+      /* the 409 just told us a draft is there; let the bar say so */
+      if (b.draft && S.draftBase === null) {
+        S.draftBranch = b.branch || '';
+        S.draftUrl = b.branchUrl || '';
+        S.draftPreview = b.preview || '';
+        findDraft().then(function (d) {
+          if (!S || !d) return;
+          S.draftBase = d.content.replace(/\r\n/g, '\n');
+          paintBar();
+        });
+      }
       return;
     }
     if (!r.ok) {
@@ -637,26 +758,66 @@ async function publish(text, btn, box, keyIn) {
         ? '<ul class="add-list bad">' + b.problems.map(li).join('') + '</ul>' : '';
       say(box, esc(b.error || ('The publisher said ' + r.status + '.')) + extra, 'bad');
       btn.disabled = false;
+      btn.textContent = was;
       return;
     }
 
-    /* committed: the draft has served its purpose */
+    var notes = (b.notes && b.notes.length) ? '<ul class="add-list warn">' + b.notes.map(li).join('') + '</ul>' : '';
+    var commitLink = b.commit ? ' <a href="' + esc(b.commit) + '" rel="noopener" target="_blank">See the commit</a>' : '';
+
+    if (isDiscard) {
+      S.draftBase = null;
+      paintBar();
+      /* the panel this button sat in no longer applies, so redraw the sheet
+         first -- review() throws the old result box away with it */
+      say(redrawSheet(), 'The draft branch is gone. Nothing live changed.', 'good');
+      return;
+    }
+
+    if (isDraft) {
+      /* The live file has not moved, so the working copy is still unsaved
+         against it -- that is the point of a draft. Only the branch baseline
+         moves. The local copy stays too: it is still the only place this work
+         exists for THIS browser if the branch is later thrown away. */
+      S.draftBase = text;
+      S.draftBranch = b.branch || S.draftBranch;
+      S.draftUrl = b.branchUrl || S.draftUrl;
+      S.draftPreview = b.preview || '';
+      paintBar();
+      box = redrawSheet();
+      say(box, 'Saved to <code>' + esc(b.branch) + '</code>' +
+        (b.madeBranch ? ' (new branch)' : '') + '. The live site has not changed.' +
+        '<p>Vercel builds a preview from that branch; it usually takes a minute. ' +
+        (draftLinks() || 'The preview link is in your Vercel dashboard — see <code>preview</code> in <code>content/hub.json</code> to have it shown here.') +
+        '</p>' + commitLink + notes, 'good');
+      return;
+    }
+
+    if (isPromote) {
+      /* what went live is what was on the branch */
+      var went = S.draftBase;
+      S.draftBase = null;
+      rebaseline(went);
+      if (fileText() === S.base) forget(DRAFT + S.o.id);
+      paintBar();
+      say(box, 'The draft is on main. Vercel is building — this usually takes a minute.' +
+        commitLink + (b.leftover ? '<p>' + esc(b.leftover) + '</p>' : '') + notes, 'good');
+      watch(box, btn);
+      return;
+    }
+
+    /* committed straight to the live branch: the local copy has served its purpose */
     forget(DRAFT + S.o.id);
-    S.base = text;
-    S.baseCut = splitTopic(S.base);
-    S.baseLines = headerLines(S.baseCut.headInner);
-    S.lines.forEach(function (l) { l.changed = false; l.raw = l.key ? l.key + ':' + (l.value ? ' ' + l.value : '') : l.raw; });
-    S.cut.parts.forEach(function (p) { markChanged(p.key); });
+    rebaseline(text);
     paintBar();
 
     say(box, 'Committed ' + esc(b.path) + ' on ' + esc(b.branch) +
-      '. Vercel is building — this usually takes a minute.' +
-      (b.commit ? ' <a href="' + esc(b.commit) + '" rel="noopener" target="_blank">See the commit</a>' : '') +
-      ((b.notes && b.notes.length) ? '<ul class="add-list warn">' + b.notes.map(li).join('') + '</ul>' : ''), 'good');
+      '. Vercel is building — this usually takes a minute.' + commitLink + notes, 'good');
     watch(box, btn);
   } catch (err) {
     say(box, 'Could not reach the publisher: ' + esc(err && err.message ? err.message : err), 'bad');
     btn.disabled = false;
+    btn.textContent = was;
   }
 }
 
@@ -684,6 +845,67 @@ function watch(box, btn) {
       .catch(function () { if (tries < 30) setTimeout(tick, 6000); });
   };
   setTimeout(tick, 8000);
+}
+
+/* ---------- the draft branch ---------- */
+
+/* Is there a draft of this topic waiting on its branch? Asked on the way in,
+   so the editor can offer to carry on from it instead of quietly committing
+   over it. Needs the publish key, which the author's browser already has --
+   the pencil does not even show without one. Any failure is silence: not
+   knowing about a draft must never stop someone editing. */
+async function findDraft() {
+  var key = fetchStored(LS_KEY);
+  if (!key) return null;
+  try {
+    var r = await fetch(S.o.root + 'api/publish?track=' + encodeURIComponent(S.o.trackId) +
+      '&id=' + encodeURIComponent(S.o.id), {
+      headers: { 'X-Publish-Key': key }, cache: 'no-store',
+    });
+    if (!r.ok) return null;
+    var b = await r.json();
+    return b && b.exists ? b : null;
+  } catch (e) { return null; }
+}
+
+function draftLinks(sep) {
+  var bits = [];
+  if (S.draftPreview) bits.push('<a href="' + esc(S.draftPreview) + '" target="_blank" rel="noopener">read the preview</a>');
+  if (S.draftUrl) bits.push('<a href="' + esc(S.draftUrl) + '" target="_blank" rel="noopener">see the branch</a>');
+  return bits.join(sep || ' &middot; ');
+}
+
+function paintDraftNote() {
+  if (!S || !S.bar) return;
+  var note = S.bar.querySelector('.ed-draftnote');
+  if (!note) return;
+  if (S.draftBase === null) { note.hidden = true; note.innerHTML = ''; return; }
+  var same = fileText() === S.draftBase;
+  note.hidden = false;
+  note.innerHTML = same
+    ? 'saved as a draft &middot; ' + draftLinks()
+    : 'a draft is waiting on ' + esc(S.draftBranch) +
+      ' <button type="button" class="ed-link ed-loaddraft">load it here</button>';
+  var load = note.querySelector('.ed-loaddraft');
+  if (load) load.addEventListener('click', loadDraftBranch);
+}
+
+/* Replace the working copy with what is on the draft branch. */
+function loadDraftBranch() {
+  if (!S || S.draftBase === null) return;
+  var cut = splitTopic(S.draftBase);
+  if (!cut) return;
+  closeForms();
+  if (S.sheet) { S.sheet.remove(); S.sheet = null; }
+  S.cut = cut;
+  S.lines = headerLines(cut.headInner);
+  var box = S.o.article.querySelector('.ed-head');
+  if (box) box.remove();
+  all('.ed-src', S.o.article).forEach(function (n) { n.remove(); });
+  S.cut.parts.forEach(function (p) { renderSection(p.key); });
+  paintHeader();
+  saveDraft();
+  paintBar();
 }
 
 /* ---------- opening and closing ---------- */
@@ -744,6 +966,14 @@ export async function open(opts) {
     baseLines: headerLines(splitTopic(base).headInner),
     sheet: null,
     leaving: false,
+    /* What this topic's draft branch holds, once we know. null means we have
+       not looked or there is nothing there. It is a SECOND baseline: the
+       draft branch and the live branch move apart, so a draft commit is
+       measured against the branch and a live commit against the live file. */
+    draftBase: null,
+    draftBranch: '',
+    draftUrl: '',
+    draftPreview: '',
   };
 
   document.documentElement.setAttribute('data-editing', '');
@@ -773,4 +1003,13 @@ export async function open(opts) {
     });
   }
   paintBar();
+
+  findDraft().then(function (d) {
+    if (!S || !d) return;
+    S.draftBase = d.content.replace(/\r\n/g, '\n');
+    S.draftBranch = d.branch || '';
+    S.draftUrl = d.branchUrl || '';
+    S.draftPreview = d.preview || '';
+    paintBar();
+  });
 }

@@ -22,6 +22,25 @@
    The in-page editor sends it; if the branch has moved on since the page
    loaded, this answers 409 instead of overwriting the newer file.
 
+   "draft": true commits to this topic's own draft branch instead of the live
+   one, so Vercel builds a preview and the live site does not move. The branch
+   name is worked out HERE from the id, never taken from the caller, so no
+   request can aim a commit at a branch something else watches.
+
+   "promote": true takes what is already on that draft branch, checks it, puts
+   it on the live branch and deletes the draft. The caller sends no content for
+   this -- the bytes come from the branch -- so a promote can only ever ship
+   something that was already committed and checked once.
+
+   "draft": true with "discard": true throws the draft branch away and commits
+   nothing.
+
+   GET /api/publish?track=<track>&id=<id>, with the same key, says whether that
+   topic has a draft waiting and hands back its text. The editor asks on the
+   way in, so it can offer to carry on from a draft rather than quietly commit
+   over it. A GET with no id is still 405, so it stays a way to check that
+   Vercel picked the function up at all.
+
    The content is checked here with the same src/validate.mjs the build uses,
    against the real content/ in this deployment. The browser's checks are a
    convenience; these are the ones that decide. */
@@ -72,6 +91,9 @@ function site() {
   return (SITE = {
     repo: hub.repo,
     branch: hub.branch || 'main',
+    /* optional: where Vercel serves a branch, with {branch} standing in for
+       the branch name. Empty means we only hand back the GitHub link. */
+    preview: typeof hub.preview === 'string' ? hub.preview : '',
     trackById: Object.fromEntries(hub.tracks.map(tr => [tr.id, tr])),
     idTrack,
     orders,
@@ -93,9 +115,10 @@ function send(res, code, body) {
   res.end(JSON.stringify(body));
 }
 
-async function github(s, urlPath, opt) {
+/* one call to the repo's API; `where` is everything after /repos/<repo> */
+async function git(s, where, opt) {
   const o = opt || {};
-  const r = await fetch('https://api.github.com/repos/' + s.repo + '/contents/' + urlPath + (o.query || ''), {
+  const r = await fetch('https://api.github.com/repos/' + s.repo + where, {
     method: o.method || 'GET',
     headers: {
       'Authorization': 'Bearer ' + process.env.GITHUB_TOKEN,
@@ -111,9 +134,58 @@ async function github(s, urlPath, opt) {
   return { status: r.status, ok: r.ok, json };
 }
 
+/* a file in the repo */
+function github(s, urlPath, opt) {
+  const o = opt || {};
+  return git(s, '/contents/' + urlPath + (o.query || ''), o);
+}
+
+/* This endpoint writes to exactly two places: the live branch, and one draft
+   branch per topic whose name it builds itself from an id it has already
+   checked against /^[a-z0-9][a-z0-9-]*$/. There is no way to ask it for a
+   branch by name. */
+function draftBranch(id) { return 'draft/' + id; }
+
+/* Vercel slugifies a branch into a host name; do the same so the preview link
+   we hand back actually resolves. */
+function branchUrl(s, branch) {
+  return 'https://github.com/' + s.repo + '/tree/' + branch.split('/').map(encodeURIComponent).join('/');
+}
+
+function previewUrl(s, branch) {
+  if (!s.preview) return '';
+  const slug = branch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return s.preview.split('{branch}').join(slug);
+}
+
+/* make the draft branch if this is the first draft of this topic */
+async function ensureBranch(s, branch) {
+  const got = await git(s, '/git/ref/heads/' + branch);
+  if (got.status === 200) return false;
+  if (got.status !== 404) {
+    throw new Error(`GitHub said ${got.status} looking for ${branch}: ${got.json.message || 'no reason given'}`);
+  }
+  const from = await git(s, '/git/ref/heads/' + s.branch);
+  if (from.status !== 200 || !from.json.object) {
+    throw new Error(`Could not read ${s.branch} to branch from: ${from.json.message || from.status}`);
+  }
+  const made = await git(s, '/git/refs', {
+    method: 'POST',
+    body: { ref: 'refs/heads/' + branch, sha: from.json.object.sha },
+  });
+  if (!made.ok) throw new Error(`Could not make ${branch}: ${made.json.message || made.status}`);
+  return true;
+}
+
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+  /* a GET that names a topic is the draft lookup; a bare GET is still the
+     "did Vercel pick this function up" probe, and still answers 405 */
+  let query = null;
+  try { query = new URL(req.url || '/', 'http://localhost').searchParams; } catch (e) {}
+  const lookup = req.method === 'GET' && query && query.get('id');
+
+  if (req.method !== 'POST' && !lookup) {
+    res.setHeader('Allow', 'GET, POST');
     return send(res, 405, { error: 'Use POST.' });
   }
 
@@ -130,6 +202,35 @@ export default async function handler(req, res) {
        keep a count in */
     await new Promise(r => setTimeout(r, 400));
     return send(res, 401, { error: 'Wrong publish key.' });
+  }
+
+  if (lookup) {
+    let st;
+    try { st = site(); } catch (e) { return send(res, 500, { error: e.message }); }
+    const lid = String(query.get('id') || '').trim();
+    const ltrack = String(query.get('track') || '').trim();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(lid) || !st.trackById[ltrack]) {
+      return send(res, 400, { error: 'Name a track and a topic id.' });
+    }
+    const where = draftBranch(lid);
+    try {
+      const got = await github(st, `content/topics/${ltrack}/${lid}.html`, {
+        query: '?ref=' + encodeURIComponent(where),
+      });
+      if (got.status === 404) return send(res, 200, { exists: false, branch: where, branchUrl: branchUrl(st, where) });
+      if (got.status !== 200) {
+        return send(res, 502, { error: `GitHub said ${got.status}: ${got.json.message || 'could not read the draft'}.` });
+      }
+      return send(res, 200, {
+        exists: true,
+        branch: where,
+        branchUrl: branchUrl(st, where),
+        preview: previewUrl(st, where),
+        content: Buffer.from(got.json.content || '', 'base64').toString('utf8'),
+      });
+    } catch (err) {
+      return send(res, 502, { error: 'Could not reach GitHub: ' + (err && err.message ? err.message : err) });
+    }
   }
 
   /* the body arrives parsed on Vercel and as a stream when run locally */
@@ -150,13 +251,18 @@ export default async function handler(req, res) {
      line in the header. The add page takes that line out before sending, but
      a caller that is not the add page might not, and the folder the file
      lands in already says which track it is. */
-  const content = String(body.content || '').replace(
+  let content = String(body.content || '').replace(
     /^(\s*<!--[\s\S]*?-->)/,
     m => m.replace(/^[ \t]*track:[ \t]*[a-z0-9-]*[ \t]*\r?\n/mi, ''));
 
   /* what the caller believed was already in the repo, if it said; see the
      409 below */
   const base = typeof body.base === 'string' ? body.base : null;
+
+  /* where this commit is going. Both are plain flags: the branch itself is
+     worked out below, from the id. */
+  const wantDraft = body.draft === true;
+  const promote = body.promote === true;
 
   if (Buffer.byteLength(content, 'utf8') > MAX_BYTES) return send(res, 413, { error: 'That file is too big.' });
 
@@ -176,6 +282,43 @@ export default async function handler(req, res) {
   const already = s.idTrack[id];
   const isUpdate = already === trackId;
 
+  const filePath = `content/topics/${trackId}/${id}.html`;
+
+  /* Throwing a draft away touches nothing that is live: the branch is scratch
+     and the live file never had it. */
+  if (wantDraft && body.discard === true) {
+    const where = draftBranch(id);
+    try {
+      const gone = await git(s, '/git/refs/heads/' + where, { method: 'DELETE' });
+      if (!gone.ok && gone.status !== 404 && gone.status !== 422) {
+        return send(res, 502, { error: `GitHub said ${gone.status} deleting ${where}: ${gone.json.message || 'no reason given'}.` });
+      }
+      return send(res, 200, { ok: true, discarded: true, branch: where });
+    } catch (err) {
+      return send(res, 502, { error: 'Could not reach GitHub: ' + (err && err.message ? err.message : err) });
+    }
+  }
+
+  /* A promote ships bytes that are already in the repo, so fetch them rather
+     than letting the caller hand them over. */
+  if (promote) {
+    const from = draftBranch(id);
+    let got;
+    try {
+      got = await github(s, filePath, { query: '?ref=' + encodeURIComponent(from) });
+    } catch (err) {
+      return send(res, 502, { error: 'Could not reach GitHub: ' + (err && err.message ? err.message : err) });
+    }
+    if (got.status === 404) {
+      return send(res, 404, { error: `There is no draft of this topic. Nothing on ${from} to publish.` });
+    }
+    if (got.status !== 200) {
+      return send(res, 502, { error: `GitHub said ${got.status} reading ${from}: ${got.json.message || 'no reason given'}.` });
+    }
+    try { content = Buffer.from(got.json.content || '', 'base64').toString('utf8'); }
+    catch (e) { return send(res, 502, { error: 'Could not read the draft file from GitHub.' }); }
+  }
+
   /* the same check the add page ran, but against this deployment's own
      content, so nothing here trusts what the browser said about it */
   const checked = checkPaste(content, {
@@ -189,14 +332,27 @@ export default async function handler(req, res) {
     orders: (s.orders[trackId] || []).filter(o => o.id !== id),
   });
   if (checked.problems.length) {
-    return send(res, 400, { error: 'That file would break the build.', problems: checked.problems });
+    return send(res, 400, {
+      error: promote
+        ? 'That draft would break the build, so it stays on its branch.'
+        : 'That file would break the build.',
+      problems: checked.problems,
+    });
   }
 
-  const filePath = `content/topics/${trackId}/${id}.html`;
   try {
+    /* A draft goes to this topic's own branch, made from the live one the
+       first time. Everything else goes straight to the live branch. */
+    const branch = wantDraft ? draftBranch(id) : s.branch;
+    let madeBranch = false;
+    if (wantDraft) {
+      try { madeBranch = await ensureBranch(s, branch); }
+      catch (err) { return send(res, 502, { error: err.message }); }
+    }
+
     /* a file that is already there needs its sha, or GitHub refuses the write */
     let sha = null;
-    const head = await github(s, filePath, { query: '?ref=' + encodeURIComponent(s.branch) });
+    const head = await github(s, filePath, { query: '?ref=' + encodeURIComponent(branch) });
     if (head.status === 200) sha = head.json.sha;
     else if (head.status !== 404) {
       return send(res, 502, {
@@ -210,23 +366,32 @@ export default async function handler(req, res) {
        committing would quietly throw that away. A sha is not enough on its
        own here: the editor would happily pass the sha it was given, so the
        check has to be on the content the author actually read. */
-    if (base !== null && sha) {
+    if (base !== null && sha && !promote) {
       const tidy = t => String(t).replace(/\r\n/g, '\n').replace(/\s*$/, '\n');
       let live = '';
       try { live = Buffer.from(head.json.content || '', 'base64').toString('utf8'); } catch (e) { live = ''; }
       if (live && tidy(live) !== tidy(base)) {
         return send(res, 409, {
-          error: 'This topic has changed on ' + s.branch + ' since you opened it, so committing now would wipe out that change.',
+          error: wantDraft
+            ? 'There is already a draft of this topic, and it is not what this page started from. Committing now would wipe it out.'
+            : 'This topic has changed on ' + s.branch + ' since you opened it, so committing now would wipe out that change.',
+          branch,
+          draft: wantDraft,
+          branchUrl: branchUrl(s, branch),
+          preview: wantDraft ? previewUrl(s, branch) : '',
         });
       }
     }
 
+    const title = checked.topic.title || id;
     const put = await github(s, filePath, {
       method: 'PUT',
       body: {
-        message: (sha ? 'Update ' : 'Add ') + (checked.topic.title || id),
+        message: wantDraft
+          ? 'Draft: ' + title
+          : (promote ? 'Publish draft: ' + title : (sha ? 'Update ' : 'Add ') + title),
         content: Buffer.from(content.replace(/\r\n/g, '\n').replace(/\s*$/, '\n'), 'utf8').toString('base64'),
-        branch: s.branch,
+        branch,
         sha: sha || undefined,
       },
     });
@@ -236,13 +401,31 @@ export default async function handler(req, res) {
       });
     }
 
+    /* The draft is on the live branch now, so the branch has done its job.
+       The commit above already happened, so a failed delete is a leftover
+       branch to mention, never a reason to call this a failure. */
+    let leftover = '';
+    if (promote) {
+      const gone = await git(s, '/git/refs/heads/' + draftBranch(id), { method: 'DELETE' });
+      if (!gone.ok && gone.status !== 404 && gone.status !== 422) {
+        leftover = `The branch ${draftBranch(id)} could not be deleted (GitHub said ${gone.status}). Delete it on GitHub when you get a chance.`;
+      }
+    }
+
     return send(res, 200, {
       ok: true,
       updated: !!sha,
-      branch: s.branch,
+      draft: wantDraft,
+      promoted: promote,
+      madeBranch,
+      branch,
+      branchUrl: branchUrl(s, branch),
+      preview: wantDraft ? previewUrl(s, branch) : '',
+      live: !wantDraft,
       path: filePath,
       commit: (put.json.commit && put.json.commit.html_url) || '',
       notes: checked.notes,
+      leftover,
     });
   } catch (err) {
     return send(res, 502, { error: 'Could not reach GitHub: ' + (err && err.message ? err.message : err) });
