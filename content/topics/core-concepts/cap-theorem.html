@@ -1,0 +1,306 @@
+<!--
+title: CAP Theorem
+summary: When the network between your replicas breaks, you have to pick: refuse the request so the data stays correct, or answer it and let the copies disagree. CAP is that choice, and it is made per operation.
+category: Reliability
+order: 50
+related: redundancy-fault-tolerance, scaling-reads, database-sharding, saga-pattern, sql-vs-nosql
+tags: concept/Consistency, concept/High Availability, concept/Trade-offs, concept/System Design, role/Interview
+-->
+
+<!-- section: what -->
+<p>Keep your data on one machine and none of this applies. Keep it on three, and a broken cable starts asking you questions. CAP names three things a replicated store can offer — a <strong>replica</strong> being just another copy of the data on another machine.</p>
+<ul>
+<li><strong>Consistency (C)</strong>: every read gets the newest write, or an error. All clients see one shared story. The formal name is <strong>linearizability</strong> — the whole system behaves as if there were one copy.</li>
+<li><strong>Availability (A)</strong>: every request that reaches a working node gets a real answer, not an error. This is a strict definition, not an uptime percentage.</li>
+<li><strong>Partition tolerance (P)</strong>: the system keeps running when messages between nodes are lost or delayed. A <strong>partition</strong> is that split — the nodes are alive, but can’t reach each other.</li>
+</ul>
+<p>The theorem says you can’t have all three at the same time. That is usually drawn as “pick two of three”, which is where most people go wrong.</p>
+<p><strong>You don’t get to pick P.</strong> Cables get cut, switches reboot, a cloud zone drops off. Partitions happen whether you planned for them or not. So the real statement is narrower: <em>when a partition happens, you answer or you stay correct.</em> The rest of the time, you can have both.</p>
+<p class="note">One-line version: when the link between your replicas breaks, you either refuse the request (C) or answer it and let the copies disagree (A). You don’t get both, and you don’t get to skip the question.</p>
+
+<!-- section: why -->
+<p>One database on one machine has no partition to tolerate. The moment you add a second copy — for failover, or to spread out reads — the question appears, and you have answered it whether you meant to or not.</p>
+<p>Without thinking about it, you promise both and find out which one you actually built during an outage. Two ways that goes:</p>
+<ul>
+<li>The store kept answering while the copies were split, so the same seat went to two people. You find out from support tickets.</li>
+<li>The store refused everything in one zone to stay correct, so checkout returned errors for four minutes — including for people whose orders had no conflict at all.</li>
+</ul>
+<p>Both are real costs. Neither is a bug. They are the two sides of a choice someone made, often by accident, by picking a database.</p>
+<p>So the question a designer has to answer is not “is my system CP or AP?”. It is: <strong>for this operation, which is worse — a wrong answer, or no answer?</strong></p>
+
+<!-- section: realWorld -->
+<p>A stadium sells tickets at two gates. Each gate has its own copy of the seat map, and a phone line between them keeps the two copies in step. Then someone drives a forklift through the phone line.</p>
+<p>Neither gate can tell whether the other gate is closed or just unreachable. That is the whole difficulty in one sentence. They have two options:</p>
+<ul>
+<li><strong>Stop selling</strong> until the line is back. Nobody gets a seat someone else already has. Nobody gets a seat at all, and the queue outside is not sympathetic.</li>
+<li><strong>Keep selling</strong> from the copy each gate has. Everybody walks away with a ticket. Some seats get sold twice, and you sort it out at the door with an upgrade or a refund.</li>
+</ul>
+<p>Both cost real money. The first loses sales for as long as the line is down. The second creates a cleanup job and some angry people in row F.</p>
+<p>Here is the part people miss: the same stadium answers it differently for different things. For the ten seats in the VIP box, stop selling — a double sale there is a disaster. For the 5,000 standing places, keep selling — a few extra bodies in a field is a problem you can absorb. Same building, same outage, two answers, because the items are not worth the same.</p>
+
+<!-- section: software -->
+<p>A booking service keeps its data on three replicas. Two of its writes want opposite things.</p>
+<p>The knob is how many replicas must confirm before you answer the user. Real database drivers call this the <strong>consistency level</strong> of a query.</p>
+<pre><code>// bookings.service.ts — a seat must never go to two people
+// N = 3 replicas. Answer only when 2 of them have the write.
+const acks = await this.replicas.write(seatKey, booking, { waitFor: 2 });
+if (acks &lt; 2) {
+  throw new ServiceUnavailableException(
+    'Cannot confirm this seat right now. Please try again.',
+  );
+}</code></pre>
+<pre><code>// views.service.ts — a view counter; one lost count costs nothing
+// Answer as soon as the nearest replica has it.
+await this.replicas.write(viewKey, count, { waitFor: 1 });</code></pre>
+<p>Reads use the same knob. Read from 2 of the 3, and at least one of them is guaranteed to hold the newest write — the <code>numbers</code> section shows why.</p>
+<pre><code>// bookings.service.ts — must not show a seat that was just taken
+const rows = await this.replicas.read(seatKey, { waitFor: 2 });</code></pre>
+<p>What is harder now. The booking path waits for a second machine on every write. That makes it slower for everyone, every day — not only during a partition. And that error is a real screen a real user sees, so the client needs a retry.</p>
+<p>The counter path never waits and never fails. In exchange, two tabs can show different numbers, and you owe yourself a rule for when replicas disagree.</p>
+
+<!-- section: internals -->
+<p>What actually happens, with three replicas and “wait for 2”:</p>
+<ol>
+<li><strong>Normal.</strong> A write goes to all three. Two confirm, you answer the user. The third catches up a moment later.</li>
+<li><strong>The link breaks.</strong> Now there is a side with two replicas and a side with one. Neither side can tell “the others are dead” from “I can’t reach the others”.</li>
+<li><strong>A write arrives on the big side.</strong> Two replicas are reachable, which meets the rule. It is accepted.</li>
+<li><strong>A write arrives on the small side.</strong> One replica is reachable. It cannot know whether the other side has newer data. This is the moment of the choice.</li>
+<li><strong>CP answers with an error.</strong> The client gets nothing. No copy of the data is ever wrong.</li>
+<li><strong>AP answers with success.</strong> The client is served from the one replica it can reach. The two sides now hold different data.</li>
+<li><strong>The link heals.</strong> CP has nothing to fix — the small side just catches up. AP has two versions of the same row and has to pick, by timestamp, by a merge rule, or by asking a human.</li>
+</ol>
+<p>Step 7 is where the AP bill arrives. “Last write wins” is the usual rule, and it means one of the two writes is thrown away silently.</p>
+
+<div class="diagram" data-steps>
+<svg viewBox="0 0 640 258" role="img" aria-label="The life of a write through a network partition. Three replicas A, B and C start connected and a write is accepted by two of them. The link between B and C breaks, leaving A and B on one side and C alone on the other. A write on the A-B side still reaches two replicas and is accepted. A write on the C side reaches only one replica, which is the moment of choice: a CP system answers with an error and keeps every copy correct, while an AP system accepts the write locally and the two sides now hold different data. When the link heals, the CP system has nothing to fix and the AP system has two versions of the same row to merge.">
+<defs><marker id="ah-cap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<g class="step" data-label="1 &middot; normal &middot; N=3, wait for 2">
+<rect x="55" y="14" width="120" height="40" rx="8" class="box"/><text x="115" y="39" text-anchor="middle" class="lbl">write</text>
+<line x1="105" y1="54" x2="95" y2="90" class="arr" marker-end="url(#ah-cap)"/>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box good"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">ack</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box good"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">ack</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">catching up</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr dim"/>
+<path d="M95,140 Q 320,196 545,140" class="arr dim" fill="none"/>
+<text x="320" y="232" text-anchor="middle" class="lbl good">2 of 3 confirmed → answered</text>
+</g>
+
+<g class="step" data-label="2 &middot; the link breaks">
+<rect x="55" y="14" width="120" height="40" rx="8" class="box faintbox"/><text x="115" y="39" text-anchor="middle" class="sub">no write yet</text>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">alive</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">alive</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">alive</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr faint gone"/>
+<path d="M95,140 Q 320,196 545,140" class="arr faint gone" fill="none"/>
+<line x1="380" y1="8" x2="380" y2="206" class="arr warnline" stroke-dasharray="6 5"/>
+<text x="320" y="232" text-anchor="middle" class="lbl">two replicas here, one over there</text>
+</g>
+
+<g class="step" data-label="3 &middot; write on the big side &middot; accepted">
+<rect x="55" y="14" width="120" height="40" rx="8" class="box"/><text x="115" y="39" text-anchor="middle" class="lbl">write</text>
+<line x1="105" y1="54" x2="95" y2="90" class="arr" marker-end="url(#ah-cap)"/>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box good"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">ack</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box good"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">ack</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">never hears</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr faint gone"/>
+<path d="M95,140 Q 320,196 545,140" class="arr faint gone" fill="none"/>
+<line x1="380" y1="8" x2="380" y2="206" class="arr warnline" stroke-dasharray="6 5"/>
+<text x="320" y="232" text-anchor="middle" class="lbl good">2 reachable ≥ 2 → answered</text>
+</g>
+
+<g class="step" data-label="4 &middot; write on the small side &middot; the choice">
+<rect x="465" y="14" width="120" height="40" rx="8" class="box"/><text x="525" y="39" text-anchor="middle" class="lbl">write</text>
+<line x1="535" y1="54" x2="545" y2="90" class="arr" marker-end="url(#ah-cap)"/>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">unreachable</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">unreachable</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box hi"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">1 reachable</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr faint gone"/>
+<path d="M95,140 Q 320,196 545,140" class="arr faint gone" fill="none"/>
+<line x1="380" y1="8" x2="380" y2="206" class="arr warnline" stroke-dasharray="6 5"/>
+<text x="320" y="232" text-anchor="middle" class="lbl">1 reachable &lt; 2 → answer or refuse?</text>
+</g>
+
+<g class="step" data-label="5 &middot; CP refuses &middot; every copy stays right">
+<rect x="465" y="14" width="120" height="40" rx="8" class="box bad"/><text x="525" y="39" text-anchor="middle" class="lbl">error</text>
+<line x1="545" y1="90" x2="535" y2="56" class="arr warnline" marker-end="url(#ah-cap)"/>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box bad"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">v7, refused</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr faint gone"/>
+<path d="M95,140 Q 320,196 545,140" class="arr faint gone" fill="none"/>
+<line x1="380" y1="8" x2="380" y2="206" class="arr warnline" stroke-dasharray="6 5"/>
+<text x="320" y="232" text-anchor="middle" class="lbl">no answer &middot; one version everywhere</text>
+</g>
+
+<g class="step" data-label="6 &middot; AP accepts &middot; the sides now disagree">
+<rect x="465" y="14" width="120" height="40" rx="8" class="box good"/><text x="525" y="39" text-anchor="middle" class="lbl">ok</text>
+<line x1="545" y1="90" x2="535" y2="56" class="arr" marker-end="url(#ah-cap)"/>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box warn"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">v8, on its own</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr faint gone"/>
+<path d="M95,140 Q 320,196 545,140" class="arr faint gone" fill="none"/>
+<line x1="380" y1="8" x2="380" y2="206" class="arr warnline" stroke-dasharray="6 5"/>
+<text x="320" y="232" text-anchor="middle" class="lbl">answered &middot; two versions of one row</text>
+</g>
+
+<g class="step" data-label="7 &middot; the link heals &middot; who pays">
+<rect x="55" y="14" width="250" height="40" rx="8" class="box good"/><text x="180" y="39" text-anchor="middle" class="sub">CP: nothing to fix, C catches up</text>
+<rect x="335" y="14" width="250" height="40" rx="8" class="box warn"/><text x="460" y="39" text-anchor="middle" class="sub">AP: v7 or v8 — one of them is dropped</text>
+<rect x="50" y="94" width="90" height="46" rx="8" class="box"/><text x="95" y="114" text-anchor="middle" class="lbl">A</text><text x="95" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="170" y="94" width="90" height="46" rx="8" class="box"/><text x="215" y="114" text-anchor="middle" class="lbl">B</text><text x="215" y="132" text-anchor="middle" class="sub">v7</text>
+<rect x="500" y="94" width="90" height="46" rx="8" class="box"/><text x="545" y="114" text-anchor="middle" class="lbl">C</text><text x="545" y="132" text-anchor="middle" class="sub">v7 or v8</text>
+<line x1="140" y1="117" x2="170" y2="117" class="arr dim"/>
+<line x1="260" y1="117" x2="500" y2="117" class="arr" marker-end="url(#ah-cap)"/>
+<path d="M95,140 Q 320,196 545,140" class="arr dim" fill="none"/>
+<text x="320" y="232" text-anchor="middle" class="lbl">the bill for AP arrives here</text>
+</g>
+</svg>
+</div>
+
+<!-- section: types -->
+<p>Two real choices, and one knob that lets you make the choice per query.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 190" role="img" aria-label="Side by side: a CP system answers a client on the cut-off replica with an error so no copy is ever wrong, while an AP system accepts the write locally so the copies diverge and must be merged later">
+<defs><marker id="ah2-cap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+<text x="20" y="22" class="lbl">CP — stay correct</text>
+<rect x="20" y="32" width="92" height="46" rx="8" class="box"/><text x="66" y="52" text-anchor="middle" class="lbl">Client</text><text x="66" y="69" text-anchor="middle" class="sub">asks</text>
+<line x1="112" y1="55" x2="154" y2="55" class="arr" marker-end="url(#ah2-cap)"/>
+<rect x="156" y="32" width="104" height="46" rx="8" class="box warn"/><text x="208" y="52" text-anchor="middle" class="lbl">Replica</text><text x="208" y="69" text-anchor="middle" class="sub">cut off</text>
+<line x1="260" y1="55" x2="302" y2="55" class="arr" marker-end="url(#ah2-cap)"/>
+<rect x="304" y="32" width="124" height="46" rx="8" class="box bad"/><text x="366" y="52" text-anchor="middle" class="lbl">error</text><text x="366" y="69" text-anchor="middle" class="sub">no answer</text>
+<text x="444" y="50" class="sub">copies never disagree</text>
+<text x="444" y="68" class="sub">nothing to merge later</text>
+
+<text x="20" y="118" class="lbl">AP — always answer</text>
+<rect x="20" y="128" width="92" height="46" rx="8" class="box"/><text x="66" y="148" text-anchor="middle" class="lbl">Client</text><text x="66" y="165" text-anchor="middle" class="sub">asks</text>
+<line x1="112" y1="151" x2="154" y2="151" class="arr" marker-end="url(#ah2-cap)"/>
+<rect x="156" y="128" width="104" height="46" rx="8" class="box warn"/><text x="208" y="148" text-anchor="middle" class="lbl">Replica</text><text x="208" y="165" text-anchor="middle" class="sub">cut off</text>
+<line x1="260" y1="151" x2="302" y2="151" class="arr" marker-end="url(#ah2-cap)"/>
+<rect x="304" y="128" width="124" height="46" rx="8" class="box good"/><text x="366" y="148" text-anchor="middle" class="lbl">accepted</text><text x="366" y="165" text-anchor="middle" class="sub">from its own copy</text>
+<text x="444" y="146" class="sub">copies drift apart</text>
+<text x="444" y="164" class="sub">merge when the link heals</text>
+</svg>
+</div>
+
+<h4>CP — refuse rather than be wrong</h4>
+<p>A majority has to agree before anything counts. Cut the cluster in half and the smaller half stops taking writes, because it cannot prove it has the newest data. Consensus stores like etcd, ZooKeeper and Consul work this way, and so does any primary-based setup where a majority elects the primary.</p>
+
+<h4>AP — answer from whatever copy you can reach</h4>
+<p>Any replica may accept a write on its own, and the copies catch up in the background. That is what <strong>eventual consistency</strong> means: stop writing and they agree after a while. Dynamo-style stores like Cassandra and Riak default to this. DynamoDB’s normal reads are eventually consistent too, with a strongly consistent read available per request.</p>
+
+<h4>Tunable quorums — decide per query</h4>
+<p>Most AP stores let you set, per query, how many replicas must answer: <code>W</code> for a write and <code>R</code> for a read, out of <code>N</code> copies. Set <code>W + R &gt; N</code> and the read set and the write set always overlap, so the read is guaranteed to see the newest write. That buys CP behaviour for the queries that need it, at CP’s price, and leaves the rest fast.</p>
+<p>This is the real answer to “how do we ensure consistency?” — not a database you pick once, but a number you set per operation.</p>
+
+<p class="note"><strong>What about CA?</strong> It is not a runtime choice. “CA” means “we assume the network never splits”, which is only true of a single machine. Any system with two nodes and a cable between them has to answer the partition question.</p>
+
+<div class="table-wrap"><table>
+<tr><th></th><th>CP</th><th>AP</th><th>Tunable (W, R)</th></tr>
+<tr><td>During a partition</td><td>Minority side refuses</td><td>Every side answers</td><td>Per query</td></tr>
+<tr><td>Reads</td><td>Always newest</td><td>Can be stale</td><td>Newest if <code>W + R &gt; N</code></td></tr>
+<tr><td>Write waits for</td><td>A majority</td><td>Nearest replica</td><td>Whatever you set</td></tr>
+<tr><td>After healing</td><td>Nothing to merge</td><td>Conflicts to resolve</td><td>Depends on the setting</td></tr>
+<tr><td>Fits</td><td>Money, seats, locks</td><td>Carts, counters, feeds</td><td>Mixed workloads</td></tr>
+<tr><td>Examples</td><td>etcd, ZooKeeper, Consul</td><td>Cassandra, Riak, DynamoDB</td><td>Cassandra, Riak</td></tr>
+</table></div>
+
+<!-- section: numbers -->
+<p><strong>Assumptions</strong>, made up for this example and not benchmarks: 3 replicas, one per availability zone, and 9,000 bookings an hour spread evenly across them. A write to a replica in the same zone takes about 1 ms, to another zone about 8 ms. One zone gets cut off for 4 minutes.</p>
+
+<h4>Why “wait for 2” gives you correct reads</h4>
+<ul>
+<li>With <code>N = 3</code>, pick <code>W = 2</code> and <code>R = 2</code>. Then <code>W + R = 4</code>, and <strong>4 &gt; 3</strong>.</li>
+<li>Two sets of 2 drawn from 3 must share at least <code>2 + 2 − 3 = </code><strong>1 replica</strong>.</li>
+<li>So any read touches at least one replica that took the last write. The newest value is always in the set you read.</li>
+</ul>
+
+<h4>What the partition costs a CP system</h4>
+<ul>
+<li>Big side: <strong>2 replicas reachable</strong>, which meets <code>W = 2</code>. Writes carry on.</li>
+<li>Small side: <strong>1 replica reachable</strong>, below <code>W = 2</code>. Writes are refused.</li>
+<li>Traffic in the cut-off zone: 9,000 ÷ 60 = <strong>150 bookings a minute</strong>, ÷ 3 zones = <strong>50 a minute</strong>.</li>
+<li>Over 4 minutes that is 50 × 4 = <strong>200 refused bookings</strong>, paid once.</li>
+</ul>
+
+<h4>What correctness costs the rest of the time</h4>
+<ul>
+<li><code>W = 1</code> answers from the local zone: about <strong>1 ms</strong>.</li>
+<li><code>W = 2</code> has to wait for another zone: about <strong>8 ms</strong>.</li>
+<li>That is <strong>7 ms extra on every write</strong> — all 9,000 an hour, every hour, partition or not.</li>
+</ul>
+<p>Line those two up and the usual argument looks different. The partition bill was 200 requests, once. The correctness bill is 7 ms on 9,000 writes an hour, forever. Partitions are rare; the latency you pay to be ready for them is not.</p>
+<p class="note">That second trade-off has its own name: <strong>PACELC</strong>. If there is a <em>P</em>artition, choose <em>A</em> or <em>C</em>; <em>E</em>lse, choose <em>L</em>atency or <em>C</em>onsistency. The “else” half is the one you live with daily.</p>
+
+<!-- section: tradeoffs -->
+<ul>
+<li><strong>Correct vs answering.</strong> The whole theorem in four words. During a partition you refuse the request or you risk being wrong, and there is no third door.</li>
+<li><strong>Latency vs consistency.</strong> The everyday version. Waiting for a majority costs milliseconds on every write, not just during an outage — and that bill is far larger over a year than the outage was.</li>
+<li><strong>Write availability vs read availability.</strong> They are separate. A CP system can still serve reads on the cut-off side if you let it; it just can’t promise they are current.</li>
+<li><strong>Simple recovery vs complex recovery.</strong> CP has nothing to merge when the link comes back. AP hands you two versions of a row and a decision you have to have made in advance.</li>
+<li><strong>One answer vs an answer per operation.</strong> Labelling the whole system is simpler to say and almost always wrong. Picking per operation is more work and matches what the data is actually worth.</li>
+</ul>
+
+<!-- section: whenToUse -->
+<ul>
+<li><strong>Lean CP when being wrong costs more than being down.</strong> Money moving, stock counts, seat and slot booking, unique usernames, distributed locks, config every node must agree on. If you would have to phone a customer to apologise, refuse the write instead.</li>
+<li><strong>Lean AP when being down costs more than being stale.</strong> Carts, view and like counts, feeds, sessions, presence, metrics. The test is whether a sane merge rule exists: “add both items to the cart” is a rule, “pick one of these two bank balances” is not.</li>
+<li><strong>You don’t need to think about this at all</strong> with one database on one machine. No replicas, no partition to survive.</li>
+<li><strong>Nor with a single primary and read replicas</strong> where you’ve already accepted that reads may lag. That is a staleness decision — see Scaling Reads — not a CAP one.</li>
+<li><strong>One primary with a hot standby is already CP.</strong> The choice was made for you: writes stop until someone promotes the standby.</li>
+</ul>
+
+<!-- section: mistakes -->
+<ul>
+<li><strong>Treating CA as a design option.</strong> Partitions are a property of networks, not of your architecture, so you cannot opt out. If someone says their distributed system is CA, they mean they have not had a partition yet.</li>
+<li><strong>Mixing up CAP’s C with ACID’s C.</strong> ACID’s C means your constraints hold inside a transaction. CAP’s C means every client sees one newest value across machines. A single PostgreSQL is fully ACID and has nothing to say about CAP.</li>
+<li><strong>Hearing “AP” as “no consistency”.</strong> AP systems are normally eventually consistent, and most give you a stronger read on request. AP describes a partition, not every day.</li>
+<li><strong>Labelling the whole system.</strong> “We’re an AP shop” is not a design. One service books seats with a majority and counts page views from one replica, and both are right.</li>
+<li><strong>Thinking A means uptime.</strong> CAP’s A is “every request to a live node gets a real answer”. A 99.99% SLA is a business promise about a different thing, and a CP system can hit it easily.</li>
+<li><strong>Choosing AP and never writing the merge rule.</strong> You get last-write-wins by default, which silently discards one of two writes. That might be fine — but decide it, don’t inherit it.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>Common questions</h4>
+<p><strong>“Explain the CAP theorem.”</strong><br>
+A replicated store can’t give you consistency, availability and partition tolerance at the same time. But partitions are not optional — networks break — so the real choice is what you do during one: refuse the request and stay correct, or answer it and let the copies disagree. That is also why “pick two of three” is a misleading way to draw it.</p>
+<p><strong>“Is your system CP or AP?”</strong><br>
+It depends on the operation. Booking a seat waits for a majority, so that path is CP: during a partition the cut-off zone gets errors. The view counter writes to the nearest replica, so that path is AP and may be a few seconds stale. The database is the same; the consistency level per query is what differs.</p>
+<p><strong>“Can you have CA?”</strong><br>
+Only on one machine. The moment there are two nodes and a network between them, you have to answer what happens when that network drops, and that answer is either C or A.</p>
+
+<h4>Follow-ups to expect</h4>
+<ul>
+<li>What is <code>W + R &gt; N</code>, and why does it give you the newest read?</li>
+<li>Your cluster splits two against one. What happens to writes on each side?</li>
+<li>Two replicas took different writes for the same key. How do you resolve it?</li>
+<li>What is PACELC, and why does it matter more day to day than CAP?</li>
+<li>Is a single PostgreSQL instance CP or AP? (Neither — there is no partition to tolerate.)</li>
+<li>How is this different from split brain during a failover?</li>
+</ul>
+
+<h4>How it fits a bigger design</h4>
+<p>In a design round, CAP is rarely the question on its own. It shows up the moment you draw a second copy of anything — a replica, a cache, a second region — and the interviewer asks what happens when the link between them drops. Answering “we’d be AP” is weak. Answering “payments wait for a majority and would return errors in the cut-off zone; the activity feed keeps serving stale data and merges later” shows you know the choice is made per operation.</p>
+<p>It also connects outward. The failover machinery in Redundancy and Fault Tolerance is how a CP system decides which side is the majority. Saga Pattern is what you reach for when a change spans services and a single quorum can’t help you. And SQL vs NoSQL is often really this question wearing a different hat.</p>
+
+<!-- section: revision -->
+<ul>
+<li>CAP covers three properties of a replicated store. Consistency: reads see the newest write. Availability: a live node always gives a real answer. Partition tolerance: it survives nodes losing contact.</li>
+<li>You don’t choose P — networks break. The real choice is what happens <em>during</em> a partition: refuse the request (C), or answer it and let the copies disagree (A).</li>
+<li>“Pick two of three” is a misleading picture. “CA” is not a runtime option; it only describes a single machine.</li>
+<li>CP refuses writes on the minority side. Nothing to merge later, but some users get errors and every write waits for a majority.</li>
+<li>AP answers from whatever replica it can reach. It stays up and fast, but reads can be stale and you need a merge rule — last-write-wins silently drops a write.</li>
+<li>Quorums make the choice per query. With <code>N</code> copies, <code>W + R &gt; N</code> forces the read and write sets to overlap, so the read sees the newest write. <code>N=3, W=2, R=2</code> works.</li>
+<li>CAP’s C is not ACID’s C, and CAP’s A is not an uptime percentage.</li>
+<li>PACELC is the half people forget: partition aside, you still trade latency against consistency on every request, and that bill is bigger over a year than the outage.</li>
+<li>Decide per operation, not per system. One service can book seats with a majority and count views from one replica.</li>
+<li>Money, stock and seats lean CP. Carts, counters, feeds and sessions lean AP, as long as a sane merge rule exists.</li>
+</ul>
