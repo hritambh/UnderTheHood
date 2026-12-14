@@ -1,0 +1,250 @@
+<!--
+title: Orphaned Search Indexes That Filled Up Redis
+summary: A read endpoint went from 150 ms to 18–22 seconds. Redis was at its memory limit with no keys left in it, because deleting a document never dropped the search index built over it.
+category: Neutrinos
+order: 50
+related: hook-orchestrator, redis-job-scheduler, caching-and-invalidation, inverted-indexes
+tags: company/Neutrinos, tech/Redis, concept/Caching, concept/Cache Invalidation, concept/Performance, role/Interview
+-->
+
+<!-- section: context -->
+<div class="note"><strong>To fill in before this is final:</strong> the dates, the team size, and which parts were mine against the team’s. Also worth confirming this is the same platform as the hook orchestrator and the scheduler &mdash; I’ve written it that way.</div>
+<p>Same low-code platform at <strong>Neutrinos</strong> as the hook orchestrator. Customers model their own entities &mdash; a lead, a claim, a policy &mdash; and a shared data service reads and writes all of them.</p>
+<p>That service used Redis for two jobs that had nothing to do with each other. <strong>Master Data</strong> &mdash; reference lists like branches, products and pincodes &mdash; was stored as JSON documents and searched with RediSearch. Separately, each tenant’s <strong>entity schema configurations</strong> were cached there, because rebuilding them from PostgreSQL is slow.</p>
+<p>One Redis instance. One memory budget. Two workloads that never looked at each other.</p>
+<p class="note">One-line version: a read endpoint went from 150 ms to 18&ndash;22 seconds, and the cause turned out to be 20,000-odd search indexes nobody had dropped &mdash; they filled Redis, every cache write started failing, and a bug in our cache wrapper meant the database got rebuilt from scratch on every single request.</p>
+
+<!-- section: problem -->
+<p>A read endpoint that returns a tenant’s entity schemas went from about <strong>150 ms</strong> to <strong>18&ndash;22 seconds</strong>. In plain terms: anything that needed to know the shape of a record &mdash; a form, a list, a validation &mdash; sat and waited.</p>
+<p>The technical shape was worse than the number. It wasn’t one slow query. The endpoint was rebuilding <strong>544 entity configurations</strong> from PostgreSQL on every call, each one a chain of queries plus a recursive walk of its properties. The work was the same every time, and none of it was being kept.</p>
+<p>Left alone this only goes one way. The rebuild cost grows with the number of entities a tenant models, which is the thing the product encourages them to do. More load meant more concurrent rebuilds against the same database, so the database was next.</p>
+
+<!-- section: constraints -->
+<div class="note"><strong>To fill in:</strong> I’ve written the constraints that follow from the facts. If there were others &mdash; a release window, a customer commitment &mdash; they belong here.</div>
+<ul>
+<li><strong>It was already happening in production.</strong> Whatever we did had to be safe to do on a live instance, not in a maintenance window weeks away.</li>
+<li><strong>Flushing Redis was not free.</strong> It holds Master Data, not just cache. Clearing it would have taken real data with it.</li>
+<li><strong>One instance, two workloads.</strong> Master Data and the schema cache shared a memory budget, so either one could starve the other. Splitting them was a bigger change than the incident allowed.</li>
+<li><strong>Multi-tenant.</strong> A fix had to hold for every tenant’s Master Data, including versions loaded long before anyone was looking.</li>
+<li><strong>The eviction policy was already doing its job.</strong> LRU was on and keys were being evicted. The memory that mattered wasn’t in keys, so turning more knobs wouldn’t have helped.</li>
+</ul>
+
+<!-- section: approach -->
+<p>The first job was not fixing anything. It was finding out what was actually full.</p>
+<div class="table-wrap"><table>
+<tr><th>Option</th><th>Why it was tempting</th><th>Why it lost</th></tr>
+<tr><td>Raise the memory limit</td><td>One config change, pressure off in a minute.</td><td>Buys time against a leak, and the leak is linear in how often Master Data is reloaded. We’d be back.</td></tr>
+<tr><td>Flush Redis</td><td>Instant. Memory back to zero.</td><td>Takes live Master Data with it, and leaves the cause untouched. We would have learnt nothing.</td></tr>
+<tr><td>Write a cleanup routine in the unload path</td><td>Targeted, and obvious once we knew the cause.</td><td>A second, partial copy of logic that already existed somewhere else. That is how the bug got written the first time.</td></tr>
+<tr><td><strong>Chosen:</strong> reuse the cleanup helper that already existed, and fix the cache wrapper</td><td>One cleanup path for everyone, and it already handled documents, index and metadata.</td><td>Needed careful error handling so one bad version couldn’t block the rest.</td></tr>
+</table></div>
+<p>We also fixed the cache wrapper, which was a separate bug that turned a Redis problem into a database problem. See <strong>Caching and Invalidation</strong> for the general shape of this.</p>
+
+<!-- section: architecture -->
+<div class="diagram">
+<svg viewBox="0 0 640 280" role="img" aria-label="An API request goes to a cache decorator. The decorator reads from a schema config cache held in Redis. The same Redis instance also holds Master Data as JSON documents with a RediSearch index over them, so both share one memory budget. On a cache miss the decorator rebuilds the configuration from PostgreSQL.">
+<defs><marker id="ah-orphaned-search-indexes" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker></defs>
+
+<rect x="296" y="14" width="224" height="252" rx="10" class="lane"/>
+<text x="408" y="36" text-anchor="middle" class="lbl">Redis &mdash; one memory budget</text>
+
+<rect x="14" y="116" width="104" height="48" rx="8" class="box"/>
+<text x="66" y="136" text-anchor="middle" class="lbl">API request</text>
+<text x="66" y="152" text-anchor="middle" class="sub">read schemas</text>
+
+<rect x="150" y="116" width="118" height="48" rx="8" class="box hi"/>
+<text x="209" y="136" text-anchor="middle" class="lbl">cache wrapper</text>
+<text x="209" y="152" text-anchor="middle" class="sub">read, else build</text>
+
+<rect x="312" y="56" width="192" height="56" rx="8" class="box"/>
+<text x="408" y="78" text-anchor="middle" class="lbl">Master Data</text>
+<text x="408" y="96" text-anchor="middle" class="sub">JSON docs + search index</text>
+
+<rect x="312" y="150" width="192" height="56" rx="8" class="box hi"/>
+<text x="408" y="172" text-anchor="middle" class="lbl">schema config cache</text>
+<text x="408" y="190" text-anchor="middle" class="sub">544 configs per tenant</text>
+
+<rect x="548" y="116" width="84" height="48" rx="8" class="box"/>
+<text x="590" y="144" text-anchor="middle" class="lbl">PostgreSQL</text>
+
+<line x1="118" y1="140" x2="148" y2="140" class="arr" marker-end="url(#ah-orphaned-search-indexes)"/>
+<path d="M 268 140 L 290 140 L 290 178 L 310 178" class="arr" fill="none" marker-end="url(#ah-orphaned-search-indexes)"/>
+<path d="M 209 164 L 209 252 L 590 252 L 590 166" class="arr dim" fill="none" marker-end="url(#ah-orphaned-search-indexes)"/>
+<text x="400" y="268" text-anchor="middle" class="sub">on a miss: rebuild the configuration from here</text>
+</svg>
+</div>
+<p>NestJS and TypeScript, PostgreSQL as the source of truth, Redis for both Master Data and the cache. The cache wrapper and the Master Data load and unload paths already existed; what we changed was what the unload path called, and what the wrapper did when Redis said no.</p>
+
+<!-- section: build -->
+<p>Master Data is versioned. Publishing a new version unloads the old one. That unload deleted the JSON documents and stopped:</p>
+<pre><code>// the shape of the old unload, re-created for this write-up
+for (const key of await scanDocuments(version)) {
+  await redis.del(key);
+}
+// the RediSearch index built over those documents is still there</code></pre>
+<p>Deleting the documents an index covers does not delete the index. In RediSearch an index is created with <code>FT.CREATE</code> and removed with <code>FT.DROPINDEX</code>; nothing about <code>DEL</code> on a document implies the second one. The definition stays, and so does the memory behind it.</p>
+<p>A cleanup helper, <code>dropEntityCache</code>, already existed elsewhere in the codebase and did the whole job: documents, index, and the Redis metadata that tracked them. The fix was to call it:</p>
+<pre><code>// the new unload: one cleanup path, one version at a time
+for (const version of versions) {
+  try {
+    await dropEntityCache(version);   // documents, index, metadata
+    await markUnloaded(version);      // only after cleanup succeeded
+  } catch (err) {
+    log.error({ version }, 'unload failed; leaving it marked loaded');
+  }
+}</code></pre>
+<p>Two things matter in that loop. Each version is cleaned on its own, so one failure doesn’t strand the rest. And a version is marked unloaded <em>after</em> cleanup, not before &mdash; otherwise a failure makes the leak invisible to the thing that would retry it.</p>
+
+<!-- section: hardParts -->
+<h4>Every signal pointed somewhere else</h4>
+<p>We started on Redis latency and the network, because a slow read that talks to a cache looks like a slow cache. It wasn’t: <code>GET</code> was coming back in microseconds. Redis was fine at answering. It was not fine at accepting.</p>
+<p>Then the memory numbers made no sense. Redis sat at its limit of <strong>1.76 GB</strong> while reporting <strong>zero</strong> regular keys, with more than <strong>1.17 million</strong> already evicted. Something was holding the memory that a key count doesn’t see.</p>
+<p>Listing the search indexes is what broke it open &mdash; <code>FT._LIST</code> came back with about <strong>20,475</strong> of them. Eviction works on keys. An index definition is not a key, so no eviction policy was ever going to reclaim it, however aggressive.</p>
+
+<h4>A cache bug that only shows up when the cache is down</h4>
+<p>Once Redis was full, every write failed with an out-of-memory error. That alone should have been slow but survivable. The cache wrapper made it much worse:</p>
+<pre><code>// the bug, re-created for this write-up
+try {
+  const hit = await redis.get(key);
+  if (hit) return JSON.parse(hit);
+} catch {
+  return loadFromDb();      // gives up on the cache entirely
+}
+const fresh = await loadFromDb();
+await redis.set(key, fresh);
+return fresh;</code></pre>
+<p>On a failed read it returned the database result and never tried to write back. So the cache could never refill, even after memory was free again. Every request paid the full rebuild: 544 configurations, each a chain of queries and a recursive property walk. That is the 18&ndash;22 seconds.</p>
+
+<div class="diagram">
+<svg viewBox="0 0 640 296" role="img" aria-label="A cascade in seven steps. Deleting an old Master Data version removes its documents but leaves its search index behind. Those orphan indexes build up to around twenty thousand. Redis reaches its 1.76 gigabyte limit and evicts 1.17 million keys, but stays full because index memory is not held in keys. Cache writes then fail with out-of-memory errors, the cache wrapper stops trying to repopulate, and every request rebuilds 544 configurations from PostgreSQL, taking 18 to 22 seconds.">
+<defs><marker id="ah-orphaned-search-indexes-2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead"/></marker>
+<marker id="ah-orphaned-search-indexes-2w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" class="ahead-warn"/></marker></defs>
+
+<rect x="14" y="24" width="168" height="54" rx="8" class="box"/>
+<text x="98" y="46" text-anchor="middle" class="lbl">Version unloaded</text>
+<text x="98" y="64" text-anchor="middle" class="sub">JSON docs deleted</text>
+
+<rect x="232" y="24" width="168" height="54" rx="8" class="box warn"/>
+<text x="316" y="46" text-anchor="middle" class="lbl">Index left behind</text>
+<text x="316" y="64" text-anchor="middle" class="sub">no FT.DROPINDEX</text>
+
+<rect x="450" y="24" width="168" height="54" rx="8" class="box warn"/>
+<text x="534" y="46" text-anchor="middle" class="lbl">≈20,475 orphans</text>
+<text x="534" y="64" text-anchor="middle" class="sub">not keys, so not evictable</text>
+
+<rect x="450" y="128" width="168" height="54" rx="8" class="box warn"/>
+<text x="534" y="150" text-anchor="middle" class="lbl">Redis hits 1.76 GB</text>
+<text x="534" y="168" text-anchor="middle" class="sub">its memory limit</text>
+
+<rect x="232" y="128" width="168" height="54" rx="8" class="box warn"/>
+<text x="316" y="150" text-anchor="middle" class="lbl">1.17M keys evicted</text>
+<text x="316" y="168" text-anchor="middle" class="sub">and it is still full</text>
+
+<rect x="14" y="128" width="168" height="54" rx="8" class="box warn"/>
+<text x="98" y="150" text-anchor="middle" class="lbl">Cache writes fail</text>
+<text x="98" y="168" text-anchor="middle" class="sub">out of memory</text>
+
+<rect x="14" y="232" width="604" height="48" rx="8" class="box warn"/>
+<text x="316" y="252" text-anchor="middle" class="lbl">Wrapper stops repopulating &mdash; every request rebuilds 544 configurations</text>
+<text x="316" y="270" text-anchor="middle" class="sub">18&ndash;22 seconds</text>
+
+<line x1="182" y1="51" x2="230" y2="51" class="arr" marker-end="url(#ah-orphaned-search-indexes-2)"/>
+<line x1="400" y1="51" x2="448" y2="51" class="arr warnline" marker-end="url(#ah-orphaned-search-indexes-2w)"/>
+<line x1="534" y1="78" x2="534" y2="126" class="arr warnline" marker-end="url(#ah-orphaned-search-indexes-2w)"/>
+<line x1="448" y1="155" x2="402" y2="155" class="arr warnline" marker-end="url(#ah-orphaned-search-indexes-2w)"/>
+<line x1="230" y1="155" x2="184" y2="155" class="arr warnline" marker-end="url(#ah-orphaned-search-indexes-2w)"/>
+<line x1="98" y1="182" x2="98" y2="230" class="arr warnline" marker-end="url(#ah-orphaned-search-indexes-2w)"/>
+</svg>
+</div>
+
+<!-- section: results -->
+<div class="diagram">
+<svg viewBox="0 0 640 190" role="img" aria-label="Before and after. Redis memory used fell from 1.76 gigabytes to 36 megabytes. API response time fell from 18 to 22 seconds down to about 150 milliseconds.">
+<text x="14" y="22" class="lbl">Redis memory used</text>
+<rect x="70" y="32" width="450" height="18" rx="4" class="barbg"/>
+<rect x="70" y="32" width="450" height="18" rx="4" class="bar bad"/>
+<text x="14" y="45" class="sub">before</text>
+<text x="528" y="45" class="sub">1.76 GB</text>
+<rect x="70" y="58" width="450" height="18" rx="4" class="barbg"/>
+<rect x="70" y="58" width="9" height="18" rx="4" class="bar"/>
+<text x="14" y="71" class="sub">after</text>
+<text x="528" y="71" class="sub">36 MB</text>
+
+<text x="14" y="112" class="lbl">API response time</text>
+<rect x="70" y="122" width="450" height="18" rx="4" class="barbg"/>
+<rect x="70" y="122" width="450" height="18" rx="4" class="bar bad"/>
+<text x="14" y="135" class="sub">before</text>
+<text x="528" y="135" class="sub">18&ndash;22 s</text>
+<rect x="70" y="148" width="450" height="18" rx="4" class="barbg"/>
+<rect x="70" y="148" width="4" height="18" rx="4" class="bar"/>
+<text x="14" y="161" class="sub">after</text>
+<text x="528" y="161" class="sub">~150 ms</text>
+</svg>
+</div>
+<ul>
+<li><strong>Redis went from 1.76 GB to 36 MB.</strong> Dropping the orphan indexes gave back almost the whole instance.</li>
+<li><strong>The endpoint went back to about 150 ms</strong>, which is where it had been before.</li>
+<li><strong>The leak stopped growing.</strong> Unloading a version now drops its index, so orphans don’t build up again.</li>
+<li><strong>A failed cache read no longer poisons the cache.</strong> The wrapper tries to repopulate, so one bad minute doesn’t turn into a permanent cache miss.</li>
+</ul>
+<p>What didn’t change: Master Data and the schema cache still share one Redis instance, so a future Master Data problem can still take the cache down with it. We fixed the leak, not the arrangement.</p>
+
+<!-- section: tradeoffs -->
+<ul>
+<li><strong>Unload is slower now.</strong> It does three things instead of one, and dropping an index is not instant. We took that, because the alternative is the leak.</li>
+<li><strong>One shared helper is a bigger blast radius.</strong> Everything now depends on <code>dropEntityCache</code> being right. That is the correct trade, but it does mean one bug reaches further than before.</li>
+<li><strong>The two workloads still share a budget.</strong> Splitting Master Data and the cache into separate instances is the real fix and we didn’t do it.</li>
+<li><strong>Nothing watches for this.</strong> We removed the orphans but didn’t add an alert on index count or on cache write failures.</li>
+</ul>
+<p>What I’d do differently: the shared instance is the one I’d go back for. Two workloads with different lifetimes and different failure modes should not be able to evict each other. After that, an alert on cache write errors &mdash; the OOM errors were there the whole time, and we found them by looking rather than by being told.</p>
+
+<!-- section: learnings -->
+<ul>
+<li><strong>Deleting the data doesn’t delete the thing built over it.</strong> Documents and the index over them have separate lifetimes. Anywhere you create two things, the cleanup path has to remove both.</li>
+<li><strong>Eviction only saves you from the memory it can see.</strong> LRU works on keys. Memory held outside keys is invisible to it, so “the policy will handle it” is only true for part of the heap.</li>
+<li><strong>A cache that fails has to fail back to a cache.</strong> Falling through to the database is correct. Giving up on repopulating turns a slow minute into a permanent one.</li>
+<li><strong>Look for the second copy before writing one.</strong> The correct cleanup already existed. The incident came from a partial second implementation, and we would have written a third if we hadn’t gone looking.</li>
+<li><strong>Mark work done after it is done.</strong> Marking a version unloaded before the cleanup succeeded is what let the leak run silently for months.</li>
+</ul>
+
+<!-- section: interview -->
+<h4>The two-minute version</h4>
+<ol>
+<li>“A read endpoint went from 150 milliseconds to about 20 seconds. We looked at Redis first, and Redis reads were coming back in microseconds, so it wasn’t latency.”</li>
+<li>“But Redis was sitting at its 1.76 gigabyte limit with zero regular keys left, and over a million already evicted. So something was holding memory that a key count doesn’t show.”</li>
+<li>“We listed the search indexes. There were about 20,000 of them. Publishing a new Master Data version deleted the old documents but never dropped the index over them, and an index isn’t a key, so eviction could never reclaim it.”</li>
+<li>“Once Redis was full, every cache write failed. And our cache wrapper, on a failed read, returned the database result without trying to repopulate &mdash; so the cache could never recover. Every request rebuilt 544 entity configurations from Postgres.”</li>
+<li>“The fix was two things. A cleanup helper that did the whole job already existed in the codebase, so we called it from the unload path instead of keeping our own partial version. And we fixed the wrapper. Redis went to 36 megabytes, the endpoint went back to 150 milliseconds.”</li>
+</ol>
+
+<h4>Questions it invites</h4>
+<ul>
+<li><strong>Why didn’t eviction help?</strong> It did what it was told &mdash; it evicted 1.17 million keys. The memory was in index structures, which aren’t keys.</li>
+<li><strong>How did you find the indexes?</strong> By listing them once the key count and the memory number disagreed. That gap is the signal.</li>
+<li><strong>Why was the API slow if Redis was fast?</strong> Reads were fine, writes were failing. The slowness was in PostgreSQL, rebuilding 544 configurations per request.</li>
+<li><strong>How do you stop it coming back?</strong> One cleanup path rather than two, and the version is only marked unloaded after cleanup succeeds. An alert on index count would be better still, and we don’t have one.</li>
+<li><strong>Why one Redis for both?</strong> History. It’s the thing I’d change.</li>
+</ul>
+
+<h4>Traps</h4>
+<ul>
+<li>Telling it as “Redis was slow”. It wasn’t, and the detail that it wasn’t is the whole investigation.</li>
+<li>Stopping at the leak. The cache wrapper bug is what turned a memory problem into a 20-second API, and it’s the more useful half.</li>
+<li>Claiming the whole thing. Be clear which parts were mine and which were the team’s.</li>
+<li>Quoting the numbers loosely. 20,475 indexes and 544 configurations are the real figures; don’t round them into something you can’t back up.</li>
+</ul>
+
+<!-- section: revision -->
+<ul>
+<li>One Redis instance held two unrelated workloads: Master Data as JSON with a search index, and a cache of entity schema configurations.</li>
+<li>Publishing a new Master Data version deleted the old documents but never dropped the RediSearch index over them.</li>
+<li>Deleting documents does not drop an index. <code>FT.CREATE</code> and <code>FT.DROPINDEX</code> are separate from the documents’ own lifetime.</li>
+<li>About 20,475 orphan indexes built up and filled Redis to its 1.76 GB limit.</li>
+<li>LRU eviction could not reclaim that memory, because eviction works on keys and an index definition is not a key.</li>
+<li>Redis reported zero regular keys and 1.17 million evicted while still being full &mdash; that gap is what pointed at the indexes.</li>
+<li>Redis reads stayed fast throughout. The failure was on writes, which returned out-of-memory errors.</li>
+<li>The cache wrapper returned the database result on a failed read without trying to repopulate, so the cache could never recover.</li>
+<li>Every request then rebuilt 544 entity configurations from PostgreSQL, which is where the 18&ndash;22 seconds came from.</li>
+<li>The fix reused a cleanup helper that already existed, cleaned each version independently, and only marked a version unloaded after cleanup succeeded.</li>
+<li>Redis dropped from 1.76 GB to 36 MB and the endpoint returned to about 150 ms.</li>
+</ul>
