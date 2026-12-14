@@ -9,6 +9,13 @@ Read `TOPIC_STYLE.md` first. This file only adds what is special about this trac
 One piece of work you did yourself, written up so you can tell its story well.
 Usually a project, a migration, a feature you owned, or a system you built or rebuilt.
 
+**A production incident you investigated and fixed yourself belongs here too.** That is
+what "Prod Incidents" in the track name means. It arrives here rather than in
+`incidents` for two reasons: it is your own work, which is question 1 of the ten, and
+this is the only track that may name the employer in the writing. Give it
+`alsoIn: incidents` in the header so it is also shown under Incidents & Production
+Learnings, where someone looking for a failure story will go (`TOPIC_STYLE.md` part 4b).
+
 One topic = one piece of work, not one job. A three-year job with four interesting
 projects is four topics, each with its own story. Name the employer in `context`.
 
@@ -20,8 +27,25 @@ Engine", "Moving Reporting Off the Main Database". The company name belongs in t
 
 - A general explanation of an idea you used at work (caching, sagas, sharding).
   That is `core-concepts` or another track. Link to it from `approach`.
-- The story of one outage. That is `incidents`.
+- An outage you did not work on: a public post-mortem, or something that happened to
+  another team. That is `incidents`, written as a story rather than as your own work.
 - A design you never built, or a design question from an interview. That is `system-design`.
+
+### How an incident fits the 12 sections
+
+The sections were written for a project, but an incident maps onto them cleanly. Nothing
+is renamed; you just read them for what happened rather than what you planned.
+
+| Section | For an incident |
+|---|---|
+| `problem` | The symptom and who felt it. The numbers before anything was fixed. |
+| `constraints` | What you could not do: it was live, the data could not be dropped, there was no window. |
+| `approach` | The options under pressure, including the quick fixes you turned down and why. |
+| `architecture` | The pieces involved, so the reader can see where the failure sat. |
+| `build` | What you actually changed. The fix, re-created small for this site. |
+| `hardParts` | **The investigation.** What you suspected first, why it was wrong, what gave it away. This is the section an interviewer wants. |
+| `results` | Before and after, with the real numbers. |
+| `tradeoffs` | What the fix cost, and what you still have not fixed. |
 
 ## Three rules that are stricter in this track
 

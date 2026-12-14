@@ -23,7 +23,7 @@ The home page is split into eleven groups called **tracks**. Every topic belongs
 | 8 | Problem Solving & DSA | `dsa` | Algorithms, data structures, interview problems | Sliding Window, Two Pointers |
 | 9 | Security Engineering | `security` | An attack and its defence | SQL Injection, XSS, Secrets Management |
 | 10 | Engineering Decisions & Trade-offs | `decisions` | A choice between reasonable options | SQL vs NoSQL, Monolith vs Microservices |
-| 11 | Work Experience & Projects & Prod Incidents | `experience` | One piece of work you did yourself, written up to tell in an interview | Rebuilding the Lead Assignment Engine |
+| 11 | Work Experience & Projects & Prod Incidents | `experience` | One piece of work you did yourself — a project, or a production incident you fixed — written up to tell in an interview | Rebuilding the Lead Assignment Engine, Orphaned Search Indexes That Filled Up Redis |
 
 ### Picking the track
 
@@ -42,6 +42,8 @@ Ask these questions in order. The first "yes" wins.
 11. Otherwise, it is a general idea. → `core-concepts`
 
 Question 1 is about where the content comes from, not what shape it has, which is why it goes first. "How we moved reporting off the main database at Vymo" is `experience`, even though the same subject as a general idea would be `databases`.
+
+That is also why a production incident **you** investigated and fixed stops at question 1 rather than question 2. It is your own work, and `experience` is the only track that may name the employer in the writing. Give it `alsoIn: incidents` (part 4b) so it is shown under Incidents & Production Learnings as well. Question 2 is for a failure that was not yours to fix: a public post-mortem, or something that happened to another team.
 
 If two tracks still fit, pick the one whose format lets you say the most useful things, and say why in your report.
 The same subject can appear in two tracks from two angles. "PostgreSQL MVCC" in `internals` and "Isolation Levels" in `databases` are both fine. They must not repeat each other. Each one links to the other in `related`.

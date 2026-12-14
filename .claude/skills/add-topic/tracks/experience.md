@@ -27,6 +27,11 @@ So:
 - **One piece of work, not one job.** If the user describes a whole role, pick the
   single project with a real problem and a real outcome, and offer to write the
   others as their own topics.
+- **A production incident they fixed is one piece of work.** It belongs here, not
+  in `incidents`, because it is theirs and this is the only track that may name
+  the employer. Add `alsoIn: incidents` to the header so it shows under Incidents
+  & Production Learnings too, and read `formats/experience.md` for how an incident
+  maps onto the 12 sections — `hardParts` carries the investigation.
 - The best candidates are the ones with a decision in them: something was slow,
   broken or impossible, and they chose an approach over other approaches.
 - Title by the work, not the company or the job title.
