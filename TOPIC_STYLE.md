@@ -396,6 +396,83 @@ Shapes that work, and when to reach for each:
 
 Keep the same shape all the way through a topic. A reader who learnt your boxes in section 3 should not have to learn new ones in section 6.
 
+## 6b. Attachments: rough work and videos
+
+A topic can carry two things that are **not** part of its argument: a picture of
+the rough work you did while reading it, and a video worth watching alongside
+it. They live outside the topic file, in a folder named after the topic:
+
+```
+content/attachments/<topic id>/
+  Why-the-DP-table-fills-row-by-row.png
+  Two-pointer-walk-on-paper.jpg
+  videos.txt
+```
+
+Keyed by the id alone, because an id is unique across every track. Moving a
+topic to another track never orphans its attachments.
+
+**Whatever is in the folder is the list.** There is no manifest, and nothing to
+declare in the topic's header. The build sees the file, the reader sees the
+attachment, the same bargain as the tags page and the revision pages.
+
+### A picture
+
+`png`, `jpg`, `jpeg`, `webp` or `gif`. **The file name is the caption**: dashes
+become spaces and the case is kept, so `Why-the-DP-table-fills-row-by-row.png`
+reads back as "Why the DP table fills row by row". One thing to keep in step
+instead of two, and renaming the file renames the caption.
+
+Keep a picture under 700 KB. This repo is public and git keeps every version of
+a binary for ever, so a 4 MB phone photo is 4 MB in the history for good. The
+panel's own uploader shrinks to 1600px WebP before it commits, which turns a
+typical photo into about 200 KB; if you add one by hand, shrink it yourself.
+
+**SVG is not allowed here**, and not for the usual reason. An SVG is a document
+that can carry a `<script>`, and these files are served from this site's own
+origin, so one would run as us. Export it as a PNG.
+
+### A video
+
+One line per video in `videos.txt`:
+
+```
+<youtube url or id> | <caption> | <section key> | <start>
+```
+
+Everything after the link is optional, and a `#` line is a comment.
+
+```
+# the two that helped most
+https://youtu.be/86CQq3pKSUw | Kadane on a whiteboard | idea
+https://www.youtube.com/watch?v=xxxxxxxxxxx | The proof, if you want it | | 4m10s
+```
+
+Name a **section key** and the player is also dropped at the end of that
+section, where the video is about that step. Leave it out and the video only
+shows in the panel. The key must be one of the twelve in the track, and the
+build stops if it is not.
+
+### Why this does not break part 9
+
+Part 9 still forbids an `<img>` or an `<iframe>` inside a topic file, and
+`src/validate.mjs` still flags one. That rule is about **what you may write in a
+topic**, and it is unchanged: here you write a file name or a URL, and the build
+is what emits the markup. A topic file still holds nothing but text you typed.
+
+A video is a card until it is clicked: no iframe, no thumbnail, no cookie, no
+request to YouTube at all while you are only reading. Clicking play is both the
+consent and the trigger, and the embed is the `youtube-nocookie` host. This is
+why a topic page with a video on it loads exactly as fast as one without, and
+it is not an optimisation to undo.
+
+### Attachments are public
+
+They are committed and deployed like everything else, so they show on every
+device you read on &mdash; and to anyone who opens the page. A photo of a
+notebook page is a photo of whatever else is on that notebook page. The rule
+about private details in part 9 covers pictures exactly as it covers prose.
+
 ## 7. Depth, length and visuals
 
 A topic exists so the reader can **understand the idea, explain it to someone else, and use it**. It is not a reference manual. Anything that does not serve those three things is cut.
@@ -566,7 +643,7 @@ A language pass changes words. Nothing else.
 - `<script>` tags. The build stops if it finds one.
 - `onclick` and other inline event handlers.
 - `<h1>`, `<h2>`, `<h3>` inside a section.
-- Images, iframes, or anything loaded from another website.
+- Images, iframes, or anything loaded from another website. This is about what you write **in a topic file**, and it is not softened by part 6b: an attachment is a file name or a URL in `content/attachments/`, and the build is what turns it into a picture or a player.
 - Inline colours (`style="color:..."`, `fill="#..."`).
 - A line that looks like `<!-- section: ... -->` inside the content. The build reads it as a new section.
 - **Private details.** This site is public. Never write a real customer's name, internal host names or URLs, real keys or passwords, or real customer data. This matters most in `incidents`, and applies everywhere.

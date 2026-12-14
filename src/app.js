@@ -1814,6 +1814,303 @@
       });
       if (asked) toggle();
     })();
+
+    /* =================== ROUGH WORK AND VIDEOS ===================
+       A topic can carry two things that are not prose: a picture of the rough
+       work you did while reading it, and a video worth watching beside it.
+       Both live in content/attachments/<topic id>/ and are committed like
+       everything else here, so they follow you to every device. This site is
+       public, so they follow everyone else there too.
+
+       The panel is the reader's half: the clip in the top bar, or I. The half
+       underneath it -- adding things -- only appears for a browser that
+       already holds a publish key, the same gate the pencil uses. */
+    (function () {
+      var panel = $('atPanel'), btn = $('atBtn');
+      if (!panel || !btn) return;
+      var root = document.body.getAttribute('data-root') || '';
+      var nTag = $('atN'), emptyBox = $('atEmpty');
+      var shotSec = $('atShots'), shotList = $('atShotList');
+      var vidSec = $('atVids'), vidList = $('atVidList');
+      var addBox = $('atAdd'), say = $('atSay'), drop = $('atDrop'), fileIn = $('atFile');
+      var pend = $('atPend'), pendImg = $('atPendImg'), capIn = $('atCap');
+      var saveBtn = $('atSave'), cancelBtn = $('atCancel');
+      var urlIn = $('atUrl'), vidBtn = $('atAddVid');
+      var count = parseInt(document.body.getAttribute('data-attach'), 10) || 0;
+
+      var key = '';
+      try { key = localStorage.getItem('sd-hub-publish-key') || ''; } catch (e) {}
+
+      /* a reader with nothing to look at never gets the button */
+      if (count || key) btn.hidden = false;
+      if (addBox && key) addBox.hidden = false;
+      paintN();
+
+      function paintN() {
+        if (!nTag) return;
+        nTag.hidden = !count;
+        nTag.textContent = String(count);
+      }
+
+      /* ---- open and close ---- */
+      var lastFocus = null;
+      function open(on) {
+        panel.hidden = !on;
+        btn.setAttribute('aria-pressed', String(!!on));
+        if (on) {
+          lastFocus = document.activeElement;
+          /* A hidden drawer has no layout, so loading="lazy" does not save a
+             reader anything: browsers fetch the pictures anyway. Holding the
+             address in data-src until the drawer is opened does. Nothing is
+             lost with JavaScript off, because without it the drawer cannot be
+             opened at all -- and the <a> around each picture is a real link
+             to the full-size file either way. */
+          all('img[data-src]', panel).forEach(function (im) {
+            im.src = im.getAttribute('data-src');
+            im.removeAttribute('data-src');
+          });
+          var first = panel.querySelector('button, a, input');
+          if (first) first.focus();
+        } else {
+          stopAll();
+          if (lastFocus && lastFocus.focus) lastFocus.focus();
+          lastFocus = null;
+        }
+      }
+      /* a video left playing behind a closed drawer is a voice from nowhere */
+      function stopAll() {
+        all('.atp iframe', document).forEach(function (f) {
+          var card = f.closest('.ytcard');
+          f.remove();
+          if (card) card.insertBefore(playButton(card), card.firstChild);
+        });
+      }
+
+      btn.addEventListener('click', function () { open(panel.hidden); });
+      if ($('atClose')) $('atClose').addEventListener('click', function () { open(false); });
+      document.addEventListener('keydown', function (e) {
+        var t = e.target;
+        var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        if (e.key === 'Escape' && !panel.hidden) { open(false); return; }
+        if (e.key !== 'i' && e.key !== 'I') return;
+        if (e.metaKey || e.ctrlKey || e.altKey || typing) return;
+        if (btn.hidden) return;
+        e.preventDefault();
+        open(panel.hidden);
+      });
+
+      /* ---- the video, which is a card until you ask for it ----
+         No iframe, no thumbnail, no cookie, no request to YouTube at all while
+         you are only reading. Clicking play is the consent and the trigger at
+         once, and it is also why a topic page with a video on it loads exactly
+         as fast as one without. The embed is the nocookie host. */
+      function playButton(card) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ytplay';
+        var cap = card.querySelector('.ytcap span');
+        b.setAttribute('aria-label', 'Play ' + ((cap && cap.textContent) || 'this video'));
+        b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.200 18.500 12 8 18.800z" fill="currentColor"/></svg><span>Play</span>';
+        return b;
+      }
+      document.addEventListener('click', function (e) {
+        var hit = e.target && e.target.closest ? e.target.closest('.ytplay') : null;
+        if (!hit) return;
+        var card = hit.closest('.ytcard');
+        if (!card) return;
+        var vid = card.getAttribute('data-yt') || '';
+        if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) return;
+        var at = parseInt(card.getAttribute('data-start'), 10) || 0;
+        var f = document.createElement('iframe');
+        f.src = 'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&rel=0' + (at ? '&start=' + at : '');
+        var cap = card.querySelector('.ytcap span');
+        f.title = (cap && cap.textContent) || 'YouTube video';
+        f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        f.setAttribute('allowfullscreen', '');
+        f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        hit.replaceWith(f);
+      });
+
+      if (!key) return;        /* everything below is the author's half */
+
+      /* ---- talking to /api/publish ---- */
+      function tell(msg, how) {
+        say.hidden = !msg;
+        say.textContent = msg || '';
+        say.className = 'atp-say' + (how ? ' ' + how : '');
+      }
+      function post(payload) {
+        return fetch(root + 'api/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-publish-key': key },
+          body: JSON.stringify(payload),
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error((j.problems && j.problems.join('; ')) || j.error || ('The server said ' + r.status + '.'));
+            return j;
+          });
+        });
+      }
+      /* It is committed, but the site you are looking at was built before the
+         commit. Say so rather than letting a blank square look like a bug. */
+      var SOON = ' It will be on the live site once Vercel has rebuilt, in a minute or so.';
+
+      /* ---- a picture ----
+         Shrunk here, in the browser, before it ever goes near the repo. A
+         phone photo is 3-5 MB and git keeps every version of a binary for
+         ever; 1600px of WebP is a tenth of that and still reads fine. */
+      var pendingBlob = null;
+      function shrink(f) {
+        return new Promise(function (ok, no) {
+          var img = new Image(), src = URL.createObjectURL(f);
+          img.onload = function () {
+            var w = img.naturalWidth, h = img.naturalHeight;
+            var k = Math.min(1, 1600 / Math.max(w, h));
+            var cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(w * k));
+            cv.height = Math.max(1, Math.round(h * k));
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            URL.revokeObjectURL(src);
+            cv.toBlob(function (b) {
+              /* Safari only learnt to write WebP late; if it handed back
+                 something else, ask for JPEG rather than ship a 2 MB PNG */
+              if (b && b.type === 'image/webp') return ok(b);
+              cv.toBlob(function (b2) { b2 ? ok(b2) : no(new Error('This browser could not re-encode that picture.')); }, 'image/jpeg', 0.85);
+            }, 'image/webp', 0.82);
+          };
+          img.onerror = function () { URL.revokeObjectURL(src); no(new Error('That file is not a picture this browser can read.')); };
+          img.src = src;
+        });
+      }
+      function offer(f) {
+        if (!f || !/^image\//.test(f.type)) { tell('That is not a picture.', 'bad'); return; }
+        if (/svg/i.test(f.type)) { tell('SVG is not allowed here: it is a document that can carry a script, and it would be served from this site. Export it as PNG.', 'bad'); return; }
+        tell('Shrinking it…');
+        shrink(f).then(function (b) {
+          pendingBlob = b;
+          pendingBlob.ext = b.type === 'image/webp' ? 'webp' : 'jpg';
+          pendImg.src = URL.createObjectURL(b);
+          pend.hidden = false;
+          drop.hidden = true;
+          tell(Math.round(b.size / 1024) + ' KB. Give it a caption.');
+          capIn.focus();
+        }).catch(function (err) { tell(err.message, 'bad'); });
+      }
+      function clearPend() {
+        if (pendImg.src) { try { URL.revokeObjectURL(pendImg.src); } catch (e) {} }
+        pendingBlob = null;
+        pend.hidden = true;
+        drop.hidden = false;
+        capIn.value = '';
+        pendImg.removeAttribute('src');
+      }
+
+      drop.addEventListener('click', function () { fileIn.click(); });
+      drop.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileIn.click(); }
+      });
+      fileIn.addEventListener('change', function () { if (fileIn.files[0]) offer(fileIn.files[0]); fileIn.value = ''; });
+      ['dragenter', 'dragover'].forEach(function (k) {
+        drop.addEventListener(k, function (e) { e.preventDefault(); drop.classList.add('on'); });
+      });
+      ['dragleave', 'drop'].forEach(function (k) {
+        drop.addEventListener(k, function (e) { e.preventDefault(); drop.classList.remove('on'); });
+      });
+      drop.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files[0]) offer(e.dataTransfer.files[0]);
+      });
+      /* paste anywhere while the panel is open: the whole point of the feature
+         is that the screenshot is already on your clipboard */
+      document.addEventListener('paste', function (e) {
+        if (panel.hidden || !e.clipboardData) return;
+        var items = e.clipboardData.items || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type && /^image\//.test(items[i].type)) {
+            var f = items[i].getAsFile();
+            if (f) { e.preventDefault(); offer(f); return; }
+          }
+        }
+      });
+
+      cancelBtn.addEventListener('click', function () { clearPend(); tell(''); });
+      saveBtn.addEventListener('click', function () {
+        if (!pendingBlob) return;
+        var caption = capIn.value.trim();
+        if (!caption) { tell('A caption, please: it is the file name as well as the label.', 'bad'); capIn.focus(); return; }
+        saveBtn.disabled = true;
+        tell('Committing…');
+        var fr = new FileReader();
+        fr.onload = function () {
+          var data = String(fr.result).split(',')[1] || '';
+          post({ kind: 'attachment', what: 'image', id: id, caption: caption, data: data })
+            .then(function (j) {
+              addShot(j.file, j.caption, URL.createObjectURL(pendingBlob));
+              clearPend();
+              tell('Attached.' + SOON, 'good');
+            })
+            .catch(function (err) { tell(err.message, 'bad'); })
+            .then(function () { saveBtn.disabled = false; });
+        };
+        fr.onerror = function () { tell('Could not read that picture.', 'bad'); saveBtn.disabled = false; };
+        fr.readAsDataURL(pendingBlob);
+      });
+
+      /* ---- a video ---- */
+      vidBtn.addEventListener('click', function () {
+        var link = urlIn.value.trim();
+        if (!link) { urlIn.focus(); return; }
+        var caption = window.prompt('A caption for this video (optional):', '') || '';
+        vidBtn.disabled = true;
+        tell('Committing…');
+        post({ kind: 'attachment', what: 'video', id: id, url: link, caption: caption.trim() })
+          .then(function (j) {
+            addVid(j.video);
+            urlIn.value = '';
+            tell('Added.' + SOON, 'good');
+          })
+          .catch(function (err) { tell(err.message, 'bad'); })
+          .then(function () { vidBtn.disabled = false; });
+      });
+
+      /* ---- showing what was just added, before the rebuild catches up ---- */
+      function grew() { count++; paintN(); emptyBox.hidden = true; }
+      function addShot(file, caption, src) {
+        var fig = document.createElement('figure');
+        fig.className = 'atshot';
+        var a = document.createElement('a');
+        a.href = src; a.target = '_blank'; a.rel = 'noopener';
+        var im = document.createElement('img');
+        im.src = src; im.alt = caption;
+        a.appendChild(im);
+        var cap = document.createElement('figcaption');
+        cap.textContent = caption;
+        fig.appendChild(a); fig.appendChild(cap);
+        shotList.appendChild(fig);
+        shotSec.hidden = false;
+        grew();
+      }
+      function addVid(v) {
+        if (!v || !/^[A-Za-z0-9_-]{11}$/.test(v.id || '')) return;
+        var fig = document.createElement('figure');
+        fig.className = 'ytcard';
+        fig.setAttribute('data-yt', v.id);
+        if (v.start) fig.setAttribute('data-start', String(v.start));
+        var cap = document.createElement('figcaption');
+        cap.className = 'ytcap';
+        var sp = document.createElement('span');
+        sp.textContent = v.caption || 'Video';
+        var out = document.createElement('a');
+        out.href = 'https://www.youtube.com/watch?v=' + v.id;
+        out.target = '_blank'; out.rel = 'noopener noreferrer';
+        out.textContent = 'YouTube ↗';
+        cap.appendChild(sp); cap.appendChild(out);
+        fig.appendChild(cap);
+        fig.insertBefore(playButton(fig), fig.firstChild);
+        vidList.appendChild(fig);
+        vidSec.hidden = false;
+        grew();
+      }
+    })();
   }
 
 

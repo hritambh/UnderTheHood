@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   TAG_GROUPS, slugify, parseTag, noSvg, oneLang, plain,
   MIN_DIAGRAMS, budgetFor, parseTopic as readTopicText, checkTopic,
+  readAttachments, VIDEOS_FILE,
 } from '../src/validate.mjs';
 import { promptBody, promptChoose } from '../src/prompt.mjs';
 
@@ -21,6 +22,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content');
 const SRC = path.join(ROOT, 'src');
 const SITE = path.join(ROOT, 'site');
+const ATTACH = path.join(CONTENT, 'attachments');
 
 const DEFAULT_SECTIONS = [
   ['what', 'What is it?'],
@@ -73,6 +75,72 @@ const EDIT_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="
 
 const BOOK_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" d="M12 6.500C10.300 5.200 7.800 4.500 4.500 4.500v13c3.300 0 5.800.700 7.500 2 1.700-1.300 4.200-2 7.500-2v-13c-3.300 0-5.800.700-7.500 2zM12 6.500v13"/></svg>';
 
+const CLIP_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" d="M19 11.500l-7.400 7.400a4.600 4.600 0 0 1-6.500-6.500l8-8a3.100 3.100 0 0 1 4.400 4.400l-7.900 7.900a1.600 1.600 0 0 1-2.200-2.200l7-7"/></svg>';
+const PLAYBIG_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5.200 18.500 12 8 18.800z" fill="currentColor"/></svg>';
+
+/* A video is a card until it is clicked, and an <iframe> only after.
+   Nothing is asked of YouTube while you are just reading the page: no iframe,
+   no thumbnail, no cookie, no request at all. The click is the consent, and it
+   is also what keeps a topic page as quick as it was before a video was on it. */
+function videoCard(v, opt) {
+  const o = opt || {};
+  const t = v.start ? '&amp;t=' + v.start : '';
+  return `<figure class="ytcard${o.inline ? ' ytinline' : ''}" data-yt="${esc(v.id)}"${v.start ? ` data-start="${v.start}"` : ''}>
+      <button class="ytplay" type="button" aria-label="Play ${esc(v.caption || 'this video')}">${PLAYBIG_ICON}<span>Play</span></button>
+      <figcaption class="ytcap"><span>${esc(v.caption || 'Video')}</span><a href="https://www.youtube.com/watch?v=${esc(v.id)}${t}" target="_blank" rel="noopener noreferrer">YouTube \u2197</a></figcaption>
+    </figure>`;
+}
+
+/* The panel itself. It is on every topic page, empty or not, because the
+   author adds the first attachment from inside it. A reader with nothing to
+   see never gets the button that opens it. */
+function attachPanel(t) {
+  const a = t.attach;
+  const imgs = a.images.map(im => `<figure class="atshot">
+        <a href="../attachments/${esc(t.id)}/${encodeURIComponent(im.file)}" target="_blank" rel="noopener"><img data-src="../attachments/${esc(t.id)}/${encodeURIComponent(im.file)}" alt="${esc(im.caption)}" loading="lazy" decoding="async"></a>
+        <figcaption>${esc(im.caption)}</figcaption>
+      </figure>`).join('');
+  return `<div class="atp" id="atPanel" aria-labelledby="atTitle" role="dialog" aria-modal="false" hidden>
+    <div class="atp-head">
+      <h2 id="atTitle">Rough work &amp; videos</h2>
+      <button class="atp-x" id="atClose" type="button" aria-label="Close this panel">\u00d7</button>
+    </div>
+    <div class="atp-body">
+      <div class="atp-empty" id="atEmpty"${(a.images.length || a.videos.length) ? ' hidden' : ''}>
+        <p>Nothing attached to this topic yet.</p>
+      </div>
+      <section class="atp-sec" id="atShots"${a.images.length ? '' : ' hidden'}>
+        <h3>Rough work</h3>
+        <div class="atshots" id="atShotList">${imgs}</div>
+      </section>
+      <section class="atp-sec" id="atVids"${a.videos.length ? '' : ' hidden'}>
+        <h3>Videos</h3>
+        <div class="atvids" id="atVidList">${a.videos.map(v => videoCard(v)).join('')}</div>
+      </section>
+    </div>
+    <div class="atp-add" id="atAdd" hidden>
+      <div class="atp-drop" id="atDrop" tabindex="0" role="button" aria-label="Add a picture">
+        <strong>Paste, drop or choose a picture</strong>
+        <small>Shrunk to 1600px and committed to the repo, so it shows on every device. This site is public.</small>
+        <input type="file" id="atFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+      </div>
+      <div class="atp-pend" id="atPend" hidden>
+        <img id="atPendImg" alt="The picture you are about to attach">
+        <input type="text" id="atCap" maxlength="90" placeholder="What does this picture show?" autocomplete="off">
+        <div class="atp-row">
+          <button class="atp-go" id="atSave" type="button">Attach it</button>
+          <button class="atp-go atp-off" id="atCancel" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="atp-row">
+        <input type="url" id="atUrl" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false">
+        <button class="atp-go" id="atAddVid" type="button">Add video</button>
+      </div>
+      <p class="atp-say" id="atSay" hidden></p>
+    </div>
+  </div>`;
+}
+
 function page({ root, title, description, bodyAttrs, body, scripts, v, head }) {
   return `<!doctype html>
 <html lang="en">
@@ -116,6 +184,7 @@ function topbar(root, hubTitle, opt) {
         <label class="read-row col"><span>Intensity <output id="readVal" for="readRange">50%</output></span><input type="range" id="readRange" min="10" max="100" step="5" value="50"></label>
       </div>
     </div>
+    ${o.attach ? `<button class="theme-btn" id="atBtn" type="button" aria-label="Rough work and videos" title="Rough work and videos (I)" aria-pressed="false" aria-controls="atPanel" hidden>${CLIP_ICON}<span class="at-n" id="atN" hidden></span></button>` : ''}
     ${o.listen ? `<button class="theme-btn" id="listenBtn" type="button" aria-label="Listen to this topic" title="Listen to this topic (L)" aria-pressed="false">${LISTEN_ICON}</button>` : ''}
     ${o.edit ? `<button class="theme-btn" id="editBtn" type="button" aria-label="Edit this topic" title="Edit this topic (E)" aria-pressed="false" hidden>${EDIT_ICON}</button>` : ''}
     ${o.ask ? `<a class="theme-btn ask-btn" id="askBtn" href="https://chatgpt.com/?temporary-chat=true" rel="noopener" aria-label="Discuss this topic in ChatGPT" title="Discuss this topic in ChatGPT">${ASK_ICON}</a>` : ''}
@@ -244,6 +313,38 @@ export function build() {
       : tr.topics;
   }
 
+  /* ---- attachments ----
+     content/attachments/<topic id>/ holds the pictures of rough work and the
+     videos that go with a topic. Keyed by the id alone, because an id is
+     unique across tracks, so moving a topic never orphans them.
+
+     Whatever is in the folder IS the list. There is no manifest to keep in
+     step and nothing to declare in the topic's header -- the same bargain as
+     the tags page and the revision pages: the build sees the file, the reader
+     sees the attachment. */
+  for (const t of topics) t.attach = { images: [], videos: [] };
+  for (const name of (fs.existsSync(ATTACH) ? fs.readdirSync(ATTACH) : [])) {
+    if (name.startsWith('.')) continue;
+    const dir = path.join(ATTACH, name);
+    if (!fs.statSync(dir).isDirectory()) {
+      problems.push(`content/attachments/${name}: an attachment belongs in a folder named after its topic, for example content/attachments/${topics[0] ? topics[0].id : 'some-topic'}/`);
+      continue;
+    }
+    const t = byId.get(name);
+    if (!t) {
+      notes.push(`content/attachments/${name}/: there is no topic with this id, so nothing shows these. Rename the folder or delete it`);
+      continue;
+    }
+    const vfile = path.join(dir, VIDEOS_FILE);
+    const got = readAttachments(
+      fs.readdirSync(dir),
+      fs.existsSync(vfile) ? fs.readFileSync(vfile, 'utf8') : null,
+      { file: `content/attachments/${name}`, sectionKeys: t.track.sections.map(x => x[0]) });
+    problems.push(...got.problems);
+    notes.push(...got.notes);
+    t.attach = { images: got.images, videos: got.videos };
+  }
+
   /* every rule a machine can check, from src/validate.mjs */
   const knownIds = new Set(topics.map(t => t.id));
   for (const t of topics) {
@@ -294,6 +395,18 @@ export function build() {
   fs.rmSync(path.join(SITE, 'assets'), { recursive: true, force: true });
   fs.mkdirSync(path.join(SITE, 'topics'), { recursive: true });
   fs.mkdirSync(path.join(SITE, 'assets'), { recursive: true });
+
+  /* ---- attachment files ----
+     Copied, not generated. These are the only binaries the site serves, and
+     they are served from our own origin, which is why only the four picture
+     types in src/validate.mjs ever get written here. */
+  fs.rmSync(path.join(SITE, 'attachments'), { recursive: true, force: true });
+  for (const t of topics) {
+    if (!t.attach.images.length) continue;
+    const to = path.join(SITE, 'attachments', t.id);
+    fs.mkdirSync(to, { recursive: true });
+    for (const im of t.attach.images) fs.copyFileSync(path.join(ATTACH, t.id, im.file), path.join(to, im.file));
+  }
 
   /* ---- assets ---- */
   const css = fs.readFileSync(path.join(SRC, 'styles.css'), 'utf8');
@@ -788,14 +901,18 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
       `<li><a href="${esc(x.id)}.html"${x.id === t.id ? ' aria-current="page"' : ''}><span class="dot" data-dot="${esc(x.id)}" aria-hidden="true"></span>${esc(x.title)}</a></li>`).join('')}</ul>`).join('');
     const sideSecs = t.secs.map(s => `<li><a href="#s-${esc(s.key)}">${esc(s.label)}</a></li>`).join('');
 
+    /* A video that named a section is dropped at the end of it, as well as
+       showing in the panel. The section's own HTML is untouched: the topic
+       file holds a line in videos.txt, never an <iframe>, which is why
+       TOPIC_STYLE.md part 9 can go on forbidding one. */
     const sections = t.secs.map((s, n) => `
     <details class="sec" id="s-${esc(s.key)}"${n < 2 ? ' open' : ''}>
       <summary><span class="sec-num">${n + 1}.</span><span class="sec-title">${esc(s.label)}</span><span class="sec-toggle" aria-hidden="true">›</span></summary>
-      <div class="sec-body">${s.html}</div>
+      <div class="sec-body">${s.html}${t.attach.videos.filter(v => v.section === s.key).map(v => videoCard(v, { inline: true })).join('')}</div>
     </details>`).join('');
 
     const body = `<div class="readbar" aria-hidden="true"><span id="readbar"></span></div>
-${topbar('../', hubTitle, { side: true, listen: true, ask: true, edit: true })}
+${topbar('../', hubTitle, { side: true, listen: true, ask: true, edit: true, attach: true })}
 <div class="wrap topic-layout">
   <nav class="sidebar" id="sidebar" aria-label="Topics and sections">${sideTopics}
     <h4>On this page</h4>
@@ -827,11 +944,12 @@ ${sections}
     </nav>
     ${footer}
   </article>
-</div>`;
+</div>
+${attachPanel(t)}`;
 
     fs.writeFileSync(path.join(SITE, 'topics', t.id + '.html'), page({
       root: '../', title: `${t.title} · ${hubTitle}`, description: t.summary || t.title,
-      bodyAttrs: `data-page="topic" data-topic="${esc(t.id)}" data-title="${esc(t.title)}" data-track="${esc(t.track.id)}"`,
+      bodyAttrs: `data-page="topic" data-topic="${esc(t.id)}" data-title="${esc(t.title)}" data-track="${esc(t.track.id)}" data-attach="${t.attach.images.length + t.attach.videos.length}"`,
       body, scripts: ['app.js'], v,
     }));
   }

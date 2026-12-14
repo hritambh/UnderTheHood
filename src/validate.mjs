@@ -488,3 +488,161 @@ export function checkPaste(raw, ctx) {
   out.diagrams = (all.match(/class="diagram"/g) || []).length;
   return out;
 }
+
+/* ---- attachments ----
+   A topic can carry things that are not prose: a photo of the rough work you
+   did while reading it, and a video worth watching alongside it. They live in
+   content/attachments/<topic id>/, keyed by the id alone, because an id is
+   unique across every track -- so moving a topic to another track never
+   orphans them.
+
+   Nothing here goes inside a section's HTML. That matters: TOPIC_STYLE.md
+   part 9 still forbids an <img> or an <iframe> in a topic file, and checkTopic
+   still flags one. The author writes a FILE NAME or a URL; the build is what
+   emits the markup. So the rule about what you may write in a topic is
+   unchanged, and a topic file still holds nothing but text you typed.
+
+   An image's caption is its file name: dashes become spaces and the case is
+   kept, so "Why-the-DP-table-fills-row-by-row.png" reads back as
+   "Why the DP table fills row by row". One thing to keep in step instead of
+   two, and renaming the file renames the caption. */
+
+/* SVG is deliberately not here. It is a document, not a picture: it can carry
+   <script>, and it would be served from this site's own origin. */
+export const ATTACH_TYPES = [
+  { ext: 'png',  mime: 'image/png',  magic: [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] },
+  { ext: 'jpg',  mime: 'image/jpeg', magic: [0xff, 0xd8, 0xff] },
+  { ext: 'gif',  mime: 'image/gif',  magic: [0x47, 0x49, 0x46, 0x38] },
+  { ext: 'webp', mime: 'image/webp', magic: [0x52, 0x49, 0x46, 0x46], also: { at: 8, bytes: [0x57, 0x45, 0x42, 0x50] } },
+];
+export const ATTACH_EXTS = ATTACH_TYPES.map(t => t.ext).concat('jpeg');
+/* after the browser has shrunk it. A phone photo lands around 150-300 KB at
+   1600px wide, so this is headroom, not a target. The repo is public and git
+   keeps every version of a binary for ever, which is the real reason for a cap. */
+export const MAX_ATTACH_BYTES = 700 * 1024;
+export const MAX_CAPTION_CHARS = 90;
+export const VIDEOS_FILE = 'videos.txt';
+
+const isImageName = n => /\.([a-z0-9]+)$/i.test(n) && ATTACH_EXTS.includes(n.split('.').pop().toLowerCase());
+
+/* What kind of picture these bytes really are, whatever the caller called the
+   file. The name a browser sends is a claim; this is the evidence. Returns the
+   extension to save it under, or null if it is not a picture we allow. */
+export function sniffImage(bytes) {
+  const b = bytes;
+  if (!b || b.length < 12) return null;
+  for (const t of ATTACH_TYPES) {
+    if (!t.magic.every((x, i) => b[i] === x)) continue;
+    if (t.also && !t.also.bytes.every((x, i) => b[t.also.at + i] === x)) continue;
+    return t.ext;
+  }
+  return null;
+}
+
+export const captionFromFile = name =>
+  String(name).replace(/\.[a-z0-9]+$/i, '').split('-').join(' ').trim();
+
+/* A caption becomes a file name, and that file name is built HERE and on the
+   server, never taken from the browser: it is the only thing standing between
+   a caption and a path like "../../api/publish.js". */
+export function fileFromCaption(caption, ext) {
+  const stem = String(caption || '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^A-Za-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_CAPTION_CHARS);
+  return (stem || 'note') + '.' + String(ext).toLowerCase();
+}
+
+/* The id out of any shape of YouTube link, or null. An id is 11 characters of
+   [A-Za-z0-9_-]; anything else is a typo worth stopping for. */
+export function youtubeId(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  let u;
+  try { u = new URL(s.includes('://') ? s : 'https://' + s); } catch (e) { return null; }
+  const host = u.hostname.replace(/^www\./, '');
+  let id = '';
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+    if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+    else {
+      const m = /^\/(?:embed|v|shorts|live)\/([^/?#]+)/.exec(u.pathname);
+      id = m ? m[1] : '';
+    }
+  } else return null;
+  return /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+/* Where a video starts, as whole seconds: "90", "1m30s", "2:15". */
+export function youtubeStart(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return 0;
+  let m = /^(\d+)$/.exec(s);
+  if (m) return Number(m[1]);
+  m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i.exec(s);
+  if (m && (m[1] || m[2] || m[3])) return (+(m[1] || 0)) * 3600 + (+(m[2] || 0)) * 60 + (+(m[3] || 0));
+  m = /^(?:(\d+):)?(\d+):(\d+)$/.exec(s);
+  if (m) return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + (+m[3]);
+  return -1;
+}
+
+/* One video per line:
+     <url or id> | <caption> | <section key> | <start>
+   Everything after the url is optional. A "#" line is a comment. The section
+   key, when given, also drops a player at the end of that section; without one
+   the video only shows in the panel. */
+export function parseVideos(text, ctx) {
+  const c = ctx || {};
+  const where = c.file || VIDEOS_FILE;
+  const keys = c.sectionKeys ? new Set(c.sectionKeys) : null;
+  const videos = [], problems = [];
+  const seen = new Set();
+  String(text).split(/\r?\n/).forEach((raw, n) => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return;
+    const at = `${where}, line ${n + 1}`;
+    const bits = line.split('|').map(x => x.trim());
+    const vid = youtubeId(bits[0]);
+    if (!vid) {
+      problems.push(`${at}: "${bits[0]}" is not a YouTube link. Use the address from the browser, or a bare 11-character video id`);
+      return;
+    }
+    if (seen.has(vid)) { problems.push(`${at}: this video is already listed above`); return; }
+    seen.add(vid);
+    const caption = (bits[1] || '').slice(0, MAX_CAPTION_CHARS);
+    const section = bits[2] || '';
+    if (section && keys && !keys.has(section)) {
+      problems.push(`${at}: there is no section "${section}" in this topic's track. Sections: ${[...keys].join(', ')}`);
+      return;
+    }
+    const start = youtubeStart(bits[3] || '');
+    if (start < 0) { problems.push(`${at}: "${bits[3]}" is not a time. Use seconds, 1m30s, or 2:15`); return; }
+    videos.push({ id: vid, caption, section, start });
+  });
+  return { videos, problems };
+}
+
+/* Turn one topic's attachment folder into what the page needs. `entries` is
+   the plain list of file names in it, and `videosText` the contents of
+   videos.txt if it is there -- so this stays free of the file system and the
+   add page can run it too. */
+export function readAttachments(entries, videosText, ctx) {
+  const c = ctx || {};
+  const problems = [], notes = [];
+  const names = (entries || []).filter(n => n !== VIDEOS_FILE && !n.startsWith('.'));
+  const images = [];
+  for (const name of names.slice().sort((a, b) => a.localeCompare(b))) {
+    if (!isImageName(name)) {
+      problems.push(`${c.file || 'attachments'}/${name}: only ${ATTACH_EXTS.join(', ')} and ${VIDEOS_FILE} belong in an attachments folder`);
+      continue;
+    }
+    images.push({ file: name, caption: captionFromFile(name) });
+  }
+  const vids = videosText == null
+    ? { videos: [], problems: [] }
+    : parseVideos(videosText, { file: `${c.file || 'attachments'}/${VIDEOS_FILE}`, sectionKeys: c.sectionKeys });
+  problems.push(...vids.problems);
+  return { images, videos: vids.videos, problems, notes };
+}

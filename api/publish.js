@@ -49,9 +49,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { checkPaste } from '../src/validate.mjs';
+import {
+  checkPaste, sniffImage, fileFromCaption, captionFromFile,
+  youtubeId, parseVideos, readAttachments,
+  MAX_ATTACH_BYTES, VIDEOS_FILE,
+} from '../src/validate.mjs';
 
 const MAX_BYTES = 512 * 1024;   // the longest topic on the site is about 30 KB
+/* a picture arrives base64 inside JSON, so the body is about a third bigger
+   than the file. This is the cap on reading the request at all; what counts
+   is MAX_ATTACH_BYTES, checked against the decoded bytes below. */
+const MAX_BODY = 1536 * 1024;
 
 /* Vercel puts the files named by "includeFiles" in vercel.json at the same
    relative paths they have in the repo, but which directory the function runs
@@ -240,9 +248,122 @@ export default async function handler(req, res) {
     let raw = '';
     for await (const chunk of req) {
       raw += chunk;
-      if (raw.length > MAX_BYTES) return send(res, 413, { error: 'That file is too big.' });
+      if (raw.length > MAX_BODY) return send(res, 413, { error: 'That file is too big.' });
     }
     try { body = JSON.parse(raw); } catch (e) { return send(res, 400, { error: 'The body is not JSON.' }); }
+  }
+
+  /* ---- attachments ----
+     A topic's rough work and its videos. These never touch a topic file, so
+     none of the topic checking below applies to them; what guards this branch
+     instead is that nothing the caller sends is used as a path.
+
+       - the topic id is matched against the ids in this deployment, so it can
+         only ever be a folder that belongs to a real topic;
+       - the file name is built here from the caption by fileFromCaption, so a
+         caption of "../../api/publish.js" becomes "api-publish-js.webp";
+       - the extension comes from sniffImage, which reads the first bytes of
+         the file. What the browser called it does not come into it.
+
+     That last one is the important one. These files are served from this
+     site's own origin, so a file that is really HTML or SVG would be a script
+     running as us. SVG is refused outright, pictures are allowed only if their
+     bytes say they are one of four raster formats, and the name they are saved
+     under always ends in the extension the bytes earned. */
+  if (body && body.kind === 'attachment') {
+    let s;
+    try { s = site(); } catch (e) { return send(res, 500, { error: e.message }); }
+
+    const aid = String(body.id || '').trim();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(aid) || !s.idTrack[aid]) {
+      return send(res, 400, { error: 'That is not a topic on this site.' });
+    }
+    const track = s.trackById[s.idTrack[aid]];
+    const dir = `content/attachments/${aid}`;
+    const what = String(body.what || '');
+    const branch = s.branch;
+
+    /* read a file on the live branch; null when it is not there */
+    const readFile = async where => {
+      const got = await github(s, where, { query: '?ref=' + encodeURIComponent(branch) });
+      if (got.status === 404) return null;
+      if (got.status !== 200) throw new Error(`GitHub said ${got.status} reading ${where}: ${got.json.message || 'no reason given'}`);
+      return { sha: got.json.sha, text: Buffer.from(got.json.content || '', 'base64').toString('utf8') };
+    };
+    const commit = async (where, buf, message, sha) => {
+      const put = await github(s, where, {
+        method: 'PUT',
+        body: { message, content: buf.toString('base64'), branch, sha: sha || undefined },
+      });
+      if (!put.ok) throw new Error(`GitHub refused the commit (${put.status}): ${put.json.message || 'no reason given'}`);
+      return put.json;
+    };
+
+    try {
+      if (what === 'image') {
+        let bytes;
+        try { bytes = Buffer.from(String(body.data || ''), 'base64'); }
+        catch (e) { bytes = null; }
+        if (!bytes || !bytes.length) return send(res, 400, { error: 'There is no picture in that request.' });
+        if (bytes.length > MAX_ATTACH_BYTES) {
+          return send(res, 413, { error: `That picture is ${Math.round(bytes.length / 1024)} KB. Keep an attachment under ${Math.round(MAX_ATTACH_BYTES / 1024)} KB: this repo is public and git keeps every version of a binary for ever.` });
+        }
+        const ext = sniffImage(bytes);
+        if (!ext) {
+          return send(res, 415, { error: 'Those bytes are not a PNG, JPEG, WebP or GIF. SVG is refused on purpose: it is a document that can carry a script, and it would be served from this site\'s own origin.' });
+        }
+        const caption = String(body.caption || '').trim().replace(/\s+/g, ' ');
+        if (!caption) return send(res, 400, { error: 'Give the picture a caption. It is the file name as well as the label.' });
+        const name = fileFromCaption(caption, ext);
+        const where = `${dir}/${name}`;
+        const had = await readFile(where);
+        const done = await commit(where, bytes, `${had ? 'Replace' : 'Attach'} ${captionFromFile(name)} (${aid})`, had && had.sha);
+        return send(res, 200, {
+          ok: true, kind: 'attachment', what: 'image',
+          file: name, caption: captionFromFile(name), path: where, replaced: !!had,
+          commit: (done.commit && done.commit.html_url) || '',
+        });
+      }
+
+      if (what === 'video') {
+        const vid = youtubeId(body.url);
+        if (!vid) return send(res, 400, { error: 'That is not a YouTube link. Copy the address out of the browser, or paste the 11-character video id.' });
+        const section = String(body.section || '').trim();
+        const keys = (track.sections || []).map(x => x[0]);
+        if (section && !keys.includes(section)) {
+          return send(res, 400, { error: `There is no section "${section}" in ${track.title}. Sections: ${keys.join(', ')}` });
+        }
+        const caption = String(body.caption || '').trim().replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ');
+        const where = `${dir}/${VIDEOS_FILE}`;
+        const had = await readFile(where);
+        const before = had ? had.text.replace(/\s*$/, '') : '';
+        const line = [vid, caption, section].join(' | ').replace(/(\s*\|)+\s*$/, '');
+        const text = (before ? before + '\n' : '') + line + '\n';
+        /* the same parse the build will run, before the commit rather than after */
+        const checked = parseVideos(text, { file: where, sectionKeys: keys });
+        if (checked.problems.length) return send(res, 400, { error: 'That would break the build.', problems: checked.problems });
+        const done = await commit(where, Buffer.from(text, 'utf8'), `Attach a video to ${aid}`, had && had.sha);
+        return send(res, 200, {
+          ok: true, kind: 'attachment', what: 'video',
+          video: checked.videos[checked.videos.length - 1], path: where,
+          commit: (done.commit && done.commit.html_url) || '',
+        });
+      }
+
+      if (what === 'list') {
+        const got = await git(s, `/contents/${dir}?ref=${encodeURIComponent(branch)}`);
+        if (got.status === 404) return send(res, 200, { ok: true, images: [], videos: [] });
+        if (got.status !== 200) return send(res, 502, { error: `GitHub said ${got.status} reading ${dir}.` });
+        const names = (Array.isArray(got.json) ? got.json : []).filter(x => x.type === 'file').map(x => x.name);
+        const vfile = names.includes(VIDEOS_FILE) ? await readFile(`${dir}/${VIDEOS_FILE}`) : null;
+        const read = readAttachments(names, vfile ? vfile.text : null, { file: dir, sectionKeys: (track.sections || []).map(x => x[0]) });
+        return send(res, 200, { ok: true, images: read.images, videos: read.videos, problems: read.problems });
+      }
+
+      return send(res, 400, { error: 'Say what to attach: "image" or "video".' });
+    } catch (err) {
+      return send(res, 502, { error: (err && err.message) ? err.message : String(err) });
+    }
   }
 
   const id = String(body.id || '').trim();
