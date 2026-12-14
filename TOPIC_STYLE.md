@@ -52,6 +52,7 @@ Every format file has a "What does not belong here" part. Check it before you st
 
 - One topic = one file: `content/topics/<track>/<id>.html`
 - The folder decides the track. To move a topic to another track, move the file. Its sections must then be rewritten for the new track's format.
+- A topic can be **shown** under more than one track without moving, with the `alsoIn` header field. It still lives in one folder and is written to that track's format. See part 4b.
 - The file name is the topic's id and its web address. `content/topics/patterns/circuit-breaker.html` becomes `/topics/circuit-breaker.html`.
 - File name rules: small letters, digits and dashes only.
 - A file name must be unique across all tracks.
@@ -101,6 +102,7 @@ Each field is one line, written as `name: value`.
 | `category` | Yes | A short label inside the track, 1 to 3 words, like `Performance` or `Messaging`. Reuse one that the track already has when it fits. |
 | `order` | Yes | A number. Lower numbers come first **inside the track**. Use steps of 10 (10, 20, 30) so a topic can be placed between two others later. |
 | `related` | No | Ids of related topics, separated by commas. They can be in any track. Each id must be an existing file name without `.html`. |
+| `alsoIn` | No | Other track ids this topic should also be shown under, separated by commas. It still lives in its own folder. See part 4b. |
 | `tags` | Yes | Labels that cut across the tracks, separated by commas. See part 4a. |
 
 ### 4a. Tags
@@ -125,6 +127,33 @@ Rules:
 - Only the five groups above. The build stops on an unknown group.
 - A company tag is a fact, not a claim. Tag `company/BukuWarung` when that company's interview actually asked about this topic; in `experience`, also when the work was done there. The tag says nothing about who the user works for, and it never licenses an employer name inside the writing &mdash; the "Private details" rule in part 9 still holds for every word of the topic.
 
+
+### 4b. Showing one topic under more than one track
+
+A track is a folder, and a topic has exactly one. That is what decides its format, its colour, its web address and the previous/next links at the bottom of its page. None of that changes.
+
+But the same piece of work can honestly belong on two shelves. A production incident you fixed yourself is the clearest case: by the ten questions it is `experience`, because that is where it came from and the only track that may name the employer &mdash; and it is also the thing someone goes to **Incidents & Production Learnings** looking for.
+
+`alsoIn` handles that, the way a tag cuts across tracks:
+
+```
+alsoIn: incidents
+```
+
+What happens:
+
+- The topic appears in that track's list on the home page, in its `order`, and counts towards the track's tile, its count and its progress bar.
+- It appears on that track's `/revise/<track>.html` page, with its revision list.
+- Its card is **marked with the track it actually lives in**, instead of a number, so nobody has to wonder why an `experience` topic is sitting under Incidents.
+- It keeps its own track's colour everywhere, so the topic looks the same wherever you meet it.
+- Nothing else moves. One page is built, at the same address, with the same format and the same pager through its own track.
+
+Rules:
+
+- Ids only, comma separated, and each must be a real track id from `content/hub.json`. The build stops on one that isn't.
+- A topic cannot list the track it already lives in, and cannot list the same track twice. The build stops on both.
+- **Use it rarely.** Two tracks is a judgement that the topic is genuinely what someone browsing the second track is looking for. If you find yourself listing three, the topic is probably two topics.
+- It is not a substitute for picking the right track. Run the ten questions first; `alsoIn` is for the second-best answer, not for ducking the first one.
 
 ## 5. Sections
 

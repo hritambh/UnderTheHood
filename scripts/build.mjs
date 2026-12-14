@@ -222,10 +222,32 @@ export function build() {
     }
   }
 
+  /* ---- cross-listing ----
+     A topic lives in one folder, and that folder is its track: it is built as
+     one page, its colour and its pager come from there. "alsoIn:" lets it be
+     *shown* under other tracks too, the way a tag cuts across them. So each
+     track has two lists: tr.topics, the ones that live there, and tr.shown,
+     what the reader sees under it. Everything the reader looks at reads
+     tr.shown; everything about the file itself stays on tr.topics. */
+  const trackIds = new Set(tracks.map(tr => tr.id));
+  for (const tr of tracks) tr.guests = [];
+  for (const t of topics) {
+    for (const id of (t.alsoIn || [])) {
+      const tr = trackById.get(id);
+      if (!tr || tr === t.track || tr.guests.includes(t)) continue;
+      tr.guests.push(t);
+    }
+  }
+  for (const tr of tracks) {
+    tr.shown = tr.guests.length
+      ? [...tr.topics, ...tr.guests].sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.title.localeCompare(b.title))
+      : tr.topics;
+  }
+
   /* every rule a machine can check, from src/validate.mjs */
   const knownIds = new Set(topics.map(t => t.id));
   for (const t of topics) {
-    const found = checkTopic(t, { file: `${t.track.id}/${t.id}.html`, knownIds });
+    const found = checkTopic(t, { file: `${t.track.id}/${t.id}.html`, knownIds, trackIds });
     problems.push(...found.problems);
     notes.push(...found.notes);
   }
@@ -410,7 +432,7 @@ export function build() {
   const card = (t, i, opt) => `
     <article class="topic-card" data-track="${esc(t.track.id)}" data-id="${esc(t.id)}" data-tags="${esc(t.tags.map(x => x.slug).join(' '))}" data-text="${esc((t.title + ' ' + t.summary + ' ' + t.category + ' ' + t.track.title + ' ' + tagText(t)).toLowerCase())}">
       <div class="card-main">
-      <div class="card-top"><span class="cat">${esc(t.category)}</span>${(opt && opt.track)
+      <div class="card-top"><span class="cat">${esc(t.category)}</span>${(opt && (opt.track || opt.guest))
         ? `<span class="card-num card-track">${esc(t.track.title)}</span>`
         : `<span class="card-num">${String(i + 1).padStart(2, '0')}</span>`}</div>
       <h3><a href="topics/${esc(t.id)}.html"><span class="dot" data-dot="${esc(t.id)}" aria-hidden="true"></span>${esc(t.title)}</a></h3>
@@ -429,12 +451,12 @@ export function build() {
     </article>`;
 
   const trackNav = `<nav class="track-nav" aria-label="Tracks"><a href="#" class="all" id="allTracks">‹ All tracks</a>${tracks.map(tr =>
-    `<a href="#t-${esc(tr.id)}"${tr.topics.length ? '' : ' class="none"'}>${esc(tr.title)}<span>${tr.topics.length}</span></a>`).join('')}</nav>`;
+    `<a href="#t-${esc(tr.id)}"${tr.shown.length ? '' : ' class="none"'}>${esc(tr.title)}<span>${tr.shown.length}</span></a>`).join('')}</nav>`;
 
   /* what the home page shows first: one tile per track, and nothing else */
-  const trackTiles = `<div class="track-tiles" id="trackTiles">${tracks.map((tr, n) => tr.topics.length ? `
+  const trackTiles = `<div class="track-tiles" id="trackTiles">${tracks.map((tr, n) => tr.shown.length ? `
     <a class="track-tile" href="#t-${esc(tr.id)}" data-track="${esc(tr.id)}">
-      <span class="tile-top"><span class="track-num">${String(n + 1).padStart(2, '0')}</span><span class="tile-count">${count(tr.topics.length, 'topic')}</span></span>
+      <span class="tile-top"><span class="track-num">${String(n + 1).padStart(2, '0')}</span><span class="tile-count">${count(tr.shown.length, 'topic')}</span></span>
       <strong class="tile-title">${esc(tr.title)}</strong>
       <span class="tile-desc">${esc(tr.description || '')}</span>
       <span class="tile-progress"><span class="tile-bar" aria-hidden="true"><span></span></span><span class="tile-done"></span></span>
@@ -447,14 +469,14 @@ export function build() {
   </div>`;
 
   const trackSections = tracks.map((tr, n) => `
-  <section class="track${tr.topics.length ? '' : ' is-empty'}" id="track-${esc(tr.id)}" aria-labelledby="th-${esc(tr.id)}">
+  <section class="track${tr.shown.length ? '' : ' is-empty'}" id="track-${esc(tr.id)}" aria-labelledby="th-${esc(tr.id)}">
     <header class="track-head">
       <span class="track-num">${String(n + 1).padStart(2, '0')}</span>
       <div class="track-title"><h2 id="th-${esc(tr.id)}">${esc(tr.title)}</h2>${tr.description ? `<p>${esc(tr.description)}</p>` : ''}</div>
-      <span class="track-count">${tr.topics.length ? count(tr.topics.length, 'topic') : 'No topics yet'}</span>
+      <span class="track-count">${tr.shown.length ? count(tr.shown.length, 'topic') : 'No topics yet'}</span>
       <a class="revise-link" href="revise/${esc(tr.id)}.html">Revise this track \u203a</a>
-    </header>${tr.topics.length ? `
-    <div class="topic-list">${tr.topics.map(card).join('')}
+    </header>${tr.shown.length ? `
+    <div class="topic-list">${tr.shown.map((t, i) => card(t, i, t.track === tr ? undefined : { guest: true })).join('')}
     </div>` : ''}
   </section>`).join('');
 
@@ -661,8 +683,8 @@ ${tagList.length ? `
   }
 
   for (const tr of tracks) {
-    const empty = !tr.topics.length;
-    const cards = tr.topics.map((t, n) => {
+    const empty = !tr.shown.length;
+    const cards = tr.shown.map((t, n) => {
       const rev = (t.secs.find(x => x.key === 'revision') || {}).html || '';
       const line = oneLiner((t.secs[0] || {}).html || '');
       const bullets = (rev.match(/<li>/g) || []).length;
@@ -672,7 +694,8 @@ ${tagList.length ? `
         <span class="sec-num">${n + 1}.</span>
         <span class="sec-title">${esc(t.title)}</span>
         <span class="rev-meta"><span class="rev-dot" aria-hidden="true"></span>${t.category ? esc(t.category) + ' \u00b7 ' : ''}${bullets} points \u00b7 ${t.minutes} min</span>
-        <span class="sec-toggle" aria-hidden="true">\u203a</span>
+        <span class="sec-toggle" aria-hidden="true">\u203a</span>${t.track === tr ? '' : `
+        <span class="rev-from">Lives in ${esc(t.track.title)}</span>`}
       </summary>
       <div class="sec-body">
         ${line ? `<p class="note">${line}</p>` : ''}
@@ -682,7 +705,7 @@ ${tagList.length ? `
     </details>`;
     }).join('');
 
-    const allRev = tr.topics.map(t => (t.secs.find(x => x.key === 'revision') || {}).html || '').join(' ');
+    const allRev = tr.shown.map(t => (t.secs.find(x => x.key === 'revision') || {}).html || '').join(' ');
     const revWords = plain(allRev).split(/\s+/).filter(Boolean).length;
     const revMin = Math.max(1, Math.round(revWords / 200));
     const points = (allRev.match(/<li>/g) || []).length;
@@ -691,7 +714,7 @@ ${tagList.length ? `
 ${topbar('../', hubTitle, { listen: !empty, ask: !empty })}
 <main class="wrap rev-wrap" id="revise">
   <a class="back" href="../index.html#t-${esc(tr.id)}">\u2039 ${esc(tr.title)}</a>
-  <p class="eyebrow">Revision \u00b7 ${empty ? 'nothing to revise yet' : `${count(tr.topics.length, 'topic')} \u00b7 ${points} points \u00b7 about ${revMin} min`}</p>
+  <p class="eyebrow">Revision \u00b7 ${empty ? 'nothing to revise yet' : `${count(tr.shown.length, 'topic')} \u00b7 ${points} points \u00b7 about ${revMin} min`}</p>
   <h1>Revise: ${esc(tr.title)}</h1>
 ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' ' : ''}This track has no topics yet, so there is nothing to revise. The page is here so the link works the same on every track, and it will fill up by itself as topics are added.</p>
   <div class="empty">
@@ -729,11 +752,11 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
   /* an index, so /revise/ is a place you can go */
   {
     const rows = tracks.map(tr => {
-      const allRev = tr.topics.map(t => (t.secs.find(x => x.key === 'revision') || {}).html || '').join(' ');
+      const allRev = tr.shown.map(t => (t.secs.find(x => x.key === 'revision') || {}).html || '').join(' ');
       const points = (allRev.match(/<li>/g) || []).length;
       const mins = Math.max(1, Math.round(plain(allRev).split(/\s+/).filter(Boolean).length / 200));
       return `
-      <li><a class="${tr.topics.length ? '' : 'is-empty'}" href="${esc(tr.id)}.html"><strong>${esc(tr.title)}</strong><small>${tr.topics.length ? `${count(tr.topics.length, 'topic')} \u00b7 ${points} points \u00b7 about ${mins} min` : 'No topics yet'}</small></a></li>`;
+      <li><a class="${tr.shown.length ? '' : 'is-empty'}" href="${esc(tr.id)}.html"><strong>${esc(tr.title)}</strong><small>${tr.shown.length ? `${count(tr.shown.length, 'topic')} \u00b7 ${points} points \u00b7 about ${mins} min` : 'No topics yet'}</small></a></li>`;
     }).join('');
     const body = `${topbar('../', hubTitle)}
 <main class="wrap rev-wrap">
@@ -759,9 +782,9 @@ ${empty ? `  <p class="topic-intro">${tr.description ? esc(tr.description) + ' '
     const prev = inTrack[i - 1], next = inTrack[i + 1];
     const related = (t.prerequisites || []).map(id => byId.get(id)).filter(Boolean);
 
-    const sideTopics = tracks.filter(tr => tr.topics.length).map(tr => `
+    const sideTopics = tracks.filter(tr => tr.shown.length).map(tr => `
     <h4 data-track="${esc(tr.id)}">${esc(tr.title)}</h4>
-    <ul class="side-topics">${tr.topics.map(x =>
+    <ul class="side-topics">${tr.shown.map(x =>
       `<li><a href="${esc(x.id)}.html"${x.id === t.id ? ' aria-current="page"' : ''}><span class="dot" data-dot="${esc(x.id)}" aria-hidden="true"></span>${esc(x.title)}</a></li>`).join('')}</ul>`).join('');
     const sideSecs = t.secs.map(s => `<li><a href="#s-${esc(s.key)}">${esc(s.label)}</a></li>`).join('');
 
@@ -813,7 +836,7 @@ ${sections}
     }));
   }
 
-  console.log(`Built ${count(topics.length, 'topic page')} in ${count(tracks.filter(tr => tr.topics.length).length, 'track')} (${tracks.length} tracks defined) + home page into ${path.relative(process.cwd(), SITE) || SITE}`);
+  console.log(`Built ${count(topics.length, 'topic page')} in ${count(tracks.filter(tr => tr.shown.length).length, 'track')} (${tracks.length} tracks defined) + home page into ${path.relative(process.cwd(), SITE) || SITE}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

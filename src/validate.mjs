@@ -281,6 +281,11 @@ export function parseTopic(id, raw, sectionKeys) {
       category: meta.category || '',
       order: meta.order ? Number(meta.order) : 999,
       prerequisites: (meta.related || '').split(',').map(s => s.trim()).filter(Boolean),
+      /* A topic lives in exactly one track: the folder it sits in. "alsoIn:"
+         lets it be shown under other tracks as well, the way a tag cuts across
+         them. Ids only here; the build checks they exist, because only it has
+         read content/hub.json. */
+      alsoIn: (meta.alsoin || '').split(',').map(s => s.trim()).filter(Boolean),
       tags,
       sections,
     },
@@ -301,6 +306,19 @@ export function checkTopic(t, ctx) {
   const missing = t.track.sections.map(s => s[0]).filter(k => !t.sections[k]);
   if (missing.length) notes.push(`${file}: missing sections: ${missing.join(', ')}`);
   for (const r of t.prerequisites) if (!knownIds.has(r)) problems.push(`${file}: related topic "${r}" does not exist`);
+
+  /* "alsoIn:" cross-lists a topic under another track. The track ids are only
+     known once hub.json has been read, so this runs when the caller passes
+     them; the add page and the editor do, as the build does. */
+  if (ctx.trackIds) {
+    const seenAlso = new Set();
+    for (const a of (t.alsoIn || [])) {
+      if (!ctx.trackIds.has(a)) problems.push(`${file}: "alsoIn:" names a track "${a}" that does not exist. Tracks: ${[...ctx.trackIds].join(', ')}`);
+      else if (a === t.track.id) problems.push(`${file}: "alsoIn:" names "${a}", which is the track this topic already lives in`);
+      else if (seenAlso.has(a)) problems.push(`${file}: "alsoIn:" names "${a}" twice`);
+      seenAlso.add(a);
+    }
+  }
   if (t.title && t.title.length > MAX_TITLE_CHARS) {
     notes.push(`${file}: the title is ${t.title.length} characters. Keep it under ${MAX_TITLE_CHARS} or it crowds the card (TOPIC_STYLE.md part 4)`);
   }

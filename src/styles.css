@@ -160,7 +160,7 @@ kbd{font-family:var(--mono);font-size:.82em;background:var(--code-bg);border:1px
 
 details.sec{border-top:1px solid var(--line);scroll-margin-top:calc(var(--topbar) + 8px)}
 details.sec:last-of-type{border-bottom:1px solid var(--line)}
-details.sec > summary{list-style:none;cursor:pointer;padding:16px 4px;display:flex;align-items:baseline;gap:12px}
+details.sec > summary{list-style:none;cursor:pointer;padding:16px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:12px}
 details.sec > summary::-webkit-details-marker{display:none}
 details.sec > summary:hover .sec-title{color:var(--t,var(--accent))}
 .sec-num{font-family:var(--serif);color:var(--t,var(--muted));opacity:.75;font-size:1rem;min-width:1.6em;font-variant-numeric:tabular-nums}
@@ -459,6 +459,8 @@ tr.speaking td{background:var(--accent-soft)}
 .rev-hint{margin:0 0 14px;color:var(--muted);font-size:.88rem}
 .rev-topic .sec-body > ul{margin:10px 0 0}
 .rev-topic .sec-body > ul > li{margin:0 0 8px}
+.rev-from{flex-basis:100%;margin:2px 0 0 calc(1.6em + 12px);color:var(--muted);font-size:.8rem}
+@media (max-width:620px){.rev-from{margin-left:0}}
 .rev-meta{margin-left:auto;padding-left:12px;color:var(--muted);font-size:.84rem;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
 .rev-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--not)}
 .rev-topic[data-status="progress"] .rev-dot{background:var(--prog)}

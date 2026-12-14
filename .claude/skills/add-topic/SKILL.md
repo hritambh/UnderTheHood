@@ -67,6 +67,11 @@ Never invent your own structure, skip the track's files, or copy the Core Concep
    - `category`: a short label inside the track. Reuse one the track already has when it fits.
    - `order`: where it belongs in reading order inside its track. Pick a number no other topic in that track uses. Don't renumber other topics unless the user asks.
    - `related`: only ids of topics that exist. They can be in other tracks.
+   - `alsoIn`: usually leave it out. Only when the topic is genuinely what someone
+     browsing a *second* track would be looking for — most often a production
+     incident the user fixed themselves, which is `experience` by question 1 but
+     also belongs under Incidents. Track ids, comma separated. See `TOPIC_STYLE.md`
+     part 4b.
    - `tags`: three to seven, from the five groups in `TOPIC_STYLE.md` part 4a (`company`, `tech`, `concept`, `role`, `scale`). **Reuse tags that exist** — run `grep -h '^tags:' content/topics/*/*.html` first and pick from what comes back, rather than inventing a near-duplicate. Add a `company/...` tag when the user says a company's interview asked this.
 
 8. **Write the file.** Start from the skeleton at the end of `formats/<track>.md`.
