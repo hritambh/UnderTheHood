@@ -23,7 +23,7 @@ The home page is split into eleven groups called **tracks**. Every topic belongs
 | 8 | Problem Solving & DSA | `dsa` | Algorithms, data structures, interview problems | Sliding Window, Two Pointers |
 | 9 | Security Engineering | `security` | An attack and its defence | SQL Injection, XSS, Secrets Management |
 | 10 | Engineering Decisions & Trade-offs | `decisions` | A choice between reasonable options | SQL vs NoSQL, Monolith vs Microservices |
-| 11 | Work Experience & Projects | `experience` | One piece of work you did yourself, written up to tell in an interview | Rebuilding the Lead Assignment Engine |
+| 11 | Work Experience & Projects & Prod Incidents | `experience` | One piece of work you did yourself, written up to tell in an interview | Rebuilding the Lead Assignment Engine |
 
 ### Picking the track
 
@@ -142,7 +142,7 @@ Every track has exactly 12 sections. They are listed, in order, in the track's f
 | Problem Solving & DSA | `formats/dsa.md` |
 | Security Engineering | `formats/security.md` |
 | Engineering Decisions & Trade-offs | `formats/decisions.md` |
-| Work Experience & Projects | `formats/experience.md` |
+| Work Experience & Projects & Prod Incidents | `formats/experience.md` |
 
 Rules that hold for every track:
 
