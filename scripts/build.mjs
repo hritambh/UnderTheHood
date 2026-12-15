@@ -87,7 +87,8 @@ function videoCard(v, opt) {
   const t = v.start ? '&amp;t=' + v.start : '';
   return `<figure class="ytcard${o.inline ? ' ytinline' : ''}" data-yt="${esc(v.id)}"${v.start ? ` data-start="${v.start}"` : ''}>
       <button class="ytplay" type="button" aria-label="Play ${esc(v.caption || 'this video')}">${PLAYBIG_ICON}<span>Play</span></button>
-      <figcaption class="ytcap"><span>${esc(v.caption || 'Video')}</span><a href="https://www.youtube.com/watch?v=${esc(v.id)}${t}" target="_blank" rel="noopener noreferrer">YouTube \u2197</a></figcaption>
+      <figcaption class="ytcap"><span>${esc(v.caption || 'Video')}</span><a href="https://www.youtube.com/watch?v=${esc(v.id)}${t}" target="_blank" rel="noopener noreferrer">YouTube \u2197</a></figcaption>${o.kill ? `
+      <button class="atkill" type="button" data-kill="video">Unlink</button>` : ''}
     </figure>`;
 }
 
@@ -96,9 +97,10 @@ function videoCard(v, opt) {
    see never gets the button that opens it. */
 function attachPanel(t) {
   const a = t.attach;
-  const imgs = a.images.map(im => `<figure class="atshot">
+  const imgs = a.images.map(im => `<figure class="atshot" data-file="${esc(im.file)}">
         <a href="../attachments/${esc(t.id)}/${encodeURIComponent(im.file)}" target="_blank" rel="noopener"><img data-src="../attachments/${esc(t.id)}/${encodeURIComponent(im.file)}" alt="${esc(im.caption)}" loading="lazy" decoding="async"></a>
         <figcaption>${esc(im.caption)}</figcaption>
+        <button class="atkill" type="button" data-kill="image">Remove</button>
       </figure>`).join('');
   return `<div class="atp" id="atPanel" aria-labelledby="atTitle" role="dialog" aria-modal="false" hidden>
     <div class="atp-head">
@@ -115,7 +117,7 @@ function attachPanel(t) {
       </section>
       <section class="atp-sec" id="atVids"${a.videos.length ? '' : ' hidden'}>
         <h3>Videos</h3>
-        <div class="atvids" id="atVidList">${a.videos.map(v => videoCard(v)).join('')}</div>
+        <div class="atvids" id="atVidList">${a.videos.map(v => videoCard(v, { kill: true })).join('')}</div>
       </section>
     </div>
     <div class="atp-add" id="atAdd" hidden>

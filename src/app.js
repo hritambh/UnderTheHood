@@ -1844,6 +1844,7 @@
       /* a reader with nothing to look at never gets the button */
       if (count || key) btn.hidden = false;
       if (addBox && key) addBox.hidden = false;
+      if (key) panel.classList.add('atp-mine');
       paintN();
 
       function paintN() {
@@ -1954,6 +1955,7 @@
       /* It is committed, but the site you are looking at was built before the
          commit. Say so rather than letting a blank square look like a bug. */
       var SOON = ' It will be on the live site once Vercel has rebuilt, in a minute or so.';
+      var GONE = ' It comes off the live site once Vercel has rebuilt, in a minute or so.';
 
       /* ---- a picture ----
          Shrunk here, in the browser, before it ever goes near the repo. A
@@ -2072,8 +2074,82 @@
           .then(function () { vidBtn.disabled = false; });
       });
 
+      /* ---- taking one away ----
+         Two clicks, not one. The first turns the button into "Really?" and
+         the second does it; it gives up on its own after four seconds, so a
+         button left armed does not lie in wait. A picture is gone from the
+         repo after this, and a video's line is out of videos.txt -- the bytes
+         stay in the git history, but the attachment does not come back. */
+      function killButton(kind) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'atkill';
+        b.setAttribute('data-kill', kind);
+        b.textContent = kind === 'video' ? 'Unlink' : 'Remove';
+        return b;
+      }
+      var armed = null, armedAt = 0;
+      function disarm() {
+        if (!armed) return;
+        armed.classList.remove('sure');
+        armed.textContent = armed.getAttribute('data-kill') === 'video' ? 'Unlink' : 'Remove';
+        armed = null;
+      }
+      panel.addEventListener('click', function (e) {
+        var b = e.target && e.target.closest ? e.target.closest('.atkill') : null;
+        if (!b) { disarm(); return; }
+        var card = b.closest('.atshot, .ytcard');
+        if (!card) return;
+        if (armed !== b) {
+          disarm();
+          armed = b;
+          armedAt = Date.now();
+          b.classList.add('sure');
+          b.textContent = 'Really?';
+          setTimeout(function () { if (armed === b && Date.now() - armedAt >= 3900) disarm(); }, 4000);
+          return;
+        }
+        var isVideo = b.getAttribute('data-kill') === 'video';
+        var payload = { kind: 'attachment', what: 'remove', id: id };
+        if (isVideo) payload.video = card.getAttribute('data-yt');
+        else payload.file = card.getAttribute('data-file');
+        if (!payload.video && !payload.file) {
+          /* added in this tab and the commit never came back, so the repo has
+             no name for it: drop the card and leave the repo alone */
+          card.remove(); shrank(); disarm(); return;
+        }
+        b.disabled = true;
+        b.textContent = '\u2026';
+        tell(isVideo ? 'Unlinking\u2026' : 'Removing\u2026');
+        post(payload)
+          .then(function () {
+            card.remove();
+            /* the same video may also have a player in the article, because it
+               named a section. Take that away too, or the page goes on showing
+               a video that is no longer attached until the next build. */
+            if (isVideo) {
+              all('.ytcard.ytinline[data-yt="' + payload.video + '"]', article).forEach(function (x) { x.remove(); });
+            }
+            shrank();
+            armed = null;
+            tell((isVideo ? 'Unlinked.' : 'Removed.') + GONE, 'good');
+          })
+          .catch(function (err) {
+            b.disabled = false;
+            disarm();
+            tell(err.message, 'bad');
+          });
+      });
+
       /* ---- showing what was just added, before the rebuild catches up ---- */
       function grew() { count++; paintN(); emptyBox.hidden = true; }
+      function shrank() {
+        count = Math.max(0, count - 1);
+        paintN();
+        if (!shotList.children.length) shotSec.hidden = true;
+        if (!vidList.children.length) vidSec.hidden = true;
+        emptyBox.hidden = !!count;
+      }
       function addShot(file, caption, src) {
         var fig = document.createElement('figure');
         fig.className = 'atshot';
@@ -2084,7 +2160,8 @@
         a.appendChild(im);
         var cap = document.createElement('figcaption');
         cap.textContent = caption;
-        fig.appendChild(a); fig.appendChild(cap);
+        fig.setAttribute('data-file', file);
+        fig.appendChild(a); fig.appendChild(cap); fig.appendChild(killButton('image'));
         shotList.appendChild(fig);
         shotSec.hidden = false;
         grew();
@@ -2106,6 +2183,7 @@
         cap.appendChild(sp); cap.appendChild(out);
         fig.appendChild(cap);
         fig.insertBefore(playButton(fig), fig.firstChild);
+        fig.appendChild(killButton('video'));
         vidList.appendChild(fig);
         vidSec.hidden = false;
         grew();

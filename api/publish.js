@@ -51,7 +51,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   checkPaste, sniffImage, fileFromCaption, captionFromFile,
-  youtubeId, parseVideos, readAttachments,
+  youtubeId, parseVideos, readAttachments, removeVideoLine,
   MAX_ATTACH_BYTES, VIDEOS_FILE,
 } from '../src/validate.mjs';
 
@@ -290,6 +290,23 @@ export default async function handler(req, res) {
       if (got.status !== 200) throw new Error(`GitHub said ${got.status} reading ${where}: ${got.json.message || 'no reason given'}`);
       return { sha: got.json.sha, text: Buffer.from(got.json.content || '', 'base64').toString('utf8') };
     };
+    /* Everything in the folder, as GitHub has it. A delete only ever names a
+       file from THIS list, never a string the caller sent, so a "file" of
+       "../../api/publish.js" cannot match anything and is simply not found. */
+    const listDir = async () => {
+      const got = await git(s, `/contents/${dir}?ref=${encodeURIComponent(branch)}`);
+      if (got.status === 404) return [];
+      if (got.status !== 200) throw new Error(`GitHub said ${got.status} reading ${dir}: ${got.json.message || 'no reason given'}`);
+      return (Array.isArray(got.json) ? got.json : []).filter(x => x.type === 'file');
+    };
+    const drop = async (entry, message) => {
+      const gone = await github(s, `${dir}/${entry.name}`, {
+        method: 'DELETE',
+        body: { message, sha: entry.sha, branch },
+      });
+      if (!gone.ok) throw new Error(`GitHub refused the delete (${gone.status}): ${gone.json.message || 'no reason given'}`);
+      return gone.json;
+    };
     const commit = async (where, buf, message, sha) => {
       const put = await github(s, where, {
         method: 'PUT',
@@ -350,6 +367,46 @@ export default async function handler(req, res) {
         });
       }
 
+      /* ---- taking one away ----
+         A picture is deleted outright. A video is only a line in videos.txt,
+         so unlinking one rewrites that file and leaves every other line, and
+         every comment, exactly where it was; when the last video goes the
+         file goes with it rather than staying behind as a stub.
+
+         Neither is a true delete: the repo is git, so the bytes are still in
+         the history. What goes is the attachment -- off the page, out of the
+         panel, off the next build. */
+      if (what === 'remove') {
+        const here = await listDir();
+        if (!here.length) return send(res, 404, { error: 'This topic has nothing attached to it.' });
+
+        if (body.video) {
+          const vid = youtubeId(body.video);
+          if (!vid) return send(res, 400, { error: 'Name the video to unlink by its id or its link.' });
+          const entry = here.find(x => x.name === VIDEOS_FILE);
+          if (!entry) return send(res, 404, { error: 'This topic has no videos attached to it.' });
+          const had = await readFile(`${dir}/${VIDEOS_FILE}`);
+          const cut = removeVideoLine(had ? had.text : '', vid);
+          if (!cut.removed) return send(res, 404, { error: 'That video is not attached to this topic.' });
+          const done = cut.empty
+            ? await drop(entry, `Unlink the last video from ${aid}`)
+            : await commit(`${dir}/${VIDEOS_FILE}`, Buffer.from(cut.text, 'utf8'), `Unlink a video from ${aid}`, entry.sha);
+          return send(res, 200, {
+            ok: true, kind: 'attachment', what: 'remove', video: vid, emptied: !!cut.empty,
+            commit: (done.commit && done.commit.html_url) || '',
+          });
+        }
+
+        const want = String(body.file || '');
+        const entry = here.find(x => x.name === want && x.name !== VIDEOS_FILE);
+        if (!entry) return send(res, 404, { error: 'There is no attachment by that name on this topic.' });
+        const done = await drop(entry, `Remove ${captionFromFile(entry.name)} from ${aid}`);
+        return send(res, 200, {
+          ok: true, kind: 'attachment', what: 'remove', file: entry.name,
+          commit: (done.commit && done.commit.html_url) || '',
+        });
+      }
+
       if (what === 'list') {
         const got = await git(s, `/contents/${dir}?ref=${encodeURIComponent(branch)}`);
         if (got.status === 404) return send(res, 200, { ok: true, images: [], videos: [] });
@@ -360,7 +417,7 @@ export default async function handler(req, res) {
         return send(res, 200, { ok: true, images: read.images, videos: read.videos, problems: read.problems });
       }
 
-      return send(res, 400, { error: 'Say what to attach: "image" or "video".' });
+      return send(res, 400, { error: 'Say what to do: "image", "video" or "remove".' });
     } catch (err) {
       return send(res, 502, { error: (err && err.message) ? err.message : String(err) });
     }

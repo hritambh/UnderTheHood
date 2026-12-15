@@ -806,3 +806,13 @@ tr.speaking td{background:var(--accent-soft)}
 .atp-pend input{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:.85rem}
 .atp-pend input:focus-visible{outline:2px solid var(--t,var(--accent));outline-offset:-1px}
 .atp-off{font-weight:500;color:var(--muted)}
+
+/* The remove controls are in the markup for everyone and shown to nobody
+   until the panel knows this browser holds a publish key. A reader never
+   sees a button that would only tell them no. */
+.atkill{display:none}
+.atp-mine .atkill{display:inline-block;align-self:flex-start;margin-top:2px;padding:3px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--muted);font:inherit;font-size:.74rem;cursor:pointer}
+.atp-mine .ytcard .atkill{margin:0 12px 10px}
+.atkill:hover{border-color:#c0392b;color:#c0392b}
+.atkill.sure{border-color:#c0392b;background:#c0392b;color:#fff;font-weight:600}
+.atkill:disabled{opacity:.55;cursor:default}

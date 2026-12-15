@@ -466,6 +466,23 @@ consent and the trigger, and the embed is the `youtube-nocookie` host. This is
 why a topic page with a video on it loads exactly as fast as one without, and
 it is not an optimisation to undo.
 
+### Taking one away
+
+In the panel, each attachment has a **Remove** (or **Unlink**, for a video)
+button, which asks once before it does anything. A picture is deleted. A video
+is only a line in `videos.txt`, so unlinking one rewrites that file and leaves
+the other lines, and your comments, exactly where they were; the file itself
+goes when the last video does.
+
+Neither is a true delete. This is a git repo, so the bytes stay in the history
+&mdash; what goes is the attachment: off the page, out of the panel, off the
+next build. If a picture should never have been published at all, treat it the
+way you would a leaked key: removing it from the site is not the same as
+removing it from the internet.
+
+You can always do it by hand instead: delete the file in `content/attachments/`
+and the next build forgets it.
+
 ### Attachments are public
 
 They are committed and deployed like everything else, so they show on every

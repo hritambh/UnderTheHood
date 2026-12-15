@@ -646,3 +646,25 @@ export function readAttachments(entries, videosText, ctx) {
   problems.push(...vids.problems);
   return { images, videos: vids.videos, problems, notes };
 }
+
+/* Take one video out of a videos.txt, found by its id. The rest of the file
+   comes back untouched -- comments, blank lines and the order of what is left
+   -- because this runs against a file a person wrote by hand, and rewriting
+   their comments away would be a rude way to answer "unlink this one". */
+export function removeVideoLine(text, videoId) {
+  const want = String(videoId || '');
+  if (!/^[A-Za-z0-9_-]{11}$/.test(want)) return { text: String(text), removed: false };
+  let removed = false;
+  const kept = String(text).split(/\r?\n/).filter(raw => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) return true;
+    if (youtubeId(line.split('|')[0]) !== want) return true;
+    removed = true;
+    return false;
+  });
+  /* a file that is now nothing but comments and blank lines has no videos
+     left in it; say so, so the caller can delete it rather than leave a
+     stub behind */
+  const empty = !kept.some(l => l.trim() && !l.trim().startsWith('#'));
+  return { text: kept.join('\n').replace(/\s*$/, '') + '\n', removed, empty };
+}
