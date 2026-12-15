@@ -2069,6 +2069,7 @@
       function clearPend() {
         if (pendImg.src) { try { URL.revokeObjectURL(pendImg.src); } catch (e) {} }
         pendingBlob = null;
+        pendingRest = [];
         pend.hidden = true;
         drop.hidden = false;
         capIn.value = '';
@@ -2102,27 +2103,51 @@
         }
       });
 
+      /* A drawing of several pages is several attachments. They go up one
+         after another and never at once: each one is a commit on main, and
+         two commits racing for the same branch is how you get a 409 and half
+         a drawing. If one does fail, the message says how many got through,
+         because the ones before it are already in the repo. */
+      var pendingRest = [];
+      function queueRest(list) { pendingRest = list || []; }
+      function dataOf(b) {
+        return new Promise(function (ok, no) {
+          var fr = new FileReader();
+          fr.onload = function () { ok(String(fr.result).split(',')[1] || ''); };
+          fr.onerror = function () { no(new Error('Could not read that picture.')); };
+          fr.readAsDataURL(b);
+        });
+      }
+
       cancelBtn.addEventListener('click', function () { clearPend(); tell(''); });
       saveBtn.addEventListener('click', function () {
         if (!pendingBlob) return;
         var caption = capIn.value.trim();
         if (!caption) { tell('A caption, please: it is the file name as well as the label.', 'bad'); capIn.focus(); return; }
+        var queue = [pendingBlob].concat(pendingRest);
+        var total = queue.length, sent = 0;
         saveBtn.disabled = true;
-        tell('Committing…');
-        var fr = new FileReader();
-        fr.onload = function () {
-          var data = String(fr.result).split(',')[1] || '';
-          post({ kind: 'attachment', what: 'image', id: id, caption: caption, data: data })
-            .then(function (j) {
-              addShot(j.file, j.caption, URL.createObjectURL(pendingBlob));
-              clearPend();
-              tell('Attached.' + SOON, 'good');
-            })
-            .catch(function (err) { tell(err.message, 'bad'); })
-            .then(function () { saveBtn.disabled = false; });
-        };
-        fr.onerror = function () { tell('Could not read that picture.', 'bad'); saveBtn.disabled = false; };
-        fr.readAsDataURL(pendingBlob);
+        var chain = Promise.resolve();
+        queue.forEach(function (b, i) {
+          chain = chain.then(function () {
+            tell(total > 1 ? ('Committing page ' + (i + 1) + ' of ' + total + '…') : 'Committing…');
+            return dataOf(b).then(function (data) {
+              return post({
+                kind: 'attachment', what: 'image', id: id,
+                caption: total > 1 ? (caption + ' ' + (i + 1)) : caption, data: data,
+              });
+            }).then(function (j) {
+              addShot(j.file, j.caption, URL.createObjectURL(b));
+              sent++;
+            });
+          });
+        });
+        chain.then(function () {
+          clearPend();
+          tell((total > 1 ? (total + ' pages attached.') : 'Attached.') + SOON, 'good');
+        }).catch(function (err) {
+          tell(err.message + (sent ? (' ' + sent + ' of ' + total + ' got through; the rest did not.') : ''), 'bad');
+        }).then(function () { saveBtn.disabled = false; });
       });
 
       /* ---- a video ---- */
@@ -2272,65 +2297,109 @@
          by piece beads at every joint, while the same line drawn once as a
          single path does not.
 
-         Points are kept as fractions of the sheet, not pixels, so turning the
-         iPad over rescales the drawing instead of distorting it. */
-      var sheet = $('skPaper'), baseC = $('skBase'), liveC = $('skLive'), drawBtn = $('atDraw');
-      if (pad && sheet && baseC && liveC && drawBtn && baseC.getContext) setupPad();
+         Points are kept as fractions of the page, not pixels, so turning the
+         iPad over rescales the drawing instead of distorting it -- and so
+         that zoom is free: the same numbers draw at any magnification.
+
+         The canvas is the size of the window you look through, never the size
+         of the page. At six times magnification a page-sized canvas would
+         want tens of millions of pixels and iOS would quietly hand back a
+         blank one; this way the pixel count never moves and the zoom lives in
+         the transform. The picture that comes out is rendered from the
+         strokes for the purpose, not copied off the screen, so it does not
+         matter what you had zoomed to or which page you were looking at. */
+      var view = $('skView'), baseC = $('skBase'), liveC = $('skLive'), drawBtn = $('atDraw');
+      if (pad && view && baseC && liveC && drawBtn && baseC.getContext) setupPad();
 
       function setupPad() {
-        var PAPER = '#ffffff';
+        var PAPER = '#ffffff', DESK = '#9aa0a6';
         var bc = baseC.getContext('2d'), lc = liveC.getContext('2d');
         var bar = pad.querySelector('.sk-bar'), hint = $('skHint');
         var undoBtn = $('skUndo'), redoBtn = $('skRedo'), clearBtn = $('skClear');
         var doneBtn = $('skDone'), padCancel = $('skCancel');
         var onlyBox = $('skOnly'), onlyWrap = $('skOnlyWrap');
+        var zOutBtn = $('skOut'), zInBtn = $('skIn'), zFitBtn = $('skFit');
+        var prevBtn = $('skPrev'), nextBtn = $('skNext'), pageTag = $('skPageN');
+        var addPageBtn = $('skAddPage'), delPageBtn = $('skDelPage'), pick = $('skPick');
 
-        var strokes = [], past = [], future = [];
+        /* A page is a drawing with a history of its own, so undo on page two
+           never reaches back into page one. */
+        function blank() { return { strokes: [], past: [], future: [] }; }
+        var pages = [blank()], at = 0;
+        function pg() { return pages[at]; }
+
         var tool = 'pen', inkC = '#1b1b1f', nib = 4.5;
         var cur = null, curId = -1, rect = null, armedOnly = false;
-        var W = 0, H = 0, dpr = 1, ar = 4 / 3;
+        var vw = 0, vh = 0, dpr = 1;             /* the window you look through */
+        var pageW = 0, pageH = 0, ar = 4 / 3;    /* the sheet itself, at 100% */
+        var z = 1, ox = 0, oy = 0;               /* zoom, and the page point at the window's top left */
+        var MINZ = 0.2, MAXZ = 6;
 
-        /* ---- the sheet, and the pixels behind it ---- */
-        function fit() {
-          var availW = Math.max(220, pad.clientWidth - 24);
-          var availH = Math.max(180, pad.clientHeight - bar.offsetHeight - (hint.offsetHeight || 0) - 20);
-          var w = availW, h = w / ar;
-          if (h > availH) { h = availH; w = h * ar; }
-          W = Math.round(w); H = Math.round(h);
-          sheet.style.width = W + 'px';
-          sheet.style.height = H + 'px';
+        function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
+        /* ---- the window, and the page inside it ----
+           The canvas is the size of the window, never the size of the page.
+           That is the whole reason zoom is safe here: at six times magnifi-
+           cation a page-sized canvas would want tens of millions of pixels
+           and iOS would hand back a blank one. Here the pixel count never
+           changes, and zoom is a transform on the way in. */
+        function measure() {
+          vw = Math.max(200, pad.clientWidth - 24);
+          vh = Math.max(160, pad.clientHeight - bar.offsetHeight - (hint.offsetHeight || 0) - 20);
+          view.style.width = vw + 'px';
+          view.style.height = vh + 'px';
           dpr = Math.min(2, window.devicePixelRatio || 1);
-          baseC.width = liveC.width = Math.round(W * dpr);
-          baseC.height = liveC.height = Math.round(H * dpr);
-          /* setting width resets the context, so the scale goes on after it */
-          bc.setTransform(dpr, 0, 0, dpr, 0, 0);
-          lc.setTransform(dpr, 0, 0, dpr, 0, 0);
-          redraw();
+          baseC.width = liveC.width = Math.round(vw * dpr);
+          baseC.height = liveC.height = Math.round(vh * dpr);
         }
+        function sizePage() {
+          var w = vw, h = w / ar;
+          if (h > vh) { h = vh; w = h * ar; }
+          pageW = Math.round(w); pageH = Math.round(h);
+        }
+        function centre() { ox = (pageW - vw / z) / 2; oy = (pageH - vh / z) / 2; }
+        /* you may drag a little past the edge, but not lose the page */
+        function hold() {
+          var visW = vw / z, visH = vh / z;
+          if (visW >= pageW) ox = (pageW - visW) / 2;
+          else ox = clamp(ox, -0.1 * visW, pageW - visW + 0.1 * visW);
+          if (visH >= pageH) oy = (pageH - visH) / 2;
+          else oy = clamp(oy, -0.1 * visH, pageH - visH + 0.1 * visH);
+        }
+        function fit() { measure(); sizePage(); z = 1; centre(); hold(); redraw(); showZoom(); }
+
+        function at2(ctx) { ctx.setTransform(dpr * z, 0, 0, dpr * z, -ox * z * dpr, -oy * z * dpr); }
         function clearLive() {
           lc.setTransform(1, 0, 0, 1, 0, 0);
           lc.clearRect(0, 0, liveC.width, liveC.height);
-          lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+          at2(lc);
         }
         function redraw() {
           bc.setTransform(1, 0, 0, 1, 0, 0);
-          bc.fillStyle = PAPER;
+          bc.fillStyle = DESK;
           bc.fillRect(0, 0, baseC.width, baseC.height);
-          bc.setTransform(dpr, 0, 0, dpr, 0, 0);
-          for (var i = 0; i < strokes.length; i++) paint(bc, strokes[i]);
+          at2(bc);
+          bc.fillStyle = PAPER;
+          bc.fillRect(0, 0, pageW, pageH);
+          var ss = pg().strokes;
+          bc.save();
+          bc.beginPath(); bc.rect(0, 0, pageW, pageH); bc.clip();
+          for (var i = 0; i < ss.length; i++) paint(bc, ss[i], pageW, pageH);
+          bc.restore();
           clearLive();
         }
+        function showZoom() { zFitBtn.textContent = Math.round(z * 100) + '%'; }
 
         /* ---- drawing one stroke ----
            The pen varies with pressure, so each little piece is stroked at its
            own width. The marker and the eraser are a constant width, so they
            go down as one path -- which is also what keeps the marker from
            beading where the pieces would have overlapped. */
-        function widthOf(s) {
-          var k = s.tool === 'rub' ? 3.4 : s.tool === 'mark' ? 3.2 : 1;
-          return Math.max(0.6, s.nib * k * W / 1000);
+        function widthOf(s, pw) {
+          var k = s.tool === 'rub' ? 3.4 : (s.tool === 'mark' ? 3.2 : 1);
+          return Math.max(0.6, s.nib * k * pw / 1000);
         }
-        function paint(ctx, s) {
+        function paint(ctx, s, pw, ph) {
           var pts = s.pts, n = pts.length, i;
           if (!n) return;
           ctx.save();
@@ -2338,19 +2407,19 @@
           ctx.lineJoin = 'round';
           ctx.strokeStyle = ctx.fillStyle = s.tool === 'rub' ? PAPER : s.ink;
           ctx.globalAlpha = s.tool === 'mark' ? 0.3 : 1;
-          var base = widthOf(s);
+          var base = widthOf(s, pw);
           if (n === 1) {
             ctx.beginPath();
-            ctx.arc(pts[0].x * W, pts[0].y * H, Math.max(0.4, base * (s.tool === 'pen' ? pts[0].p : 1) / 2), 0, 6.2832);
+            ctx.arc(pts[0].x * pw, pts[0].y * ph, Math.max(0.4, base * (s.tool === 'pen' ? pts[0].p : 1) / 2), 0, 6.2832);
             ctx.fill();
             ctx.restore();
             return;
           }
           if (s.tool === 'pen') {
             for (i = 1; i < n; i++) {
-              var ax = pts[i - 1].x * W, ay = pts[i - 1].y * H;
-              var bx = pts[i].x * W, by = pts[i].y * H;
-              var px = i > 1 ? pts[i - 2].x * W : ax, py = i > 1 ? pts[i - 2].y * H : ay;
+              var ax = pts[i - 1].x * pw, ay = pts[i - 1].y * ph;
+              var bx = pts[i].x * pw, by = pts[i].y * ph;
+              var px = i > 1 ? pts[i - 2].x * pw : ax, py = i > 1 ? pts[i - 2].y * ph : ay;
               ctx.lineWidth = Math.max(0.4, base * pts[i].p);
               ctx.beginPath();
               ctx.moveTo((px + ax) / 2, (py + ay) / 2);
@@ -2360,18 +2429,18 @@
           } else {
             ctx.lineWidth = base;
             ctx.beginPath();
-            ctx.moveTo(pts[0].x * W, pts[0].y * H);
+            ctx.moveTo(pts[0].x * pw, pts[0].y * ph);
             for (i = 1; i < n; i++) {
-              var qx = pts[i - 1].x * W, qy = pts[i - 1].y * H;
-              ctx.quadraticCurveTo(qx, qy, (qx + pts[i].x * W) / 2, (qy + pts[i].y * H) / 2);
+              var qx = pts[i - 1].x * pw, qy = pts[i - 1].y * ph;
+              ctx.quadraticCurveTo(qx, qy, (qx + pts[i].x * pw) / 2, (qy + pts[i].y * ph) / 2);
             }
             ctx.stroke();
           }
           /* the curves stop at the last midpoint; carry the tail to the nib */
           ctx.lineWidth = Math.max(0.4, base * (s.tool === 'pen' ? pts[n - 1].p : 1));
           ctx.beginPath();
-          ctx.moveTo((pts[n - 2].x * W + pts[n - 1].x * W) / 2, (pts[n - 2].y * H + pts[n - 1].y * H) / 2);
-          ctx.lineTo(pts[n - 1].x * W, pts[n - 1].y * H);
+          ctx.moveTo((pts[n - 2].x * pw + pts[n - 1].x * pw) / 2, (pts[n - 2].y * ph + pts[n - 1].y * ph) / 2);
+          ctx.lineTo(pts[n - 1].x * pw, pts[n - 1].y * ph);
           ctx.stroke();
           ctx.restore();
         }
@@ -2379,7 +2448,8 @@
         /* ---- the pen ----
            An Apple Pencil arrives as a pointer whose type is "pen", with a
            real pressure on it. The first one to turn up switches on "Pencil
-           only", because from then on every touch is a palm. */
+           only", because from then on every touch is a palm -- and once it is
+           on, a finger is free to mean "move the page" instead. */
         function pressureOf(ev) {
           if (ev.pointerType !== 'pen') return 1;
           var p = ev.pressure;
@@ -2387,28 +2457,59 @@
           return 0.35 + 0.65 * p;
         }
         function pile(ev) {
-          /* one move event can be hiding several real samples behind it */
           if (ev.getCoalescedEvents) {
-            try { var g = ev.getCoalescedEvents(); if (g && g.length) return g; } catch (err) {}
+            try { var g2 = ev.getCoalescedEvents(); if (g2 && g2.length) return g2; } catch (err) {}
           }
           return [ev];
         }
         function add(ev) {
           if (!cur || !rect || !rect.width || !rect.height) return;
-          cur.pts.push({
-            x: (ev.clientX - rect.left) / rect.width,
-            y: (ev.clientY - rect.top) / rect.height,
-            p: pressureOf(ev),
-          });
+          var sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+          cur.pts.push({ x: (sx / z + ox) / pageW, y: (sy / z + oy) / pageH, p: pressureOf(ev) });
         }
-        liveC.addEventListener('pointerdown', function (e) {
-          if (e.pointerType === 'pen') {
-            onlyWrap.hidden = false;
-            if (!armedOnly) { armedOnly = true; onlyBox.checked = true; }
+
+        /* ---- fingers: moving and zooming the page ----
+           Two fingers always mean move and zoom. One finger means it too once
+           the Pencil has been seen, which is the moment a finger stopped
+           being a way to draw. */
+        var touch = {}, nTouch = 0, grab = null;
+        function fingers() {
+          var out = [], k;
+          for (k in touch) if (touch.hasOwnProperty(k)) out.push(touch[k]);
+          return out;
+        }
+        function span(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy) || 1; }
+        function hold2() {
+          var f = fingers();
+          if (!f.length) { grab = null; return; }
+          var r = liveC.getBoundingClientRect();
+          var cx, cy, d = 0;
+          if (f.length >= 2) {
+            cx = (f[0].x + f[1].x) / 2 - r.left;
+            cy = (f[0].y + f[1].y) / 2 - r.top;
+            d = span(f[0], f[1]);
+          } else {
+            cx = f[0].x - r.left; cy = f[0].y - r.top;
           }
-          if (e.pointerType === 'touch' && onlyBox.checked) return;
-          if (e.pointerType === 'mouse' && e.buttons !== 1) return;
-          if (cur) return;
+          grab = { d: d, z: z, cx: cx, cy: cy, px: cx / z + ox, py: cy / z + oy, r: r };
+        }
+        function drag2() {
+          if (!grab) return;
+          var f = fingers();
+          if (!f.length) return;
+          var cx, cy;
+          if (f.length >= 2 && grab.d) {
+            cx = (f[0].x + f[1].x) / 2 - grab.r.left;
+            cy = (f[0].y + f[1].y) / 2 - grab.r.top;
+            z = clamp(grab.z * (span(f[0], f[1]) / grab.d), MINZ, MAXZ);
+          } else {
+            cx = f[0].x - grab.r.left; cy = f[0].y - grab.r.top;
+          }
+          ox = grab.px - cx / z; oy = grab.py - cy / z;
+          hold(); redraw(); showZoom();
+        }
+
+        function startStroke(e) {
           e.preventDefault();
           curId = e.pointerId;
           try { liveC.setPointerCapture(curId); } catch (err) {}
@@ -2416,57 +2517,155 @@
           cur = { tool: tool, ink: inkC, nib: nib, pts: [] };
           add(e);
           clearLive();
-          paint(lc, cur);
+          drawLive();
+        }
+        function drawLive() {
+          clearLive();
+          if (!cur) return;
+          lc.save();
+          lc.beginPath(); lc.rect(0, 0, pageW, pageH); lc.clip();
+          paint(lc, cur, pageW, pageH);
+          lc.restore();
+        }
+        function settle() {
+          if (!cur) return;
+          var done = cur;
+          cur = null; curId = -1;
+          if (done.pts.length) {
+            var p = pg();
+            p.past.push(p.strokes.slice());
+            if (p.past.length > 80) p.past.shift();
+            p.future = [];
+            p.strokes.push(done);
+            bc.save();
+            bc.beginPath(); bc.rect(0, 0, pageW, pageH); bc.clip();
+            paint(bc, done, pageW, pageH);
+            bc.restore();
+          }
+          clearLive();
+          sync();
+        }
+
+        liveC.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'pen') {
+            onlyWrap.hidden = false;
+            if (!armedOnly) { armedOnly = true; onlyBox.checked = true; }
+          }
+          if (e.pointerType === 'touch') {
+            touch[e.pointerId] = { x: e.clientX, y: e.clientY };
+            nTouch++;
+            if (nTouch >= 2 || onlyBox.checked) { settle(); hold2(); return; }
+          }
+          if (e.pointerType === 'mouse' && e.buttons !== 1) return;
+          if (cur) return;
+          startStroke(e);
         });
         liveC.addEventListener('pointermove', function (e) {
+          if (e.pointerType === 'touch' && touch[e.pointerId]) {
+            touch[e.pointerId] = { x: e.clientX, y: e.clientY };
+            if (grab) { e.preventDefault(); drag2(); return; }
+          }
           if (!cur || e.pointerId !== curId) return;
           e.preventDefault();
           var got = pile(e);
           for (var i = 0; i < got.length; i++) add(got[i]);
-          clearLive();
-          paint(lc, cur);
+          drawLive();
         });
         function lift(e) {
-          if (!cur || (e && e.pointerId !== curId)) return;
-          var done = cur;
-          cur = null; curId = -1;
-          try { liveC.releasePointerCapture(e.pointerId); } catch (err) {}
-          if (done.pts.length) {
-            past.push(strokes.slice());
-            if (past.length > 80) past.shift();
-            future = [];
-            strokes.push(done);
-            paint(bc, done);      /* the live layer already drew it the same way */
+          if (e && e.pointerType === 'touch' && touch[e.pointerId]) {
+            delete touch[e.pointerId];
+            nTouch = Math.max(0, nTouch - 1);
+            if (nTouch) hold2(); else grab = null;
+            return;
           }
-          clearLive();
-          sync();
+          if (!cur || (e && e.pointerId !== curId)) return;
+          try { liveC.releasePointerCapture(e.pointerId); } catch (err) {}
+          settle();
         }
         liveC.addEventListener('pointerup', lift);
         liveC.addEventListener('pointercancel', lift);
         liveC.addEventListener('lostpointercapture', lift);
 
+        /* ---- zoom ---- */
+        function zoomTo(nz, cx, cy) {
+          if (cx == null) { cx = vw / 2; cy = vh / 2; }
+          var px = cx / z + ox, py = cy / z + oy;
+          z = clamp(nz, MINZ, MAXZ);
+          ox = px - cx / z; oy = py - cy / z;
+          hold(); redraw(); showZoom();
+        }
+        zInBtn.addEventListener('click', function () { zoomTo(z * 1.3); });
+        zOutBtn.addEventListener('click', function () { zoomTo(z / 1.3); });
+        zFitBtn.addEventListener('click', function () { z = 1; centre(); hold(); redraw(); showZoom(); });
+        view.addEventListener('wheel', function (e) {
+          if (pad.hidden) return;
+          e.preventDefault();
+          var r = liveC.getBoundingClientRect();
+          zoomTo(z * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
+        }, { passive: false });
+
         /* ---- undo, redo, clear ----
            One snapshot of the list per change, so Clear is a single step that
            one Undo brings back rather than a hundred. */
-        function step(next) { past.push(strokes.slice()); if (past.length > 80) past.shift(); future = []; strokes = next; redraw(); sync(); }
-        function undo() { if (!past.length) return; future.push(strokes); strokes = past.pop(); redraw(); sync(); }
-        function redo() { if (!future.length) return; past.push(strokes); strokes = future.pop(); redraw(); sync(); }
-        function inked() {
-          for (var i = 0; i < strokes.length; i++) if (strokes[i].tool !== 'rub') return true;
+        function step(next) {
+          var p = pg();
+          p.past.push(p.strokes.slice());
+          if (p.past.length > 80) p.past.shift();
+          p.future = [];
+          p.strokes = next;
+          redraw(); sync();
+        }
+        function undo() { var p = pg(); if (!p.past.length) return; p.future.push(p.strokes); p.strokes = p.past.pop(); redraw(); sync(); }
+        function redo() { var p = pg(); if (!p.future.length) return; p.past.push(p.strokes); p.strokes = p.future.pop(); redraw(); sync(); }
+        function inked(ss) {
+          for (var i = 0; i < ss.length; i++) if (ss[i].tool !== 'rub') return true;
+          return false;
+        }
+        function anyInk() {
+          for (var i = 0; i < pages.length; i++) if (inked(pages[i].strokes)) return true;
           return false;
         }
         function sync() {
-          undoBtn.disabled = !past.length;
-          redoBtn.disabled = !future.length;
-          clearBtn.disabled = !strokes.length;
-          doneBtn.disabled = !inked();
+          var p = pg();
+          undoBtn.disabled = !p.past.length;
+          redoBtn.disabled = !p.future.length;
+          clearBtn.disabled = !p.strokes.length;
+          pageTag.textContent = (at + 1) + '/' + pages.length;
+          prevBtn.disabled = at === 0;
+          nextBtn.disabled = at === pages.length - 1;
+          delPageBtn.disabled = pages.length < 2 && !p.strokes.length;
+          doneBtn.disabled = !anyInk();
+          doneBtn.textContent = pages.length > 1 ? ('Use these ' + pages.length + ' pages') : 'Use this drawing';
         }
         undoBtn.addEventListener('click', undo);
         redoBtn.addEventListener('click', redo);
-        clearBtn.addEventListener('click', function () { if (strokes.length) step([]); });
+        clearBtn.addEventListener('click', function () { if (pg().strokes.length) step([]); });
+
+        /* ---- pages ---- */
+        function goPage(i) {
+          if (i < 0 || i >= pages.length || i === at) return;
+          settle();
+          at = i;
+          centre(); hold(); redraw(); sync();
+        }
+        prevBtn.addEventListener('click', function () { goPage(at - 1); });
+        nextBtn.addEventListener('click', function () { goPage(at + 1); });
+        addPageBtn.addEventListener('click', function () {
+          settle();
+          pages.splice(at + 1, 0, blank());
+          at++;
+          centre(); hold(); redraw(); sync();
+        });
+        delPageBtn.addEventListener('click', function () {
+          if (pg().strokes.length && !window.confirm('Throw page ' + (at + 1) + ' away?')) return;
+          settle();
+          if (pages.length < 2) pages = [blank()];
+          else { pages.splice(at, 1); if (at >= pages.length) at = pages.length - 1; }
+          centre(); hold(); redraw(); sync();
+        });
 
         /* ---- the toolbar ---- */
-        function pick(b, sel) {
+        function mark(b, sel) {
           all(sel, bar).forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
           b.classList.add('on');
           b.setAttribute('aria-pressed', 'true');
@@ -2474,22 +2673,32 @@
         bar.addEventListener('click', function (e) {
           var b = e.target && e.target.closest ? e.target.closest('button') : null;
           if (!b) return;
-          if (b.hasAttribute('data-tool')) { tool = b.getAttribute('data-tool'); pick(b, '.sk-t[data-tool]'); }
-          else if (b.hasAttribute('data-ink')) { inkC = b.getAttribute('data-ink'); pick(b, '.sk-ink'); }
-          else if (b.hasAttribute('data-nib')) { nib = parseFloat(b.getAttribute('data-nib')) || 4.5; pick(b, '.sk-nib'); }
+          if (b.hasAttribute('data-tool')) { tool = b.getAttribute('data-tool'); mark(b, '.sk-t[data-tool]'); }
+          else if (b.hasAttribute('data-ink')) { inkC = b.getAttribute('data-ink'); mark(b, '.sk-ink'); if (pick) pick.value = inkC; }
+          else if (b.hasAttribute('data-nib')) { nib = parseFloat(b.getAttribute('data-nib')) || 4.5; mark(b, '.sk-nib'); }
         });
+        /* any colour at all, for the one time the ten are not enough */
+        if (pick) {
+          pick.addEventListener('input', function () {
+            inkC = pick.value;
+            all('.sk-ink', bar).forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+            if (tool === 'rub') { tool = 'pen'; var pb = bar.querySelector('.sk-t[data-tool="pen"]'); if (pb) mark(pb, '.sk-t[data-tool]'); }
+          });
+        }
 
         /* ---- what comes off the paper ----
-           Cropped to the ink, because a small sketch in the corner of a big
-           sheet should not commit a mostly-white picture, and capped at the
-           same 1600px a photo gets. The eraser is left out of the crop: it is
-           white on white, and counting it would only puff the box back out. */
-        function inkBox() {
+           Rendered here from the strokes, not copied off the screen, so what
+           you get is the same whatever you had zoomed to and whichever page
+           you happened to be looking at. Cropped to the ink, because a small
+           sketch in the corner of a big sheet should not commit a mostly
+           white picture. The eraser is left out of the crop: it is white on
+           white, and counting it would only puff the box back out. */
+        function inkBox(ss) {
           var x0 = 1, y0 = 1, x1 = 0, y1 = 0, got = false, i, j;
-          for (i = 0; i < strokes.length; i++) {
-            var s = strokes[i];
+          for (i = 0; i < ss.length; i++) {
+            var s = ss[i];
             if (s.tool === 'rub') continue;
-            var m = widthOf(s) / Math.max(1, W);
+            var m = widthOf(s, pageW) / Math.max(1, pageW);
             for (j = 0; j < s.pts.length; j++) {
               var p = s.pts[j];
               got = true;
@@ -2500,9 +2709,8 @@
             }
           }
           if (!got) return null;
-          var g = 0.03;
-          x0 -= g; y0 -= g; x1 += g; y1 += g;
-          /* a dot on its own should not become a 20px picture */
+          var g2 = 0.03;
+          x0 -= g2; y0 -= g2; x1 += g2; y1 += g2;
           if (x1 - x0 < 0.3) { var cx = (x0 + x1) / 2; x0 = cx - 0.15; x1 = cx + 0.15; }
           if (y1 - y0 < 0.3) { var cy = (y0 + y1) / 2; y0 = cy - 0.15; y1 = cy + 0.15; }
           return {
@@ -2510,20 +2718,20 @@
             x1: Math.min(1, Math.max(0.05, x1)), y1: Math.min(1, Math.max(0.05, y1)),
           };
         }
-        function flatten() {
-          var box = inkBox();
+        function render(ss) {
+          var box = inkBox(ss);
           if (!box) return null;
-          var sx = Math.round(box.x0 * baseC.width), sy = Math.round(box.y0 * baseC.height);
-          var sw = Math.max(1, Math.round((box.x1 - box.x0) * baseC.width));
-          var sh = Math.max(1, Math.round((box.y1 - box.y0) * baseC.height));
-          var k = Math.min(1, 1600 / Math.max(sw, sh));
+          var sx = box.x0 * pageW, sy = box.y0 * pageH;
+          var sw = Math.max(1, (box.x1 - box.x0) * pageW), sh = Math.max(1, (box.y1 - box.y0) * pageH);
+          var k = Math.min(3, 1600 / Math.max(sw, sh));
           var out = document.createElement('canvas');
           out.width = Math.max(1, Math.round(sw * k));
           out.height = Math.max(1, Math.round(sh * k));
           var c = out.getContext('2d');
           c.fillStyle = PAPER;
           c.fillRect(0, 0, out.width, out.height);
-          c.drawImage(baseC, sx, sy, sw, sh, 0, 0, out.width, out.height);
+          c.setTransform(k, 0, 0, k, -sx * k, -sy * k);
+          for (var i = 0; i < ss.length; i++) paint(c, ss[i], pageW, pageH);
           return out;
         }
         function blobOf(c) {
@@ -2538,11 +2746,12 @@
         /* ---- opening and closing ---- */
         var back = null;
         function openPad() {
-          strokes = []; past = []; future = []; cur = null; curId = -1;
+          pages = [blank()]; at = 0; cur = null; curId = -1;
+          touch = {}; nTouch = 0; grab = null;
           /* the sheet takes the shape of the screen it was opened on and keeps
              it, so turning the iPad over scales the drawing, never squashes it */
-          var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
-          ar = Math.min(2.2, Math.max(0.5, vw / Math.max(1, vh)));
+          var sw = window.innerWidth || 1024, sh = window.innerHeight || 768;
+          ar = clamp(sw / Math.max(1, sh), 0.5, 2.2);
           back = document.activeElement;
           pad.hidden = false;
           document.documentElement.classList.add('sk-on');
@@ -2554,24 +2763,30 @@
         function closePad() {
           pad.hidden = true;
           document.documentElement.classList.remove('sk-on');
-          strokes = []; past = []; future = []; cur = null; curId = -1;
+          pages = [blank()]; at = 0; cur = null; curId = -1;
+          touch = {}; nTouch = 0; grab = null;
           if (back && back.focus) back.focus();
           back = null;
         }
         function tryClose() {
-          if (strokes.length && !window.confirm('Throw this drawing away?')) return;
+          if (anyInk() && !window.confirm('Throw this drawing away?')) return;
           closePad();
         }
         drawBtn.addEventListener('click', openPad);
         padCancel.addEventListener('click', tryClose);
         doneBtn.addEventListener('click', function () {
-          var out = flatten();
-          if (!out) return;
+          var sheets = [], i;
+          for (i = 0; i < pages.length; i++) {
+            var c = render(pages[i].strokes);
+            if (c) sheets.push(c);
+          }
+          if (!sheets.length) return;
           doneBtn.disabled = true;
-          blobOf(out).then(function (b) {
+          Promise.all(sheets.map(blobOf)).then(function (blobs) {
             closePad();
             open(true);
-            pending(b, 'Your drawing, ');
+            pending(blobs[0], blobs.length > 1 ? ('Page 1 of ' + blobs.length + ', ') : 'Your drawing, ');
+            queueRest(blobs.slice(1));
           }).catch(function (err) {
             closePad();
             open(true);
@@ -2583,7 +2798,7 @@
         window.addEventListener('resize', function () {
           if (pad.hidden) return;
           clearTimeout(tick);
-          tick = setTimeout(fit, 120);
+          tick = setTimeout(function () { measure(); sizePage(); hold(); redraw(); showZoom(); }, 120);
         });
         document.addEventListener('keydown', function (e) {
           var t = e.target;

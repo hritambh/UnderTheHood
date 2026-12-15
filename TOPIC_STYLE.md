@@ -490,6 +490,13 @@ screenshot. Pressure varies the line. The first time a pen touches the paper,
 **Pencil only** switches itself on and every touch after that is treated as a
 palm and ignored. A finger or a mouse works too, for a quick arrow.
 
+You can **zoom** with the + and &minus; buttons or by pinching, and move the page
+with two fingers (or one, once "Pencil only" has switched itself on). You can
+add **pages** with + Page and step between them with &lsaquo; and &rsaquo;; each page keeps
+its own undo, and each page that has anything on it becomes its own
+attachment, captioned "Your caption 1", "Your caption 2", and so on. There are
+eleven inks, a colour well for anything else, and five nib widths.
+
 What is saved is **cropped to the ink**, not to the sheet, so a small sketch in
 one corner does not commit a mostly-white picture. The drawing is flattened on
 the way out: it is a picture from then on, and reopening the pad starts a new

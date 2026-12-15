@@ -161,11 +161,12 @@ function attachPanel(t) {
    already reading. What comes out is an ordinary picture attachment. */
 function sketchPad() {
   const inks = [
-    ['#1b1b1f', 'Ink'], ['#2563eb', 'Blue'], ['#c0392b', 'Red'],
-    ['#15803d', 'Green'], ['#b45309', 'Amber'],
+    ['#1b1b1f', 'Ink'], ['#6b7280', 'Grey'], ['#2563eb', 'Blue'], ['#0891b2', 'Teal'],
+    ['#15803d', 'Green'], ['#65a30d', 'Olive'], ['#b45309', 'Amber'], ['#ea580c', 'Orange'],
+    ['#c0392b', 'Red'], ['#db2777', 'Pink'], ['#7c3aed', 'Purple'],
   ].map(([c, name], i) => `<button class="sk-ink${i ? '' : ' on'}" type="button" data-ink="${c}" style="--c:${c}" aria-label="${name}" aria-pressed="${i ? 'false' : 'true'}"></button>`).join('');
-  const nibs = [['2.4', 'Thin'], ['4.5', 'Medium'], ['8', 'Thick']]
-    .map(([w, name], i) => `<button class="sk-nib${i === 1 ? ' on' : ''}" type="button" data-nib="${w}" aria-label="${name}" aria-pressed="${i === 1 ? 'true' : 'false'}"><i style="--n:${Math.round(Number(w) * 1.3)}px"></i></button>`).join('');
+  const nibs = [['1.4', 'Hair'], ['2.4', 'Thin'], ['4.5', 'Medium'], ['8', 'Thick'], ['14', 'Broad']]
+    .map(([w, name], i) => `<button class="sk-nib${i === 2 ? ' on' : ''}" type="button" data-nib="${w}" aria-label="${name}" aria-pressed="${i === 2 ? 'true' : 'false'}"><i style="--n:${Math.max(3, Math.round(Number(w) * 1.15))}px"></i></button>`).join('');
   return `
   <div class="sk" id="skPad" role="dialog" aria-modal="true" aria-label="Draw rough work" hidden>
     <div class="sk-bar">
@@ -174,26 +175,37 @@ function sketchPad() {
         <button class="sk-t" type="button" data-tool="mark" aria-pressed="false">Marker</button>
         <button class="sk-t" type="button" data-tool="rub" aria-pressed="false">Eraser</button>
       </div>
-      <div class="sk-grp" role="group" aria-label="Colour">${inks}</div>
+      <div class="sk-grp sk-inks" role="group" aria-label="Colour">${inks}<label class="sk-pick" title="Any other colour"><input type="color" id="skPick" value="#1b1b1f" aria-label="Any other colour"></label></div>
       <div class="sk-grp" role="group" aria-label="Nib">${nibs}</div>
       <div class="sk-grp">
         <button class="sk-t" type="button" id="skUndo" disabled>Undo</button>
         <button class="sk-t" type="button" id="skRedo" disabled>Redo</button>
         <button class="sk-t" type="button" id="skClear" disabled>Clear</button>
       </div>
+      <div class="sk-grp" role="group" aria-label="Zoom">
+        <button class="sk-t sk-sq" type="button" id="skOut" aria-label="Zoom out">&minus;</button>
+        <button class="sk-t sk-z" type="button" id="skFit" aria-label="Fit the page on screen">100%</button>
+        <button class="sk-t sk-sq" type="button" id="skIn" aria-label="Zoom in">+</button>
+      </div>
+      <div class="sk-grp" role="group" aria-label="Pages">
+        <button class="sk-t sk-sq" type="button" id="skPrev" aria-label="Previous page" disabled>&lsaquo;</button>
+        <span class="sk-page" id="skPageN" aria-live="polite">1/1</span>
+        <button class="sk-t sk-sq" type="button" id="skNext" aria-label="Next page" disabled>&rsaquo;</button>
+        <button class="sk-t" type="button" id="skAddPage">+ Page</button>
+        <button class="sk-t" type="button" id="skDelPage" aria-label="Delete this page" disabled>Delete</button>
+      </div>
       <label class="sk-only" id="skOnlyWrap" hidden><input type="checkbox" id="skOnly"> Pencil only</label>
       <span class="sk-gap"></span>
       <button class="atp-go" id="skDone" type="button" disabled>Use this drawing</button>
       <button class="atp-go atp-off" id="skCancel" type="button">Cancel</button>
     </div>
-    <div class="sk-paper" id="skPaper">
+    <div class="sk-view" id="skView">
       <canvas id="skBase"></canvas>
       <canvas id="skLive"></canvas>
     </div>
-    <p class="sk-hint" id="skHint">Draw with your finger, a mouse or an Apple Pencil. Nothing leaves this page until you press <strong>Use this drawing</strong>.</p>
+    <p class="sk-hint" id="skHint">Draw with your finger, a mouse or an Apple Pencil. Pinch to zoom, two fingers to move the page. Nothing leaves this page until you press <strong>Use this drawing</strong>.</p>
   </div>`;
 }
-
 function page({ root, title, description, bodyAttrs, body, scripts, v, head }) {
   return `<!doctype html>
 <html lang="en">

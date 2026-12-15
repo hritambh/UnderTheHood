@@ -873,15 +873,42 @@ tr.speaking td{background:var(--accent-soft)}
 .sk-nib.on{border-color:var(--t,var(--accent));background:var(--bg)}
 .sk-only{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;white-space:nowrap}
 .sk-only[hidden]{display:none}
-.sk-paper{position:relative;margin:auto;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 6px 26px rgba(0,0,0,.22)}
-.sk-paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sk-view{position:relative;margin:auto;border-radius:10px;overflow:hidden;box-shadow:0 6px 26px rgba(0,0,0,.22);touch-action:none}
+.sk-view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html.sk-on,html.sk-on body{overflow:hidden}
 .sk-hint{flex:none;margin:0;padding:8px 12px 10px;color:var(--muted);font-size:.76rem;line-height:1.4;text-align:center}
 .sk-hint strong{color:var(--ink);font-weight:600}
-@media (max-width:620px){
-  .sk-bar{gap:6px;padding:7px 8px}
+.sk-inks{flex-wrap:wrap}
+.sk-pick{display:grid;place-items:center;width:26px;height:26px;border-radius:99px;overflow:hidden;cursor:pointer;background:conic-gradient(#c0392b,#b45309,#65a30d,#15803d,#0891b2,#2563eb,#7c3aed,#db2777,#c0392b)}
+.sk-pick input{width:200%;height:200%;padding:0;border:0;background:none;opacity:0;cursor:pointer}
+.sk-sq{min-width:30px;padding:6px 8px;text-align:center}
+.sk-z{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+.sk-page{min-width:34px;color:var(--muted);font-size:.78rem;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+/* Eleven colours, five nibs, zoom and pages is a lot of toolbar, and every
+   row of it is a row taken off the paper. On a tablet and a phone the
+   controls shrink rather than the drawing: a 22px swatch is still an easy
+   tap, while a third of the screen given over to buttons is not a sketchpad. */
+@media (max-width:900px){
+  /* the spacer that pushes Use/Cancel to the right eats a whole wrapped row
+     of its own once the bar wraps, so below this width it stops existing */
+  .sk-gap{display:none}
+  .sk-bar{gap:6px;padding:7px 10px}
   .sk-grp{padding-right:6px;gap:4px}
-  .sk-t{padding:5px 9px;font-size:.78rem}
+  .sk-t{padding:5px 9px;font-size:.79rem}
+  .sk-ink,.sk-pick{width:23px;height:23px}
+  .sk-nib{width:25px;height:25px}
+  .sk-sq{min-width:27px;padding:5px 7px}
+  .sk-z{min-width:46px}
+}
+@media (max-width:620px){
+  .sk-bar{gap:4px;padding:6px 7px}
+  .sk-grp{padding-right:4px;gap:3px}
+  .sk-t{padding:4px 7px;font-size:.74rem}
+  .sk-ink,.sk-pick{width:21px;height:21px}
+  .sk-nib{width:23px;height:23px}
+  .sk-sq{min-width:24px;padding:4px 5px}
+  .sk-z{min-width:40px}
+  .sk-page{min-width:28px;font-size:.72rem}
   .sk-hint{display:none}
 }
 @media print{.sk{display:none}}
