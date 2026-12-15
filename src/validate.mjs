@@ -548,6 +548,10 @@ export const captionFromFile = name =>
 export function fileFromCaption(caption, ext) {
   const stem = String(caption || '')
     .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    /* An apostrophe is dropped, not turned into a dash. The caption is read
+       back out of the file name, so "Kadane's Explained" has to come back as
+       "Kadanes Explained" and not as "Kadane s Explained". */
+    .replace(/['‘’ʼ]/g, '')
     .replace(/[^A-Za-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, MAX_CAPTION_CHARS);
