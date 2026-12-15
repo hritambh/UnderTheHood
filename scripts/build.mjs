@@ -121,6 +121,15 @@ function attachPanel(t) {
       </section>
     </div>
     <div class="atp-add" id="atAdd" hidden>
+      <div class="atp-key" id="atKey" hidden>
+        <strong>This device does not have the publish key.</strong>
+        <small>Type it once and it stays in this browser, the same as on your laptop.</small>
+        <div class="atp-row">
+          <input type="password" id="atKeyIn" placeholder="Publish key" autocomplete="off" spellcheck="false">
+          <button class="atp-go" id="atKeyGo" type="button">Unlock</button>
+        </div>
+        <p class="atp-say" id="atKeySay" hidden></p>
+      </div>
       <div class="atp-drop" id="atDrop" tabindex="0" role="button" aria-label="Add a picture">
         <strong>Paste, drop or choose a picture</strong>
         <small>Shrunk to 1600px and committed to the repo, so it shows on every device. This site is public.</small>
@@ -221,6 +230,7 @@ function topbar(root, hubTitle, opt) {
     </div>
     <a class="top-link top-home" href="${root}index.html">Home</a>
     <a class="top-link top-tags" href="${root}tags.html">Tags</a>
+    <div class="tb-tools">
     <div class="reading">
       <button class="theme-btn" id="readBtn" type="button" aria-label="Reading mode" title="Reading mode" aria-expanded="false" aria-controls="readPanel">${BOOK_ICON}</button>
       <div class="read-panel" id="readPanel" hidden>
@@ -234,6 +244,7 @@ function topbar(root, hubTitle, opt) {
     ${o.ask ? `<a class="theme-btn ask-btn" id="askBtn" href="https://chatgpt.com/?temporary-chat=true" rel="noopener" aria-label="Discuss this topic in ChatGPT" title="Discuss this topic in ChatGPT">${ASK_ICON}</a>` : ''}
     <button class="theme-btn" id="scrollBtn" type="button" aria-label="Auto scroll" title="Auto scroll" aria-pressed="false">${SCROLL_ICON}</button>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch between light and dark theme">${THEME_ICON}</button>
+    </div>
   </div>
 </header>
 <div class="autobar" id="autoBar" role="group" aria-label="Auto scroll">

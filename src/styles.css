@@ -331,10 +331,31 @@ details.sec[open] .sec-toggle{transform:rotate(90deg)}
 .gs-snip{font-size:.85rem;color:var(--muted);line-height:1.4;margin-top:2px}
 .gsearch-list mark{background:var(--prog-soft);color:inherit;border-radius:3px;padding:0 1px}
 .gs-empty{padding:12px;color:var(--muted);font-size:.92rem}
+/* The top bar is one row of controls that do not shrink, so on a phone it ran
+   off the right-hand edge and took Discuss, auto scroll and the theme switch
+   with it -- in the page, reachable by nobody. Below 720px it becomes two
+   rows: brand, search and links, then every button.
+
+   display:contents is what makes that cost nothing on a wide screen: the
+   wrapper is not a box there, so the buttons are still direct children of the
+   bar and lay out exactly as they always did. Only in the media query does it
+   become a box of its own, and taking a whole line is then the point. A
+   zero-height spacer looks like it would do the same job and does not -- it
+   takes a line to itself and two row-gaps with it.
+
+   The buttons keep their 36px, because a touch target is the last thing to
+   shrink on a touch screen, and --topbar goes up to match so every
+   scroll-margin on the page still clears the bar. */
+.tb-tools{display:contents}
 @media (max-width:720px){
+  :root{--topbar:96px}
   .brand-text{display:none}
-  .gsearch{position:static;flex:1 1 auto}
+  .topbar{height:auto;min-height:var(--topbar)}
+  .topbar-in{height:auto;flex-wrap:wrap;gap:8px;padding:8px 14px}
+  .brand{margin-right:0}
+  .gsearch{position:static;flex:1 1 90px;min-width:0}
   .gsearch-list{left:16px;right:16px;width:auto}
+  .tb-tools{display:flex;align-items:center;gap:8px;flex:0 0 100%;justify-content:flex-end}
 }
 
 /* ---------- Home: track tiles first, topics only after a track is picked ---------- */
@@ -817,6 +838,17 @@ tr.speaking td{background:var(--accent-soft)}
 .atkill.sure{border-color:#c0392b;background:#c0392b;color:#fff;font-weight:600}
 .atkill:disabled{opacity:.55;cursor:default}
 .atp-wide{width:100%}
+
+/* The publish key lives in one browser, so a laptop that has it says nothing
+   about the iPad you are reading on. Asking for it here means a new device is
+   one field away from the uploader and the sketchpad, instead of needing you
+   to remember that /add.html exists and is reached by typing it. Until it is
+   filled in, it is the only thing in the add box. */
+.atp-key{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.atp-key[hidden]{display:none}
+.atp-key strong{font-size:.87rem;font-weight:600}
+.atp-key small{color:var(--muted);font-size:.74rem;line-height:1.4}
+.atp-locked > :not(.atp-key){display:none}
 
 /* ---- the sketchpad ----
    A sheet of white paper over the whole screen. The paper is always white

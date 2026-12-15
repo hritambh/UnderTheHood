@@ -1842,11 +1842,63 @@
       var key = '';
       try { key = localStorage.getItem('sd-hub-publish-key') || ''; } catch (e) {}
 
+      /* The key lives in one browser, so a laptop that has it says nothing
+         about the iPad you are reading on. Putting ?key on the address is how
+         you say "this is me" on a device that has never held it -- the same
+         idea as the pencil's ?edit, and the only route a phone has, since
+         pressing E needs a keyboard. ?key asks for the key and stops there;
+         ?edit opens the whole editor as well, which is more than you want
+         when all you came to do is unlock the sketchpad. */
+      var mine = !!key || /(?:^|[?&])(key|edit)(?:=|&|$)/.test(location.search);
+
       /* a reader with nothing to look at never gets the button */
-      if (count || key) btn.hidden = false;
-      if (addBox && key) addBox.hidden = false;
+      if (count || mine) btn.hidden = false;
+      if (addBox && mine) addBox.hidden = false;
       if (key) panel.classList.add('atp-mine');
       paintN();
+      if (mine && !key) askForKey();
+
+      /* ---- the key, on a device that has never had it ----
+         Storing it is all this does; the endpoint is what decides whether it
+         is right. We ask it first anyway, because being told now beats being
+         told after you have drawn something. Where there is nothing to ask
+         -- a local preview with no function behind it -- it is taken on
+         trust, and a wrong key fails later the way it always did. */
+      function askForKey() {
+        var box = $('atKey'), input = $('atKeyIn'), go = $('atKeyGo'), note = $('atKeySay');
+        if (!box || !input || !go) return;
+        box.hidden = false;
+        addBox.classList.add('atp-locked');
+        function keep(v) {
+          try { localStorage.setItem('sd-hub-publish-key', v); } catch (e) {}
+          location.reload();
+        }
+        go.addEventListener('click', function () {
+          var v = input.value.trim();
+          if (!v) { input.focus(); return; }
+          go.disabled = true;
+          go.textContent = '…';
+          note.hidden = true;
+          var track = document.body.getAttribute('data-track') || '';
+          fetch(root + 'api/publish?track=' + encodeURIComponent(track) + '&id=' + encodeURIComponent(id), {
+            headers: { 'x-publish-key': v },
+          }).then(function (r) {
+            if (r.status === 401 || r.status === 403) {
+              go.disabled = false;
+              go.textContent = 'Unlock';
+              note.hidden = false;
+              note.className = 'atp-say bad';
+              note.textContent = 'That key was not accepted.';
+              input.select();
+              return;
+            }
+            keep(v);
+          }).catch(function () { keep(v); });
+        });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); go.click(); }
+        });
+      }
 
       function paintN() {
         if (!nTag) return;

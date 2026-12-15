@@ -476,6 +476,11 @@ have arrived in, and is committed by the same endpoint. Nothing about the
 attachment is different afterwards &mdash; it is a WebP in the folder like any
 other, and the caption is still its file name.
 
+On a device that has never published from this site &mdash; a new iPad, say
+&mdash; none of this shows up at all, because the publish key lives in one
+browser. Open any topic with **`?key`** on the address, type it once, and the
+page comes back with the button on it.
+
 It is built for an Apple Pencil on an iPad, because the loop it removes is a
 real one: draw in a notes app, screenshot it, find the browser, attach the
 screenshot. Pressure varies the line. The first time a pen touches the paper,
