@@ -478,8 +478,11 @@ other, and the caption is still its file name.
 
 On a device that has never published from this site &mdash; a new iPad, say
 &mdash; none of this shows up at all, because the publish key lives in one
-browser. Open any topic with **`?key`** on the address, type it once, and the
-page comes back with the button on it.
+browser. Open any topic with **`?key`** on the address: the panel opens
+by itself with the field waiting. Type the key once and the page comes back
+with the pencil, the uploader and the Draw button on it. `/add.html` does the
+same job if you would rather go there: type the key and tick "Keep it in this
+browser".
 
 It is built for an Apple Pencil on an iPad, because the loop it removes is a
 real one: draw in a notes app, screenshot it, find the browser, attach the

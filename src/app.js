@@ -1869,6 +1869,14 @@
         if (!box || !input || !go) return;
         box.hidden = false;
         addBox.classList.add('atp-locked');
+        /* ?key is typed on purpose and means one thing, so land with the
+           field in front of you. Leaving it inside a drawer you have to know
+           to open is the same as not being there: you arrive, nothing on the
+           page has changed, and the feature looks missing all over again. */
+        if (/(?:^|[?&])key(?:=|&|$)/.test(location.search)) {
+          open(true);
+          try { input.focus(); } catch (e) {}
+        }
         function keep(v) {
           try { localStorage.setItem('sd-hub-publish-key', v); } catch (e) {}
           location.reload();
