@@ -173,7 +173,8 @@ function sketchPad() {
       <div class="sk-grp" role="group" aria-label="Tool">
         <button class="sk-t on" type="button" data-tool="pen" aria-pressed="true">Pen</button>
         <button class="sk-t" type="button" data-tool="mark" aria-pressed="false">Marker</button>
-        <button class="sk-t" type="button" data-tool="rub" aria-pressed="false">Eraser</button>
+        <button class="sk-t" type="button" data-tool="cut" aria-pressed="false" title="Touch a line and the whole line goes">Erase</button>
+        <button class="sk-t" type="button" data-tool="rub" aria-pressed="false" title="Rub out by hand, the way white-out works">Scrub</button>
       </div>
       <div class="sk-grp sk-inks" role="group" aria-label="Colour">${inks}<label class="sk-pick" title="Any other colour"><input type="color" id="skPick" value="#1b1b1f" aria-label="Any other colour"></label></div>
       <div class="sk-grp" role="group" aria-label="Nib">${nibs}</div>
@@ -203,7 +204,7 @@ function sketchPad() {
       <canvas id="skBase"></canvas>
       <canvas id="skLive"></canvas>
     </div>
-    <p class="sk-hint" id="skHint">Draw with your finger, a mouse or an Apple Pencil. Pinch to zoom, two fingers to move the page. Nothing leaves this page until you press <strong>Use this drawing</strong>.</p>
+    <p class="sk-hint" id="skHint">Draw with your finger, a mouse or an Apple Pencil. Pinch to zoom, two fingers to move the page, swipe sideways to turn the page. <strong>Erase</strong> takes off a whole line at a touch; <strong>Scrub</strong> rubs out by hand. Nothing leaves this page until you press <strong>Use this drawing</strong>.</p>
   </div>`;
 }
 function page({ root, title, description, bodyAttrs, body, scripts, v, head }) {

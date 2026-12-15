@@ -2491,7 +2491,12 @@
           } else {
             cx = f[0].x - r.left; cy = f[0].y - r.top;
           }
-          grab = { d: d, z: z, cx: cx, cy: cy, px: cx / z + ox, py: cy / z + oy, r: r };
+          /* With the whole page on screen there is no sideways slack to drag
+             into, so a sideways drag is free to mean something else: turn the
+             page. Zoomed in, the same drag moves the page, which is what you
+             actually want once the paper is bigger than the window. */
+          grab = { d: d, z: z, cx: cx, cy: cy, px: cx / z + ox, py: cy / z + oy, r: r,
+                   turn: pages.length > 1 && vw / z >= pageW - 0.5, turned: false };
         }
         function drag2() {
           if (!grab) return;
@@ -2504,10 +2509,110 @@
             z = clamp(grab.z * (span(f[0], f[1]) / grab.d), MINZ, MAXZ);
           } else {
             cx = f[0].x - grab.r.left; cy = f[0].y - grab.r.top;
+            if (grab.turned) return;
+            var dx = cx - grab.cx, dy = cy - grab.cy;
+            if (grab.turn && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+              grab.turned = true;
+              goPage(at + (dx < 0 ? 1 : -1));
+              return;
+            }
           }
           ox = grab.px - cx / z; oy = grab.py - cy / z;
           hold(); redraw(); showZoom();
         }
+
+        /* ---- erasing a whole line ----
+           Scrub paints white over the page, which is what a real eraser does
+           and is sometimes what you want. Erase does the other thing: it asks
+           which line you touched and takes that line out of the list, so one
+           tap removes a stroke you would otherwise have to scribble over.
+
+           A line is "touched" if the pointer comes within half its own width
+           of any of its segments, plus a reach that is a constant number of
+           pixels ON SCREEN -- hence 11/z -- so a thin line is no harder to
+           hit when you are zoomed out. The bounding box is worked out once
+           per stroke and cached, which is what keeps a drag over a busy page
+           from testing every segment of every stroke on every sample. */
+        function boxOf(s) {
+          if (s.bb) return s.bb;
+          var x0 = 1, y0 = 1, x1 = 0, y1 = 0;
+          for (var i = 0; i < s.pts.length; i++) {
+            var p = s.pts[i];
+            if (p.x < x0) x0 = p.x;
+            if (p.x > x1) x1 = p.x;
+            if (p.y < y0) y0 = p.y;
+            if (p.y > y1) y1 = p.y;
+          }
+          s.bb = { x0: x0, y0: y0, x1: x1, y1: y1 };
+          return s.bb;
+        }
+        function nearSeg(px, py, ax, ay, bx, by) {
+          var vx = bx - ax, vy = by - ay, wx = px - ax, wy = py - ay;
+          var len = vx * vx + vy * vy;
+          var t = len ? (wx * vx + wy * vy) / len : 0;
+          t = t < 0 ? 0 : (t > 1 ? 1 : t);
+          var dx = px - (ax + t * vx), dy = py - (ay + t * vy);
+          return Math.sqrt(dx * dx + dy * dy);
+        }
+        function touched(s, px, py, reach) {
+          var r = widthOf(s, pageW) / 2 + reach;
+          var bb = boxOf(s);
+          if (px < bb.x0 * pageW - r || px > bb.x1 * pageW + r) return false;
+          if (py < bb.y0 * pageH - r || py > bb.y1 * pageH + r) return false;
+          var pts = s.pts, i;
+          if (pts.length === 1) {
+            return nearSeg(px, py, pts[0].x * pageW, pts[0].y * pageH, pts[0].x * pageW, pts[0].y * pageH) <= r;
+          }
+          for (i = 1; i < pts.length; i++) {
+            if (nearSeg(px, py, pts[i - 1].x * pageW, pts[i - 1].y * pageH,
+                        pts[i].x * pageW, pts[i].y * pageH) <= r) return true;
+          }
+          return false;
+        }
+        var cutting = null;
+        /* the topmost line only, so a tap where two lines cross takes the one
+           you can see rather than both; a drag sweeps up the rest anyway */
+        function cutAt(px, py) {
+          var p = pg(), reach = Math.max(3, 11 / z);
+          for (var i = p.strokes.length - 1; i >= 0; i--) {
+            if (touched(p.strokes[i], px, py, reach)) {
+              p.strokes.splice(i, 1);
+              cutting.gone++;
+              redraw();
+              return;
+            }
+          }
+        }
+        function startCut(e) {
+          e.preventDefault();
+          curId = e.pointerId;
+          try { liveC.setPointerCapture(curId); } catch (err) {}
+          rect = liveC.getBoundingClientRect();
+          cutting = { snap: pg().strokes.slice(), gone: 0 };
+          moveCut(e);
+        }
+        function moveCut(ev) {
+          if (!cutting || !rect || !rect.width) return;
+          var got = pile(ev);
+          for (var i = 0; i < got.length; i++) {
+            cutAt((got[i].clientX - rect.left) / z + ox, (got[i].clientY - rect.top) / z + oy);
+          }
+        }
+        /* the whole sweep is one undo, and a sweep that hit nothing is no
+           undo at all rather than a step that appears to do nothing */
+        function endCut() {
+          if (!cutting) return;
+          if (cutting.gone) {
+            var p = pg();
+            p.past.push(cutting.snap);
+            if (p.past.length > 80) p.past.shift();
+            p.future = [];
+          }
+          cutting = null;
+          curId = -1;
+          sync();
+        }
+        function stopInput() { settle(); endCut(); }
 
         function startStroke(e) {
           e.preventDefault();
@@ -2554,10 +2659,11 @@
           if (e.pointerType === 'touch') {
             touch[e.pointerId] = { x: e.clientX, y: e.clientY };
             nTouch++;
-            if (nTouch >= 2 || onlyBox.checked) { settle(); hold2(); return; }
+            if (nTouch >= 2 || onlyBox.checked) { stopInput(); hold2(); return; }
           }
           if (e.pointerType === 'mouse' && e.buttons !== 1) return;
-          if (cur) return;
+          if (cur || cutting) return;
+          if (tool === 'cut') { startCut(e); return; }
           startStroke(e);
         });
         liveC.addEventListener('pointermove', function (e) {
@@ -2565,6 +2671,7 @@
             touch[e.pointerId] = { x: e.clientX, y: e.clientY };
             if (grab) { e.preventDefault(); drag2(); return; }
           }
+          if (cutting && e.pointerId === curId) { e.preventDefault(); moveCut(e); return; }
           if (!cur || e.pointerId !== curId) return;
           e.preventDefault();
           var got = pile(e);
@@ -2576,6 +2683,11 @@
             delete touch[e.pointerId];
             nTouch = Math.max(0, nTouch - 1);
             if (nTouch) hold2(); else grab = null;
+            return;
+          }
+          if (cutting && (!e || e.pointerId === curId)) {
+            try { liveC.releasePointerCapture(e.pointerId); } catch (err) {}
+            endCut();
             return;
           }
           if (!cur || (e && e.pointerId !== curId)) return;
@@ -2644,21 +2756,21 @@
         /* ---- pages ---- */
         function goPage(i) {
           if (i < 0 || i >= pages.length || i === at) return;
-          settle();
+          stopInput();
           at = i;
           centre(); hold(); redraw(); sync();
         }
         prevBtn.addEventListener('click', function () { goPage(at - 1); });
         nextBtn.addEventListener('click', function () { goPage(at + 1); });
         addPageBtn.addEventListener('click', function () {
-          settle();
+          stopInput();
           pages.splice(at + 1, 0, blank());
           at++;
           centre(); hold(); redraw(); sync();
         });
         delPageBtn.addEventListener('click', function () {
           if (pg().strokes.length && !window.confirm('Throw page ' + (at + 1) + ' away?')) return;
-          settle();
+          stopInput();
           if (pages.length < 2) pages = [blank()];
           else { pages.splice(at, 1); if (at >= pages.length) at = pages.length - 1; }
           centre(); hold(); redraw(); sync();
@@ -2746,7 +2858,7 @@
         /* ---- opening and closing ---- */
         var back = null;
         function openPad() {
-          pages = [blank()]; at = 0; cur = null; curId = -1;
+          pages = [blank()]; at = 0; cur = null; curId = -1; cutting = null;
           touch = {}; nTouch = 0; grab = null;
           /* the sheet takes the shape of the screen it was opened on and keeps
              it, so turning the iPad over scales the drawing, never squashes it */
@@ -2763,7 +2875,7 @@
         function closePad() {
           pad.hidden = true;
           document.documentElement.classList.remove('sk-on');
-          pages = [blank()]; at = 0; cur = null; curId = -1;
+          pages = [blank()]; at = 0; cur = null; curId = -1; cutting = null;
           touch = {}; nTouch = 0; grab = null;
           if (back && back.focus) back.focus();
           back = null;
@@ -2811,6 +2923,11 @@
             return;
           }
           if (e.key === 'Escape') { e.preventDefault(); tryClose(); return; }
+          if (!typing && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            goPage(at + (e.key === 'ArrowRight' ? 1 : -1));
+            return;
+          }
           if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
             e.preventDefault();
             if (e.shiftKey) redo(); else undo();

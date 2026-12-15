@@ -492,10 +492,16 @@ palm and ignored. A finger or a mouse works too, for a quick arrow.
 
 You can **zoom** with the + and &minus; buttons or by pinching, and move the page
 with two fingers (or one, once "Pencil only" has switched itself on). You can
-add **pages** with + Page and step between them with &lsaquo; and &rsaquo;; each page keeps
-its own undo, and each page that has anything on it becomes its own
-attachment, captioned "Your caption 1", "Your caption 2", and so on. There are
-eleven inks, a colour well for anything else, and five nib widths.
+add **pages** with + Page and step between them with &lsaquo; and &rsaquo;, with the arrow
+keys, or by swiping sideways; each page keeps its own undo, and each page that
+has anything on it becomes its own attachment, captioned "Your caption 1",
+"Your caption 2", and so on. There are eleven inks, a colour well for anything
+else, and five nib widths.
+
+There are **two erasers**. **Erase** takes off the whole line you touch, so a
+tap is enough and you never have to scribble over anything; a whole sweep
+counts as one undo. **Scrub** is the hand-worked one, white-out over whatever
+is under it. Use Erase for a line you want gone and Scrub for a corner of one.
 
 What is saved is **cropped to the ink**, not to the sheet, so a small sketch in
 one corner does not commit a mostly-white picture. The drawing is flattened on
