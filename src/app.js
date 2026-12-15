@@ -1836,6 +1836,7 @@
       var pend = $('atPend'), pendImg = $('atPendImg'), capIn = $('atCap');
       var saveBtn = $('atSave'), cancelBtn = $('atCancel');
       var urlIn = $('atUrl'), vidBtn = $('atAddVid');
+      var pad = $('skPad');
       var count = parseInt(document.body.getAttribute('data-attach'), 10) || 0;
 
       var key = '';
@@ -1892,6 +1893,7 @@
       document.addEventListener('keydown', function (e) {
         var t = e.target;
         var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        if (pad && !pad.hidden) return;   /* the sketchpad owns the keyboard while it is up */
         if (e.key === 'Escape' && !panel.hidden) { open(false); return; }
         if (e.key !== 'i' && e.key !== 'I') return;
         if (e.metaKey || e.ctrlKey || e.altKey || typing) return;
@@ -1988,15 +1990,21 @@
         if (!f || !/^image\//.test(f.type)) { tell('That is not a picture.', 'bad'); return; }
         if (/svg/i.test(f.type)) { tell('SVG is not allowed here: it is a document that can carry a script, and it would be served from this site. Export it as PNG.', 'bad'); return; }
         tell('Shrinking it…');
-        shrink(f).then(function (b) {
-          pendingBlob = b;
-          pendingBlob.ext = b.type === 'image/webp' ? 'webp' : 'jpg';
-          pendImg.src = URL.createObjectURL(b);
-          pend.hidden = false;
-          drop.hidden = true;
-          tell(Math.round(b.size / 1024) + ' KB. Give it a caption.');
-          capIn.focus();
-        }).catch(function (err) { tell(err.message, 'bad'); });
+        shrink(f).then(function (b) { pending(b, ''); }).catch(function (err) { tell(err.message, 'bad'); });
+      }
+      /* One picture waiting for a caption, whether it arrived from the camera
+         roll, the clipboard or the sketchpad. Everything past this point --
+         the preview, the caption, the Attach button, the commit -- is shared,
+         which is why drawing on the page needed no new way to publish. */
+      function pending(b, note) {
+        if (pendImg.src) { try { URL.revokeObjectURL(pendImg.src); } catch (e) {} }
+        pendingBlob = b;
+        pendingBlob.ext = b.type === 'image/webp' ? 'webp' : 'jpg';
+        pendImg.src = URL.createObjectURL(b);
+        pend.hidden = false;
+        drop.hidden = true;
+        tell((note || '') + Math.round(b.size / 1024) + ' KB. Give it a caption.');
+        capIn.focus();
       }
       function clearPend() {
         if (pendImg.src) { try { URL.revokeObjectURL(pendImg.src); } catch (e) {} }
@@ -2187,6 +2195,352 @@
         vidList.appendChild(fig);
         vidSec.hidden = false;
         grew();
+      }
+
+      /* ---- the sketchpad ----
+         The loop this removes: draw in a notes app, screenshot it, find the
+         browser, attach the screenshot. Here the paper is on the page you are
+         already reading. Press Draw, or D, and a white sheet covers the
+         screen; what comes off it is an ordinary picture attachment, so the
+         caption box, the commit and the remove button are the ones that were
+         already there.
+
+         Two canvases, not one. The finished strokes live on the base; the
+         stroke under the pen right now is redrawn from scratch on the live
+         one above it and only joins the base when the pen lifts. That is what
+         lets the marker be see-through: a half-transparent line drawn piece
+         by piece beads at every joint, while the same line drawn once as a
+         single path does not.
+
+         Points are kept as fractions of the sheet, not pixels, so turning the
+         iPad over rescales the drawing instead of distorting it. */
+      var sheet = $('skPaper'), baseC = $('skBase'), liveC = $('skLive'), drawBtn = $('atDraw');
+      if (pad && sheet && baseC && liveC && drawBtn && baseC.getContext) setupPad();
+
+      function setupPad() {
+        var PAPER = '#ffffff';
+        var bc = baseC.getContext('2d'), lc = liveC.getContext('2d');
+        var bar = pad.querySelector('.sk-bar'), hint = $('skHint');
+        var undoBtn = $('skUndo'), redoBtn = $('skRedo'), clearBtn = $('skClear');
+        var doneBtn = $('skDone'), padCancel = $('skCancel');
+        var onlyBox = $('skOnly'), onlyWrap = $('skOnlyWrap');
+
+        var strokes = [], past = [], future = [];
+        var tool = 'pen', inkC = '#1b1b1f', nib = 4.5;
+        var cur = null, curId = -1, rect = null, armedOnly = false;
+        var W = 0, H = 0, dpr = 1, ar = 4 / 3;
+
+        /* ---- the sheet, and the pixels behind it ---- */
+        function fit() {
+          var availW = Math.max(220, pad.clientWidth - 24);
+          var availH = Math.max(180, pad.clientHeight - bar.offsetHeight - (hint.offsetHeight || 0) - 20);
+          var w = availW, h = w / ar;
+          if (h > availH) { h = availH; w = h * ar; }
+          W = Math.round(w); H = Math.round(h);
+          sheet.style.width = W + 'px';
+          sheet.style.height = H + 'px';
+          dpr = Math.min(2, window.devicePixelRatio || 1);
+          baseC.width = liveC.width = Math.round(W * dpr);
+          baseC.height = liveC.height = Math.round(H * dpr);
+          /* setting width resets the context, so the scale goes on after it */
+          bc.setTransform(dpr, 0, 0, dpr, 0, 0);
+          lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+          redraw();
+        }
+        function clearLive() {
+          lc.setTransform(1, 0, 0, 1, 0, 0);
+          lc.clearRect(0, 0, liveC.width, liveC.height);
+          lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        function redraw() {
+          bc.setTransform(1, 0, 0, 1, 0, 0);
+          bc.fillStyle = PAPER;
+          bc.fillRect(0, 0, baseC.width, baseC.height);
+          bc.setTransform(dpr, 0, 0, dpr, 0, 0);
+          for (var i = 0; i < strokes.length; i++) paint(bc, strokes[i]);
+          clearLive();
+        }
+
+        /* ---- drawing one stroke ----
+           The pen varies with pressure, so each little piece is stroked at its
+           own width. The marker and the eraser are a constant width, so they
+           go down as one path -- which is also what keeps the marker from
+           beading where the pieces would have overlapped. */
+        function widthOf(s) {
+          var k = s.tool === 'rub' ? 3.4 : s.tool === 'mark' ? 3.2 : 1;
+          return Math.max(0.6, s.nib * k * W / 1000);
+        }
+        function paint(ctx, s) {
+          var pts = s.pts, n = pts.length, i;
+          if (!n) return;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = ctx.fillStyle = s.tool === 'rub' ? PAPER : s.ink;
+          ctx.globalAlpha = s.tool === 'mark' ? 0.3 : 1;
+          var base = widthOf(s);
+          if (n === 1) {
+            ctx.beginPath();
+            ctx.arc(pts[0].x * W, pts[0].y * H, Math.max(0.4, base * (s.tool === 'pen' ? pts[0].p : 1) / 2), 0, 6.2832);
+            ctx.fill();
+            ctx.restore();
+            return;
+          }
+          if (s.tool === 'pen') {
+            for (i = 1; i < n; i++) {
+              var ax = pts[i - 1].x * W, ay = pts[i - 1].y * H;
+              var bx = pts[i].x * W, by = pts[i].y * H;
+              var px = i > 1 ? pts[i - 2].x * W : ax, py = i > 1 ? pts[i - 2].y * H : ay;
+              ctx.lineWidth = Math.max(0.4, base * pts[i].p);
+              ctx.beginPath();
+              ctx.moveTo((px + ax) / 2, (py + ay) / 2);
+              ctx.quadraticCurveTo(ax, ay, (ax + bx) / 2, (ay + by) / 2);
+              ctx.stroke();
+            }
+          } else {
+            ctx.lineWidth = base;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x * W, pts[0].y * H);
+            for (i = 1; i < n; i++) {
+              var qx = pts[i - 1].x * W, qy = pts[i - 1].y * H;
+              ctx.quadraticCurveTo(qx, qy, (qx + pts[i].x * W) / 2, (qy + pts[i].y * H) / 2);
+            }
+            ctx.stroke();
+          }
+          /* the curves stop at the last midpoint; carry the tail to the nib */
+          ctx.lineWidth = Math.max(0.4, base * (s.tool === 'pen' ? pts[n - 1].p : 1));
+          ctx.beginPath();
+          ctx.moveTo((pts[n - 2].x * W + pts[n - 1].x * W) / 2, (pts[n - 2].y * H + pts[n - 1].y * H) / 2);
+          ctx.lineTo(pts[n - 1].x * W, pts[n - 1].y * H);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        /* ---- the pen ----
+           An Apple Pencil arrives as a pointer whose type is "pen", with a
+           real pressure on it. The first one to turn up switches on "Pencil
+           only", because from then on every touch is a palm. */
+        function pressureOf(ev) {
+          if (ev.pointerType !== 'pen') return 1;
+          var p = ev.pressure;
+          if (!(p > 0)) return 1;
+          return 0.35 + 0.65 * p;
+        }
+        function pile(ev) {
+          /* one move event can be hiding several real samples behind it */
+          if (ev.getCoalescedEvents) {
+            try { var g = ev.getCoalescedEvents(); if (g && g.length) return g; } catch (err) {}
+          }
+          return [ev];
+        }
+        function add(ev) {
+          if (!cur || !rect || !rect.width || !rect.height) return;
+          cur.pts.push({
+            x: (ev.clientX - rect.left) / rect.width,
+            y: (ev.clientY - rect.top) / rect.height,
+            p: pressureOf(ev),
+          });
+        }
+        liveC.addEventListener('pointerdown', function (e) {
+          if (e.pointerType === 'pen') {
+            onlyWrap.hidden = false;
+            if (!armedOnly) { armedOnly = true; onlyBox.checked = true; }
+          }
+          if (e.pointerType === 'touch' && onlyBox.checked) return;
+          if (e.pointerType === 'mouse' && e.buttons !== 1) return;
+          if (cur) return;
+          e.preventDefault();
+          curId = e.pointerId;
+          try { liveC.setPointerCapture(curId); } catch (err) {}
+          rect = liveC.getBoundingClientRect();
+          cur = { tool: tool, ink: inkC, nib: nib, pts: [] };
+          add(e);
+          clearLive();
+          paint(lc, cur);
+        });
+        liveC.addEventListener('pointermove', function (e) {
+          if (!cur || e.pointerId !== curId) return;
+          e.preventDefault();
+          var got = pile(e);
+          for (var i = 0; i < got.length; i++) add(got[i]);
+          clearLive();
+          paint(lc, cur);
+        });
+        function lift(e) {
+          if (!cur || (e && e.pointerId !== curId)) return;
+          var done = cur;
+          cur = null; curId = -1;
+          try { liveC.releasePointerCapture(e.pointerId); } catch (err) {}
+          if (done.pts.length) {
+            past.push(strokes.slice());
+            if (past.length > 80) past.shift();
+            future = [];
+            strokes.push(done);
+            paint(bc, done);      /* the live layer already drew it the same way */
+          }
+          clearLive();
+          sync();
+        }
+        liveC.addEventListener('pointerup', lift);
+        liveC.addEventListener('pointercancel', lift);
+        liveC.addEventListener('lostpointercapture', lift);
+
+        /* ---- undo, redo, clear ----
+           One snapshot of the list per change, so Clear is a single step that
+           one Undo brings back rather than a hundred. */
+        function step(next) { past.push(strokes.slice()); if (past.length > 80) past.shift(); future = []; strokes = next; redraw(); sync(); }
+        function undo() { if (!past.length) return; future.push(strokes); strokes = past.pop(); redraw(); sync(); }
+        function redo() { if (!future.length) return; past.push(strokes); strokes = future.pop(); redraw(); sync(); }
+        function inked() {
+          for (var i = 0; i < strokes.length; i++) if (strokes[i].tool !== 'rub') return true;
+          return false;
+        }
+        function sync() {
+          undoBtn.disabled = !past.length;
+          redoBtn.disabled = !future.length;
+          clearBtn.disabled = !strokes.length;
+          doneBtn.disabled = !inked();
+        }
+        undoBtn.addEventListener('click', undo);
+        redoBtn.addEventListener('click', redo);
+        clearBtn.addEventListener('click', function () { if (strokes.length) step([]); });
+
+        /* ---- the toolbar ---- */
+        function pick(b, sel) {
+          all(sel, bar).forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+          b.classList.add('on');
+          b.setAttribute('aria-pressed', 'true');
+        }
+        bar.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('button') : null;
+          if (!b) return;
+          if (b.hasAttribute('data-tool')) { tool = b.getAttribute('data-tool'); pick(b, '.sk-t[data-tool]'); }
+          else if (b.hasAttribute('data-ink')) { inkC = b.getAttribute('data-ink'); pick(b, '.sk-ink'); }
+          else if (b.hasAttribute('data-nib')) { nib = parseFloat(b.getAttribute('data-nib')) || 4.5; pick(b, '.sk-nib'); }
+        });
+
+        /* ---- what comes off the paper ----
+           Cropped to the ink, because a small sketch in the corner of a big
+           sheet should not commit a mostly-white picture, and capped at the
+           same 1600px a photo gets. The eraser is left out of the crop: it is
+           white on white, and counting it would only puff the box back out. */
+        function inkBox() {
+          var x0 = 1, y0 = 1, x1 = 0, y1 = 0, got = false, i, j;
+          for (i = 0; i < strokes.length; i++) {
+            var s = strokes[i];
+            if (s.tool === 'rub') continue;
+            var m = widthOf(s) / Math.max(1, W);
+            for (j = 0; j < s.pts.length; j++) {
+              var p = s.pts[j];
+              got = true;
+              if (p.x - m < x0) x0 = p.x - m;
+              if (p.y - m < y0) y0 = p.y - m;
+              if (p.x + m > x1) x1 = p.x + m;
+              if (p.y + m > y1) y1 = p.y + m;
+            }
+          }
+          if (!got) return null;
+          var g = 0.03;
+          x0 -= g; y0 -= g; x1 += g; y1 += g;
+          /* a dot on its own should not become a 20px picture */
+          if (x1 - x0 < 0.3) { var cx = (x0 + x1) / 2; x0 = cx - 0.15; x1 = cx + 0.15; }
+          if (y1 - y0 < 0.3) { var cy = (y0 + y1) / 2; y0 = cy - 0.15; y1 = cy + 0.15; }
+          return {
+            x0: Math.max(0, Math.min(0.95, x0)), y0: Math.max(0, Math.min(0.95, y0)),
+            x1: Math.min(1, Math.max(0.05, x1)), y1: Math.min(1, Math.max(0.05, y1)),
+          };
+        }
+        function flatten() {
+          var box = inkBox();
+          if (!box) return null;
+          var sx = Math.round(box.x0 * baseC.width), sy = Math.round(box.y0 * baseC.height);
+          var sw = Math.max(1, Math.round((box.x1 - box.x0) * baseC.width));
+          var sh = Math.max(1, Math.round((box.y1 - box.y0) * baseC.height));
+          var k = Math.min(1, 1600 / Math.max(sw, sh));
+          var out = document.createElement('canvas');
+          out.width = Math.max(1, Math.round(sw * k));
+          out.height = Math.max(1, Math.round(sh * k));
+          var c = out.getContext('2d');
+          c.fillStyle = PAPER;
+          c.fillRect(0, 0, out.width, out.height);
+          c.drawImage(baseC, sx, sy, sw, sh, 0, 0, out.width, out.height);
+          return out;
+        }
+        function blobOf(c) {
+          return new Promise(function (ok, no) {
+            c.toBlob(function (b) {
+              if (b && b.type === 'image/webp') return ok(b);
+              c.toBlob(function (b2) { b2 ? ok(b2) : no(new Error('This browser could not turn the drawing into a picture.')); }, 'image/jpeg', 0.9);
+            }, 'image/webp', 0.92);
+          });
+        }
+
+        /* ---- opening and closing ---- */
+        var back = null;
+        function openPad() {
+          strokes = []; past = []; future = []; cur = null; curId = -1;
+          /* the sheet takes the shape of the screen it was opened on and keeps
+             it, so turning the iPad over scales the drawing, never squashes it */
+          var vw = window.innerWidth || 1024, vh = window.innerHeight || 768;
+          ar = Math.min(2.2, Math.max(0.5, vw / Math.max(1, vh)));
+          back = document.activeElement;
+          pad.hidden = false;
+          document.documentElement.classList.add('sk-on');
+          onlyWrap.hidden = !armedOnly;
+          fit();
+          sync();
+          doneBtn.blur();
+        }
+        function closePad() {
+          pad.hidden = true;
+          document.documentElement.classList.remove('sk-on');
+          strokes = []; past = []; future = []; cur = null; curId = -1;
+          if (back && back.focus) back.focus();
+          back = null;
+        }
+        function tryClose() {
+          if (strokes.length && !window.confirm('Throw this drawing away?')) return;
+          closePad();
+        }
+        drawBtn.addEventListener('click', openPad);
+        padCancel.addEventListener('click', tryClose);
+        doneBtn.addEventListener('click', function () {
+          var out = flatten();
+          if (!out) return;
+          doneBtn.disabled = true;
+          blobOf(out).then(function (b) {
+            closePad();
+            open(true);
+            pending(b, 'Your drawing, ');
+          }).catch(function (err) {
+            closePad();
+            open(true);
+            tell(err.message, 'bad');
+          });
+        });
+
+        var tick = null;
+        window.addEventListener('resize', function () {
+          if (pad.hidden) return;
+          clearTimeout(tick);
+          tick = setTimeout(fit, 120);
+        });
+        document.addEventListener('keydown', function (e) {
+          var t = e.target;
+          var typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+          if (pad.hidden) {
+            if (e.key !== 'd' && e.key !== 'D') return;
+            if (e.metaKey || e.ctrlKey || e.altKey || typing) return;
+            e.preventDefault();
+            openPad();
+            return;
+          }
+          if (e.key === 'Escape') { e.preventDefault(); tryClose(); return; }
+          if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
+            e.preventDefault();
+            if (e.shiftKey) redo(); else undo();
+          }
+        });
       }
     })();
   }

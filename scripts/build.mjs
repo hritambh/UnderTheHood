@@ -134,12 +134,54 @@ function attachPanel(t) {
           <button class="atp-go atp-off" id="atCancel" type="button">Cancel</button>
         </div>
       </div>
+      <button class="atp-go atp-wide" id="atDraw" type="button">Draw it here instead</button>
       <div class="atp-row">
         <input type="url" id="atUrl" placeholder="Paste a YouTube link" autocomplete="off" spellcheck="false">
         <button class="atp-go" id="atAddVid" type="button">Add video</button>
       </div>
       <p class="atp-say" id="atSay" hidden></p>
     </div>
+  </div>${sketchPad()}`;
+}
+
+/* The sketchpad: a sheet of paper over the whole screen, for an Apple Pencil
+   on an iPad. It is in the markup for everyone and shown to nobody without a
+   publish key, the same bargain as the add box and the remove buttons. The
+   point of it is the loop it removes -- draw in a notes app, screenshot,
+   find the browser, attach -- by putting the paper on the page you are
+   already reading. What comes out is an ordinary picture attachment. */
+function sketchPad() {
+  const inks = [
+    ['#1b1b1f', 'Ink'], ['#2563eb', 'Blue'], ['#c0392b', 'Red'],
+    ['#15803d', 'Green'], ['#b45309', 'Amber'],
+  ].map(([c, name], i) => `<button class="sk-ink${i ? '' : ' on'}" type="button" data-ink="${c}" style="--c:${c}" aria-label="${name}" aria-pressed="${i ? 'false' : 'true'}"></button>`).join('');
+  const nibs = [['2.4', 'Thin'], ['4.5', 'Medium'], ['8', 'Thick']]
+    .map(([w, name], i) => `<button class="sk-nib${i === 1 ? ' on' : ''}" type="button" data-nib="${w}" aria-label="${name}" aria-pressed="${i === 1 ? 'true' : 'false'}"><i style="--n:${Math.round(Number(w) * 1.3)}px"></i></button>`).join('');
+  return `
+  <div class="sk" id="skPad" role="dialog" aria-modal="true" aria-label="Draw rough work" hidden>
+    <div class="sk-bar">
+      <div class="sk-grp" role="group" aria-label="Tool">
+        <button class="sk-t on" type="button" data-tool="pen" aria-pressed="true">Pen</button>
+        <button class="sk-t" type="button" data-tool="mark" aria-pressed="false">Marker</button>
+        <button class="sk-t" type="button" data-tool="rub" aria-pressed="false">Eraser</button>
+      </div>
+      <div class="sk-grp" role="group" aria-label="Colour">${inks}</div>
+      <div class="sk-grp" role="group" aria-label="Nib">${nibs}</div>
+      <div class="sk-grp">
+        <button class="sk-t" type="button" id="skUndo" disabled>Undo</button>
+        <button class="sk-t" type="button" id="skRedo" disabled>Redo</button>
+        <button class="sk-t" type="button" id="skClear" disabled>Clear</button>
+      </div>
+      <label class="sk-only" id="skOnlyWrap" hidden><input type="checkbox" id="skOnly"> Pencil only</label>
+      <span class="sk-gap"></span>
+      <button class="atp-go" id="skDone" type="button" disabled>Use this drawing</button>
+      <button class="atp-go atp-off" id="skCancel" type="button">Cancel</button>
+    </div>
+    <div class="sk-paper" id="skPaper">
+      <canvas id="skBase"></canvas>
+      <canvas id="skLive"></canvas>
+    </div>
+    <p class="sk-hint" id="skHint">Draw with your finger, a mouse or an Apple Pencil. Nothing leaves this page until you press <strong>Use this drawing</strong>.</p>
   </div>`;
 }
 

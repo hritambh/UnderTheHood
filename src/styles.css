@@ -816,3 +816,40 @@ tr.speaking td{background:var(--accent-soft)}
 .atkill:hover{border-color:#c0392b;color:#c0392b}
 .atkill.sure{border-color:#c0392b;background:#c0392b;color:#fff;font-weight:600}
 .atkill:disabled{opacity:.55;cursor:default}
+.atp-wide{width:100%}
+
+/* ---- the sketchpad ----
+   A sheet of white paper over the whole screen. The paper is always white
+   and the ink always dark, whatever the theme is doing, because what comes
+   out of here is a picture that will be looked at on other screens. JS sets
+   the sheet's width and height in pixels, so margin:auto is what centres it
+   in whatever room the toolbar leaves. touch-action:none on the canvases is
+   what stops an iPad treating a pen stroke as a scroll. */
+.sk{position:fixed;z-index:1300;inset:0;display:flex;flex-direction:column;background:var(--bg);font-family:var(--sans);overscroll-behavior:contain}
+.sk[hidden]{display:none}
+.sk-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--surface)}
+.sk-grp{display:flex;align-items:center;gap:5px;padding-right:8px;border-right:1px solid var(--line)}
+.sk-gap{flex:1}
+.sk-t{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.sk-t:hover:not(:disabled){border-color:var(--t,var(--accent));color:var(--t,var(--accent))}
+.sk-t.on{border-color:var(--t,var(--accent));background:var(--t,var(--accent));color:var(--surface)}
+.sk-t:disabled{opacity:.45;cursor:default}
+.sk-ink{width:26px;height:26px;padding:0;border:2px solid transparent;border-radius:99px;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.sk-ink.on{border-color:var(--ink);transform:scale(1.12)}
+.sk-nib{display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer}
+.sk-nib i{display:block;width:var(--n);height:var(--n);border-radius:99px;background:var(--ink)}
+.sk-nib.on{border-color:var(--t,var(--accent));background:var(--bg)}
+.sk-only{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.78rem;white-space:nowrap}
+.sk-only[hidden]{display:none}
+.sk-paper{position:relative;margin:auto;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 6px 26px rgba(0,0,0,.22)}
+.sk-paper canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.sk-on,html.sk-on body{overflow:hidden}
+.sk-hint{flex:none;margin:0;padding:8px 12px 10px;color:var(--muted);font-size:.76rem;line-height:1.4;text-align:center}
+.sk-hint strong{color:var(--ink);font-weight:600}
+@media (max-width:620px){
+  .sk-bar{gap:6px;padding:7px 8px}
+  .sk-grp{padding-right:6px;gap:4px}
+  .sk-t{padding:5px 9px;font-size:.78rem}
+  .sk-hint{display:none}
+}
+@media print{.sk{display:none}}

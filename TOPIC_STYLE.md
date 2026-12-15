@@ -466,6 +466,27 @@ consent and the trigger, and the embed is the `youtube-nocookie` host. This is
 why a topic page with a video on it loads exactly as fast as one without, and
 it is not an optimisation to undo.
 
+### Drawing one on the page
+
+You do not have to go and make the picture somewhere else. The **Draw it here
+instead** button in the panel, or the `D` key, covers the screen with a sheet
+of white paper: pen, marker, eraser, five colours, three nibs, undo and redo.
+Press **Use this drawing** and it arrives in the same caption box a photo would
+have arrived in, and is committed by the same endpoint. Nothing about the
+attachment is different afterwards &mdash; it is a WebP in the folder like any
+other, and the caption is still its file name.
+
+It is built for an Apple Pencil on an iPad, because the loop it removes is a
+real one: draw in a notes app, screenshot it, find the browser, attach the
+screenshot. Pressure varies the line. The first time a pen touches the paper,
+**Pencil only** switches itself on and every touch after that is treated as a
+palm and ignored. A finger or a mouse works too, for a quick arrow.
+
+What is saved is **cropped to the ink**, not to the sheet, so a small sketch in
+one corner does not commit a mostly-white picture. The drawing is flattened on
+the way out: it is a picture from then on, and reopening the pad starts a new
+sheet rather than carrying on with the old one.
+
 ### Taking one away
 
 In the panel, each attachment has a **Remove** (or **Unlink**, for a video)
