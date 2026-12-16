@@ -2429,16 +2429,52 @@
           ctx.restore();
         }
 
-        /* ---- the pen ----
+        /* ---- the pen, and how hard it is pressing ----
            An Apple Pencil arrives as a pointer whose type is "pen", with a
            real pressure on it. The first one to turn up switches on "Pencil
            only", because from then on every touch is a palm -- and once it is
-           on, a finger is free to mean "move the page" instead. */
+           on, a finger is free to mean "move the page" instead.
+
+           Three things have to be right before a line looks like it was
+           written rather than plotted.
+
+           1. A reading of 0 means "no force recorded yet", NOT "pressing as
+              hard as you can". A pen can report it before the tip has
+              registered any force, and the old code read it as full width,
+              so a stroke that began that way began at its fattest and then
+              got thinner -- backwards. Carry the last real reading instead,
+              and start a stroke feather light, which is how a pen lands.
+           2. The usable band is narrow and low. Comfortable handwriting sits
+              around 0.2 to 0.5, and 1.0 is a press nobody sustains. Mapping
+              that straight onto width spends most of the range on force you
+              never apply, and the line comes out all one thickness. So the
+              band is stretched: a smoothstep steep through the middle, where
+              writing lives, and flattening at both ends so a feather touch
+              and a hard press each stay put instead of twitching.
+           3. Raw pressure is noisy -- it can jump several percent between two
+              samples 4ms apart -- and width straight off it gives a line with
+              a ragged edge. It is rolled into a running average, so the width
+              follows the hand and not the sensor.
+
+           What is stored on each point is the finished multiplier, not the
+           raw reading, so everything downstream -- painting, hit-testing,
+           cropping, the export -- goes on reading one number and needs to
+           know none of this. */
+        var P_MIN = 0.22, P_MAX = 1.15, P_LOW = 0.04, P_HIGH = 0.82, penP = 0;
+        function curve(p) {
+          var t = (p - P_LOW) / (P_HIGH - P_LOW);
+          t = t < 0 ? 0 : (t > 1 ? 1 : t);
+          t = t * t * (3 - 2 * t);
+          return P_MIN + (P_MAX - P_MIN) * t;
+        }
         function pressureOf(ev) {
+          /* a mouse, a trackpad or a finger has nothing to say about force:
+             full nib, exactly as before */
           if (ev.pointerType !== 'pen') return 1;
           var p = ev.pressure;
-          if (!(p > 0)) return 1;
-          return 0.35 + 0.65 * p;
+          if (!(p > 0)) p = penP > 0 ? penP : 0.08;
+          penP = penP > 0 ? (penP * 0.55 + p * 0.45) : p;
+          return curve(penP);
         }
         function pile(ev) {
           if (ev.getCoalescedEvents) {
@@ -2603,6 +2639,7 @@
           curId = e.pointerId;
           try { liveC.setPointerCapture(curId); } catch (err) {}
           rect = liveC.getBoundingClientRect();
+          penP = 0;
           cur = { tool: tool, ink: inkC, nib: nib, pts: [] };
           add(e);
           clearLive();
