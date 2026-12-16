@@ -2069,7 +2069,6 @@
       function clearPend() {
         if (pendImg.src) { try { URL.revokeObjectURL(pendImg.src); } catch (e) {} }
         pendingBlob = null;
-        pendingRest = [];
         pend.hidden = true;
         drop.hidden = false;
         capIn.value = '';
@@ -2103,13 +2102,10 @@
         }
       });
 
-      /* A drawing of several pages is several attachments. They go up one
-         after another and never at once: each one is a commit on main, and
-         two commits racing for the same branch is how you get a 409 and half
-         a drawing. If one does fail, the message says how many got through,
-         because the ones before it are already in the repo. */
-      var pendingRest = [];
-      function queueRest(list) { pendingRest = list || []; }
+      /* One picture, one caption, one commit -- including a drawing of
+         several pages, which the pad hands over already stacked on a single
+         sheet. Nothing here ever posts twice, so nothing here can leave half
+         a drawing in the repo. */
       function dataOf(b) {
         return new Promise(function (ok, no) {
           var fr = new FileReader();
@@ -2124,29 +2120,17 @@
         if (!pendingBlob) return;
         var caption = capIn.value.trim();
         if (!caption) { tell('A caption, please: it is the file name as well as the label.', 'bad'); capIn.focus(); return; }
-        var queue = [pendingBlob].concat(pendingRest);
-        var total = queue.length, sent = 0;
+        var b = pendingBlob;
         saveBtn.disabled = true;
-        var chain = Promise.resolve();
-        queue.forEach(function (b, i) {
-          chain = chain.then(function () {
-            tell(total > 1 ? ('Committing page ' + (i + 1) + ' of ' + total + '…') : 'Committing…');
-            return dataOf(b).then(function (data) {
-              return post({
-                kind: 'attachment', what: 'image', id: id,
-                caption: total > 1 ? (caption + ' ' + (i + 1)) : caption, data: data,
-              });
-            }).then(function (j) {
-              addShot(j.file, j.caption, URL.createObjectURL(b));
-              sent++;
-            });
-          });
-        });
-        chain.then(function () {
+        tell('Committing…');
+        dataOf(b).then(function (data) {
+          return post({ kind: 'attachment', what: 'image', id: id, caption: caption, data: data });
+        }).then(function (j) {
+          addShot(j.file, j.caption, URL.createObjectURL(b));
           clearPend();
-          tell((total > 1 ? (total + ' pages attached.') : 'Attached.') + SOON, 'good');
+          tell('Attached.' + SOON, 'good');
         }).catch(function (err) {
-          tell(err.message + (sent ? (' ' + sent + ' of ' + total + ' got through; the rest did not.') : ''), 'bad');
+          tell(err.message, 'bad');
         }).then(function () { saveBtn.disabled = false; });
       });
 
@@ -2855,6 +2839,86 @@
           });
         }
 
+        /* Several pages come off the pad as ONE picture, not several. Three
+           pages of one derivation are one piece of rough work; filed as three
+           attachments they sit in the drawer as three unrelated thumbnails,
+           and whoever opens them has to put them back in order. So the pages
+           are stacked down a single sheet, each cropped to its own ink,
+           numbered, with a rule between them -- which is what a page of notes
+           looks like anyway. One picture means one caption and one commit, so
+           the whole sequential-upload dance goes away with it.
+           The width is fixed and the paddings scale with it, so the sheet is
+           laid out once at a sensible size. What is capped is the number of
+           pixels, not the height: a tall sheet is only a long page of notes,
+           but a canvas of tens of millions of pixels is one iOS hands back
+           blank. Past the cap the whole thing is laid out again narrower, so
+           every page shrinks by the same amount and none is squashed on its
+           own -- and never below a width you could still read. */
+        var SHEET_W = 1600, SHEET_MIN_W = 900, SHEET_MAX_PX = 11000000;
+        function laySheet(inked, w) {
+          var s = w / 1600;
+          var pad = Math.round(36 * s), gap = Math.round(56 * s), head = Math.round(30 * s);
+          var rows = [], y = pad + head, i;
+          for (i = 0; i < inked.length; i++) {
+            var b = inked[i].box;
+            var sw = Math.max(1, (b.x1 - b.x0) * pageW), sh = Math.max(1, (b.y1 - b.y0) * pageH);
+            var k = (w - pad * 2) / sw;
+            var h = Math.max(1, Math.round(sh * k));
+            rows.push({ k: k, h: h, y: y, sx: b.x0 * pageW, sy: b.y0 * pageH, ss: inked[i].ss });
+            y += h + gap + head;
+          }
+          return { w: w, h: Math.round(y - gap - head + pad), pad: pad, gap: gap, s: s, rows: rows };
+        }
+        function renderAll() {
+          var inked = [], i;
+          for (i = 0; i < pages.length; i++) {
+            var box = inkBox(pages[i].strokes);
+            if (box) inked.push({ box: box, ss: pages[i].strokes });
+          }
+          if (!inked.length) return null;
+          /* one page is exactly what it always was: cropped to the ink, no
+             margin of sheet around it and no number on it */
+          if (inked.length === 1) return { canvas: render(inked[0].ss), pages: 1 };
+          /* the paddings do not scale quite linearly with the width, so it
+             takes a couple of goes to settle under the cap */
+          var lay = laySheet(inked, SHEET_W), g;
+          for (g = 0; g < 4 && lay.w * lay.h > SHEET_MAX_PX && lay.w > SHEET_MIN_W; g++) {
+            var shrunk = Math.floor(lay.w * Math.sqrt(SHEET_MAX_PX / (lay.w * lay.h)));
+            lay = laySheet(inked, Math.max(SHEET_MIN_W, shrunk));
+          }
+          var out = document.createElement('canvas');
+          out.width = lay.w;
+          out.height = lay.h;
+          var c = out.getContext('2d');
+          c.fillStyle = PAPER;
+          c.fillRect(0, 0, out.width, out.height);
+          for (i = 0; i < lay.rows.length; i++) {
+            var r = lay.rows[i], j;
+            c.save();
+            c.beginPath();
+            c.rect(lay.pad, r.y, lay.w - lay.pad * 2, r.h);
+            c.clip();
+            c.setTransform(r.k, 0, 0, r.k, lay.pad - r.sx * r.k, r.y - r.sy * r.k);
+            for (j = 0; j < r.ss.length; j++) paint(c, r.ss[j], pageW, pageH);
+            c.restore();
+            c.setTransform(1, 0, 0, 1, 0, 0);
+            c.fillStyle = '#8b9096';
+            c.font = '600 ' + Math.round(26 * lay.s) + 'px -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif';
+            c.textBaseline = 'alphabetic';
+            c.fillText(String(i + 1), lay.pad, r.y - Math.round(9 * lay.s));
+            if (i < lay.rows.length - 1) {
+              var my = r.y + r.h + Math.round(lay.gap / 2);
+              c.strokeStyle = '#dcdce1';
+              c.lineWidth = Math.max(1, Math.round(1.5 * lay.s));
+              c.beginPath();
+              c.moveTo(lay.pad, my + 0.5);
+              c.lineTo(lay.w - lay.pad, my + 0.5);
+              c.stroke();
+            }
+          }
+          return { canvas: out, pages: inked.length };
+        }
+
         /* ---- opening and closing ---- */
         var back = null;
         function openPad() {
@@ -2887,18 +2951,13 @@
         drawBtn.addEventListener('click', openPad);
         padCancel.addEventListener('click', tryClose);
         doneBtn.addEventListener('click', function () {
-          var sheets = [], i;
-          for (i = 0; i < pages.length; i++) {
-            var c = render(pages[i].strokes);
-            if (c) sheets.push(c);
-          }
-          if (!sheets.length) return;
+          var made = renderAll();
+          if (!made) return;
           doneBtn.disabled = true;
-          Promise.all(sheets.map(blobOf)).then(function (blobs) {
+          blobOf(made.canvas).then(function (b) {
             closePad();
             open(true);
-            pending(blobs[0], blobs.length > 1 ? ('Page 1 of ' + blobs.length + ', ') : 'Your drawing, ');
-            queueRest(blobs.slice(1));
+            pending(b, made.pages > 1 ? (made.pages + ' pages on one sheet, ') : 'Your drawing, ');
           }).catch(function (err) {
             closePad();
             open(true);
